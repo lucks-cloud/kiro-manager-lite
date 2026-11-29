@@ -728,7 +728,7 @@ function recentRequests(n: number): Record<string, unknown>[] {
 /**
  * 管理 API。返回 undefined 表示没有这个接口。
  *
- * 字段分两部分：通用的驼峰字段，以及我们原有的字段（同一份数据的另一种写法），
+ * 字段分两部分：通用的驼峰字段，以及本应用自有的字段（同一份数据的另一种写法），
  * 这样按任一套写的脚本都能用。
  *
  * 账号列表只给能公开的字段。凭证（token、密码）一个都不出——
@@ -772,7 +772,7 @@ function adminRoute(path: string, url: URL): unknown {
       startTime: startedAt || null,
       accountStats,
       recentRequests: recentRequests(50),
-      // ---- 我们原有的 ----
+      // ---- 本应用自有的 ----
       running: !!server?.listening,
       credits: stats.credits,
       successRate: stats.requests ? stats.succeeded / stats.requests : 0

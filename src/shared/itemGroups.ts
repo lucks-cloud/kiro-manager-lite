@@ -1,13 +1,13 @@
 // 账号与 API Key 共用的「多分组 + 回收站」字段读写。
 //
-// 分组从单选改成多选后，存档里有两种形态：
-//  - 老数据：只有 groupId（单个分组）
-//  - 新数据：groupIds（多个分组），同时把第一个分组镜像写进 groupId
-// 镜像是为了兼容回退：退回旧版本时它只认 groupId，至少还能保住第一个分组，不会全部变成未分组。
+// 存档里有两种形态：
+//  - 单分组：只有 groupId
+//  - 多分组：groupIds，同时把第一个分组镜像写进 groupId
+// 镜像用于兼容只认 groupId 的版本：至少保住第一个分组，不会全部变成未分组。
 // 读取一律经 groupIdsOf，写入一律经 withGroupIds，不要直接读写这两个字段。
 
 export interface Groupable {
-  /** 旧版单分组字段；新版写入时镜像为 groupIds 的第一个 */
+  /** 单分组字段；写入时镜像为 groupIds 的第一个 */
   groupId?: string
   groupIds?: string[]
 }

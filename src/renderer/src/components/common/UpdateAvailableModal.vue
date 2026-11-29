@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { message } from 'ant-design-vue'
 import {
   CheckCircleFilled,
@@ -10,7 +10,7 @@ import {
   RocketFilled
 } from '@ant-design/icons-vue'
 import { useUpdateStore } from '@/stores/update'
-import { formatDate } from '@/utils/format'
+import { formatBytes, formatDate } from '@/utils/format'
 import { handleMarkdownClick, renderMarkdown } from '@/utils/markdown'
 import { copyText } from '@/utils/ui'
 
@@ -31,9 +31,19 @@ function stripDownloadSection(notes: string): string {
   return notes.slice(0, match.index).replace(/(\s*\n)?\s*-{3,}\s*$/, '').trimEnd()
 }
 
-const notesHtml = computed(() => renderMarkdown(stripDownloadSection(update.value?.notes ?? '')))
+// 渲染器按需加载，正文变化时异步转一次
+const notesHtml = ref('')
+watch(
+  () => update.value?.notes ?? '',
+  (notes) => {
+    void renderMarkdown(stripDownloadSection(notes)).then((html) => {
+      if ((update.value?.notes ?? '') === notes) notesHtml.value = html
+    })
+  },
+  { immediate: true }
+)
 
-/** 打开 GitHub 的 Releases 页（原来「前往更新」的地址），想手动挑安装包时用 */
+/** 打开 GitHub 的 Releases 页，想手动挑安装包时用 */
 function openGithub(): void {
   const url = update.value?.releaseUrl
   if (url) void window.api.openExternal(url)
@@ -42,18 +52,6 @@ function openGithub(): void {
 // ============ 下载进度蒙层 ============
 const progress = computed(() => updateStore.progress)
 const phase = computed(() => updateStore.phase)
-
-function formatBytes(bytes: number): string {
-  if (!bytes || bytes < 0) return '0 B'
-  const units = ['B', 'KB', 'MB', 'GB']
-  let value = bytes
-  let i = 0
-  while (value >= 1024 && i < units.length - 1) {
-    value /= 1024
-    i++
-  }
-  return `${value.toFixed(i === 0 ? 0 : 1)} ${units[i]}`
-}
 
 const percent = computed(() => {
   const p = progress.value

@@ -27,6 +27,6 @@ export const KEY_PRIVACY_OPTIONS: { value: KeyPrivacyField; label: string }[] = 
 export const LOCKED_ACCOUNT_PRIVACY_FIELDS: AccountPrivacyField[] = ['email']
 export const LOCKED_KEY_PRIVACY_FIELDS: KeyPrivacyField[] = ['apiKey']
 
-/** 默认与此前的打码范围一致：分组标签默认不遮 */
+/** 默认范围：分组标签默认不遮 */
 export const DEFAULT_ACCOUNT_PRIVACY_FIELDS: AccountPrivacyField[] = ['email', 'nickname', 'note']
 export const DEFAULT_KEY_PRIVACY_FIELDS: KeyPrivacyField[] = ['apiKey', 'email', 'note']

@@ -87,7 +87,7 @@ const settingsStore = useSettingsStore()
 
 type Row = BatchModelsRow<T>
 
-/** 名词是英文（如 Key）时与中文之间留一个空格，与原有文案的排版一致 */
+/** 名词是英文（如 Key）时与中文之间留一个空格 */
 const nounGap = /^[A-Za-z]/.test(props.noun) ? ' ' : ''
 /** 「个」接名词：「个账号」「个 Key」 */
 const unit = `个${nounGap}${props.noun}`

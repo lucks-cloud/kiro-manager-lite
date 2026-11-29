@@ -8,6 +8,7 @@ import { computed, ref, watch } from 'vue'
 import { message } from 'ant-design-vue'
 import { CopyOutlined, FileSearchOutlined } from '@ant-design/icons-vue'
 import { endpointName } from '@/utils/display'
+import ChatAttemptList from './ChatAttemptList.vue'
 import type { ChatRawAttempt, ChatRawTrace } from '@shared/types'
 
 const props = defineProps<{
@@ -21,19 +22,59 @@ const props = defineProps<{
 }>()
 
 const open = ref(false)
-type View = 'brief' | 'all'
+/** 事件帧的查看方式：精简（折叠文本帧）/ 逐帧列表 / 整段 JSON */
+type View = 'brief' | 'all' | 'json'
 const view = ref<View>('brief')
 
 const attempts = computed<ChatRawAttempt[]>(() => props.raw?.attempts ?? [])
-/** 默认展开最后一次：它决定了这次测活的结论 */
+/** 没出字就结束了（失败、中止）：正文位置直接列每一次请求的结果，它本身就是这次测活的响应 */
+const showAttempts = computed(
+  () => !props.running && !props.output && attempts.value.length > 0
+)
+/** 打开时展开的那一次：默认是最后一次（它决定了这次测活的结论），点失败列表时是被点的那次 */
 const activeKeys = ref<number[]>([])
+let pendingKey: number | null = null
 watch(open, (value) => {
-  if (value) activeKeys.value = attempts.value.length ? [attempts.value.length - 1] : []
+  if (!value) return
+  const index = pendingKey ?? attempts.value.length - 1
+  pendingKey = null
+  activeKeys.value = index >= 0 ? [index] : []
 })
+
+/** 打开弹窗并展开第 index 次请求 */
+function showAttempt(index: number): void {
+  pendingKey = index
+  open.value = true
+}
 
 /** 连续出字的文本帧占绝大多数，精简视图只留前几帧，其余折成一行说明 */
 const KEEP_TEXT_FRAMES = 3
 const TEXT_TYPE = 'assistantResponseEvent'
+
+/**
+ * 「精简 / 全部」只对事件帧有意义：精简只留前几帧文本帧。
+ * 这次请求的文本帧没有多到需要折叠时不显示这个切换（失败的请求只有响应体，没有事件帧）。
+ */
+const canFold = (attempt: ChatRawAttempt): boolean =>
+  attempt.frames.filter((f) => f.type === TEXT_TYPE).length > KEEP_TEXT_FRAMES
+
+/** 查看方式的选项：文本帧不多时没有「精简」可选 */
+function viewOptions(attempt: ChatRawAttempt): { label: string; value: View }[] {
+  const options: { label: string; value: View }[] = []
+  if (canFold(attempt)) options.push({ label: '精简（只留前 3 帧文本）', value: 'brief' })
+  options.push({ label: '全部事件帧', value: 'all' }, { label: 'JSON', value: 'json' })
+  return options
+}
+
+/** 当前请求实际使用的查看方式：选了「精简」但这次没得折叠时按逐帧列表显示 */
+function viewOf(attempt: ChatRawAttempt): View {
+  return view.value === 'brief' && !canFold(attempt) ? 'all' : view.value
+}
+
+/** 全部事件帧转成一份 JSON：[{ type, payload }, …] */
+function framesJson(attempt: ChatRawAttempt): string {
+  return JSON.stringify(attempt.frames, null, 2)
+}
 
 interface Row {
   /** 在原始事件流里的序号（从 1 开始）；省略行没有 */
@@ -47,7 +88,7 @@ const toLine = (payload: unknown): string =>
 
 function rowsOf(attempt: ChatRawAttempt): Row[] {
   const frames = attempt.frames
-  if (view.value === 'all') {
+  if (viewOf(attempt) !== 'brief') {
     return frames.map((f, i) => ({ index: i + 1, type: f.type, text: toLine(f.payload) }))
   }
   const textCount = frames.filter((f) => f.type === TEXT_TYPE).length
@@ -85,8 +126,40 @@ function countsOf(attempt: ChatRawAttempt): [string, number][] {
   return [...map.entries()]
 }
 
-function headerLines(attempt: ChatRawAttempt): string {
-  return Object.entries(attempt.headers)
+/** 凭证头默认打码：只留末 4 位，保留 Bearer 前缀 */
+function maskAuth(value: string): string {
+  return value.replace(/^(Bearer\s+)?(.*)$/i, (_m, scheme: string | undefined, token: string) =>
+    `${scheme ?? ''}${token.length > 8 ? `****${token.slice(-4)}` : '****'}`
+  )
+}
+
+const isAuthHeader = (name: string): boolean => /^authorization$/i.test(name)
+
+/** 已点击、明文显示凭证的请求序号；弹窗每次打开都重新全部隐藏 */
+const revealed = ref(new Set<number>())
+watch(open, (value) => {
+  if (value) revealed.value = new Set()
+})
+function toggleReveal(index: number): void {
+  const next = new Set(revealed.value)
+  next.has(index) ? next.delete(index) : next.add(index)
+  revealed.value = next
+}
+
+/** 请求头逐行；凭证那一行单独标出来，模板里让它可点击切换明文 / 打码 */
+function requestHeaderRows(
+  attempt: ChatRawAttempt,
+  index: number
+): { name: string; value: string; auth: boolean }[] {
+  const show = revealed.value.has(index)
+  return Object.entries(attempt.requestHeaders ?? {}).map(([name, value]) => {
+    const auth = isAuthHeader(name)
+    return { name, value: auth && !show ? maskAuth(value) : value, auth }
+  })
+}
+
+function headerLines(headers: Record<string, string>): string {
+  return Object.entries(headers)
     .map(([k, v]) => `${k}: ${v}`)
     .join('\n')
 }
@@ -126,7 +199,18 @@ const summary = computed(() => {
 
 function copyAll(): void {
   if (!props.raw) return
-  window.api.writeClipboard(JSON.stringify(props.raw, null, 2))
+  // 没点开眼睛的那几次，复制出去的凭证同样打码
+  const safe: ChatRawTrace = {
+    attempts: attempts.value.map((attempt, index) => {
+      if (revealed.value.has(index)) return attempt
+      const headers: Record<string, string> = {}
+      for (const [name, value] of Object.entries(attempt.requestHeaders ?? {})) {
+        headers[name] = isAuthHeader(name) ? maskAuth(value) : value
+      }
+      return { ...attempt, requestHeaders: headers }
+    })
+  }
+  window.api.writeClipboard(JSON.stringify(safe, null, 2))
   message.success('完整响应已复制（JSON）')
 }
 </script>
@@ -148,6 +232,7 @@ function copyAll(): void {
     </div>
     <div class="panel-body">
       <div v-if="output" class="output-text">{{ output }}</div>
+      <ChatAttemptList v-else-if="showAttempts" :attempts="attempts" @select="showAttempt" />
       <div v-else class="muted">{{ hint }}</div>
       <span v-if="running" class="cursor" />
     </div>
@@ -155,17 +240,7 @@ function copyAll(): void {
 
   <a-modal v-model:open="open" title="官方完整返回" centered :width="900" :footer="null">
     <div class="raw">
-      <div class="raw-top">
-        <span class="muted">{{ summary }}</span>
-        <a-segmented
-          v-model:value="view"
-          size="small"
-          :options="[
-            { label: '精简', value: 'brief' },
-            { label: '全部', value: 'all' }
-          ]"
-        />
-      </div>
+      <div class="raw-top muted">{{ summary }}</div>
 
       <a-collapse v-model:active-key="activeKeys" class="raw-collapse">
         <a-collapse-panel v-for="(attempt, i) in attempts" :key="i">
@@ -191,6 +266,21 @@ function copyAll(): void {
             show-icon
             class="raw-error"
           />
+          <div class="raw-section">请求头</div>
+          <div class="raw-pre mono">
+            <template v-if="requestHeaderRows(attempt, i).length">
+              <div v-for="row in requestHeaderRows(attempt, i)" :key="row.name" class="hdr-row">
+                <template v-if="row.auth">
+                  {{ row.name }}:
+                  <a-tooltip :title="revealed.has(i) ? '隐藏 Authorization' : '显示完整 Authorization'">
+                    <span class="auth-value" role="button" @click="toggleReveal(i)">{{ row.value }}</span>
+                  </a-tooltip>
+                </template>
+                <template v-else>{{ row.name }}: {{ row.value }}</template>
+              </div>
+            </template>
+            <template v-else>（无）</template>
+          </div>
 
           <!-- 连接都没建立（网络错误、超时、发出前就中止）：没有任何官方返回可看 -->
           <div v-if="!attempt.status" class="muted raw-note">
@@ -199,7 +289,7 @@ function copyAll(): void {
 
           <template v-else>
             <div class="raw-section">响应头</div>
-            <pre class="raw-pre mono">{{ headerLines(attempt) || '（无）' }}</pre>
+            <pre class="raw-pre mono">{{ headerLines(attempt.headers) || '（无）' }}</pre>
 
             <template v-if="attempt.body !== undefined">
               <div class="raw-section">响应体</div>
@@ -207,13 +297,21 @@ function copyAll(): void {
             </template>
 
             <template v-else>
-              <div class="raw-section">
-                事件帧（共 {{ attempt.frames.length }} 帧{{ attempt.truncated ? '，已截断' : '' }}）
+              <div class="raw-section frames-head">
+                <span>事件帧（共 {{ attempt.frames.length }} 帧{{ attempt.truncated ? '，已截断' : '' }}）</span>
+                <a-segmented
+                  v-if="attempt.frames.length"
+                  :value="viewOf(attempt)"
+                  size="small"
+                  :options="viewOptions(attempt)"
+                  @change="(v: View) => (view = v)"
+                />
               </div>
               <div v-if="attempt.frames.length" class="raw-counts">
                 <a-tag v-for="[type, n] in countsOf(attempt)" :key="type">{{ type }} × {{ n }}</a-tag>
               </div>
-              <div v-if="attempt.frames.length" class="raw-frames mono">
+              <pre v-if="attempt.frames.length && viewOf(attempt) === 'json'" class="raw-pre mono">{{ framesJson(attempt) }}</pre>
+              <div v-else-if="attempt.frames.length" class="raw-frames mono">
                 <div
                   v-for="(row, r) in rowsOf(attempt)"
                   :key="r"
@@ -284,7 +382,8 @@ function copyAll(): void {
 
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
 .raw { max-height: 64vh; overflow: auto; padding-right: 4px; }
-.raw-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; font-size: 13px; }
+.raw-top { margin-bottom: 10px; font-size: 13px; }
+.frames-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .attempt-head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; font-size: 13px; }
 .attempt-no { font-weight: 600; }
 .attempt-head :deep(.ant-tag) { margin-inline-end: 0; }
@@ -300,6 +399,18 @@ function copyAll(): void {
   line-height: 1.7;
   white-space: pre-wrap;
   word-break: break-all;
+}
+/* 请求头逐行；凭证值可点击切换明文 / 打码，悬停高亮 */
+.hdr-row { white-space: pre-wrap; word-break: break-all; }
+.auth-value {
+  cursor: pointer;
+  border-radius: 4px;
+  padding: 0 2px;
+  transition: background-color 0.2s, color 0.2s;
+}
+.auth-value:hover {
+  color: var(--kal-primary);
+  background: color-mix(in srgb, var(--kal-primary) 12%, transparent);
 }
 .raw-counts { margin-bottom: 6px; }
 .raw-frames { border-radius: 8px; background: var(--kal-block-bg); padding: 6px 10px; font-size: 12px; line-height: 1.7; }

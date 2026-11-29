@@ -267,13 +267,13 @@ function close(): void {
         style="margin-top: 12px"
         :message="resultSummary"
       />
+      <!-- 失败且有请求记录时，逐次结果显示在上面的响应面板里；发请求前就失败的只给一条错误 -->
       <a-alert
-        v-else-if="error"
+        v-else-if="error && !rawTrace?.attempts.length"
         type="error"
         show-icon
         style="margin-top: 12px"
-        :message="`测试失败：${error}`"
-        description="额度耗尽、模型无权限、Token 失效都会走到这里。可以先刷新该账号的密钥与用量再试。"
+        :message="error"
       >
         <template #icon><CloseCircleFilled /></template>
       </a-alert>

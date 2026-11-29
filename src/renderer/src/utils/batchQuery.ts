@@ -39,6 +39,8 @@ export function notifyBatchQueryResult(
   count: number,
   result: { hits: number; missing: readonly string[] }
 ): void {
+  // 0 个关键字是清空批量查询，不需要结果提示
+  if (!count) return
   const { hits, missing } = result
   const text = `批量查询 ${count} 个关键字：${hits} 个有结果${missing.length ? `，${missing.length} 个未找到` : ''}`
   missing.length ? message.warning(text) : message.success(text)

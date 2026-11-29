@@ -1,0 +1,102 @@
+/* 任务管理与刷新结果两个弹窗共用的样式（以 scoped 方式引入） */
+.title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.subtitle {
+  font-size: 12px;
+  font-weight: normal;
+}
+
+.toolbar {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+/* 表格撑满弹窗剩余高度：表头固定，只有表体滚动 */
+.table-box {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.table-box :deep(.ant-table-wrapper),
+.table-box :deep(.ant-spin-nested-loading),
+.table-box :deep(.ant-spin-container),
+.table-box :deep(.ant-table),
+.table-box :deep(.ant-table-container) {
+  display: flex;
+  flex: 1 1 0;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.table-box :deep(.ant-table-header),
+.table-box :deep(.ant-table-pagination) {
+  flex: 0 0 auto;
+}
+
+.table-box :deep(.ant-table-body) {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto !important;
+}
+
+.table-box :deep(.ant-table-pagination) {
+  margin: 8px 0 0;
+}
+
+.aborting {
+  font-size: 12px;
+  padding: 0 7px;
+}
+
+.ok {
+  color: #52c41a;
+}
+
+.fail {
+  color: #ff4d4f;
+}
+
+.sep {
+  margin: 0 4px;
+  color: var(--kal-muted);
+}
+
+.error-text {
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+/* 超过两行省略，点击后用 tooltip 看完整内容 */
+.clamp-2 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+/* 悬停时虚线下划线，提示可点击查看完整内容 */
+.clamp-2:hover {
+  text-decoration: underline dashed;
+  text-underline-offset: 3px;
+}
+
+/* 完整报错（tooltip 插槽内容，虽渲染在 body 下，仍带本组件的 scoped 标记） */
+.error-full {
+  white-space: pre-wrap;
+  word-break: break-all;
+  font-size: 12px;
+  line-height: 1.5;
+}

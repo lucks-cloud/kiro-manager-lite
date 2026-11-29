@@ -268,8 +268,8 @@ function shWaitForExit(pid: number): string {
 function macScript(pkg: string): string {
   const installed = '/Applications/Kiro Manager Lite.app'
   /*
-   * 安装器被取消、/Applications 里没有装上时，至少把原来那份打开。
-   * 开发模式下「原来那份」是 node_modules 里的裸 Electron.app，打开它只会出现一个空的 Electron 窗口，
+   * 安装器被取消、/Applications 里没有装上时，至少把已安装的那份打开。
+   * 开发模式下「已安装的那份」是 node_modules 里的裸 Electron.app，打开它只会出现一个空的 Electron 窗口，
    * 所以开发模式不做这个兜底，直接回到命令行重新 npm run dev。
    */
   const current = app.isPackaged ? path.resolve(app.getPath('exe'), '../../..') : ''

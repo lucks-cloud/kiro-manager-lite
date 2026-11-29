@@ -147,12 +147,12 @@ import {
   loadKeys,
   recordChatTestResult,
   selectKey,
-  syncAllKeys,
   setKeyGroups,
   setKeysGroup,
   setKeysTrashed,
   setKeysNote,
   syncKey,
+  syncKeyEntry,
   updateKey,
   updateKeyRegion
 } from './keyService'
@@ -180,6 +180,12 @@ import {
   getUsageHistory,
   pruneUsageHistory
 } from './usageHistory'
+import {
+  abortStaleRefreshTaskLogs,
+  clearRefreshTaskLogs,
+  getRefreshTaskLogs,
+  upsertRefreshTaskLog
+} from './refreshTaskLog'
 import { DEFAULT_REGION } from '../shared/regions'
 import type {
   Account,
@@ -194,6 +200,8 @@ import type {
   KiroModelInfo,
   LogQuery,
   MachineIdField,
+  RefreshTaskLog,
+  RefreshTaskScope,
   ProxyClientTarget,
   ProxyConfig,
   ShellAutoApproveTarget,
@@ -346,6 +354,19 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
     ok({ cleared: clearUsageHistory(accountId) })
   )
 
+  // ============ 账号刷新任务日志 ============
+  handle('refresh-log:list', () => ok(getRefreshTaskLogs()))
+  handle('refresh-log:abort-stale', (_e, keepIds: string[]) =>
+    ok(abortStaleRefreshTaskLogs(Array.isArray(keepIds) ? keepIds : []))
+  )
+  handle('refresh-log:upsert', (_e, entry: RefreshTaskLog) => {
+    upsertRefreshTaskLog(entry)
+    return ok()
+  })
+  handle('refresh-log:clear', (_e, scope?: RefreshTaskScope) =>
+    ok({ cleared: clearRefreshTaskLogs(scope === 'account' || scope === 'apikey' ? scope : undefined) })
+  )
+
   // ============ 账号操作 ============
   handle('accounts:verify', async (_e, input: VerifyCredentialsInput) =>
     ok(await verifyCredentials(input))
@@ -491,9 +512,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
   handle('keys:update', (_e, id: string, note: string) => ok(updateKey(id, note)))
   handle('keys:set-note', (_e, ids: string[], note: string) => ok(setKeysNote(ids, note)))
   handle('keys:set-groups', (_e, groups: AccountGroup[]) => ok(setKeyGroups(groups)))
-  handle('keys:set-group', (_e, ids: string[], groupIds: string[] | string | null) =>
-    ok(setKeysGroup(ids, groupIds))
-  )
+  handle('keys:set-group', (_e, ids: string[], groupIds: string[]) => ok(setKeysGroup(ids, groupIds)))
   handle('keys:set-trashed', (_e, ids: string[], trashed: boolean) =>
     ok(setKeysTrashed(ids, trashed === true))
   )
@@ -505,7 +524,8 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
   handle('keys:models', async (_e, id: string) => ok(await listKeyModels(id)))
   handle('keys:model-details', async (_e, id: string) => ok(await listKeyModelDetails(id)))
   handle('keys:sync', async (_e, id: string) => ok(await syncKey(id)))
-  handle('keys:sync-all', async (_e, concurrency?: number) => ok(await syncAllKeys(concurrency)))
+  // 批量刷新逐个调用：只回这一条记录，不回整张表（见 syncKeyEntry）
+  handle('keys:sync-entry', async (_e, id: string) => ok(await syncKeyEntry(id)))
 
   handle('key-gateway:status', async () => ok(await getGatewayStatus()))
   handle('key-gateway:capability', async () => ok(await detectKiroCapability()))

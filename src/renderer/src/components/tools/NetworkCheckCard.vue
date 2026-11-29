@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { message } from 'ant-design-vue'
-import { CopyOutlined, GlobalOutlined, ReloadOutlined, ThunderboltOutlined } from '@ant-design/icons-vue'
+import { CopyOutlined, GlobalOutlined, ReloadOutlined } from '@ant-design/icons-vue'
 import { copyText } from '@/utils/ui'
 import githubSvg from '@/assets/sites/github.svg?raw'
 import googleSvg from '@/assets/sites/google.svg?raw'
@@ -125,25 +125,33 @@ onMounted(refreshAll)
 
     <!-- 出口 IP -->
     <div class="ip-box">
-      <a-spin :spinning="ipLoading" size="small">
-        <div v-if="ip" class="ip-body">
-          <div class="ip-main">
-            <span class="ip-flag">{{ flagOf(ip.countryCode) }}</span>
-            <span class="ip-addr mono">{{ ip.ip }}</span>
-            <a-button type="link" size="small" @click="copyIp">
-              <template #icon><CopyOutlined /></template>
-            </a-button>
-          </div>
-          <div class="ip-meta">
-            <span v-if="location">{{ location }}</span>
-            <span v-if="ip.org">{{ ip.org }}</span>
-            <span v-if="ip.timezone">{{ ip.timezone }}</span>
-            <span class="muted">来源 {{ ip.source }}</span>
-          </div>
+      <!-- 查询中用骨架屏占住 IP 与地区两行，高度和出结果后一致，不跳动 -->
+      <div v-if="ipLoading" class="ip-body">
+        <div class="ip-main">
+          <a-skeleton-button active size="small" shape="circle" class="sk-flag" />
+          <a-skeleton-input active size="small" class="sk-ip" />
         </div>
-        <div v-else-if="ipError" class="ip-error">{{ ipError }}</div>
-        <div v-else class="muted ip-placeholder">正在查询出口 IP…</div>
-      </a-spin>
+        <div class="ip-meta sk-meta-row">
+          <a-skeleton-input active size="small" class="sk-meta" />
+        </div>
+      </div>
+      <div v-else-if="ip" class="ip-body">
+        <div class="ip-main">
+          <span class="ip-flag">{{ flagOf(ip.countryCode) }}</span>
+          <span class="ip-addr mono">{{ ip.ip }}</span>
+          <a-button type="link" size="small" @click="copyIp">
+            <template #icon><CopyOutlined /></template>
+          </a-button>
+        </div>
+        <div class="ip-meta">
+          <span v-if="location">{{ location }}</span>
+          <span v-if="ip.org">{{ ip.org }}</span>
+          <span v-if="ip.timezone">{{ ip.timezone }}</span>
+          <span class="muted">来源 {{ ip.source }}</span>
+        </div>
+      </div>
+      <div v-else-if="ipError" class="ip-error">{{ ipError }}</div>
+      <div v-else class="muted ip-placeholder">还没有查询出口 IP</div>
     </div>
 
     <!-- 网站测试 -->
@@ -158,15 +166,16 @@ onMounted(refreshAll)
         :title="results[site.id]?.error || `点击重新测试 ${site.host}`"
         @click="testOne(site.id)"
       >
-        <!-- eslint-disable-next-line vue/no-v-html -->
         <span class="site-icon" v-html="site.icon" />
         <span class="site-name">{{ site.name }}</span>
         <span class="site-host muted">{{ site.host }}</span>
-        <span class="site-result">
-          <template v-if="testing[site.id]">
-            <ThunderboltOutlined class="spin" /> 测试中
-          </template>
-          <template v-else-if="results[site.id]?.ok">
+        <!-- 测试中用骨架屏占住延迟与状态两行 -->
+        <template v-if="testing[site.id]">
+          <a-skeleton-input active size="small" class="sk-result" />
+          <a-skeleton-input active size="small" class="sk-status" />
+        </template>
+        <span v-else class="site-result">
+          <template v-if="results[site.id]?.ok">
             {{ results[site.id]?.latencyMs }} ms
           </template>
           <template v-else-if="results[site.id]">不可达</template>
@@ -233,8 +242,14 @@ onMounted(refreshAll)
 .site-tile.fail .site-result { color: #ff4d4f; }
 .site-tile.fail { background: color-mix(in srgb, #ff4d4f 6%, transparent); }
 
-.spin { animation: spin 1s linear infinite; }
-@keyframes spin { to { transform: rotate(360deg); } }
+/* 骨架屏尺寸贴近真实内容：IP 一行、地区一行；站点的延迟与状态各一行 */
+.ip-main :deep(.sk-flag.ant-skeleton-element .ant-skeleton-button) { width: 20px; min-width: 20px; height: 20px; }
+.ip-main :deep(.sk-ip .ant-skeleton-input) { width: 180px; min-width: 180px; height: 22px; }
+.sk-meta-row { margin-top: 8px; }
+.ip-meta :deep(.sk-meta .ant-skeleton-input) { width: 360px; min-width: 0; max-width: 100%; height: 14px; }
+.site-tile :deep(.sk-result) { margin-top: 6px; }
+.site-tile :deep(.sk-result .ant-skeleton-input) { width: 64px; min-width: 64px; height: 18px; }
+.site-tile :deep(.sk-status .ant-skeleton-input) { width: 52px; min-width: 52px; height: 12px; }
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
 .muted { color: var(--kal-muted); }
 </style>

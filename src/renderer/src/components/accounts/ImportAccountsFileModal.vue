@@ -20,6 +20,7 @@ import {
 import { useAccountsStore } from '@/stores/accounts'
 import { useSettingsStore } from '@/stores/settings'
 import { copyText } from '@/utils/ui'
+import { formatBytes } from '@/utils/format'
 import {
   buildImportItemsJson,
   failedItemsFilename,
@@ -96,12 +97,6 @@ function entryCount(entry: Entry): number {
 function entryKind(entry: Entry): string {
   if (entry.error) return '无法解析'
   return entry.parsed?.fullData ? '完整备份' : '凭证条目'
-}
-
-function formatSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`
 }
 
 watch(
@@ -309,7 +304,7 @@ async function exportFailed(): Promise<void> {
               <span class="file-error">{{ entry.error }}</span>
             </template>
             <template v-else-if="entry.parsed">
-              {{ entryKind(entry) }} · {{ entryCount(entry) }} 条 · {{ formatSize(entry.size) }}
+              {{ entryKind(entry) }} · {{ entryCount(entry) }} 条 · {{ formatBytes(entry.size) }}
             </template>
             <template v-else>
               <LoadingOutlined /> 正在读取…
@@ -334,8 +329,8 @@ async function exportFailed(): Promise<void> {
       style="margin-top: 12px"
       :message="`正在导入第 ${currentIndex}/${usable.length} 个文件：${currentName}`"
       :description="
-        accountsStore.task.running && accountsStore.task.type === 'import-validation'
-          ? `校验进度 ${accountsStore.task.done}/${accountsStore.task.total}`
+        accountsStore.tasks.import.running
+          ? `校验进度 ${accountsStore.tasks.import.done}/${accountsStore.tasks.import.total}`
           : undefined
       "
     />

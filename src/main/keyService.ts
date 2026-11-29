@@ -26,7 +26,6 @@ import { assertKeyGatewaySupported } from './kiroCapability'
 import { listApiKeyModels } from './kiroChat'
 import { releasePorts } from './localPorts'
 import { log } from './logger'
-import { shouldSkipKeyUsageRefresh } from '../shared/refreshPolicy'
 import { errorMessage } from '../shared/errors'
 import { groupIdsOf, isTrashed, withGroupIds } from '../shared/itemGroups'
 import type {
@@ -333,12 +332,10 @@ export function setKeysNote(ids: string[], note: string): KeyGatewayData {
 /**
  * 批量设置分组：把所选 Key 的分组整体替换成 groupIds，空数组表示移出全部分组。
  * 有任何一个分组不存在时直接报错，避免把悬空 id 写进存档。
- *
- * 兼容旧版渲染层：第二个参数传单个 id 或 null 也照常处理。
  */
-export function setKeysGroup(ids: string[], groupIds: string[] | string | null): KeyGatewayData {
+export function setKeysGroup(ids: string[], groupIds: string[]): KeyGatewayData {
   const data = getKeyData()
-  const wanted = Array.isArray(groupIds) ? groupIds : groupIds ? [groupIds] : []
+  const wanted = Array.isArray(groupIds) ? groupIds : []
   const existing = new Set((data.groups ?? []).map((group) => group.id))
   if (wanted.some((id) => !existing.has(id))) throw new Error('未找到该分组')
   const target = new Set(ids.filter(Boolean))
@@ -526,6 +523,8 @@ export async function syncKey(id: string): Promise<KeyGatewayData> {
     const current = latest.keys.find((item) => item.id === id)
     if (current && current.key === source.key) {
       current.lastError = errorMessage(error)
+      // 失败也算检查过：自动刷新按「最久未检查」排队，失败的沉到队尾，不会每轮都卡在队首
+      current.lastCheckedAt = Date.now()
       setKeyData(latest)
     }
     throw error
@@ -556,29 +555,23 @@ export async function syncKey(id: string): Promise<KeyGatewayData> {
 }
 
 /**
- * 批量同步全部 Key 的用量。
- *
- * 会跳过确定性失败的 Key（凭证被拒、403、账号封禁）：这条路径也被自动刷新调用，
- * 每隔一段时间就跑一轮，把必然失败的 Key 一直带着刷只是白耗时间。
- * 临时故障（网络、限流、5xx）不跳过，下一轮照常重试；
- * 单个 Key 的手动刷新走 syncKey，不受这里影响，异常 Key 始终留有重试入口。
+ * 批量刷新用：同步一个 Key，只回这一条的最新记录而不是整张表。
+ * 几千个 Key 逐个回整表会把进程间传输的序列化开销放大成平方级。
+ * 失败时同样回传（带上 lastError），让界面能就地更新状态。
  */
-export async function syncAllKeys(
-  concurrency = 5
-): Promise<{ data: KeyGatewayData; success: number; failed: number; skipped: number }> {
-  // 回收站里的 Key 是冷藏的，不参与批量同步
-  const all = getKeyData().keys.filter((entry) => !isTrashed(entry))
-  const ids = all.filter((entry) => !shouldSkipKeyUsageRefresh(entry)).map((entry) => entry.id)
-  const skipped = all.length - ids.length
-  const batchSize = Math.max(1, Math.min(Math.round(Number(concurrency) || 5), 20))
-  let success = 0
-  let failed = 0
-  for (let i = 0; i < ids.length; i += batchSize) {
-    const settled = await Promise.allSettled(ids.slice(i, i + batchSize).map((id) => syncKey(id)))
-    for (const result of settled) result.status === 'fulfilled' ? success++ : failed++
+export async function syncKeyEntry(
+  id: string
+): Promise<{ ok: boolean; error?: string; entry?: KeyEntry }> {
+  try {
+    await syncKey(id)
+    return { ok: true, entry: viewKeyData().keys.find((k) => k.id === id) }
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : String(error),
+      entry: viewKeyData().keys.find((k) => k.id === id)
+    }
   }
-  if (skipped) log('info', `[KeyService] 批量同步跳过 ${skipped} 个凭证已失效的 Key`)
-  return { data: getKeyData(), success, failed, skipped }
 }
 
 /** 查询当前是否被其它本地网关接管；未安装 IDE 时无从判断，按无冲突处理。 */

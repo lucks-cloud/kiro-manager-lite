@@ -5,9 +5,11 @@ import {
   CloudUploadOutlined,
   UploadOutlined,
   FolderOpenOutlined,
+  ProfileOutlined,
   ReloadOutlined,
   DownloadOutlined
 } from '@ant-design/icons-vue'
+import RefreshTaskLogModal from '@/components/accounts/RefreshTaskLogModal.vue'
 import {
   BACKUP_CYCLE_OPTIONS,
   BACKUP_KEEP_MAX,
@@ -93,7 +95,7 @@ const layoutModeOptions: { value: LayoutMode; label: string }[] = [
   { value: 'top', label: '上下布局' }
 ]
 
-/** 主题色预设。色值沿用旧版的七个，老用户选过的颜色升级后仍能在这里对上、显示为选中 */
+/** 主题色预设 */
 const colorOptions: { value: string; label: string }[] = [
   { value: '#7c3aed', label: '紫罗兰' },
   { value: '#1677ff', label: '天空蓝' },
@@ -104,13 +106,6 @@ const colorOptions: { value: string; label: string }[] = [
   { value: '#f5222d', label: '朱砂红' }
 ]
 
-
-/** 输入框可能给出 null 或越界值，统一夹到 1-100 */
-function clampImportConcurrency(value: unknown): number {
-  const num = Number(value)
-  if (!Number.isFinite(num)) return DEFAULT_SETTINGS.importConcurrency
-  return Math.max(1, Math.min(Math.round(num), 100))
-}
 
 const closeActionOptions: { value: AppSettings['closeAction']; label: string }[] = [
   { value: 'ask', label: '每次询问' },
@@ -189,16 +184,79 @@ function update(patch: Parameters<typeof settingsStore.update>[0]): void {
   void settingsStore.update(patch)
 }
 
-/** 数字类设置：清空或填了非法值时回落默认值 */
-type NumericSettingKey =
+/*
+ * 整数类设置（刷新间隔、并发、频率限制、导入并发）统一走草稿：
+ * 输入框绑定草稿而不是设置值，输入过程中只改草稿，失焦时才取整、夹到范围内并写入设置。
+ * 若在 change 时直接回写默认值，删到最后一位就会被改回默认值，用户打不出 2 这样的个位数。
+ * 失焦时若为空，补该项的最小值（等待秒数为 0，其余为 1）。
+ */
+type IntSettingKey =
   | 'keyRefreshInterval'
   | 'usageRefreshInterval'
+  | 'concurrency'
+  | 'refreshThrottleEvery'
+  | 'refreshThrottleWaitSeconds'
   | 'apiKeyUsageRefreshInterval'
   | 'apiKeyRefreshConcurrency'
+  | 'apiKeyThrottleEvery'
+  | 'apiKeyThrottleWaitSeconds'
+  | 'importConcurrency'
 
-function updateNumber(key: NumericSettingKey, value: unknown): void {
-  update({ [key]: Number(value) || DEFAULT_SETTINGS[key] })
+/** 各项的取值范围，与输入框上的 min / max 一致 */
+const INT_RANGE: Record<IntSettingKey, { min: number; max: number }> = {
+  keyRefreshInterval: { min: 1, max: 600 },
+  usageRefreshInterval: { min: 1, max: 600 },
+  concurrency: { min: 1, max: 20 },
+  refreshThrottleEvery: { min: 1, max: 10000 },
+  refreshThrottleWaitSeconds: { min: 0, max: 3600 },
+  apiKeyUsageRefreshInterval: { min: 1, max: 600 },
+  apiKeyRefreshConcurrency: { min: 1, max: 20 },
+  apiKeyThrottleEvery: { min: 1, max: 10000 },
+  apiKeyThrottleWaitSeconds: { min: 0, max: 3600 },
+  importConcurrency: { min: 1, max: 100 }
 }
+
+const INT_KEYS = Object.keys(INT_RANGE) as IntSettingKey[]
+
+function readIntDrafts(): Record<IntSettingKey, number | null> {
+  const draft = {} as Record<IntSettingKey, number | null>
+  for (const key of INT_KEYS) {
+    const value = settings.value[key]
+    draft[key] = typeof value === 'number' && Number.isFinite(value) ? value : DEFAULT_SETTINGS[key]
+  }
+  return draft
+}
+
+const intDraft = ref<Record<IntSettingKey, number | null>>(readIntDrafts())
+
+// 设置在别处变了（恢复默认、导入配置）时同步草稿；正在编辑中清空的输入框（草稿为 null）不动
+watch(
+  () => INT_KEYS.map((key) => settings.value[key]),
+  () => {
+    const latest = readIntDrafts()
+    for (const key of INT_KEYS) {
+      if (intDraft.value[key] !== null) intDraft.value[key] = latest[key]
+    }
+  }
+)
+
+/** 输入过程中只记草稿，不写设置 */
+function onIntChange(key: IntSettingKey, value: unknown): void {
+  const num = Number(value)
+  intDraft.value[key] = value === null || value === '' || !Number.isFinite(num) ? null : num
+}
+
+/** 失焦时取整、夹到范围内再写入；为空补最小值 */
+function onIntBlur(key: IntSettingKey): void {
+  const { min, max } = INT_RANGE[key]
+  const raw = intDraft.value[key]
+  const next = raw === null ? min : Math.max(min, Math.min(max, Math.round(raw)))
+  intDraft.value[key] = next
+  if (settings.value[key] !== next) update({ [key]: next })
+}
+
+const taskLogOpen = ref(false)
+const keyTaskLogOpen = ref(false)
 
 async function saveProxy(): Promise<void> {
   await settingsStore.update({ proxyUrl: proxyDraft.value.trim() })
@@ -450,6 +508,12 @@ function resetAll(): void {
     </a-card>
 
     <a-card size="small" title="账号刷新" style="margin-bottom: 16px">
+      <template #extra>
+        <a-button type="link" size="small" @click="taskLogOpen = true">
+          <template #icon><ProfileOutlined /></template>
+          任务管理
+        </a-button>
+      </template>
       <a-form v-bind="FORM_LAYOUT">
         <a-form-item label="自动刷新密钥" class="field-inline">
           <SettingSwitch field="autoRefresh" />
@@ -471,14 +535,16 @@ function resetAll(): void {
         </a-form-item>
         <a-form-item label="密钥刷新间隔" class="field-inline">
           <a-input-number
-            :value="settings.keyRefreshInterval"
+            :value="intDraft.keyRefreshInterval"
             :min="1"
             :max="600"
             :step="5"
             addon-after="分钟"
             style="width: 180px"
             :disabled="!settings.autoRefresh"
-            @change="(v: unknown) => updateNumber('keyRefreshInterval', v)"
+            :precision="0"
+            @change="(v: unknown) => onIntChange('keyRefreshInterval', v)"
+            @blur="onIntBlur('keyRefreshInterval')"
           />
           <span class="muted">
             多久检查一次即将过期的密钥
@@ -487,14 +553,16 @@ function resetAll(): void {
         </a-form-item>
         <a-form-item label="用量刷新间隔" class="field-inline">
           <a-input-number
-            :value="settings.usageRefreshInterval"
+            :value="intDraft.usageRefreshInterval"
             :min="1"
             :max="600"
             :step="5"
             addon-after="分钟"
             style="width: 180px"
             :disabled="!settings.autoRefreshUsage"
-            @change="(v: unknown) => updateNumber('usageRefreshInterval', v)"
+            :precision="0"
+            @change="(v: unknown) => onIntChange('usageRefreshInterval', v)"
+            @blur="onIntBlur('usageRefreshInterval')"
           />
           <span class="muted">
             多久拉取一次积分用量与订阅信息
@@ -503,23 +571,61 @@ function resetAll(): void {
         </a-form-item>
         <a-form-item label="批量并发" class="field-inline">
           <a-input-number
-            :value="settings.concurrency"
+            :value="intDraft.concurrency"
             :min="1"
             :max="20"
             style="width: 180px"
-            @change="(v: unknown) => update({ concurrency: Number(v) || 5 })"
+            :precision="0"
+            @change="(v: unknown) => onIntChange('concurrency', v)"
+            @blur="onIntBlur('concurrency')"
           />
           <span class="muted">并发过高容易被限流</span>
+        </a-form-item>
+        <a-form-item label="频率限制" class="field-inline">
+          <span class="throttle-fields">
+            每刷新
+            <a-input-number
+              :value="intDraft.refreshThrottleEvery"
+              :min="1"
+              :max="10000"
+              :precision="0"
+              addon-after="个"
+              style="width: 130px"
+              @change="(v: unknown) => onIntChange('refreshThrottleEvery', v)"
+              @blur="onIntBlur('refreshThrottleEvery')"
+            />
+            等待
+            <a-input-number
+              :value="intDraft.refreshThrottleWaitSeconds"
+              :min="0"
+              :max="3600"
+              :precision="0"
+              addon-after="秒"
+              style="width: 130px"
+              @change="(v: unknown) => onIntChange('refreshThrottleWaitSeconds', v)"
+              @blur="onIntBlur('refreshThrottleWaitSeconds')"
+            />
+            再继续
+          </span>
+          <span class="muted">等待填 0 表示不限制</span>
         </a-form-item>
         <a-form-item label="删除前确认">
           <SettingSwitch field="confirmBeforeDelete" />
         </a-form-item>
       </a-form>
       <ul class="tips">
-        <li>自动刷新密钥只处理 30 分钟内即将过期的账号；自动刷新用量会覆盖全部非封禁账号。</li>
-        <li>两个间隔各自独立计时，撞在一起时按「密钥 → 用量」先后串行执行，不会丢轮。</li>
+        <li>
+          自动刷新密钥只处理 30 分钟内即将过期的账号，自动刷新用量覆盖全部非封禁、凭证未失效的账号，
+          都从最久未检查的账号开始往下刷；刷新节奏只由批量并发与上面的频率限制决定。
+        </li>
+        <li>密钥刷新与用量刷新各走一条通道、各自计时，可以同时进行；同一个账号不会同时被两边刷新。</li>
         <li>账号很多时建议把用量刷新间隔调大一些，全量拉取用量的请求量随账号数线性增长。</li>
-        <li>手动批量操作进行中时定时任务会等待，操作结束后立即补跑到期的那一轮。</li>
+        <li>启动时若距上次刷新已超过间隔，会立刻开始刷新；进度与频率限制的等待倒计时显示在顶部进度条上，可随时终止。</li>
+        <li>用量刷新到期时上一轮用量刷新（自动或手动）还没结束，这一轮直接跳过、顺延到下一个间隔，两轮不会重叠；密钥刷新到期时上一轮密钥刷新还没结束，则等它结束后立即补跑。</li>
+        <li>
+          频率限制对手动和自动的密钥、用量刷新都生效，与批量并发无关：累计刷满设定个数后，
+          等手上的请求全部返回再暂停。每轮任务单独计数。
+        </li>
         <li>窗口最小化到托盘、电脑睡眠唤醒后错过的轮次都会自动补跑，不需要重开窗口。</li>
         <li>
           主动续期只对 IDE 当前激活的那一个账号维护定时器，续期成功后写回磁盘并刷新界面；
@@ -529,6 +635,12 @@ function resetAll(): void {
     </a-card>
 
     <a-card size="small" title="API Key 刷新" style="margin-bottom: 16px">
+      <template #extra>
+        <a-button type="link" size="small" @click="keyTaskLogOpen = true">
+          <template #icon><ProfileOutlined /></template>
+          任务管理
+        </a-button>
+      </template>
       <a-form v-bind="FORM_LAYOUT">
         <a-form-item label="自动刷新用量" class="field-inline">
           <SettingSwitch field="autoRefreshApiKeyUsage" />
@@ -538,14 +650,16 @@ function resetAll(): void {
         </a-form-item>
         <a-form-item label="用量刷新间隔" class="field-inline">
           <a-input-number
-            :value="settings.apiKeyUsageRefreshInterval"
+            :value="intDraft.apiKeyUsageRefreshInterval"
             :min="1"
             :max="600"
             :step="5"
             addon-after="分钟"
             style="width: 180px"
             :disabled="!settings.autoRefreshApiKeyUsage"
-            @change="(v: unknown) => updateNumber('apiKeyUsageRefreshInterval', v)"
+            :precision="0"
+            @change="(v: unknown) => onIntChange('apiKeyUsageRefreshInterval', v)"
+            @blur="onIntBlur('apiKeyUsageRefreshInterval')"
           />
           <span class="muted">
             默认每 5 分钟同步一次
@@ -554,13 +668,43 @@ function resetAll(): void {
         </a-form-item>
         <a-form-item label="批量并发" class="field-inline">
           <a-input-number
-            :value="settings.apiKeyRefreshConcurrency"
+            :value="intDraft.apiKeyRefreshConcurrency"
             :min="1"
             :max="20"
             style="width: 180px"
-            @change="(v: unknown) => updateNumber('apiKeyRefreshConcurrency', v)"
+            :precision="0"
+            @change="(v: unknown) => onIntChange('apiKeyRefreshConcurrency', v)"
+            @blur="onIntBlur('apiKeyRefreshConcurrency')"
           />
           <span class="muted">每批同时同步的 API Key 数量，并发过高容易被限流</span>
+        </a-form-item>
+        <a-form-item label="频率限制" class="field-inline">
+          <span class="throttle-fields">
+            每刷新
+            <a-input-number
+              :value="intDraft.apiKeyThrottleEvery"
+              :min="1"
+              :max="10000"
+              :precision="0"
+              addon-after="个"
+              style="width: 130px"
+              @change="(v: unknown) => onIntChange('apiKeyThrottleEvery', v)"
+              @blur="onIntBlur('apiKeyThrottleEvery')"
+            />
+            等待
+            <a-input-number
+              :value="intDraft.apiKeyThrottleWaitSeconds"
+              :min="0"
+              :max="3600"
+              :precision="0"
+              addon-after="秒"
+              style="width: 130px"
+              @change="(v: unknown) => onIntChange('apiKeyThrottleWaitSeconds', v)"
+              @blur="onIntBlur('apiKeyThrottleWaitSeconds')"
+            />
+            再继续
+          </span>
+          <span class="muted">等待填 0 表示不限制</span>
         </a-form-item>
         <a-form-item label="删除前确认" class="field-inline">
           <SettingSwitch field="confirmBeforeDeleteApiKey" />
@@ -568,7 +712,12 @@ function resetAll(): void {
         </a-form-item>
       </a-form>
       <ul class="tips">
-        <li>首次开启或距离上次同步已超过间隔时，会在应用启动后自动补跑一轮。</li>
+        <li>首次开启或距离上次同步已超过间隔时，会在应用启动后自动补跑一轮；进度与等待倒计时显示在顶部进度条上，可随时终止。</li>
+        <li>自动同步从最久未检查的 Key 开始往下刷，凭证失效的会跳过。</li>
+        <li>
+          频率限制对手动和自动同步都生效，与批量并发无关：累计刷满设定个数后，等手上的请求全部返回再暂停。
+          到期时上一轮还没结束，这一轮直接跳过，顺延到下一个间隔。
+        </li>
         <li>窗口最小化到托盘、电脑睡眠唤醒后，错过的轮次会自动补跑。</li>
         <li>同步失败会保留上次成功的订阅与额度，仅更新错误状态。</li>
       </ul>
@@ -643,12 +792,14 @@ function resetAll(): void {
       <a-form v-bind="FORM_LAYOUT">
         <a-form-item label="并发数" class="field-inline">
           <a-input-number
-            :value="settings.importConcurrency"
+            :value="intDraft.importConcurrency"
             :min="1"
             :max="100"
             :step="5"
             style="width: 180px"
-            @change="(v: unknown) => update({ importConcurrency: clampImportConcurrency(v) })"
+            :precision="0"
+            @change="(v: unknown) => onIntChange('importConcurrency', v)"
+            @blur="onIntBlur('importConcurrency')"
           />
           <span class="muted">
             同时验证的账号数量，过大可能导致 API 限流
@@ -842,10 +993,19 @@ function resetAll(): void {
       </ul>
     </a-card>
 
+    <RefreshTaskLogModal v-model:open="taskLogOpen" scope="account" />
+    <RefreshTaskLogModal v-model:open="keyTaskLogOpen" scope="apikey" />
   </div>
 </template>
 
 <style scoped>
+.throttle-fields {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 /*
  * 主题风格 / 主题色的选项卡：图标或色块在上、名称在下。
  * 选中项描边与文字换成主题色，右上角一个实心圆点；未选中的悬停时描边提亮。

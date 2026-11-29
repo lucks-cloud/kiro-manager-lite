@@ -80,7 +80,12 @@ function save(next: string[]): void {
       :get-popup-container="bodyPopupContainer"
     >
       <template #title>
-        <span>打码内容</span>
+        <div class="privacy-title">
+          <span>打码内容</span>
+          <a-button type="link" size="small" :disabled="isDefault" @click="save(defaults)">
+            恢复默认
+          </a-button>
+        </div>
       </template>
       <template #content>
         <div class="privacy-panel">
@@ -99,12 +104,6 @@ function save(next: string[]): void {
               {{ o.label }}
             </a-checkbox>
           </a-checkbox-group>
-          <div class="privacy-footer">
-            <span class="muted">{{ privacyMode ? '修改后立即生效' : '开启打码后生效' }}</span>
-            <a-button type="link" size="small" :disabled="isDefault" @click="save(defaults)">
-              恢复默认
-            </a-button>
-          </div>
         </div>
       </template>
       <a-button
@@ -124,15 +123,11 @@ function save(next: string[]): void {
 /* 纵向排列，每项一行 */
 .privacy-options { display: flex; flex-direction: column; gap: 10px; }
 .privacy-options :deep(.ant-checkbox-wrapper) { margin-inline-start: 0; }
-.privacy-footer {
+.privacy-title {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-top: 12px;
-  padding-top: 8px;
-  border-top: 1px solid var(--kal-border);
-  font-size: 12px;
+  gap: 12px;
 }
-.privacy-footer :deep(.ant-btn-link) { padding: 0 4px; }
-.muted { color: var(--kal-muted); }
+.privacy-title :deep(.ant-btn-link) { padding: 0 4px; }
 </style>

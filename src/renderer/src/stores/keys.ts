@@ -2,7 +2,10 @@ import { acceptHMRUpdate, defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import {
   DEFAULT_KEY_GATEWAY_DATA,
+  DEFAULT_SETTINGS,
   type AccountGroup,
+  type KeyEntry,
+  type RefreshTaskTrigger,
   type KeyGatewayConflict,
   type KeyGatewayData,
   type KeyGatewayStatus,
@@ -10,7 +13,10 @@ import {
   type KeyModelInfo,
   type IpcResult
 } from '@shared/types'
-import { shouldSkipKeyUsageRefresh } from '@shared/refreshPolicy'
+import { oldestCheckedFirst, shouldSkipKeyUsageRefresh } from '@shared/refreshPolicy'
+import { createRateGate } from '@/utils/rateGate'
+import { runPool } from '@/utils/format'
+import { useRefreshLogStore } from '@/stores/refreshLog'
 import { isTrashed, sameGroupIds, validGroupIdsOf } from '@shared/itemGroups'
 import {
   EMPTY_GROUP_NAME,
@@ -29,6 +35,7 @@ const STATS_POLL_MS = 3000
 
 export const useKeysStore = defineStore('keys', () => {
   const settingsStore = useSettingsStore()
+  const refreshLog = useRefreshLogStore()
   /*
    * 浅层响应式：Key 可能有上千个，深层响应式要给每个 Key 的每个字段建代理并逐个追踪，
    * 筛选、排序、统计每次重算都要经过这些代理。这里的写法一律整体替换（replace / 展开后赋值），
@@ -43,6 +50,10 @@ export const useKeysStore = defineStore('keys', () => {
   const loading = ref(false)
   const detecting = ref(false)
   const syncRunning = ref(false)
+  /** 频率限制暂停中时为恢复时间，标题栏据此显示倒计时；未暂停为 null */
+  const throttleUntil = ref<number | null>(null)
+  /** 已请求终止、正在等手上的请求返回，供界面显示「正在终止」 */
+  const refreshAborting = ref(false)
   /** 网关调用统计，按 keyId 索引；网关未运行时为空对象。只整体替换，用浅层响应式 */
   const gatewayStats = shallowRef<Record<string, KeyGatewayUsageStats>>({})
   let statsTimer: ReturnType<typeof setInterval> | null = null
@@ -317,67 +328,158 @@ export const useKeysStore = defineStore('keys', () => {
     return null
   }
 
-  async function syncAll(
-    showProgress = true
-  ): Promise<{ error?: string; success?: number; failed?: number; skipped?: number }> {
-    if (syncRunning.value) return { error: 'API Key 用量正在同步，请稍候' }
-    syncRunning.value = true
-    // 主进程会跳过凭证已确定失效的 Key，进度总数要用同一套策略算，
-    // 否则进度条永远差着被跳过的那几个，看起来像卡住没刷完。
-    // 主进程同样跳过回收站里的 Key，进度总数用 liveKeys 才对得上
-    const total = liveKeys.value.filter((entry) => !shouldSkipKeyUsageRefresh(entry)).length
-    if (showProgress) usageTask.value = { running: true, type: 'api-key-usage-refresh', total, done: 0 }
+  /** 用一个 Key 的最新记录替换本地那一条（批量刷新逐个回填，不重载整表） */
+  function patchEntry(entry: KeyEntry): void {
+    const index = data.value.keys.findIndex((item) => item.id === entry.id)
+    if (index === -1) return
+    const keys = data.value.keys.slice()
+    keys[index] = entry
+    data.value = { ...data.value, keys }
+  }
+
+  /** 任务日志里显示的名字：有邮箱用邮箱，没有就用 Key 的首尾片段 */
+  function labelOf(entry?: KeyEntry): string {
+    if (!entry) return ''
+    if (entry.email) return entry.email
+    const key = entry.key || ''
+    return key.length > 16 ? `${key.slice(0, 10)}…${key.slice(-4)}` : key
+  }
+
+  /** 终止 / 新任务接管 / 关窗时置位，让正在跑的那轮在下一个 Key 前停下 */
+  let batchAborted = false
+  let currentRun: Promise<unknown> | null = null
+
+  async function stopCurrentRun(): Promise<void> {
+    if (!currentRun) return
+    batchAborted = true
     try {
-      const res = await window.api.syncAllKeys(settingsStore.settings.apiKeyRefreshConcurrency)
-      if (!res.success || !res.data) return { error: res.error || '批量同步失败' }
-      replace(res.data.data)
-      return { success: res.data.success, failed: res.data.failed, skipped: res.data.skipped }
-    } finally {
-      if (showProgress) {
-        usageTask.value.done = total
-        usageTask.value.running = false
-      }
-      syncRunning.value = false
+      await currentRun
+    } catch {
+      // 内部已逐个兜住异常
     }
   }
 
-  /** 手动批量刷新，逐个完成时更新页头进度。 */
-  async function syncMany(
-    ids: string[]
-  ): Promise<{ error?: string; success?: number; failed?: number }> {
-    if (syncRunning.value) return { error: 'API Key 用量正在同步，请稍候' }
-    if (!ids.length) return { success: 0, failed: 0 }
+  /** 终止正在进行的 API Key 刷新（手动或自动）；已发出的请求等它返回，之后不再开始新的 */
+  function abortRefresh(): void {
+    if (!syncRunning.value) return
+    batchAborted = true
+    refreshAborting.value = true
+    console.info('[Key] 用户终止 API Key 用量刷新')
+  }
 
-    syncRunning.value = true
-    usageTask.value = {
-      running: true,
-      type: 'api-key-usage-refresh',
-      total: ids.length,
-      done: 0
+  interface KeyBatchResult {
+    error?: string
+    success?: number
+    failed?: number
+    skipped?: number
+    aborted?: boolean
+  }
+
+  /**
+   * 批量刷新 API Key 的用量与积分，手动与自动共用。
+   *
+   * 节奏由批量并发与设置里的频率限制（每刷新 N 个等待 M 秒）控制。
+   * 每轮记一条任务日志（设置 → API Key 刷新 → 任务管理）。
+   */
+  async function runKeyBatch(ids: string[], trigger: RefreshTaskTrigger): Promise<KeyBatchResult> {
+    if (!ids.length) return { success: 0, failed: 0 }
+    await stopCurrentRun()
+    const run = executeKeyBatch(ids, trigger)
+    currentRun = run
+    try {
+      return await run
+    } finally {
+      if (currentRun === run) currentRun = null
     }
+  }
+
+  async function executeKeyBatch(
+    ids: string[],
+    trigger: RefreshTaskTrigger
+  ): Promise<KeyBatchResult> {
+    batchAborted = false
+    refreshAborting.value = false
+    syncRunning.value = true
+    usageTask.value = { running: true, type: 'api-key-usage-refresh', total: ids.length, done: 0 }
+
+    const { apiKeyThrottleEvery, apiKeyThrottleWaitSeconds } = settingsStore.settings
+    const gate = createRateGate({
+      every: apiKeyThrottleEvery ?? DEFAULT_SETTINGS.apiKeyThrottleEvery,
+      waitMs: (apiKeyThrottleWaitSeconds ?? DEFAULT_SETTINGS.apiKeyThrottleWaitSeconds) * 1000,
+      shouldAbort: () => batchAborted,
+      onPause: (until) => {
+        throttleUntil.value = until
+        if (until) {
+          console.info(
+            `[Key] 频率限制：每刷新 ${apiKeyThrottleEvery} 个暂停 ${apiKeyThrottleWaitSeconds}s`
+          )
+        }
+      }
+    })
+    const recorder = refreshLog.begin('apikey', trigger, ids.length)
     let success = 0
     let failed = 0
+    let finished = false
     try {
-      const concurrency = Math.max(1, settingsStore.settings.apiKeyRefreshConcurrency)
-      for (let i = 0; i < ids.length; i += concurrency) {
-        await Promise.all(
-          ids.slice(i, i + concurrency).map(async (id) => {
-            try {
-              const error = await sync(id)
-              error ? failed++ : success++
-            } catch {
-              failed++
-            } finally {
-              usageTask.value.done++
-            }
-          })
-        )
-      }
-      return { success, failed }
+      await runPool(
+        ids,
+        Math.max(1, settingsStore.settings.apiKeyRefreshConcurrency),
+        async (id) => {
+          if (batchAborted) return
+          if (!(await gate.enter())) return
+          const label = labelOf(data.value.keys.find((item) => item.id === id)) || id
+          try {
+            const res = await window.api.syncKeyEntry(id)
+            const outcome = res.success && res.data ? res.data : { ok: false, error: res.error }
+            if (res.data?.entry) patchEntry(res.data.entry)
+            const error = outcome.error || '同步失败'
+            outcome.ok ? success++ : failed++
+            recorder.record(id, label, { usage: outcome.ok ? { ok: true } : { ok: false, error } })
+          } catch (e) {
+            failed++
+            recorder.record(id, label, {
+              usage: { ok: false, error: e instanceof Error ? e.message : String(e) }
+            })
+          } finally {
+            gate.leave()
+            usageTask.value.done++
+          }
+        },
+        // 上游按突发流量限流，通道同帧起跑时一批里总有几个吃 403
+        { staggerMs: 400 }
+      )
+      finished = !batchAborted
+      return { success, failed, aborted: !finished }
     } finally {
+      recorder.finish(finished ? 'done' : 'aborted')
       usageTask.value.running = false
+      throttleUntil.value = null
+      refreshAborting.value = false
+      batchAborted = false
       syncRunning.value = false
+      console.info(
+        `[Key] API Key 用量刷新结束：共 ${ids.length}，成功 ${success}，失败 ${failed}` +
+          (finished ? '' : '（已终止）')
+      )
     }
+  }
+
+  /**
+   * 刷新全部 Key：跳过回收站与确定性失效的（凭证被拒、封禁），最久未检查的优先。
+   * 自动刷新、导入后同步走这里。
+   */
+  async function syncAll(trigger: RefreshTaskTrigger = 'manual'): Promise<KeyBatchResult> {
+    if (syncRunning.value) return { error: 'API Key 用量正在同步，请稍候' }
+    const candidates = liveKeys.value.filter((entry) => !shouldSkipKeyUsageRefresh(entry))
+    const skipped = liveKeys.value.length - candidates.length
+    const result = await runKeyBatch(oldestCheckedFirst(candidates), trigger)
+    return { ...result, skipped }
+  }
+
+  /** 手动刷新指定的 Key（按传入顺序），逐个完成时更新页头进度 */
+  async function syncMany(ids: string[]): Promise<KeyBatchResult> {
+    if (syncRunning.value) return { error: 'API Key 用量正在同步，请稍候' }
+    return runKeyBatch(ids, 'manual')
   }
 
   /**
@@ -514,18 +616,24 @@ export const useKeysStore = defineStore('keys', () => {
   }
 
   async function autoTick(): Promise<void> {
-    if (
-      autoRunning ||
-      syncRunning.value ||
-      nextUsageRefreshAt.value === null ||
-      Date.now() < nextUsageRefreshAt.value
-    ) return
+    if (nextUsageRefreshAt.value === null || Date.now() < nextUsageRefreshAt.value) return
+    // 上一轮（自动或手动）还没跑完：跳过这一轮，到期时间按间隔推到下一个未来的点，
+    // 否则账号多、又开了频率限制时，两轮会首尾相接、不停地刷
+    if (autoRunning || syncRunning.value) {
+      let due = nextUsageRefreshAt.value
+      while (due <= Date.now()) due += intervalMs()
+      nextUsageRefreshAt.value = due
+      console.info(
+        `[ApiKeyAutoRefresh] 上一轮刷新还没结束，跳过本轮，下一轮 ${new Date(due).toLocaleTimeString('zh-CN', { hour12: false })}`
+      )
+      return
+    }
     autoRunning = true
     const next = Date.now() + intervalMs()
     nextUsageRefreshAt.value = next
     try {
       if (data.value.keys.length) {
-        const result = await syncAll()
+        const result = await syncAll('auto')
         if (result.error) console.warn(`[ApiKeyAutoRefresh] ${result.error}`)
         else
           console.info(
@@ -576,6 +684,8 @@ export const useKeysStore = defineStore('keys', () => {
   }
 
   function stopAutoRefresh(): void {
+    // 可能正停在频率限制的等待里，让它退出，否则关窗后仍在后台刷
+    if (currentRun) batchAborted = true
     if (tickTimer) clearInterval(tickTimer)
     tickTimer = null
     nextUsageRefreshAt.value = null
@@ -589,6 +699,9 @@ export const useKeysStore = defineStore('keys', () => {
     syncRunning,
     usageTask,
     nextUsageRefreshAt,
+    throttleUntil,
+    refreshAborting,
+    abortRefresh,
     activeKey,
     effectiveKey,
     count,

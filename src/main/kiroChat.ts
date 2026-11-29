@@ -128,14 +128,13 @@ function cacheProfileArn(key: string, arn: string | undefined): void {
  *   - Enterprise / IdC：ListAvailableProfiles 返回的真实 ARN 最可信
  *   - Builder ID：没有 profile 概念，必须用 IDE 那个硬编码占位符，实测 200
  *   - Github / Google：后端认固定的 social ARN
- * 末尾留一个「不带」的兜底，以防后端放宽必填要求时完全没路走；
- * 当前它只会换来 400，而 400 不是授权类错误，调用方会就此中断，不会浪费更多请求。
+ * 不带 profileArn 不作为候选：必然 400，只会多打一轮请求并把前一次更有价值的错误（如 403 封禁原因）顶掉。
  */
 export async function arnCandidatesFor(
   accessToken: string,
   identity: AccountIdentity
-): Promise<(string | undefined)[]> {
-  const out: (string | undefined)[] = []
+): Promise<string[]> {
+  const out: string[] = []
 
   // 账号里存着的 ARN（切号校验时实测过）最可信
   if (identity.profileArn) pushUnique(out, identity.profileArn)
@@ -146,11 +145,6 @@ export async function arnCandidatesFor(
     // IdC / Enterprise：问后端要这个账号自己的 profile
     const key = tokenKey(accessToken)
     const cached = cachedProfileArn(key)
-    /*
-     * 查不到时不能把 undefined 推进来：它会排在占位符前面，变成「先不带 profileArn 试一次」，
-     * 而不带必然 400（见上）——Builder ID 查 profile 永远是空的，每次测活都白打一轮。
-     * 「不带」的兜底统一放在列表末尾。
-     */
     if (cached) {
       if (cached.arn) pushUnique(out, cached.arn)
     } else {
@@ -159,21 +153,23 @@ export async function arnCandidatesFor(
       if (arns[0]) pushUnique(out, arns[0])
     }
     /*
-     * BuilderId 占位符必须作为候选：ListAvailableModels 把 profileArn 当必填，
-     * 而 BuilderId 没有 profile 概念，listAvailableProfiles 对它返回空，
-     * 缺了它，没切过号的账号候选里只剩「不带」，请求必然 403。
+     * BuilderId 没有 profile 概念，listAvailableProfiles 对它返回空，必须用 IDE 的硬编码占位符。
+     * 已经拿到真实 profile 的 IdC / Enterprise 账号不再追加占位符：它属于另一个组织，
+     * 对这类账号只会换来 403 "bearer token invalid"，还会把前一次更有价值的错误顶掉。
      */
-    pushUnique(out, KIRO_BUILDER_ID_PLACEHOLDER_ARN)
+    if (!out.length || identity.idp === 'BuilderId') pushUnique(out, KIRO_BUILDER_ID_PLACEHOLDER_ARN)
   }
-
-  // 不带 profileArn 留作最后兜底：以防后端改为按 token 自行解析
-  pushUnique(out, undefined)
   return out
 }
 
 /** 授权 / 参数类失败：换 profileArn 候选还有救，换端点没意义 */
 function isAuthStatus(status: number): boolean {
   return status === 400 || status === 401 || status === 403
+}
+
+/** 账号级的最终结论（额度用尽 402、封禁 423）：换端点、换 profileArn 都是同样结果，直接以它为准 */
+function isTerminalStatus(status: number): boolean {
+  return status === 402 || status === 423
 }
 
 // ============ 模型列表 ============
@@ -206,8 +202,7 @@ export async function listRawKiroModels(input: {
 }): Promise<unknown> {
   const params = new URLSearchParams({ origin: 'AI_EDITOR', maxResults: '50' })
   for (const arn of await arnCandidatesFor(input.accessToken, input)) {
-    if (arn) params.set('profileArn', arn)
-    else params.delete('profileArn')
+    params.set('profileArn', arn)
     const res = await httpRequest(`${qEndpoint(input.region)}/ListAvailableModels?${params}`, {
       method: 'GET',
       headers: { ...authHeaders(input.accessToken), accept: 'application/json' }
@@ -364,10 +359,16 @@ class RawRecorder {
   private bytes = 0
   private readonly startedAt = Date.now()
 
-  constructor(trace: ChatRawAttempt[], url: string, profileArn?: string | null) {
+  constructor(
+    trace: ChatRawAttempt[],
+    url: string,
+    requestHeaders: Record<string, string>,
+    profileArn?: string | null
+  ) {
     this.raw = {
       url,
       ...(profileArn !== undefined ? { profileArn } : {}),
+      requestHeaders: { ...requestHeaders },
       headers: {},
       frames: [],
       outcome: 'error',
@@ -594,7 +595,7 @@ async function streamWithArn(
   let lastError = ''
   for (const [index, url] of CHAT_ENDPOINTS.entries()) {
     const startedAt = Date.now()
-    const recorder = new RawRecorder(trace, url, profileArn ?? null)
+    const recorder = new RawRecorder(trace, url, headers, profileArn ?? null)
     // 这个端点上是否已经往界面推过字：推过之后再失败不能换端点重发，否则回复会拼成两段
     let emitted = false
     try {
@@ -606,8 +607,8 @@ async function streamWithArn(
         recorder.body(raw)
         lastError = `HTTP ${res.status}: ${raw.slice(0, 300) || '没有响应体'}`
         recorder.finish('error', lastError)
-        // 凭证 / 权限问题换端点没有意义，交给上层换 profileArn 候选
-        if (isAuthStatus(res.status) || res.status === 423) {
+        // 凭证 / 权限问题换端点没有意义，交给上层换 profileArn 候选；账号级结论直接向上抛
+        if (isAuthStatus(res.status) || isTerminalStatus(res.status)) {
           const err = new Error(lastError) as Error & { status?: number }
           err.status = res.status
           throw err
@@ -650,7 +651,7 @@ async function streamWithArn(
       if (emitted) throw e
       // 授权类错误不再试下一个端点，直接冒泡让上层换 profileArn
       const status = (e as { status?: number }).status
-      if (status !== undefined && (isAuthStatus(status) || status === 423)) throw e
+      if (status !== undefined && (isAuthStatus(status) || isTerminalStatus(status))) throw e
       // 最后一个端点也失败才向上抛
       if (index === CHAT_ENDPOINTS.length - 1) throw new Error(lastError)
     }
@@ -676,7 +677,7 @@ export async function streamKiroChat(
   const trace: ChatRawAttempt[] = []
   const fail = (e: unknown): ChatTestError => new ChatTestError(errorMessage(e), { attempts: trace })
 
-  let candidates: (string | undefined)[]
+  let candidates: string[]
   try {
     candidates = await arnCandidatesFor(input.accessToken, input)
   } catch (e) {
@@ -704,7 +705,11 @@ export async function streamKiroChat(
     } catch (e) {
       lastError = e
       if (signal?.aborted) throw fail(new Error('已取消'))
-      if (started || index === candidates.length - 1) throw fail(e)
+      // 额度用尽、封禁是账号本身的结论，换 profileArn 也一样，不再多试
+      const status = (e as { status?: number }).status
+      if (started || index === candidates.length - 1 || (status !== undefined && isTerminalStatus(status))) {
+        throw fail(e)
+      }
     }
   }
 
@@ -745,12 +750,13 @@ export async function streamApiKeyChat(
   const startedAt = Date.now()
   // API Key 只有一个端点、不带 profileArn，trace 里就这一次
   const trace: ChatRawAttempt[] = []
-  const recorder = new RawRecorder(trace, url)
+  const headers = apiKeyHeaders(apiKey)
+  const recorder = new RawRecorder(trace, url, headers)
 
   try {
     const res = await httpStream(url, {
       method: 'POST',
-      headers: apiKeyHeaders(apiKey),
+      headers,
       body,
       signal
     })

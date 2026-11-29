@@ -1,6 +1,6 @@
 {
   "name": "kiro-account-lite",
-  "version": "1.0.49",
+  "version": "1.0.50",
   "description": "Kiro Manager Lite - Kiro 多账号管理器轻量版",
   "main": "./out/main/index.js",
   "author": "kiro-account-lite",
@@ -33,7 +33,6 @@
     "@vitejs/plugin-vue": "6.0.10",
     "@vue/devtools-api": "8.2.1",
     "ant-design-vue": "4.2.6",
-    "chalk": "6.0.1",
     "dayjs": "1.11.23",
     "dompurify": "3.4.17",
     "electron": "44.7.2",

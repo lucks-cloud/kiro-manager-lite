@@ -23,6 +23,15 @@ import {
   type ExportFormat
 } from '@/utils/transfer'
 import { toPlain } from '@/utils/ipc'
+import ExportFieldPicker from './ExportFieldPicker.vue'
+import {
+  EXPORT_FIELD_META,
+  EXPORT_FIELD_SEPARATOR,
+  isFieldExportFormat,
+  normalizeExportFields,
+  type ExportFieldSelection,
+  type FieldExportFormat
+} from '@shared/exportFields'
 import { copyText } from '@/utils/ui'
 import type { ExportBundle } from '@shared/types'
 
@@ -38,6 +47,42 @@ const accountsStore = useAccountsStore()
 const settingsStore = useSettingsStore()
 
 const format = ref<ExportFormat>('json')
+
+/** 四种按字段导出的格式各自的字段配置，打开弹窗时从设置读入，改动立即写回 */
+const fieldConfig = ref<Record<FieldExportFormat, ExportFieldSelection[]>>(readFieldConfig())
+
+function readFieldConfig(): Record<FieldExportFormat, ExportFieldSelection[]> {
+  const saved = settingsStore.settings.accountExportFields ?? {}
+  return {
+    kami: normalizeExportFields('kami', saved.kami),
+    txt: normalizeExportFields('txt', saved.txt),
+    csv: normalizeExportFields('csv', saved.csv),
+    clipboard: normalizeExportFields('clipboard', saved.clipboard)
+  }
+}
+
+/** 当前格式的字段配置；非字段类格式为 null */
+const currentFields = computed<ExportFieldSelection[] | null>(() =>
+  isFieldExportFormat(format.value) ? fieldConfig.value[format.value] : null
+)
+
+function setFields(next: ExportFieldSelection[]): void {
+  if (!isFieldExportFormat(format.value)) return
+  fieldConfig.value = { ...fieldConfig.value, [format.value]: next }
+  void settingsStore.update({
+    accountExportFields: { ...settingsStore.settings.accountExportFields, [format.value]: toPlain(next) }
+  })
+}
+
+/** 当前已勾选的字段，按顺序 */
+const checkedFields = computed(() => currentFields.value?.filter((f) => f.on) ?? [])
+
+/** 卡片上的说明：按当前字段配置拼成的一行示例，如「邮箱----密码----RefreshToken----登录方式」 */
+function fieldDesc(target: FieldExportFormat): string {
+  const parts = fieldConfig.value[target].filter((f) => f.on).map((f) => EXPORT_FIELD_META[f.key].label)
+  if (!parts.length) return '未勾选任何字段'
+  return parts.join(EXPORT_FIELD_SEPARATOR[target])
+}
 const includeCredentials = ref(true)
 /** 打包导出进行中：账号多时生成 zip 要一会儿，按钮要有反馈 */
 const zipping = ref(false)
@@ -67,31 +112,14 @@ const formats = computed<{ value: ExportFormat; label: string; icon: Component; 
     icon: CodeOutlined,
     desc: '兼容各大主流 Kiro 账号管理器，也可粘贴到批量添加。'
   },
-  { value: 'kami', label: '卡密', icon: KeyOutlined, desc: '邮箱----密码----Token----ID----Secret' },
-  {
-    value: 'txt',
-    label: 'TXT',
-    icon: FileTextOutlined,
-    desc: includeCredentials.value ? '可导入格式：邮箱,Token,昵称,登录方式' : '纯文本摘要，每个账号一段。'
-  },
-  {
-    value: 'csv',
-    label: 'CSV',
-    icon: TableOutlined,
-    desc: includeCredentials.value ? '可导入格式，Excel 兼容' : 'Excel 兼容的用量摘要。'
-  },
-  {
-    value: 'clipboard',
-    label: '剪贴板',
-    icon: SnippetsOutlined,
-    desc: includeCredentials.value ? '可导入格式：邮箱,Token' : '复制账号摘要到剪贴板。'
-  }
+  { value: 'kami', label: '卡密', icon: KeyOutlined, desc: fieldDesc('kami') },
+  { value: 'txt', label: 'TXT', icon: FileTextOutlined, desc: fieldDesc('txt') },
+  { value: 'csv', label: 'CSV', icon: TableOutlined, desc: `${fieldDesc('csv')}，Excel 兼容` },
+  { value: 'clipboard', label: '剪贴板', icon: SnippetsOutlined, desc: fieldDesc('clipboard') }
 ])
 
-/** oidc / kami 固定携带凭证，其余格式可选 */
-const supportsCredentialToggle = computed(
-  () => format.value !== 'oidc' && format.value !== 'kami'
-)
+/** 卡密 / TXT / CSV / 剪贴板只有 JSON 才有「是否带凭证」的开关，其余按字段决定 */
+const supportsCredentialToggle = computed(() => format.value === 'json')
 
 const effectiveCredentials = computed(() =>
   supportsCredentialToggle.value ? includeCredentials.value : true
@@ -124,6 +152,7 @@ watch(
     if (open) {
       format.value = initialFormat()
       includeCredentials.value = true
+      fieldConfig.value = readFieldConfig()
     }
   },
   { immediate: true }
@@ -133,7 +162,8 @@ function content(): string {
   return buildExportContent(format.value, targets.value, {
     includeCredentials: effectiveCredentials.value,
     appVersion: settingsStore.appInfo?.version ?? '1.0.0',
-    groups: accountsStore.groups
+    groups: accountsStore.groups,
+    fields: currentFields.value ?? undefined
   })
 }
 
@@ -141,14 +171,25 @@ function close(): void {
   emit('update:open', false)
 }
 
+/** 字段类格式至少要勾一个字段，否则导出的全是空行 */
+function ensureFields(): boolean {
+  if (currentFields.value && !checkedFields.value.length) {
+    message.warning('请至少勾选一个导出字段')
+    return false
+  }
+  return true
+}
+
 function copy(): void {
   if (targets.value.length === 0) return void message.warning('没有可导出的账号')
+  if (!ensureFields()) return
   copyText(content(), `已复制 ${targets.value.length} 个账号到剪贴板`)
   close()
 }
 
 async function saveFile(): Promise<void> {
   if (targets.value.length === 0) return void message.warning('没有可导出的账号')
+  if (!ensureFields()) return
   const filename = exportFilename(format.value, targets.value)
   const res = await window.api.exportToFile(content(), filename)
   if (!res.success) return void message.error(res.error || '导出失败')
@@ -160,6 +201,7 @@ async function saveFile(): Promise<void> {
 /** 多账号时才有意义：把当前格式的单个文件压成 zip */
 async function saveZip(): Promise<void> {
   if (targets.value.length === 0) return void message.warning('没有可导出的账号')
+  if (!ensureFields()) return
   const bundle: ExportBundle = {
     files: [{ name: exportFilename(format.value, targets.value), content: content() }]
   }
@@ -169,10 +211,12 @@ async function saveZip(): Promise<void> {
 /** 逐个分割：每账号一个 JSON，再加 all.json / all.txt / all.xlsx，一起压成 zip */
 async function saveSplitZip(): Promise<void> {
   if (targets.value.length === 0) return void message.warning('没有可导出的账号')
+  if (!ensureFields()) return
   const bundle = buildSplitBundle(format.value, targets.value, {
     includeCredentials: effectiveCredentials.value,
     appVersion: settingsStore.appInfo?.version ?? '1.0.0',
-    groups: accountsStore.groups
+    groups: accountsStore.groups,
+    fields: currentFields.value ?? undefined
   })
   await sendZip(bundle, `已分割导出 ${targets.value.length} 个账号`)
 }
@@ -223,7 +267,15 @@ function submit(): void {
       </button>
     </div>
 
-    <div v-if="supportsCredentialToggle" class="kal-export-credential">
+    <!-- 卡密 / TXT / CSV / 剪贴板：按字段勾选与排序；JSON 只有「是否带凭证」；精简 JSON 固定带 -->
+    <ExportFieldPicker
+      v-if="currentFields && isFieldExportFormat(format)"
+      :fields="currentFields"
+      :format="format"
+      show-import-hint
+      @update:fields="setFields"
+    />
+    <div v-else-if="supportsCredentialToggle" class="kal-export-credential">
       <a-checkbox v-model:checked="includeCredentials">
         <span class="credential-title">包含凭证信息</span>
         <div class="muted" style="font-size: 12px">

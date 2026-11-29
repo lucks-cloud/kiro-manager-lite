@@ -158,7 +158,7 @@ export interface Account {
   note?: string
   idp: IdpType
   /**
-   * 旧版的单分组字段。新版写入时镜像为 groupIds 的第一个，供退回旧版本时保住至少一个分组。
+   * 单分组字段。写入时镜像为 groupIds 的第一个，供只认 groupId 的版本保住至少一个分组。
    * 读写一律经 shared/itemGroups 的 groupIdsOf / withGroupIds，不要直接用。
    */
   groupId?: string
@@ -264,6 +264,81 @@ export interface BatchResult {
    * 仅 importItems（凭证条目导入）会填充；完整备份恢复不涉及。
    */
   failedItems?: AccountImportItem[]
+  /** 批量刷新被用户终止 */
+  aborted?: boolean
+}
+
+// ============================================
+// 账号刷新任务日志
+// ============================================
+
+/** 任务日志最多保留的条数，超出丢弃最早的 */
+export const REFRESH_TASK_LOG_LIMIT = 30
+
+/** 任务日志分两类管理：账号刷新、API Key 刷新 */
+export type RefreshTaskScope = 'account' | 'apikey'
+
+export function refreshTaskScopeOf(kind: RefreshTaskKind): RefreshTaskScope {
+  return kind === 'apikey' ? 'apikey' : 'account'
+}
+
+/**
+ * key / usage / both 是账号刷新（both：逐个账号先刷新密钥、紧接着刷新用量与积分）；
+ * apikey 是 API Key 的用量与积分刷新。两类各自保留最近 REFRESH_TASK_LOG_LIMIT 条。
+ */
+export type RefreshTaskKind = 'key' | 'usage' | 'both' | 'apikey'
+export type RefreshTaskTrigger = 'auto' | 'manual'
+/**
+ * running：进行中；done：已完成；
+ * aborted：中途停止（用户终止、被手动操作打断），
+ * 以及任务进行中关闭软件 / 重新加载页面后留下的残留记录
+ */
+export type RefreshTaskStatus = 'running' | 'done' | 'aborted'
+
+/** 单个步骤（密钥刷新 / 用量积分刷新）的结果 */
+export interface RefreshStepResult {
+  ok: boolean
+  /** 失败时接口返回的原因 */
+  error?: string
+}
+
+/** 一个账号在本次任务里的刷新结果 */
+export interface RefreshTaskItem {
+  accountId: string
+  email: string
+  /** 整体结果：本次执行的步骤全部成功才算成功 */
+  ok: boolean
+  /** 失败原因汇总 */
+  error?: string
+  /** 密钥刷新结果；本次没有执行这一步时缺省 */
+  key?: RefreshStepResult
+  /** 用量积分刷新结果；本次没有执行这一步时缺省 */
+  usage?: RefreshStepResult
+  at: number
+}
+
+/** 一个步骤的成功 / 失败计数 */
+export interface RefreshStepCount {
+  ok: number
+  fail: number
+}
+
+export interface RefreshTaskLog {
+  id: string
+  kind: RefreshTaskKind
+  trigger: RefreshTaskTrigger
+  startedAt: number
+  finishedAt?: number
+  /** 本次计划刷新的账号数 */
+  total: number
+  /** 按账号整体结果计数 */
+  success: number
+  failed: number
+  /** 分步计数 */
+  keyCount: RefreshStepCount
+  usageCount: RefreshStepCount
+  status: RefreshTaskStatus
+  items: RefreshTaskItem[]
 }
 
 // ============ IPC 结果 ============
@@ -645,13 +720,15 @@ export interface ChatRawFrame {
 
 /**
  * 测活时向官方发的一次请求及其原样返回，供界面「查看完整响应」展示。
- * 不含请求头与 token；响应头去掉了 set-cookie 与 authorization。
+ * 请求头原样留底（Authorization 由界面默认打码、可切换显示）；响应头去掉了 set-cookie 与 authorization。
  */
 export interface ChatRawAttempt {
   /** 请求地址 */
   url: string
   /** 这次带的 profileArn；null 表示没带。API Key 测活不涉及这一项，省略 */
   profileArn?: string | null
+  /** 实际发出的请求头 */
+  requestHeaders: Record<string, string>
   /** HTTP 状态；连接都没建立（网络错误、超时）时没有 */
   status?: number
   headers: Record<string, string>
@@ -1417,6 +1494,11 @@ export interface AppSettings {
    * 取值不在当前支持列表里时回落到第一项。
    */
   accountExportFormat: AccountExportFormat
+  /**
+   * 卡密 / TXT / CSV / 剪贴板导出的字段配置，按格式分别记：字段顺序与是否勾选，
+   * 由导出弹窗里勾选与拖动排序写入。缺某种格式时用该格式的默认值（见 shared/exportFields）。
+   */
+  accountExportFields: Partial<Record<'kami' | 'txt' | 'csv' | 'clipboard', { key: string; on: boolean }[]>>
   /** 侧栏折叠 */
   sidebarCollapsed: boolean
   /** 隐私打码：列表与详情中隐藏邮箱、昵称等隐私信息 */
@@ -1438,6 +1520,13 @@ export interface AppSettings {
   usageRefreshInterval: number
   /** 批量并发 */
   concurrency: number
+  /**
+   * 账号刷新频率限制：每刷新 refreshThrottleEvery 个账号，
+   * 等手上的请求全部返回后暂停 refreshThrottleWaitSeconds 秒再继续。
+   * 等待秒数为 0 时不限制。密钥刷新与用量刷新（手动、自动）都受它约束。
+   */
+  refreshThrottleEvery: number
+  refreshThrottleWaitSeconds: number
   /** 用量接口类型 */
   usageApiType: 'rest' | 'cbor'
   /**
@@ -1456,6 +1545,9 @@ export interface AppSettings {
   apiKeyUsageRefreshInterval: number
   /** API Key 批量同步并发数 */
   apiKeyRefreshConcurrency: number
+  /** API Key 刷新的频率限制，含义同 refreshThrottleEvery / refreshThrottleWaitSeconds */
+  apiKeyThrottleEvery: number
+  apiKeyThrottleWaitSeconds: number
   /** 删除 API Key 前二次确认 */
   confirmBeforeDeleteApiKey: boolean
   /** 备份计划开关：开启后按 backupCycle 静默导出全部数据（和手动导出的 .kml 完全一致） */
@@ -1514,11 +1606,11 @@ export const DEFAULT_SETTINGS: AppSettings = {
   primaryColor: DEFAULT_PRIMARY_COLOR,
   themeMode: 'auto',
   layoutMode: 'side',
-  // 保持既有观感：老用户升级上来不会突然变小
   componentSize: 'large',
   accountDisplayMode: 'card',
   keyDisplayMode: 'card',
   accountExportFormat: 'json',
+  accountExportFields: {},
   sidebarCollapsed: false,
   privacyMode: false,
   usagePrecision: false,
@@ -1530,6 +1622,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   keyRefreshInterval: 5,
   usageRefreshInterval: 5,
   concurrency: 5,
+  refreshThrottleEvery: 100,
+  refreshThrottleWaitSeconds: 30,
   usageApiType: 'rest',
   importConcurrency: 50,
   proxyEnabled: false,
@@ -1538,6 +1632,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   autoRefreshApiKeyUsage: true,
   apiKeyUsageRefreshInterval: 5,
   apiKeyRefreshConcurrency: 5,
+  apiKeyThrottleEvery: 100,
+  apiKeyThrottleWaitSeconds: 30,
   confirmBeforeDeleteApiKey: true,
   // 默认开启：每 30 分钟静默备份一次，只留最新 3 份
   backupEnabled: true,
@@ -1575,7 +1671,7 @@ export interface KeyEntry {
   key: string
   note?: string
   /**
-   * 旧版的单分组字段，新版写入时镜像为 groupIds 的第一个（兼容回退）。
+   * 单分组字段，写入时镜像为 groupIds 的第一个（兼容只认 groupId 的版本）。
    * 读写一律经 shared/itemGroups，不要直接用。
    */
   groupId?: string

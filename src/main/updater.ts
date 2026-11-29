@@ -38,7 +38,7 @@ const DOWNLOAD_PREFIX = `https://github.com/${REPO}/releases/download/`
  *  - Windows：NSIS 安装包
  *  - Linux：AppImage
  */
-export function assetSuffix(platform = process.platform, arch = process.arch): string | null {
+function assetSuffix(platform = process.platform, arch = process.arch): string | null {
   if (platform === 'darwin' && (arch === 'arm64' || arch === 'x64')) return `-mac-${arch}.pkg`
   if (platform === 'win32' && arch === 'x64') return '-win-x64-setup.exe'
   if (platform === 'linux' && arch === 'x64') return '-linux-x86_64.AppImage'

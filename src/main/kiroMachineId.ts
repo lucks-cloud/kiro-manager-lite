@@ -25,7 +25,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { kiroUserDataDir } from './kiroSettings'
 import { closeKiroIde, isKiroRunning, openKiroIde } from './kiroProcess'
 import { getMachineIdBackup, setMachineIdBackup } from './store'
-import { writeFileAtomic } from './utils'
+import { readTextIfExists, writeFileAtomic } from './utils'
 import { errorMessage } from '../shared/errors'
 import type {
   MachineIdActionResult,
@@ -107,15 +107,6 @@ function locations(): MachineIdLocation[] {
 
 // ============ 通用读写 ============
 
-async function readTextIfExists(file: string): Promise<string | undefined> {
-  try {
-    return await fs.readFile(file, 'utf-8')
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined
-    throw error
-  }
-}
-
 /** 值为 undefined 时删除文件，对应「备份时该文件本来就不存在」 */
 async function writeOrRemove(file: string, value: string | undefined): Promise<void> {
   if (value === undefined) {
@@ -141,7 +132,7 @@ function run(cmd: string, args: string[]): Promise<{ ok: boolean; stdout: string
 
 async function readStorageJson(): Promise<Record<string, unknown> | undefined> {
   const text = await readTextIfExists(storageJsonPath())
-  if (text === undefined || !text.trim()) return undefined
+  if (!text?.trim()) return undefined
   try {
     const parsed = JSON.parse(text)
     return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : undefined

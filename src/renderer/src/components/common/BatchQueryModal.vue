@@ -31,8 +31,8 @@ async function paste(): Promise<void> {
   text.value = text.value.trim() ? `${text.value.trimEnd()}\n${content}` : content
 }
 
+/** 没有关键字时也能提交：等于清空批量查询 */
 function submit(): void {
-  if (!parsed.value.values.length) return
   if (parsed.value.overflow) {
     message.warning(`超出 ${BATCH_QUERY_LIMIT} 个上限，后面的 ${parsed.value.overflow} 个未参与查询`)
   }
@@ -66,8 +66,8 @@ function submit(): void {
         </a-button>
         <span class="spacer" />
         <a-button @click="emit('close')">取消</a-button>
-        <a-button type="primary" :disabled="!parsed.values.length" @click="submit">
-          查询 {{ parsed.values.length }} 个
+        <a-button type="primary" @click="submit">
+          查询{{ parsed.values.length ? ` ${parsed.values.length} 个` : '' }}
         </a-button>
       </div>
     </template>

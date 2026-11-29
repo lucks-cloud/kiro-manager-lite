@@ -194,14 +194,16 @@ function close(): void {
       />
 
       <a-alert v-if="result" type="success" style="margin-top: 12px" :message="resultSummary" />
+      <!-- 失败且有请求记录时，逐次结果显示在上面的响应面板里；发请求前就失败的只给一条错误 -->
       <a-alert
-        v-else-if="error"
+        v-else-if="error && !rawTrace?.attempts.length"
         type="error"
         show-icon
         style="margin-top: 12px"
-        :message="`测试失败：${error}`"
-        description="Key 失效、额度耗尽或模型无权限都会在真实对话中暴露。"
-      ><template #icon><CloseCircleFilled /></template></a-alert>
+        :message="error"
+      >
+        <template #icon><CloseCircleFilled /></template>
+      </a-alert>
 
       <a-space style="width: 100%; justify-content: flex-end; margin-top: 16px">
         <a-button @click="close">关闭</a-button>

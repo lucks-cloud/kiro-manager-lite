@@ -152,35 +152,17 @@ export function formatLogTime(ts: number): string {
   return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${clockText(date)}.${pad(date.getMilliseconds(), 3)}`
 }
 
-/**
- * 相对时间：秒 → 分 → 时分 → 天 → 月 → 年。
- * nowMs 显式传入是为了让调用方能用响应式的「当前时间」触发重算。
- */
-export function relativeTime(ts?: number, nowMs: number = Date.now()): string {
-  if (!ts) return '从未'
-  const diff = nowMs - ts
-  // 时钟回拨或数据来自未来时，不显示负数
-  if (diff < 0) return '刚刚'
-
-  const seconds = Math.floor(diff / 1000)
-  if (seconds < 60) return `${seconds} 秒前`
-
-  const minutes = Math.floor(seconds / 60)
-  if (minutes < 60) return `${minutes} 分钟前`
-
-  const hours = Math.floor(minutes / 60)
-  if (hours < 24) {
-    const restMinutes = minutes % 60
-    return restMinutes ? `${hours} 小时 ${restMinutes} 分钟前` : `${hours} 小时前`
+/** 字节数：B / KB / MB / GB，1 KB 以上保留一位小数 */
+export function formatBytes(bytes: number): string {
+  if (!bytes || bytes < 0) return '0 B'
+  const units = ['B', 'KB', 'MB', 'GB']
+  let value = bytes
+  let i = 0
+  while (value >= 1024 && i < units.length - 1) {
+    value /= 1024
+    i++
   }
-
-  const days = Math.floor(hours / 24)
-  if (days < 30) return `${days} 天前`
-
-  const months = Math.floor(days / 30)
-  if (months < 12) return `${months} 个月前`
-
-  return `${Math.floor(days / 365)} 年前`
+  return `${value.toFixed(i === 0 ? 0 : 1)} ${units[i]}`
 }
 
 export const STATUS_META: Record<AccountStatus, { text: string; color: string }> = {

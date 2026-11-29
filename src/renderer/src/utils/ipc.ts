@@ -17,7 +17,7 @@ export function toPlain<T>(value: T): T {
  */
 const plainChecked = new WeakSet<object>()
 
-/** 嵌套过深多半是数据有环，交给 toPlain 按原来的方式处理（报错） */
+/** 嵌套过深多半是数据有环，交给 toPlain 处理（报错） */
 const MAX_PLAIN_DEPTH = 32
 
 /**

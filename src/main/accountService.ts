@@ -18,6 +18,7 @@ import {
   writeKiroAuthToken
 } from './kiroAuth'
 import { assertKiroCliDb, writeKiroCliAuth } from './kiroCliAuth'
+import { scheduleIdeUsageRefresh } from './kiroProfile'
 import { sleep } from './utils'
 import { DEFAULT_REGION } from '../shared/regions'
 import type {
@@ -117,7 +118,7 @@ interface UsageIdentity {
 /**
  * 用量接口的 profileArn 候选，按成功率排序。
  *
- * 背景：profileArn 是必填，不带会被拒（用量 403、模型列表 400 Invalid profileArn）。
+ * 背景：profileArn 是必填，不带会被拒（用量 403、模型列表 400 Invalid profileArn），所以「不带」不作为候选。
  * 但「补一个」不能瞎补——**Enterprise 必须用它自己 profile 的真实 ARN**，
  * kiroAuth 里那个硬编码兜底 ARN 属于另一个组织，送出去会被判 403 "Invalid token"。
  * 所以 Enterprise 先问一次 ListAvailableProfiles，拿到真实 ARN 再谈兜底。
@@ -128,10 +129,10 @@ interface UsageIdentity {
 async function usageArnCandidates(
   accessToken: string,
   input: UsageIdentity
-): Promise<(string | undefined)[]> {
-  const out: (string | undefined)[] = []
+): Promise<string[]> {
+  const out: string[] = []
   const push = (arn?: string): void => {
-    if (!out.includes(arn)) out.push(arn)
+    if (arn && !out.includes(arn)) out.push(arn)
   }
 
   // 账号已存的 ARN 最可信：它要么来自上游，要么是切号时实测过的
@@ -149,8 +150,6 @@ async function usageArnCandidates(
       region: input.region
     })
   )
-  // 末位兜底：后端当前要求必填，留着只为它哪天改回去时还有条路
-  push(undefined)
   return out
 }
 
@@ -303,21 +302,25 @@ export async function checkAccountStatus(account: Account): Promise<AccountSnaps
   if (!accessToken && !refreshToken) throw new Error('账号缺少凭证')
 
   const query = async (token: string): Promise<AccountSnapshot> => {
-    const [userInfo, usage] = await Promise.all([
-      getUserInfo(token, idp).catch((err: Error) => {
-        // 封禁错误必须向上抛，其它错误容忍（CBOR 门户对 IdC 常返回 401）
-        if (isBannedError(err.message)) throw err
-        return undefined
-      }),
-      // profileArn 逐个候选试：必填但不能瞎补，Enterprise 补错会被判 Invalid token
-      queryUsage(token, idp, {
-        profileArn: account.profileArn || account.credentials.profileArn,
-        authMethod,
-        provider: provider || account.idp,
-        region
-      })
-    ])
+    // profileArn 逐个候选试：必填但不能瞎补，Enterprise 补错会被判 Invalid token
+    const usage = await queryUsage(token, idp, {
+      profileArn: account.profileArn || account.credentials.profileArn,
+      authMethod,
+      provider: provider || account.idp,
+      region
+    })
     const parsed = parseUsageResponse(usage.usage)
+    /*
+     * 用量接口（isEmailRequired=true）已带回邮箱与 userId，只在缺的时候才再问 CBOR 门户的 GetUserInfo：
+     * 它只认 BuilderId，对 IdC 常回 401，批量刷新时还容易 429；用量能通的账号也不会处于封禁状态。
+     */
+    const userInfo =
+      parsed.email && parsed.userId
+        ? undefined
+        : await getUserInfo(token, idp).catch((err: Error) => {
+            if (isBannedError(err.message)) throw err
+            return undefined
+          })
     return {
       email: parsed.email || userInfo?.email || account.email,
       userId: parsed.userId || userInfo?.userId,
@@ -640,6 +643,8 @@ export async function switchAccount(input: SwitchAccountInput): Promise<SwitchAc
   }
 
   lastSwitchedAccountId = input.accountId
+  // IDE 读到新 token 后立刻重拉用量，状态栏的积分不用等它自己的轮询
+  scheduleIdeUsageRefresh(arnToWrite, provider)
   return {
     accessToken,
     refreshToken: finalRefreshToken,

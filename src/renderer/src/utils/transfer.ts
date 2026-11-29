@@ -1,6 +1,15 @@
 // 导入 / 导出格式转换
 import { DEFAULT_REGION } from '@shared/regions'
 import { groupIdsOf } from '@shared/itemGroups'
+import {
+  EXPORT_FIELD_META,
+  EXPORT_FIELD_SEPARATOR,
+  defaultExportFields,
+  isFieldExportFormat,
+  type ExportFieldKey,
+  type ExportFieldSelection,
+  type FieldExportFormat
+} from '@shared/exportFields'
 import type {
   Account,
   AccountExportData,
@@ -42,28 +51,64 @@ function splitCredentialLine(line: string): string[] {
   return line.split(',')
 }
 
+/** 登录方式的已知写法（含简写），识别卡密行里哪一段是登录方式 */
+function isIdpName(value: string): boolean {
+  const lower = value.toLowerCase()
+  return VALID_IDPS.some((v) => v.toLowerCase() === lower) || lower === 'gh' || lower === 'gmail'
+}
+
+/**
+ * 解析一行卡密 / TXT。
+ *
+ * 导出字段可以任意勾选、排序，所以不按固定位置读，先按特征认出能认的段：
+ * 邮箱含 @；登录方式是已知名字；AWS SSO OIDC 的 accessToken 以 aoa 开头、refreshToken 以 aor 开头；
+ * clientSecret 是 JWT（eyJ 开头）。认不出的段再按经典顺序
+ * 邮箱----密码----RefreshToken----ClientId----ClientSecret----登录方式 填进还空着的位置。
+ */
+function parseKamiLine(line: string): AccountImportItem {
+  const parts = splitCredentialLine(line).map((p) => p.trim())
+  const slots: Partial<Record<'email' | 'password' | 'refreshToken' | 'clientId' | 'clientSecret' | 'provider', string>> = {}
+  const rest: string[] = []
+  for (const part of parts) {
+    if (!part) {
+      rest.push(part)
+      continue
+    }
+    if (!slots.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(part)) slots.email = part
+    else if (!slots.provider && isIdpName(part)) slots.provider = part
+    else if (/^aoa[A-Za-z0-9_-]{20,}$/.test(part)) continue // accessToken 短期有效，导入时不需要
+    else if (!slots.refreshToken && /^aor[A-Za-z0-9_-]{20,}$/.test(part)) slots.refreshToken = part
+    else if (!slots.clientSecret && /^eyJ[\w-]+\.[\w-]+\.[\w-]+$/.test(part)) slots.clientSecret = part
+    else rest.push(part)
+  }
+  // 经典顺序兜底：认不出的段依次填进还空着的位置（跳过 accessToken 这类导入用不到的）
+  const order: (keyof typeof slots)[] = ['email', 'password', 'refreshToken', 'clientId', 'clientSecret', 'provider']
+  for (const key of order) {
+    if (slots[key] !== undefined) continue
+    const value = rest.shift()
+    if (value === undefined) break
+    if (value) slots[key] = value
+  }
+
+  const clientId = slots.clientId || undefined
+  const clientSecret = slots.clientSecret || undefined
+  return {
+    email: slots.email || undefined,
+    password: slots.password && slots.password !== 'no_password' ? slots.password : undefined,
+    refreshToken: slots.refreshToken || '',
+    clientId,
+    clientSecret,
+    // 没有登录方式时按有无 clientId/secret 推断：social（GitHub/Google）只有 refreshToken，IdC 才带这两个
+    provider: slots.provider || (!clientId && !clientSecret ? 'Google' : 'BuilderId')
+  }
+}
+
 function parseKamiLines(text: string): AccountImportItem[] {
   return text
     .split('\n')
     .map((l) => l.trim())
     .filter((l) => l && !l.startsWith('#'))
-    .map((line) => {
-      const parts = splitCredentialLine(line).map((p) => p.trim())
-      const password = parts[1] && parts[1] !== 'no_password' ? parts[1] : undefined
-      const clientId = parts[3] || undefined
-      const clientSecret = parts[4] || undefined
-      // 第 6 段是登录方式；旧卡密没有该字段时，按有无 clientId/secret 推断：
-      // social（GitHub/Google）只有 refreshToken，IdC 才带 clientId/secret
-      const provider = parts[5] || (!clientId && !clientSecret ? 'Google' : 'BuilderId')
-      return {
-        email: parts[0] || undefined,
-        password,
-        refreshToken: parts[2] || '',
-        clientId,
-        clientSecret,
-        provider
-      }
-    })
+    .map(parseKamiLine)
     .filter((item) => !!item.refreshToken)
 }
 
@@ -105,7 +150,9 @@ const HEADER_ALIASES: Record<string, keyof AccountImportItem> = {
   'refresh token': 'refreshToken',
   clientid: 'clientId',
   clientsecret: 'clientSecret',
-  region: 'region'
+  region: 'region',
+  区域: 'region',
+  token: 'refreshToken'
 }
 
 function parseCsv(text: string): AccountImportItem[] {
@@ -253,12 +300,96 @@ export function failedItemsFilename(count: number): string {
   return `kiro-failed-${exportStamp()}-${count}个.json`
 }
 
+export interface ExportOptions {
+  /** JSON 是否带 Token 等凭证；精简 JSON 固定带，按字段导出的格式由字段决定 */
+  includeCredentials: boolean
+  appVersion: string
+  groups?: AccountGroup[]
+  /** 卡密 / TXT / CSV / 剪贴板的字段顺序与勾选；不传用该格式的默认值 */
+  fields?: ExportFieldSelection[]
+}
+
+/** 单个字段在一个账号上的取值 */
+function exportFieldValue(account: Account, key: ExportFieldKey): string {
+  switch (key) {
+    case 'email':
+      return account.email
+    case 'password':
+      return account.password || 'no_password'
+    case 'accessToken':
+      return account.credentials.accessToken || ''
+    case 'refreshToken':
+      return account.credentials.refreshToken || ''
+    case 'provider':
+      return account.idp || 'BuilderId'
+    case 'nickname':
+      return account.nickname || ''
+    case 'region':
+      return account.credentials.region || DEFAULT_REGION
+    case 'subscription':
+      return account.subscription.title || account.subscription.type
+    case 'usedCredits':
+      return String(account.usage.current ?? '')
+    case 'totalCredits':
+      return String(account.usage.limit ?? '')
+    case 'status':
+      return account.status
+  }
+}
+
+/**
+ * 一个账号在一个字段上输出的单元格（可能不止一个）：
+ * RefreshToken 后面自动跟 ClientId 与 ClientSecret——IdC / Enterprise 账号刷新必须带它们，
+ * 社交账号没有就不带。CSV 列数要固定，表头里有这两列，缺的填空。
+ */
+function exportFieldCells(account: Account, key: ExportFieldKey, fixedColumns: boolean): string[] {
+  const value = exportFieldValue(account, key)
+  if (key !== 'refreshToken') return [value]
+  const { clientId, clientSecret } = account.credentials
+  if (fixedColumns || clientId || clientSecret) return [value, clientId || '', clientSecret || '']
+  return [value]
+}
+
+/** CSV 表头：RefreshToken 后面跟 clientId、clientSecret 两列（能被导入解析认出） */
+function exportFieldHeaders(key: ExportFieldKey): string[] {
+  const label = EXPORT_FIELD_META[key].label
+  return key === 'refreshToken' ? [label, 'clientId', 'clientSecret'] : [label]
+}
+
+/**
+ * 按字段勾选与顺序拼每个账号一行。
+ * CSV 带表头、每个单元格加引号（内容里的引号写成两个），并加 BOM 让 Excel 认出 UTF-8；
+ * 其余三种只是用各自的分隔符把字段连起来。
+ */
+function buildFieldLines(
+  format: FieldExportFormat,
+  accounts: Account[],
+  fields: ExportFieldSelection[]
+): string {
+  const keys = fields.filter((f) => f.on).map((f) => f.key)
+  const sep = EXPORT_FIELD_SEPARATOR[format]
+  if (format === 'csv') {
+    const quote = (cell: string): string => `"${cell.replace(/"/g, '""')}"`
+    const header = keys.flatMap(exportFieldHeaders).map(quote).join(sep)
+    const rows = accounts.map((a) =>
+      keys.flatMap((key) => exportFieldCells(a, key, true)).map(quote).join(sep)
+    )
+    return '\ufeff' + [header, ...rows].join('\n')
+  }
+  return accounts
+    .map((a) => keys.flatMap((key) => exportFieldCells(a, key, false)).join(sep))
+    .join('\n')
+}
+
 export function buildExportContent(
   format: ExportFormat,
   accounts: Account[],
-  options: { includeCredentials: boolean; appVersion: string; groups?: AccountGroup[] }
+  options: ExportOptions
 ): string {
   const { includeCredentials, appVersion, groups } = options
+  if (isFieldExportFormat(format)) {
+    return buildFieldLines(format, accounts, options.fields ?? defaultExportFields(format))
+  }
 
   switch (format) {
     case 'json': {
@@ -299,88 +430,6 @@ export function buildExportContent(
         2
       )
 
-    case 'kami':
-      // 邮箱----密码----RefreshToken----ClientId----ClientSecret----登录方式
-      return accounts
-        .map((a) =>
-          [
-            a.email,
-            a.password || 'no_password',
-            a.credentials.refreshToken || '',
-            a.credentials.clientId || '',
-            a.credentials.clientSecret || '',
-            a.idp || 'BuilderId'
-          ].join('----')
-        )
-        .join('\n')
-
-    case 'csv': {
-      const headers = includeCredentials
-        ? ['邮箱', '昵称', '登录方式', 'refreshToken', 'clientId', 'clientSecret', 'region']
-        : ['邮箱', '昵称', '登录方式', '订阅', '已用积分', '总积分', '状态']
-      const rows = accounts.map((a) =>
-        includeCredentials
-          ? [
-              a.email,
-              a.nickname || '',
-              a.idp,
-              a.credentials.refreshToken || '',
-              a.credentials.clientId || '',
-              a.credentials.clientSecret || '',
-              a.credentials.region || DEFAULT_REGION
-            ]
-          : [
-              a.email,
-              a.nickname || '',
-              a.idp,
-              a.subscription.title || a.subscription.type,
-              String(a.usage.current ?? ''),
-              String(a.usage.limit ?? ''),
-              a.status
-            ]
-      )
-      // BOM 让 Excel 正确识别 UTF-8
-      return (
-        '\ufeff' +
-        [headers, ...rows]
-          .map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','))
-          .join('\n')
-      )
-    }
-
-    case 'txt':
-      if (includeCredentials) {
-        return accounts
-          .map((a) => [a.email, a.credentials.refreshToken || '', a.nickname || '', a.idp].join(','))
-          .join('\n')
-      }
-      return accounts
-        .map((a) =>
-          [
-            `邮箱: ${a.email}`,
-            a.nickname ? `昵称: ${a.nickname}` : null,
-            `登录方式: ${a.idp}`,
-            `订阅: ${a.subscription.title || a.subscription.type}`,
-            `积分: ${a.usage.current ?? 0} / ${a.usage.limit ?? 0}`,
-            `状态: ${a.status}`
-          ]
-            .filter(Boolean)
-            .join('\n')
-        )
-        .join('\n\n---\n\n')
-
-    // 已覆盖 ExportFormat 的全部取值，无需 default 兜底
-    case 'clipboard':
-      // 邮箱,RefreshToken —— 最短的可回导格式，方便直接粘贴
-      if (includeCredentials) {
-        return accounts.map((a) => `${a.email},${a.credentials.refreshToken || ''}`).join('\n')
-      }
-      return accounts
-        .map(
-          (a) =>
-            `${a.email}${a.nickname ? ` (${a.nickname})` : ''} - ${a.subscription.title || a.subscription.type}`
-        )
-        .join('\n')
   }
 }
 
@@ -471,11 +520,11 @@ export function bundleFilename(accounts: Account[]): string {
 export function buildSplitBundle(
   format: ExportFormat,
   accounts: Account[],
-  options: { includeCredentials?: boolean; appVersion?: string; groups?: AccountGroup[] } = {}
+  options: Partial<ExportOptions> = {}
 ): ExportBundle {
-  const { includeCredentials = true, appVersion = '1.0.0', groups } = options
+  const { includeCredentials = true, appVersion = '1.0.0', groups, fields } = options
   const build = (list: Account[]): string =>
-    buildExportContent(format, list, { includeCredentials, appVersion, groups })
+    buildExportContent(format, list, { includeCredentials, appVersion, groups, fields })
 
   const used = new Set<string>()
   const uniqueName = (name: string): string => {

@@ -77,7 +77,8 @@ const api = {
   listKeyModels: (id: string) => invoke('keys:models', id),
   listKeyModelDetails: (id: string) => invoke('keys:model-details', id),
   syncKey: (id: string) => invoke('keys:sync', id),
-  syncAllKeys: (concurrency?: number) => invoke('keys:sync-all', concurrency),
+  /** 批量刷新用：只回这一个 Key 的最新记录 */
+  syncKeyEntry: (id: string) => invoke('keys:sync-entry', id),
   getKeyGatewayStatus: () => invoke('key-gateway:status'),
   getKiroCapability: () => invoke('key-gateway:capability'),
   getKeyGatewayStats: () => invoke('key-gateway:stats'),
@@ -102,6 +103,12 @@ const api = {
   recordUsagePoint: (accountId: string, usage: unknown) =>
     invoke('usage:record', accountId, usage),
   clearUsageHistory: (accountId: string) => invoke('usage:clear-history', accountId),
+
+  // 账号刷新任务日志
+  listRefreshTaskLogs: () => invoke('refresh-log:list'),
+  abortStaleRefreshTaskLogs: (keepIds: string[]) => invoke('refresh-log:abort-stale', keepIds),
+  upsertRefreshTaskLog: (entry: unknown) => invoke('refresh-log:upsert', entry),
+  clearRefreshTaskLogs: (scope?: string) => invoke('refresh-log:clear', scope),
 
   // Kiro IDE
   readLocalKiroCredentials: () => invoke('kiro:read-local-credentials'),

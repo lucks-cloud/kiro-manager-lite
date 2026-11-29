@@ -9,6 +9,18 @@
 import { isPermanentFailure } from './errors'
 import type { Account, KeyEntry } from './types'
 
+/**
+ * 自动刷新的排队顺序：从没查过的最先，其余按上次检查时间升序。
+ * 被终止的一轮，刷过的条目 lastCheckedAt 变成当下，下一轮自动排到后面。
+ */
+export function oldestCheckedFirst<T extends { id: string; lastCheckedAt?: number }>(
+  items: readonly T[]
+): string[] {
+  return [...items]
+    .sort((a, b) => (a.lastCheckedAt ?? 0) - (b.lastCheckedAt ?? 0))
+    .map((item) => item.id)
+}
+
 /** API Key 的异常原因：管理面同步错误与对话测活错误取并集 */
 export function keyIssueOf(entry: Pick<KeyEntry, 'lastError' | 'lastChatError'>): string | undefined {
   return entry.lastError || entry.lastChatError

@@ -26,6 +26,7 @@ import {
   scheduleForActiveAccount
 } from './proactiveRenewal'
 import { flushUsageHistory } from './usageHistory'
+import { flushRefreshTaskLog } from './refreshTaskLog'
 import { flushGatewayHistory } from './gatewayHistory'
 import { initLogger, installConsoleBridge, log, shutdownLogger } from './logger'
 import { sendToRenderer } from './utils'
@@ -319,6 +320,7 @@ app.on('will-quit', () => {
   clearProactiveRenewal('app quitting')
   stopBackupScheduler()
   flushUsageHistory()
+  flushRefreshTaskLog()
   flushGatewayHistory()
   // 同步还原 Kiro IDE 端点后再退出，避免 IDE 指向已停止的本地网关。
   shutdownKeyServiceSync()

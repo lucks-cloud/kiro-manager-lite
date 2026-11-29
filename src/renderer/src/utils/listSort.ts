@@ -1,3 +1,5 @@
+import { ref, watch, type Ref } from 'vue'
+
 /**
  * 账号与 API Key 列表共用的排序。
  *
@@ -84,4 +86,26 @@ export function compareBy<T>(
     }
     return createdAt(b) - createdAt(a)
   }
+}
+
+/**
+ * 记在 localStorage 里的排序项：切换页面、重启应用后仍沿用。
+ * 读到不在 fields 里的字段（存档损坏、字段已移除）时回到默认排序。
+ */
+export function persistentSortKey(storageKey: string, fields: SortFieldOption[]): Ref<SortKey> {
+  const valid = (key: string | null): key is SortKey => {
+    if (!key) return false
+    const [field, dir] = key.split(':')
+    return fields.some((f) => f.field === field) && (dir === 'asc' || dir === 'desc')
+  }
+  const stored = localStorage.getItem(storageKey)
+  const sortKey = ref<SortKey>(valid(stored) ? stored : DEFAULT_SORT)
+  watch(sortKey, (key) => {
+    try {
+      localStorage.setItem(storageKey, key)
+    } catch {
+      // localStorage 不可写时只在本次会话内生效
+    }
+  })
+  return sortKey
 }

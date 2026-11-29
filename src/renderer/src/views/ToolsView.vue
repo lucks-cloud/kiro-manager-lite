@@ -106,6 +106,26 @@ async function refresh(): Promise<void> {
   }
 }
 
+/**
+ * 点「重新检测」按钮：读取本就很快，这里至少转 1 秒并在完成后给成功提示，
+ * 让用户能感知到这次重新检测确实执行了（onMounted 的首次加载走 refresh，不提示）。
+ */
+async function recheck(): Promise<void> {
+  if (loading.value) return
+  loading.value = true
+  try {
+    const started = Date.now()
+    const res = await window.api.getShellAutoApproveStatus()
+    const wait = 1000 - (Date.now() - started)
+    if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait))
+    if (!res.success || !res.data) return void message.error(res.error || '读取权限配置失败')
+    status.value = res.data
+    message.success('已重新检测权限配置')
+  } finally {
+    loading.value = false
+  }
+}
+
 async function reveal(target: ShellAutoApproveTarget): Promise<void> {
   const res = await window.api.revealShellApproveTarget(target.kind)
   if (!res.success) return void message.error(res.error || '打开目录失败')
@@ -231,7 +251,7 @@ onMounted(() => void refresh())
       <div class="tool-meta">
         <span class="muted">修改后 Kiro 立即生效，无需重启</span>
         <span class="spacer" />
-        <a-button size="small" :loading="loading" @click="refresh">
+        <a-button size="small" :loading="loading" @click="recheck">
           <template #icon><ReloadOutlined /></template>
           重新检测
         </a-button>

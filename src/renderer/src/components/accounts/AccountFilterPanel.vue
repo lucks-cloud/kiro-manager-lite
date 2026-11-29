@@ -5,7 +5,7 @@
  */
 import { computed } from 'vue'
 import ItemFilterPanel, { buildChips, toggle } from '@/components/common/ItemFilterPanel.vue'
-import { useAccountsStore } from '@/stores/accounts'
+import { TOKEN_STATE_META, useAccountsStore, type TokenState } from '@/stores/accounts'
 import { IDP_META, STATUS_META } from '@/utils/format'
 import type { IdpType } from '@shared/types'
 
@@ -18,9 +18,16 @@ const filter = computed(() => accountsStore.filter)
  * 不为筛选面板单独遍历一遍账号。
  */
 const idpChips = computed(() => buildChips<IdpType>(IDP_META, accountsStore.stats.byIdp))
+const tokenChips = computed(() =>
+  buildChips<TokenState>(TOKEN_STATE_META, accountsStore.tokenStats)
+)
 
 function toggleIdp(value: IdpType): void {
   filter.value.idps = toggle(filter.value.idps, value)
+}
+
+function toggleTokenState(value: TokenState): void {
+  filter.value.tokenStates = toggle(filter.value.tokenStates, value)
 }
 
 function reset(): void {
@@ -47,6 +54,20 @@ function reset(): void {
             class="chip"
             :class="{ on: filter.idps.includes(item.key), empty: !item.count }"
             @click="toggleIdp(item.key)"
+          >
+            {{ item.label }}<span class="chip-count">({{ item.count }})</span>
+          </button>
+        </div>
+      </div>
+      <div class="filter-row">
+        <span class="filter-label">Token 状态</span>
+        <div class="chips">
+          <button
+            v-for="item in tokenChips"
+            :key="item.key"
+            class="chip"
+            :class="{ on: filter.tokenStates.includes(item.key), empty: !item.count }"
+            @click="toggleTokenState(item.key)"
           >
             {{ item.label }}<span class="chip-count">({{ item.count }})</span>
           </button>

@@ -21,6 +21,7 @@ import type {
   DeleteApiKeyResult,
   ExportBundle,
   IpcResult,
+  KeyEntry,
   KeyGatewayConflict,
   KeyGatewayData,
   GatewayCallPoint,
@@ -36,6 +37,8 @@ import type {
   LocalKiroCredentials,
   LoginPollResult,
   OnlineLoginCredentials,
+  RefreshTaskLog,
+  RefreshTaskScope,
   RefreshTokenResult,
   RestartIdeResult,
   IpInfo,
@@ -121,13 +124,18 @@ export interface Api {
   /** 该 Key 可用模型的完整信息（上下文 / 输出上限、倍率、推理档位） */
   listKeyModelDetails: (id: string) => Promise<IpcResult<KiroModelInfo[]>>
   syncKey: (id: string) => Promise<IpcResult<KeyGatewayData>>
-  syncAllKeys: (concurrency?: number) => Promise<IpcResult<{
-    data: KeyGatewayData
-    success: number
-    failed: number
-    /** 因凭证确定性失效而被跳过的 Key 数量 */
-    skipped: number
-  }>>
+  /** 批量刷新用：同步一个 Key，只回这一条的最新记录（失败时 ok 为 false 并带 error） */
+  syncKeyEntry: (
+    id: string
+  ) => Promise<IpcResult<{ ok: boolean; error?: string; entry?: KeyEntry }>>
+  /** 账号刷新任务日志，最新的在前，最多 30 条 */
+  listRefreshTaskLogs: () => Promise<IpcResult<RefreshTaskLog[]>>
+  /** 把不属于当前页面的「进行中」残留标成已中止，返回处理后的完整列表 */
+  abortStaleRefreshTaskLogs: (keepIds: string[]) => Promise<IpcResult<RefreshTaskLog[]>>
+  /** 按 id 新增或整条替换 */
+  upsertRefreshTaskLog: (entry: RefreshTaskLog) => Promise<IpcResult>
+  /** 传 scope 只清这一类（账号 / API Key），不传清全部 */
+  clearRefreshTaskLogs: (scope?: RefreshTaskScope) => Promise<IpcResult<{ cleared: number }>>
   getKeyGatewayStatus: () => Promise<IpcResult<KeyGatewayStatus>>
   /** 探测当前 Kiro 是否支持 API Key 网关接管 */
   getKiroCapability: () => Promise<IpcResult<KiroCapability>>

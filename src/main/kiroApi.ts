@@ -248,6 +248,22 @@ function bearerHeaders(accessToken: string): Record<string, string> {
   }
 }
 
+/**
+ * 用备用端点才能通的 token。按 accessToken 记：token 每小时换一次，换了之后多吃一个 403 重新学一遍即可。
+ * 上限兜底，避免账号很多时无限增长。
+ */
+const fallbackFirst = new Set<string>()
+const FALLBACK_MEMORY_MAX = 5000
+
+function rememberEndpoint(accessToken: string, usedFallback: boolean): void {
+  if (usedFallback) {
+    if (fallbackFirst.size >= FALLBACK_MEMORY_MAX) fallbackFirst.clear()
+    fallbackFirst.add(accessToken)
+  } else {
+    fallbackFirst.delete(accessToken)
+  }
+}
+
 async function restGetUsageLimits(
   accessToken: string,
   profileArn?: string,
@@ -262,11 +278,20 @@ async function restGetUsageLimits(
   const path = `/getUsageLimits?${params.toString()}`
   const headers = { Accept: 'application/json', ...bearerHeaders(accessToken) }
 
-  let res = await httpRequest(`${qEndpoint(region)}${path}`, { headers })
-  // 主端点 403 时换另一个区域端点再试
+  /*
+   * 主端点 403 时换另一个区域端点再试。
+   * 记住上次是备用端点通的 token，下一轮直接先打备用端点，不必每轮都先吃一个 403。
+   */
+  const primary = qEndpoint(region)
+  const fallback = qFallbackEndpoint(region)
+  const [first, second] = fallbackFirst.has(accessToken) ? [fallback, primary] : [primary, fallback]
+  let res = await httpRequest(`${first}${path}`, { headers })
   if (res.status === 403) {
-    console.warn(`[KiroApi] REST getUsageLimits 主端点 403，改用备用端点 ${qFallbackEndpoint(region)}`)
-    res = await httpRequest(`${qFallbackEndpoint(region)}${path}`, { headers })
+    console.warn(`[KiroApi] REST getUsageLimits ${first} 403，改用 ${second}`)
+    res = await httpRequest(`${second}${path}`, { headers })
+    if (res.ok) rememberEndpoint(accessToken, second === fallback)
+  } else if (res.ok) {
+    rememberEndpoint(accessToken, first === fallback)
   }
   if (!res.ok) {
     const body = (await res.text()).slice(0, 300)
@@ -462,7 +487,14 @@ export function parseUsageResponse(res: UsageResponse): ParsedUsage {
   }
 }
 
-/** 判断错误是否代表账号被封禁 */
+/**
+ * 判断错误是否代表账号被封禁。
+ * CBOR 门户回 423 AccountSuspended；REST / 对话接口回 403，正文里是 TEMPORARILY_SUSPENDED。
+ */
 export function isBannedError(message: string): boolean {
-  return message.includes('AccountSuspended') || message.includes('423')
+  return (
+    message.includes('AccountSuspended') ||
+    message.includes('423') ||
+    /temporarily[_ ]suspended/i.test(message)
+  )
 }

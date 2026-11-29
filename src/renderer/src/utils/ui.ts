@@ -11,7 +11,7 @@ interface ActionResult {
 
 /**
  * 统一处理「成功提示 / 失败提示」。
- * failPrefix 为空时直接展示后端错误原文，保持各调用点原有文案。
+ * failPrefix 为空时直接展示后端错误原文。
  */
 export function notifyResult(
   res: ActionResult,

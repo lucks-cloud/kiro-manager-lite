@@ -4,7 +4,7 @@
  *
  * 为什么不给每张卡片各包一个 a-dropdown：每个 a-dropdown 都带一套 Trigger（事件监听、
  * 弹层管理、对齐计算），虚拟网格滚动时会不断挂载 / 销毁卡片，这些也跟着反复创建销毁，
- * 首屏渲染和滚动都会明显变卡。这里改为卡片只派发原生 contextmenu 事件，
+ * 首屏渲染和滚动都会明显变卡。卡片只派发原生 contextmenu 事件，
  * 菜单本身只有一个实例，挂在一个 1×1 的固定定位锚点上，锚点放到鼠标位置即可。
  */
 import { computed, h, type Component } from 'vue'

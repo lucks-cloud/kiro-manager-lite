@@ -48,7 +48,7 @@ import ExportApiKeysModal from '@/components/keys/ExportApiKeysModal.vue'
 import GroupPanel from '@/components/common/GroupPanel.vue'
 import GroupManageModal from '@/components/common/GroupManageModal.vue'
 import SortMenu from '@/components/common/SortMenu.vue'
-import { DEFAULT_SORT, SORT_FIELDS, compareBy, type SortField, type SortKey } from '@/utils/listSort'
+import { SORT_FIELDS, compareBy, persistentSortKey, type SortField } from '@/utils/listSort'
 import GroupPickerModal from '@/components/common/GroupPickerModal.vue'
 import BatchNoteModal from '@/components/common/BatchNoteModal.vue'
 import DisplayModeSelect from '@/components/common/DisplayModeSelect.vue'
@@ -136,7 +136,6 @@ const usageTarget = ref<KeyEntry | null>(null)
 const gatewayHistoryTarget = ref<KeyEntry | null>(null)
 const gatewayHistoryMetric = ref<'requests' | 'credits'>('requests')
 const selectedIds = ref<string[]>([])
-const sortKey = ref<SortKey>(DEFAULT_SORT)
 
 const filterOpen = ref(false)
 /** 筛选条件常驻本页：面板收起后条件仍然生效 */
@@ -405,6 +404,7 @@ const restartPromptMessage = computed(() => {
 
 /** API Key 没有会过期的 Token，排序项里不列 Token 有效期 */
 const sortFields = SORT_FIELDS.filter((item) => item.field !== 'token')
+const sortKey = persistentSortKey('kal:keys-sort', sortFields)
 
 /** Key 在积分变化日志里的 id 带 key: 前缀，与账号区分 */
 const usageSubjectId = (entry: KeyEntry): string => `key:${entry.id}`
@@ -810,11 +810,14 @@ async function syncAll(): Promise<void> {
   try {
     const result = await store.syncMany(targets.map((entry) => entry.id))
     if (result.error) return void message.error(result.error)
-    // 只有刷了当前列表全部才算「刷了全量」，据此把自动刷新整轮往后顺延
-    if (isFullRun) store.scheduleUsageRefresh()
+    // 只有刷了当前列表全部才算「刷了全量」，据此把自动刷新整轮往后顺延；被终止的不算
+    if (isFullRun && !result.aborted) store.scheduleUsageRefresh()
     const skippedText = skipped ? `，跳过 ${skipped}` : ''
-    const text = `用量刷新完成：成功 ${result.success}，失败 ${result.failed}${skippedText}`
-    result.failed ? message.warning(text) : message.success(text)
+    const verb = result.aborted ? '已终止' : '完成'
+    const text = `用量刷新${verb}：成功 ${result.success}，失败 ${result.failed}${skippedText}`
+    if (result.failed) message.warning(text)
+    else if (result.aborted) message.info(text)
+    else message.success(text)
   } finally {
     syncingAll.value = false
   }

@@ -17,6 +17,7 @@ import {
   RestOutlined,
   RollbackOutlined,
   SyncOutlined,
+  ThunderboltOutlined,
   BranchesOutlined,
   DownloadOutlined
 } from '@ant-design/icons-vue'
@@ -49,7 +50,7 @@ import BatchModelsModal from '@/components/accounts/BatchModelsModal.vue'
 import ModelListModal from '@/components/common/ModelListModal.vue'
 import { freshAccount } from '@/utils/freshAccount'
 import SortMenu from '@/components/common/SortMenu.vue'
-import { DEFAULT_SORT, SORT_FIELDS, compareBy, type SortField, type SortKey } from '@/utils/listSort'
+import { SORT_FIELDS, compareBy, persistentSortKey, type SortField } from '@/utils/listSort'
 import DisplayModeSelect from '@/components/common/DisplayModeSelect.vue'
 import AccountDetailDrawer from '@/components/accounts/AccountDetailDrawer.vue'
 import AccountTestModal from '@/components/accounts/AccountTestModal.vue'
@@ -142,28 +143,21 @@ const usageTarget = ref<Account | null>(null)
 /** 每个账号当前进行中的操作 key，用于只给被点的按钮加载态 */
 const rowBusy = ref<Record<string, string | undefined>>({})
 
-/** 批量操作的进度文案，配合下面的函数式组件在 message 里实时刷新 */
-const batchProgress = ref('')
-const BatchProgressText = (): ReturnType<typeof h> => h('span', null, batchProgress.value)
+const sortKey = persistentSortKey('kal:accounts-sort', SORT_FIELDS)
 
-const sortKey = ref<SortKey>(DEFAULT_SORT)
-
-const busy = computed(() => accountsStore.task.running)
 /**
- * 正在跑的批量刷新是哪一条：自动刷新与手动批量刷新共用 runBatch，
- * 因此这里能同时覆盖两种触发方式。给正在跑的那个按钮上加载态，
- * 另一个只置灰（全局任务状态一次只容得下一条批量任务）。
+ * 密钥刷新与用量刷新各走一条通道，可以同时跑；自动刷新与手动批量刷新共用 runBatch，
+ * 所以这里能同时覆盖两种触发方式。菜单里正在跑的那项置灰，另一项仍可点。
  */
-const keyRefreshing = computed(
-  () => busy.value && accountsStore.task.type === 'account-key-refresh'
-)
-const usageRefreshing = computed(
-  () => busy.value && accountsStore.task.type === 'account-usage-refresh'
-)
+const keyRefreshing = computed(() => accountsStore.tasks.key.running)
+const usageRefreshing = computed(() => accountsStore.tasks.usage.running)
+const fullRefreshing = computed(() => accountsStore.fullRefreshRunning)
 const refreshing = computed(() => keyRefreshing.value || usageRefreshing.value)
 
-/** 菜单按钮上直接反映正在跑的那条任务，不必展开菜单才知道进度 */
+/** 菜单按钮上直接反映正在跑的任务，不必展开菜单才知道进度 */
 const refreshButtonText = computed(() => {
+  if (fullRefreshing.value) return '正在刷新密钥与积分...'
+  if (keyRefreshing.value && usageRefreshing.value) return '正在刷新密钥、用量/积分...'
   if (keyRefreshing.value) return '正在刷新密钥...'
   if (usageRefreshing.value) {
     const count = accountsStore.selectedIds.length
@@ -192,6 +186,7 @@ const activeFilterCount = computed(() => {
     f.statuses.length +
     f.subscriptions.length +
     f.idps.length +
+    f.tokenStates.length +
     // 分组筛选另有独立按钮与角标，这里不重复计入，只在「清除筛选」时一并清掉
     // != null：输入框清空时给的是 null，按 !== undefined 判断会把它算成一个生效条件
     (f.usageMin != null ? 1 : 0) +
@@ -717,7 +712,7 @@ const contextIds = contextMenu.highlight
  * 卡片上「打开某个弹窗」类事件的稳定处理器。
  * 模板里写 `@detail="detailTarget = item.account"` 会在每次渲染生成新的箭头函数，
  * 虚拟滚动里每张可见卡片都因此被判定 props 变化而整卡重新 patch；
- * 换成这里固定的函数引用后，只有数据真正变了的卡片才会更新。
+ * 用这里固定的函数引用，只有数据真正变了的卡片才会更新。
  */
 const cardHandlers = {
   detail: (account: Account) => (detailTarget.value = account),
@@ -761,7 +756,12 @@ function onContextMenu(key: string): void {
   else if (key === 'remove') multi ? removeSelected() : removeOne(account)
 }
 
-async function batch(kind: 'refresh' | 'check'): Promise<void> {
+/**
+ * refresh：只刷新密钥；check：只刷新用量与积分；
+ * both：逐个账号先刷新密钥、紧接着刷新它的用量与积分，再处理下一个账号。
+ * 进度显示在标题栏右侧（可在那里终止），这里不再弹进度提示，只在结束时给一条结果。
+ */
+async function batch(kind: 'refresh' | 'check' | 'both'): Promise<void> {
   /*
    * 有勾选时刷全部勾选项，包括被当前筛选挡住、看不见的那些——
    * 与「批量操作（N个）」的口径一致。顺序按界面当前排序，看不见的排在后面。
@@ -785,32 +785,26 @@ async function batch(kind: 'refresh' | 'check'): Promise<void> {
     )
   }
 
-  const label = kind === 'refresh' ? '密钥刷新' : '用量刷新'
-  const key = `batch-${kind}`
+  const label = { refresh: '密钥刷新', check: '用量刷新', both: '密钥与积分刷新' }[kind]
 
-  // message 内容用自带响应式的组件渲染：进度变化时它自己重渲染，
-  // 不依赖 message 对同 key 通知的内容更新机制（那条链路不保证及时刷新）
-  batchProgress.value = `${label} 0/${ids.length}`
-  message.open({ key, type: 'loading', content: h(BatchProgressText), duration: 0 })
+  // 节奏只受批量并发与频率限制约束（设置 → 账号刷新）
+  const res = await accountsStore.runBatch(ids, kind)
 
-  const res = await accountsStore.runBatch(ids, kind, (done, total) => {
-    batchProgress.value = `${label} ${done}/${total}`
-  })
-
-  // 刚全量刷完，下一轮自动刷新从现在起重新计时，避免紧接着又刷一遍
-  if (isFullRun) {
-    if (kind === 'refresh') accountsStore.scheduleKeyRefresh()
-    else accountsStore.scheduleUsageRefresh()
+  // 刚全量刷完，下一轮自动刷新从现在起重新计时，避免紧接着又刷一遍；被终止的不算刷完
+  if (isFullRun && !res.aborted) {
+    if (kind !== 'check') accountsStore.scheduleKeyRefresh()
+    if (kind !== 'refresh') accountsStore.scheduleUsageRefresh()
   }
 
-  // 收尾时销毁进度提示再弹结果，避免复用同 key 带来的更新不确定性
-  message.destroy(key)
   const skippedText = skipped ? `，跳过 ${skipped}` : ''
+  const verb = res.aborted ? '已终止' : '完成'
   if (res.failed) {
-    message.warning(`${label}完成：成功 ${res.success}，失败 ${res.failed}${skippedText}`)
+    message.warning(`${label}${verb}：成功 ${res.success}，失败 ${res.failed}${skippedText}`)
     console.warn(res.messages)
+  } else if (res.aborted) {
+    message.info(`${label}${verb}：成功 ${res.success}${skippedText}`)
   } else {
-    message.success(`${label}完成：成功 ${res.success}${skippedText}`)
+    message.success(`${label}${verb}：成功 ${res.success}${skippedText}`)
   }
 }
 
@@ -1013,22 +1007,26 @@ function logoutCli(account: Account): void {
 
         <a-divider type="vertical" style="margin: 0 2px" />
 
-        <!-- 两种刷新收进同一个菜单：它们互斥，全局任务状态一次只容得下一条 -->
-        <a-dropdown :disabled="busy">
-          <a-button :size="toolbarSize" :loading="refreshing">
-            <template #icon><SyncOutlined /></template>
+        <!-- 三种刷新收进同一个菜单：密钥与用量各占一条通道，可以同时跑，正在跑的那项置灰 -->
+        <a-dropdown>
+          <a-button :size="toolbarSize">
+            <template #icon><SyncOutlined :spin="refreshing" /></template>
             {{ refreshButtonText }}
-            <DownOutlined v-if="!refreshing" />
+            <DownOutlined />
           </a-button>
           <template #overlay>
             <a-menu>
-              <a-menu-item key="refresh" @click="batch('refresh')">
+              <a-menu-item key="refresh" :disabled="keyRefreshing" @click="batch('refresh')">
                 <KeyOutlined />
                 刷新密钥{{ batchScopeSuffix }}
               </a-menu-item>
-              <a-menu-item key="check" @click="batch('check')">
+              <a-menu-item key="check" :disabled="usageRefreshing" @click="batch('check')">
                 <SyncOutlined />
                 刷新用量与积分{{ batchScopeSuffix }}
+              </a-menu-item>
+              <a-menu-item key="both" :disabled="refreshing" @click="batch('both')">
+                <ThunderboltOutlined />
+                刷新密钥与用量积分{{ batchScopeSuffix }}
               </a-menu-item>
             </a-menu>
           </template>

@@ -65,7 +65,7 @@ const note = computed(() =>
   displayNote(account.value?.note, maskAccount('note'))
 )
 
-/** 昵称此前在详情里没有跟随打码，这里补上 */
+/** 昵称跟随打码 */
 const nickname = computed(() => {
   const a = account.value
   if (!a) return '-'

@@ -49,7 +49,6 @@ const px = computed(() => `${props.size ?? 18}px`)
 </script>
 
 <template>
-  <!-- eslint-disable-next-line vue/no-v-html -->
   <span class="client-icon" :style="{ width: px, height: px }" v-html="svg" />
 </template>
 

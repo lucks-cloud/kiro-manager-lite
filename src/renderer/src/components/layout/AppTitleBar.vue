@@ -1,13 +1,25 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { CheckCircleFilled, ExclamationCircleOutlined } from '@ant-design/icons-vue'
+import {
+  CheckCircleFilled,
+  ExclamationCircleOutlined,
+  LoadingOutlined
+} from '@ant-design/icons-vue'
 import { message } from 'ant-design-vue'
-import { useAccountsStore, type AccountTaskType } from '@/stores/accounts'
+import {
+  useAccountsStore,
+  type AccountTaskLane,
+  type AccountTaskState,
+  type AccountTaskType
+} from '@/stores/accounts'
 import { useKeysStore } from '@/stores/keys'
 import { useSettingsStore } from '@/stores/settings'
 import { displayEmail, displayKey, displayNote } from '@/utils/display'
 import { usePrivacy } from '@/composables/usePrivacy'
+import { confirmDanger } from '@/utils/ui'
+import { useRefreshLogStore } from '@/stores/refreshLog'
+import RefreshTaskDetailModal from '@/components/accounts/RefreshTaskDetailModal.vue'
 
 const route = useRoute()
 const accountsStore = useAccountsStore()
@@ -20,9 +32,80 @@ const title = computed(() => (route.meta.title as string) || '主页')
 const accountTaskLabels: Record<AccountTaskType, string> = {
   'import-validation': '批量导入校验中',
   'account-key-refresh': '正在刷新账户密钥',
-  'account-usage-refresh': '正在刷新账户用量与积分'
+  'account-usage-refresh': '正在刷新账户用量与积分',
+  'account-full-refresh': '正在刷新账户密钥与积分'
 }
-const accountTaskLabel = computed(() => accountTaskLabels[accountsStore.task.type])
+/** 正在跑的账号任务，按通道各一块：导入校验、密钥刷新、用量刷新可以同时进行 */
+const runningAccountTasks = computed(() =>
+  (Object.entries(accountsStore.tasks) as [AccountTaskLane, AccountTaskState][]).filter(
+    ([, task]) => task.running
+  )
+)
+
+const refreshLog = useRefreshLogStore()
+
+const keyRunningLogId = computed(() =>
+  keysStore.syncRunning ? (refreshLog.runningApiKeyLog?.id ?? null) : null
+)
+
+function openDetail(id: string | null): void {
+  if (id) refreshLog.openDetail(id)
+}
+
+/** 终止某条通道的账号刷新：已发出的请求会等它返回，之后不再开始新的账号 */
+function confirmAbort(lane: AccountTaskLane, task: AccountTaskState): void {
+  if (lane === 'import') return
+  confirmDanger({
+    title: '终止本轮刷新？',
+    content: `${accountTaskLabels[task.type]}，已完成 ${task.done}/${task.total}。终止后剩下的账号本轮不再刷新，已刷新的结果会保留。`,
+    okText: '终止',
+    onOk: () => accountsStore.abortRefresh(lane)
+  })
+}
+
+function confirmKeyAbort(): void {
+  confirmDanger({
+    title: '终止本轮 API Key 刷新？',
+    content: `已完成 ${keysStore.usageTask.done}/${keysStore.usageTask.total}。终止后剩下的 API Key 本轮不再刷新，已刷新的结果会保留。`,
+    okText: '终止',
+    onOk: () => keysStore.abortRefresh()
+  })
+}
+
+/*
+ * 频率限制暂停的倒计时要逐秒走：全局 now 5 秒才跳一次，这里只在有暂停时开一个秒级定时器，
+ * 两边都不在暂停或组件卸载就停掉，平时不额外占用。
+ */
+const throttleNow = ref(Date.now())
+let throttleTimer: ReturnType<typeof setInterval> | null = null
+
+function stopThrottleTimer(): void {
+  if (throttleTimer) clearInterval(throttleTimer)
+  throttleTimer = null
+}
+
+watch(
+  () => [
+    accountsStore.tasks.key.throttleUntil,
+    accountsStore.tasks.usage.throttleUntil,
+    keysStore.throttleUntil
+  ],
+  (untils) => {
+    stopThrottleTimer()
+    if (untils.every((until) => !until)) return
+    throttleNow.value = Date.now()
+    throttleTimer = setInterval(() => (throttleNow.value = Date.now()), 1000)
+  },
+  { immediate: true }
+)
+onUnmounted(stopThrottleTimer)
+
+function countdown(until: number | null): string {
+  if (!until) return ''
+  return `${Math.max(0, Math.ceil((until - throttleNow.value) / 1000))}s`
+}
+
+const keyThrottleText = computed(() => countdown(keysStore.throttleUntil))
 
 /** IDE 当前账号只在账户管理页展示，其他页面保持页头干净 */
 const showIdeStatus = computed(() => route.name === 'accounts')
@@ -95,34 +178,62 @@ function openActiveDetail(account: { id: string } | null): void {
   <header class="app-titlebar">
     <strong>{{ title }}</strong>
 
-    <div
-      v-if="accountsStore.task.running"
-      style="display: flex; align-items: center; gap: 8px"
-    >
-      <a-progress
-        :percent="Math.round((accountsStore.task.done / Math.max(1, accountsStore.task.total)) * 100)"
-        :show-info="false"
-        size="small"
-        style="width: 140px; margin: 0"
-      />
-      <span class="muted" style="font-size: 12px; white-space: nowrap">
-        {{ accountTaskLabel }} {{ accountsStore.task.done }}/{{ accountsStore.task.total }}
-      </span>
+    <!-- 账号任务按通道各一块（导入校验 / 密钥刷新 / 用量刷新可同时进行） -->
+    <div v-for="[lane, task] in runningAccountTasks" :key="lane" class="task">
+      <!-- 进度条、文字、倒计时整块可点：打开本轮的刷新结果；「终止」在外面，不受影响 -->
+      <a-tooltip :title="task.logId ? '查看本轮刷新结果' : undefined">
+        <div
+          class="task-main"
+          :class="{ clickable: !!task.logId }"
+          :role="task.logId ? 'button' : undefined"
+          @click="openDetail(task.logId)"
+        >
+          <a-progress
+            :percent="Math.round((task.done / Math.max(1, task.total)) * 100)"
+            :show-info="false"
+            size="small"
+            class="task-bar"
+          />
+          <span class="muted task-text">
+            {{ accountTaskLabels[task.type] }} {{ task.done }}/{{ task.total }}
+            <span v-if="countdown(task.throttleUntil)" class="freeze throttle">
+              <LoadingOutlined />
+              {{ countdown(task.throttleUntil) }}
+            </span>
+          </span>
+        </div>
+      </a-tooltip>
+      <template v-if="lane !== 'import'">
+        <span v-if="task.aborting" class="muted task-text">正在终止…</span>
+        <a v-else class="stop-link" role="button" @click="confirmAbort(lane, task)">终止</a>
+      </template>
     </div>
 
-    <div
-      v-if="keysStore.usageTask.running"
-      style="display: flex; align-items: center; gap: 8px"
-    >
-      <a-progress
-        :percent="Math.round((keysStore.usageTask.done / Math.max(1, keysStore.usageTask.total)) * 100)"
-        :show-info="false"
-        size="small"
-        style="width: 140px; margin: 0"
-      />
-      <span class="muted" style="font-size: 12px; white-space: nowrap">
-        正在刷新API Key用量 {{ keysStore.usageTask.done }}/{{ keysStore.usageTask.total }}
-      </span>
+    <div v-if="keysStore.usageTask.running" class="task">
+      <a-tooltip :title="keyRunningLogId ? '查看本轮刷新结果' : undefined">
+        <div
+          class="task-main"
+          :class="{ clickable: !!keyRunningLogId }"
+          :role="keyRunningLogId ? 'button' : undefined"
+          @click="openDetail(keyRunningLogId)"
+        >
+          <a-progress
+            :percent="Math.round((keysStore.usageTask.done / Math.max(1, keysStore.usageTask.total)) * 100)"
+            :show-info="false"
+            size="small"
+            class="task-bar"
+          />
+          <span class="muted task-text">
+            正在刷新API Key用量 {{ keysStore.usageTask.done }}/{{ keysStore.usageTask.total }}
+            <span v-if="keyThrottleText" class="freeze throttle">
+              <LoadingOutlined />
+              {{ keyThrottleText }}
+            </span>
+          </span>
+        </div>
+      </a-tooltip>
+      <span v-if="keysStore.refreshAborting" class="muted task-text">正在终止…</span>
+      <a v-else class="stop-link" role="button" @click="confirmKeyAbort">终止</a>
     </div>
 
     <span class="toolbar-spacer" />
@@ -182,5 +293,86 @@ function openActiveDetail(account: { id: string } | null): void {
         重新检测
       </a-button>
     </template>
+
+    <!-- 刷新结果弹窗全局只挂这一份，任务管理里的「查看」也打开它 -->
+    <RefreshTaskDetailModal />
   </header>
 </template>
+
+<style scoped>
+/*
+ * 进度条、文字、倒计时、终止统一按中线对齐：子项都用 flex 居中、行高 1，
+ * 避免 a-progress 自带的行高和行内元素的基线把它们错开。
+ */
+.task {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  line-height: 1;
+}
+.task-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 4px 6px;
+  margin: -4px -6px;
+  border-radius: 6px;
+  line-height: 1;
+}
+.task-main.clickable {
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+.task-main.clickable:hover {
+  background: var(--kal-block-bg, rgba(0, 0, 0, 0.04));
+}
+.task-bar {
+  display: flex;
+  align-items: center;
+  width: 90px;
+  margin: 0;
+  line-height: 1;
+}
+.task-bar :deep(.ant-progress-outer) {
+  display: flex;
+  align-items: center;
+}
+.task-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+}
+.throttle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 4px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.throttle :deep(.anticon) {
+  display: inline-flex;
+  font-size: 12px;
+}
+.stop-link {
+  display: inline-flex;
+  align-items: center;
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+  color: #ff4d4f;
+  cursor: pointer;
+}
+.stop-link:hover {
+  color: #ff7875;
+}
+/* 频率限制的等待是预期内的，用警示色而不是红色 */
+.freeze {
+  color: #faad14;
+}
+</style>

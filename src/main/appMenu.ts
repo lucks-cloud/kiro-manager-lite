@@ -1,7 +1,7 @@
 // macOS 应用菜单（顶部菜单栏）：中文化系统默认菜单，并补上页面导航、
 // Kiro IDE 开关与「关于」弹窗。
 //
-// 只在 darwin 生效：Windows / Linux 的窗口菜单保持原有的 autoHideMenuBar 默认行为。
+// 只在 darwin 生效：Windows / Linux 的窗口菜单走 autoHideMenuBar 的默认行为。
 import { app, clipboard, dialog, Menu } from 'electron'
 import type { BrowserWindow, MenuItemConstructorOptions } from 'electron'
 import { release, type as osType } from 'os'

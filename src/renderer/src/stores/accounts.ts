@@ -14,6 +14,8 @@ import {
   type IdpType,
   type OnlineLoginCredentials,
   type ProactiveRenewalPayload,
+  type RefreshStepResult,
+  type RefreshTaskTrigger,
   type SubscriptionType,
   type KiroCliLoginResult,
   type SwitchAccountInput,
@@ -21,9 +23,12 @@ import {
   type VerifyCredentialsInput
 } from '@shared/types'
 import { errorMessage, isCredentialRejected } from '@shared/errors'
-import { shouldSkipAccountUsageRefresh } from '@shared/refreshPolicy'
+import { oldestCheckedFirst, shouldSkipAccountUsageRefresh } from '@shared/refreshPolicy'
 import { DEFAULT_REGION } from '@shared/regions'
 import { runPool } from '@/utils/format'
+import { createRateGate, type RateGate } from '@/utils/rateGate'
+import { now } from '@/utils/now'
+import { useRefreshLogStore, type RefreshSteps } from './refreshLog'
 import {
   countByGroup,
   findGroupByName,
@@ -52,11 +57,30 @@ export type AccountSearchScope = 'all' | 'email' | 'nickname' | 'note'
 /** 账号的登录 / 退出动作，与账号卡片「登录 / 退出」下拉的各项一一对应 */
 export type AccountLoginAction = 'switch' | 'cli-login' | 'login-all' | 'logout' | 'logout-cli'
 
+/**
+ * Token 状态：valid 为 accessToken 尚未过期；expired 为已过期或没有记录过期时间。
+ * 和账号状态里的「失效」（expired，Refresh Token 被拒）是两回事，
+ * 这里只看访问令牌本身，过期了下次使用时会自动续期。
+ */
+export type TokenState = 'valid' | 'expired'
+
+export const TOKEN_STATE_META: Record<TokenState, { text: string }> = {
+  valid: { text: '有效' },
+  expired: { text: '已过期' }
+}
+
+function tokenStateOf(account: Account, at: number): TokenState {
+  const expiresAt = account.credentials.expiresAt
+  return expiresAt && expiresAt > at ? 'valid' : 'expired'
+}
+
 export interface AccountFilter {
   search: string
   statuses: AccountStatus[]
   subscriptions: SubscriptionType[]
   idps: IdpType[]
+  /** Token 状态：按 accessToken 的过期时间判断有效 / 已过期 */
+  tokenStates: TokenState[]
   /** 订阅剩余天数下限（含） */
   daysRemainingMin?: number
   /** 订阅剩余天数上限（含），用于「即将到期」快捷筛选 */
@@ -93,18 +117,46 @@ export interface AccountFilter {
   queries: string[]
 }
 
-/** 批量任务的进度状态，全局单例，同一时间只跑一件事 */
 export type AccountTaskType =
   | 'import-validation'
   | 'account-key-refresh'
   | 'account-usage-refresh'
+  | 'account-full-refresh'
 
-interface TaskState {
+/**
+ * 批量任务分三条通道，各自独立、可以同时进行：
+ * import 是导入校验；key 是密钥刷新（「密钥与积分」一起刷的也走这条）；usage 是用量 / 积分刷新。
+ * 同一条通道同一时刻只跑一轮。
+ */
+export type AccountTaskLane = 'import' | 'key' | 'usage'
+export type RefreshLane = Exclude<AccountTaskLane, 'import'>
+export const REFRESH_LANES: readonly RefreshLane[] = ['key', 'usage']
+
+export interface AccountTaskState {
   running: boolean
   type: AccountTaskType
   label: string
   total: number
   done: number
+  /** 已请求终止、正在等手上的请求返回 */
+  aborting: boolean
+  /** 频率限制暂停中时为恢复时间，未暂停为 null */
+  throttleUntil: number | null
+  /** 本轮对应的任务日志 id，标题栏点进度打开它；导入校验没有 */
+  logId: string | null
+}
+
+function idleTask(type: AccountTaskType): AccountTaskState {
+  return {
+    running: false,
+    type,
+    label: '',
+    total: 0,
+    done: 0,
+    aborting: false,
+    throttleUntil: null,
+    logId: null
+  }
 }
 
 function authMethodOf(idp: IdpType): 'IdC' | 'social' {
@@ -116,7 +168,7 @@ function authMethodOf(idp: IdpType): 'IdC' | 'social' {
  *
  * 切号、退出、与 IDE / CLI 对齐时要给整表每个账号设一遍标记，绝大多数其实没变。
  * 原样沿用能保住对象身份：搜索文本缓存、各种按身份缓存的索引与卡片 props 都不会因此失效。
- * 必须严格相等比较：原来缺这个字段（undefined）的照样展开新建、规范成 true / false，
+ * 必须严格相等比较：缺这个字段（undefined）的照样展开新建、规范成 true / false，
  * 结果与整表展开新建逐键相同。
  */
 function withFlag(account: Account, flag: 'isActive' | 'isActiveCli', value: boolean): Account {
@@ -187,6 +239,7 @@ const DEFAULT_EXPIRES_IN = 3600
 
 export const useAccountsStore = defineStore('accounts', () => {
   const settingsStore = useSettingsStore()
+  const refreshLog = useRefreshLogStore()
 
   /*
    * 浅层响应式：账号可能有上千个，深层响应式要给每个账号的每层字段都建代理。
@@ -211,18 +264,17 @@ export const useAccountsStore = defineStore('accounts', () => {
    */
   const trashView = ref(false)
   const loading = ref(false)
-  const task = ref<TaskState>({
-    running: false,
-    type: 'import-validation',
-    label: '',
-    total: 0,
-    done: 0
+  const tasks = ref<Record<AccountTaskLane, AccountTaskState>>({
+    import: idleTask('import-validation'),
+    key: idleTask('account-key-refresh'),
+    usage: idleTask('account-usage-refresh')
   })
   const filter = ref<AccountFilter>({
     search: '',
     statuses: [],
     subscriptions: [],
     idps: [],
+    tokenStates: [],
     groupIds: [],
     searchScope: 'all',
     queries: []
@@ -247,7 +299,7 @@ export const useAccountsStore = defineStore('accounts', () => {
    * 主进程收到后整体替换、落盘前先做一次 JSON 往返（store.ts 的 write），渲染侧再往返一次是重复劳动，
    * 账号上千时每次保存都要把整表序列化再解析一遍。所以账号对象全是纯数据时原样发送
    * （逐个确认、按对象身份缓存，见 isPlainData），对端落盘的内容与先 toPlain 完全相同。
-   * 混进了响应式代理等无法结构化克隆的值时，整份退回原来的 toPlain。
+   * 混进了响应式代理等无法结构化克隆的值时，整份退回 toPlain。
    * 分组是深层响应式，数量也少，照旧 toPlain 剥掉代理。
    */
   function snapshotForIpc(): AccountStoreData {
@@ -474,6 +526,7 @@ export const useAccountsStore = defineStore('accounts', () => {
       statuses,
       subscriptions,
       idps,
+      tokenStates,
       daysRemainingMin,
       daysRemainingMax,
       usageMin,
@@ -487,6 +540,8 @@ export const useAccountsStore = defineStore('accounts', () => {
       groupIds,
       searchScope
     } = filter.value
+    // 只有选了 Token 状态才读时钟：否则列表会跟着全局时钟每 5 秒重算一遍
+    const tokenAt = tokenStates.length ? now.value : 0
     const keyword = search.trim().toLowerCase()
     const groupSet = groupIds.length ? new Set(groupIds) : null
     const queryMatched = batchQuery.value?.matched ?? null
@@ -504,6 +559,7 @@ export const useAccountsStore = defineStore('accounts', () => {
       if (statuses.length && !statuses.includes(a.status)) return false
       if (subscriptions.length && !subscriptions.includes(a.subscription.type)) return false
       if (idps.length && !idps.includes(a.idp)) return false
+      if (tokenStates.length && !tokenStates.includes(tokenStateOf(a, tokenAt))) return false
       // 范围条件（含两端、未设置的一端不限、天数缺值的处理）见 utils/listFilter
       if (!daysInRange(a.subscription.daysRemaining, daysRemainingMin, daysRemainingMax)) {
         return false
@@ -533,6 +589,7 @@ export const useAccountsStore = defineStore('accounts', () => {
       statuses: [],
       subscriptions: [],
       idps: [],
+      tokenStates: [],
       groupIds: filter.value.groupIds,
       // 搜索框清空了，范围跟着回到默认的智能搜索
       searchScope: 'all',
@@ -586,6 +643,18 @@ export const useAccountsStore = defineStore('accounts', () => {
     }
 
     return { total: scope.length, byStatus, bySubscription, byIdp, expiringSoon }
+  })
+
+  /**
+   * Token 状态计数，供筛选面板的 chip 显示数量。
+   * 单独放一个 computed：它依赖时钟（每 5 秒一跳），放进 stats 会让顶部统计标签跟着反复重算；
+   * 只有筛选面板打开时才有人读它，没人读就不会计算。
+   */
+  const tokenStats = computed<Record<TokenState, number>>(() => {
+    const at = now.value
+    const counts: Record<TokenState, number> = { valid: 0, expired: 0 }
+    for (const a of sideAccounts.value) counts[tokenStateOf(a, at)]++
+    return counts
   })
 
   // ============ 增删改 ============
@@ -806,12 +875,11 @@ export const useAccountsStore = defineStore('accounts', () => {
       return result
     }
 
-    task.value = {
+    tasks.value.import = {
+      ...idleTask('import-validation'),
       running: true,
-      type: 'import-validation',
       label: '批量导入校验中',
-      total: valid.length,
-      done: 0
+      total: valid.length
     }
     const created: Account[] = []
     // 本批已入队的 email|idp，用 Set 查重避免逐个线性扫描（几千条时是 O(n²)）
@@ -882,7 +950,7 @@ export const useAccountsStore = defineStore('accounts', () => {
           result.failedItems?.push(item)
           result.messages.push(`#${index + 1} 异常：${errorMessage(e)}`)
         } finally {
-          task.value.done++
+          tasks.value.import.done++
         }
       })
     } finally {
@@ -893,8 +961,8 @@ export const useAccountsStore = defineStore('accounts', () => {
         }
         persist(true)
       }
-      // 同上：running 一定要复位，否则会把后续的自动刷新全部挡掉
-      task.value.running = false
+      // running 一定要复位，否则导入弹窗会一直显示校验中
+      tasks.value.import.running = false
     }
     return result
   }
@@ -1113,58 +1181,235 @@ export const useAccountsStore = defineStore('accounts', () => {
   }
 
   /**
-   * 批量刷新密钥或用量。ids 决定入队顺序（并发执行，完成顺序不保证），
+   * 按设置里的「每刷新 N 个等待 M 秒」生成本轮的频率闸门。
+   * 每轮（一次批量刷新）单独计数；暂停时间写进所在通道，标题栏据此显示倒计时。
+   */
+  function createRefreshGate(lane: RefreshLane, shouldAbort?: () => boolean): RateGate {
+    const { refreshThrottleEvery, refreshThrottleWaitSeconds } = settingsStore.settings
+    return createRateGate({
+      every: refreshThrottleEvery ?? DEFAULT_SETTINGS.refreshThrottleEvery,
+      waitMs: (refreshThrottleWaitSeconds ?? DEFAULT_SETTINGS.refreshThrottleWaitSeconds) * 1000,
+      shouldAbort,
+      onPause: (until) => {
+        tasks.value[lane].throttleUntil = until
+        if (until) {
+          console.info(
+            `[Account] 频率限制：每刷新 ${refreshThrottleEvery} 个暂停 ${refreshThrottleWaitSeconds}s`
+          )
+        }
+      }
+    })
+  }
+
+  /**
+   * 每条通道各自的非响应式运行态。
+   * aborted：用户终止 / 新任务接管 / 关窗时置位，让正在跑的那轮在下一个账号前停下；
+   * run：正在跑的那轮，接管前要等它真正退出，避免同一通道两轮并行。
+   */
+  const laneRuns: Record<RefreshLane, { aborted: boolean; run: Promise<unknown> | null }> = {
+    key: { aborted: false, run: null },
+    usage: { aborted: false, run: null }
+  }
+
+  /**
+   * 正在被某条通道处理的账号。密钥通道与用量通道可以同时跑，但同一个账号不能同时在两边：
+   * 刷新密钥会轮换 refreshToken，另一边若恰好 401 也去刷，两边拿同一个旧 refreshToken，
+   * 必有一边 invalid_grant，账号会被错标成失效。
+   */
+  const inFlight = new Set<string>()
+
+  async function stopLaneRun(lane: RefreshLane): Promise<void> {
+    const state = laneRuns[lane]
+    if (!state.run) return
+    state.aborted = true
+    try {
+      await state.run
+    } catch {
+      // 内部已逐个兜住异常，这里只关心它已经结束
+    }
+  }
+
+  /** 当前是否有可终止的账号刷新任务（导入校验不算） */
+  const refreshTaskRunning = computed(
+    () => tasks.value.key.running || tasks.value.usage.running
+  )
+
+  /** 任一刷新通道处于「正在终止」 */
+  const refreshAborting = computed(
+    () => tasks.value.key.aborting || tasks.value.usage.aborting
+  )
+
+  /**
+   * 终止正在进行的账号刷新（手动或自动都可以）。不传 lane 则两条通道都终止。
+   * 已发出的请求会等它返回，之后不再开始新的账号；本轮按「已中止」记入任务日志。
+   */
+  function abortRefresh(lane?: RefreshLane): void {
+    for (const target of lane ? [lane] : REFRESH_LANES) {
+      const state = tasks.value[target]
+      if (!state.running) continue
+      laneRuns[target].aborted = true
+      state.aborting = true
+      console.info(`[Account] 用户终止：${state.label}`)
+    }
+  }
+
+  /** 把单步调用的结果 / 异常收敛成 { ok, error } */
+  async function runStep(
+    step: () => Promise<{ ok: boolean; error?: string }>
+  ): Promise<RefreshStepResult> {
+    try {
+      const res = await step()
+      return res.ok ? { ok: true } : { ok: false, error: res.error || '未知错误' }
+    } catch (e) {
+      return { ok: false, error: errorMessage(e) }
+    }
+  }
+
+  /**
+   * 逐个账号先刷新密钥、紧接着刷新用量与积分，两步结果分开记录。
+   * 密钥刷新失败也照样查用量：用量查询遇到 401 会自己续期，
+   * 可能出现「密钥刷新失败、积分刷新成功」，分开记才看得出来。
+   */
+  async function refreshKeyThenUsage(id: string): Promise<RefreshSteps> {
+    const key = await runStep(() => refreshToken(id))
+    const usage = await runStep(() => checkStatus(id))
+    return { key, usage }
+  }
+
+  const BATCH_META = {
+    refresh: { type: 'account-key-refresh', label: '批量刷新密钥', log: 'key', lane: 'key' },
+    check: { type: 'account-usage-refresh', label: '批量刷新用量', log: 'usage', lane: 'usage' },
+    both: { type: 'account-full-refresh', label: '批量刷新密钥与积分', log: 'both', lane: 'key' }
+  } as const
+
+  type BatchKind = keyof typeof BATCH_META
+
+  /** 密钥与用量一起刷的那轮是否在跑：它占着密钥通道，同时也在刷用量 */
+  const fullRefreshRunning = computed(
+    () => tasks.value.key.running && tasks.value.key.type === 'account-full-refresh'
+  )
+
+  /**
+   * 新任务要接管哪些通道：只刷密钥接管密钥通道，只刷用量接管用量通道，
+   * 两者一起刷接管两条；正在跑「密钥与积分」时再来只刷用量的，也把它停掉，否则同一批账号被刷两遍。
+   */
+  function lanesToTakeOver(kind: BatchKind): RefreshLane[] {
+    if (kind === 'both') return [...REFRESH_LANES]
+    if (kind === 'check' && fullRefreshRunning.value) return ['usage', 'key']
+    return [BATCH_META[kind].lane]
+  }
+
+  /**
+   * 批量刷新。ids 决定入队顺序（并发执行，完成顺序不保证），
    * 调用方按界面排序传入即可让靠前的账号先开始。
    * onProgress 用于实时反馈进度，不传则静默执行。
+   *
+   * 密钥刷新与用量刷新各走一条通道，互不等待、可以同时进行；同一条通道同一时刻只跑一轮，
+   * 新任务（例如手动触发）先让该通道正在跑的那轮停下。
+   * both：每个账号刷完密钥立即刷它的用量与积分，再取下一个账号。
+   * 节奏由批量并发与设置里的频率限制（每刷新 N 个等待 M 秒）控制。
    */
   async function runBatch(
     ids: string[],
-    kind: 'refresh' | 'check',
-    onProgress?: (done: number, total: number) => void
+    kind: BatchKind,
+    onProgress?: (done: number, total: number) => void,
+    trigger: RefreshTaskTrigger = 'manual'
+  ): Promise<BatchResult> {
+    if (ids.length === 0) return { success: 0, failed: 0, skipped: 0, messages: [] }
+    await Promise.all(lanesToTakeOver(kind).map((lane) => stopLaneRun(lane)))
+    const lane = BATCH_META[kind].lane
+    const run = executeBatch(ids, kind, onProgress, trigger)
+    laneRuns[lane].run = run
+    try {
+      return await run
+    } finally {
+      if (laneRuns[lane].run === run) laneRuns[lane].run = null
+    }
+  }
+
+  async function executeBatch(
+    ids: string[],
+    kind: BatchKind,
+    onProgress: ((done: number, total: number) => void) | undefined,
+    trigger: RefreshTaskTrigger
   ): Promise<BatchResult> {
     const result: BatchResult = { success: 0, failed: 0, skipped: 0, messages: [] }
-    if (ids.length === 0) return result
+    const meta = BATCH_META[kind]
+    const lane = meta.lane
+    const runtime = laneRuns[lane]
+    runtime.aborted = false
+    const gate = createRefreshGate(lane, () => runtime.aborted)
+    const recorder = refreshLog.begin(meta.log, trigger, ids.length)
 
-    task.value = {
-      running: true,
-      type: kind === 'refresh' ? 'account-key-refresh' : 'account-usage-refresh',
-      label: kind === 'refresh' ? '批量刷新密钥' : '批量刷新用量',
-      total: ids.length,
-      done: 0
-    }
+    const state = tasks.value[lane]
+    state.running = true
+    state.type = meta.type
+    state.label = meta.label
+    state.total = ids.length
+    state.done = 0
+    state.aborting = false
+    state.throttleUntil = null
+    state.logId = recorder.id
 
     // running 必须在 finally 里复位：池子里任何一个任务抛异常都会让整个 runPool reject，
-    // 一旦这里漏掉复位，task.running 会永久为 true，之后所有自动刷新都会被静默跳过
+    // 一旦这里漏掉复位，running 会永久为 true，之后这条通道的自动刷新都会被静默跳过
+    let finished = false
     try {
       await runPool(
         ids,
         settingsStore.settings.concurrency,
         async (id) => {
+          // 已终止：剩下的账号直接跳过（不计进度，不记日志）
+          if (runtime.aborted) return
+          if (!(await gate.enter())) return
+          // 另一条通道正在处理这个账号：等它处理完再动，见 inFlight
+          while (inFlight.has(id)) {
+            if (runtime.aborted) {
+              gate.leave()
+              return
+            }
+            await new Promise((resolve) => setTimeout(resolve, 150))
+          }
+          inFlight.add(id)
           // 单个账号的异常必须就地兜住：抛出去会中断所在的并发通道，
           // 该通道排队中的账号会被整批丢掉，表现为「一批里有些账号没刷新」
+          const email = get(id)?.email ?? id
           try {
-            const res = kind === 'refresh' ? await refreshToken(id) : await checkStatus(id)
-            if (res.ok) result.success++
+            const steps: RefreshSteps =
+              kind === 'refresh'
+                ? { key: await runStep(() => refreshToken(id)) }
+                : kind === 'check'
+                  ? { usage: await runStep(() => checkStatus(id)) }
+                  : await refreshKeyThenUsage(id)
+            const errors = [steps.key, steps.usage].filter((s) => s && !s.ok).map((s) => s!.error)
+            if (errors.length === 0) result.success++
             else {
               result.failed++
-              result.messages.push(`${get(id)?.email ?? id}：${res.error}`)
+              result.messages.push(`${email}：${errors.join('；')}`)
             }
-          } catch (e) {
-            result.failed++
-            result.messages.push(`${get(id)?.email ?? id}：${errorMessage(e)}`)
+            recorder.record(id, email, steps)
           } finally {
-            task.value.done++
-            onProgress?.(task.value.done, ids.length)
+            inFlight.delete(id)
+            gate.leave()
+            state.done++
+            onProgress?.(state.done, ids.length)
           }
         },
         // 上游按突发流量限流，通道同帧起跑时一批里总有几个吃 403
         { staggerMs: 400 }
       )
+      finished = !runtime.aborted
     } finally {
-      task.value.running = false
+      result.aborted = !finished
+      recorder.finish(finished ? 'done' : 'aborted')
+      state.running = false
+      state.aborting = false
+      state.throttleUntil = null
+      state.logId = null
+      runtime.aborted = false
       persist(true)
       console.info(
-        `[Account] ${task.value.label}结束：共 ${ids.length}，成功 ${result.success}，失败 ${result.failed}`
+        `[Account] ${state.label}结束：共 ${ids.length}，成功 ${result.success}，失败 ${result.failed}`
       )
     }
     return result
@@ -1321,8 +1566,8 @@ export const useAccountsStore = defineStore('accounts', () => {
   const AUTO_TICK_MS = 1_000
 
   let tickTimer: ReturnType<typeof setInterval> | null = null
-  /** 自动任务自己的串行锁，两轮同时到期时排队跑，避免互相丢轮 */
-  let autoRunning = false
+  /** 两条自动任务各自的锁：一轮没跑完不重入，但两条之间互不等待 */
+  const autoRunning: Record<AutoKind, boolean> = { key: false, usage: false }
 
   /** 下一轮密钥 / 用量刷新的时间戳，未启用时为 null，供界面展示 */
   const nextKeyRefreshAt = ref<number | null>(null)
@@ -1339,7 +1584,7 @@ export const useAccountsStore = defineStore('accounts', () => {
 
   type AutoKind = keyof typeof LAST_RUN_STORAGE
 
-  /** 两条任务的处理顺序：同时到期或同时对齐时，密钥在前、用量在后 */
+  /** 两条自动任务 */
   const AUTO_KINDS: readonly AutoKind[] = ['key', 'usage']
 
   /** 两条任务各自对应的设置项（开关、间隔分钟数）与下一轮时间 */
@@ -1393,13 +1638,13 @@ export const useAccountsStore = defineStore('accounts', () => {
           !(renewalOn && a.isActive) &&
           a.credentials.expiresAt - Date.now() < AUTO_REFRESH_WINDOW_MS
       )
-      .map((a) => a.id)
-    if (!soon.length) {
+    const ids = oldestCheckedFirst(soon)
+    if (!ids.length) {
       console.info('[AutoRefresh] 本轮没有即将过期的账号，跳过密钥刷新')
       return
     }
-    const res = await runBatch(soon, 'refresh')
-    if (res.success) message.success(`自动刷新密钥完成：成功 ${res.success}，失败 ${res.failed}`)
+    // 自动任务保持静默：定时弹通知会打扰，结果看任务管理与卡片状态
+    await runBatch(ids, 'refresh', undefined, 'auto')
   }
 
   /**
@@ -1413,7 +1658,7 @@ export const useAccountsStore = defineStore('accounts', () => {
     // 回收站里的账号是冷藏的，不参与自动刷新用量
     const live = liveAccounts.value
     const runnable = live.filter((a) => !shouldSkipAccountUsageRefresh(a))
-    const ids = runnable.map((a) => a.id)
+    const ids = oldestCheckedFirst(runnable)
     const skipped = live.length - ids.length
     if (!ids.length) return
     const startedAt = Date.now()
@@ -1421,7 +1666,7 @@ export const useAccountsStore = defineStore('accounts', () => {
       `[AutoRefresh] 开始刷新用量：${ids.length} 个账号` +
         (skipped ? `（跳过 ${skipped} 个封禁或凭证失效账号）` : '')
     )
-    const res = await runBatch(ids, 'check')
+    const res = await runBatch(ids, 'check', undefined, 'auto')
     // 打印耗时便于对照间隔：耗时接近或超过间隔时下一轮会紧接着开始
     console.info(
       `[AutoRefresh] 用量刷新结束：成功 ${res.success}，失败 ${res.failed}，` +
@@ -1430,45 +1675,69 @@ export const useAccountsStore = defineStore('accounts', () => {
     if (res.failed) console.warn('[AutoRefresh] 用量刷新失败明细：', res.messages)
   }
 
-  /** 每秒检查两条任务是否到期；到期就跑，跑完从当前时间重新计时 */
-  async function autoTick(): Promise<void> {
-    if (autoRunning) return
+  /**
+   * 用量轮次到期时上一轮用量（自动或手动）还没跑完：跳过这一轮，把到期时间按间隔往后推到下一个未来的点。
+   *
+   * 账号多、又开了频率限制时一轮可能远超间隔，若只是「等它结束再补跑」，
+   * 两轮会首尾相接、实际上不停地刷；这里直接跳过，保持节奏。
+   */
+  function skipOverlappedUsageRound(at: number): void {
+    if (nextUsageRefreshAt.value === null || at < nextUsageRefreshAt.value) return
+    const interval = intervalMs('usage')
+    let due = nextUsageRefreshAt.value
+    while (due <= at) due += interval
+    nextUsageRefreshAt.value = due
+    console.info(
+      `[AutoRefresh] 上一轮用量刷新还没结束，跳过本轮，下一轮 ${new Date(due).toLocaleTimeString('zh-CN', { hour12: false })}`
+    )
+  }
+
+  /** 跑一轮自动任务并维护下一轮时间；两条任务各自独立，互不等待 */
+  async function runAutoRound(kind: AutoKind, at: number, job: () => Promise<void>): Promise<void> {
+    const { nextAt } = AUTO_TASKS[kind]
+    autoRunning[kind] = true
+    // 到期时间先往后推一轮再执行：中途异常也不会卡在「一直到期」的状态里反复重试。
+    // 执行结束后只在「已经超过下一轮时间」时才顺延，否则每轮都会被本轮耗时顶后一截，
+    // 账号多的时候实际间隔会越跑越长
+    const next = at + intervalMs(kind)
+    nextAt.value = next
+    try {
+      await job()
+      markRan(kind)
+      if (Date.now() >= next) nextAt.value = Date.now() + intervalMs(kind)
+    } catch (e) {
+      console.error(`[AutoRefresh] 本轮${kind === 'key' ? '密钥' : '用量'}自动刷新异常：`, e)
+    } finally {
+      autoRunning[kind] = false
+    }
+  }
+
+  /**
+   * 每秒检查两条任务是否到期；到期就跑，跑完从当前时间重新计时。
+   * 密钥刷新与用量刷新各走一条通道，可以同时进行：
+   *  - 密钥轮次到期时密钥通道还被占着（上一轮自动、或手动批量）：保持到期状态，通道空出来的下一个 tick 就跑；
+   *  - 用量轮次到期时用量通道还被占着（含「密钥与积分」一起刷的那轮）：跳过本轮、顺延到下一个间隔。
+   */
+  function autoTick(): void {
     const at = Date.now()
     const keyDue = nextKeyRefreshAt.value !== null && at >= nextKeyRefreshAt.value
     const usageDue = nextUsageRefreshAt.value !== null && at >= nextUsageRefreshAt.value
-    if (!keyDue && !usageDue) return
-    // 手动批量操作正占用着全局任务状态：本轮不丢，等它结束后的下一个 tick 立刻补跑
-    if (task.value.running) return
 
-    autoRunning = true
-    try {
-      // 到期时间先往后推一轮再执行：中途异常也不会卡在「一直到期」的状态里反复重试。
-      // 执行结束后只在「已经超过下一轮时间」时才顺延，否则每轮都会被本轮耗时顶后一截，
-      // 账号多的时候实际间隔会越跑越长
-      if (keyDue) {
-        const next = at + intervalMs('key')
-        nextKeyRefreshAt.value = next
-        await refreshExpiringKeys()
-        markRan('key')
-        if (Date.now() >= next) nextKeyRefreshAt.value = Date.now() + intervalMs('key')
+    if (keyDue && !autoRunning.key && !tasks.value.key.running) {
+      void runAutoRound('key', at, refreshExpiringKeys)
+    }
+    if (usageDue) {
+      if (autoRunning.usage || tasks.value.usage.running || fullRefreshRunning.value) {
+        skipOverlappedUsageRound(at)
+      } else {
+        void runAutoRound('usage', at, refreshAllUsage)
       }
-      if (usageDue) {
-        const next = at + intervalMs('usage')
-        nextUsageRefreshAt.value = next
-        await refreshAllUsage()
-        markRan('usage')
-        if (Date.now() >= next) nextUsageRefreshAt.value = Date.now() + intervalMs('usage')
-      }
-    } catch (e) {
-      console.error('[AutoRefresh] 本轮自动刷新异常：', e)
-    } finally {
-      autoRunning = false
     }
   }
 
   function ensureTick(): void {
     if (tickTimer) return
-    tickTimer = setInterval(() => void autoTick(), AUTO_TICK_MS)
+    tickTimer = setInterval(autoTick, AUTO_TICK_MS)
   }
 
   function stopTick(): void {
@@ -1566,12 +1835,14 @@ export const useAccountsStore = defineStore('accounts', () => {
     clearLoginRequest,
     selectedIds,
     loading,
-    task,
+    tasks,
+    fullRefreshRunning,
     filter,
     // 查询
     filtered,
     batchQuery,
     stats,
+    tokenStats,
     get,
     applyFilter,
     // 增删改
@@ -1598,6 +1869,9 @@ export const useAccountsStore = defineStore('accounts', () => {
     checkStatus,
     applyRenewedCredentials,
     runBatch,
+    refreshAborting,
+    refreshTaskRunning,
+    abortRefresh,
     switchTo,
     loginToCli,
     restartKiroIde,

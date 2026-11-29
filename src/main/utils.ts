@@ -41,6 +41,16 @@ export function writeFileAtomicSync(file: string, content: string): void {
   }
 }
 
+/** 读文本文件；不存在返回 null，其它错误照常抛出 */
+export async function readTextIfExists(file: string): Promise<string | null> {
+  try {
+    return await fs.readFile(file, 'utf-8')
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
+    throw error
+  }
+}
+
 /** 延时 */
 export const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
 

@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.0.49-6c5ce7" alt="version">
+  <img src="https://img.shields.io/badge/version-1.0.50-6c5ce7" alt="version">
   <img src="https://img.shields.io/badge/updated-2026--11--09-2f9e44" alt="updated">
   <img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="license">
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey" alt="platform">
@@ -139,12 +139,15 @@
 ### 📦 导入与导出
 
 - 账号支持卡密、精简 JSON、完整备份 JSON、CSV 和 TXT，可粘贴内容或一次选择多个文件导入
+- 卡密 / TXT / CSV / 剪贴板导出可逐个勾选字段并拖动排序（默认邮箱、密码、RefreshToken、登录方式（ID / Secret 自动跟随），另有 AccessToken、昵称、区域、订阅、积分、状态），每种格式分别记住配置、可一键恢复默认
 - 导出范围只有一条规则：**勾选了就导勾选的，没勾选就导全部**，不需要在弹窗里再选一次
 - API Key 导出两种格式：`apikey----地区`（分隔符与卡密一致，可回导并还原区域）或每行一个裸 Key
 - 选中多个账号时可「导出为压缩包」或「逐个分割导出」：后者每个账号一个独立文件、外加一个整批的 `all` 文件，一起打成压缩包，文件名与单个导出一致，取出即可回导
 - 导出可保存到文件或复制到剪贴板，账号导出可选择是否包含敏感凭证
 - 导出成功后自动打开所在文件夹并选中该文件，也可在设置里关掉
 - 账号与 Key 的大批量校验 / 刷新并发数均可配置
+- **刷新任务管理**：账号与 API Key 的每轮刷新（手动或自动）都记成一条任务日志，可查看逐个账号的密钥 / 用量结果并导出 Excel；
+  可按「每刷新 N 个等待 M 秒」限制频率，进度、等待倒计时与「终止」都在标题栏上，自动刷新到期时上一轮未结束则跳过本轮不重叠
 
 ### 🧰 常用工具
 
@@ -170,7 +173,7 @@
   邮箱的遮罩串由 md5 前缀生成，同一账号每次结果一致，打码状态下仍能横向比对是不是同一个号
 - **内置浏览器**：指定应用内打开的网页使用哪个地区，50 个常用地区可搜索选择，也可自定义 BCP 47 标签。
   只影响应用内的网页，不改界面语言、也不影响账号所属的 AWS 区域
-- Token / 用量自动刷新间隔、主动续期、批量与导入并发数
+- Token / 用量自动刷新间隔、主动续期、批量与导入并发数、刷新频率限制，以及账号 / API Key 刷新任务管理入口
 - **数据管理**：账号、Kiro API Key、账号与 API Key 的用量记录、反代 API Key 导出为明文 `.json`（带导出时间与版本），导入时只替换文件里带的部分；
   「初始化」清掉全部数据并还原改过的外部配置，和初次安装一样；备份计划默认开启，每 30 分钟静默备份一次、保留最新 3 份，周期与份数可改
 - REST / CBOR 用量接口、HTTP 代理、网关端口，以及数据、备份和日志目录快捷打开
@@ -189,14 +192,14 @@
 
 <p align="center">
   <a href="https://github.com/lucks-cloud/kiro-manager-lite/releases/latest">
-    <img src="https://img.shields.io/badge/⬇%20下载最新版-v1.0.49-6c5ce7?style=for-the-badge" alt="下载最新版">
+    <img src="https://img.shields.io/badge/⬇%20下载最新版-v1.0.50-6c5ce7?style=for-the-badge" alt="下载最新版">
   </a>
   <a href="https://github.com/lucks-cloud/kiro-manager-lite/releases">
     <img src="https://img.shields.io/badge/全部版本-Releases-24292f?style=for-the-badge&logo=github" alt="全部版本">
   </a>
 </p>
 
-**最新版本：v1.0.49**（2026-11-09） · 变更详情见 [CHANGELOG.md](CHANGELOG.md)
+**最新版本：v1.0.50**（2026-11-29） · 变更详情见 [CHANGELOG.md](CHANGELOG.md)
 
 ### 选择对应的安装包
 
@@ -204,10 +207,10 @@
 
 | 平台 | 文件 | 适用设备 | 快捷下载 |
 | --- | --- | --- | --- |
-| macOS (Apple Silicon) | `*-mac-arm64.pkg`（推荐）或 `*-mac-arm64.dmg` | Apple M 系列芯片 | [.pkg 安装包（推荐）](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.49/kiro-account-lite-1.0.49-mac-arm64.pkg) · [.dmg 镜像](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.49/kiro-account-lite-1.0.49-mac-arm64.dmg) |
-| macOS (Intel) | `*-mac-x64.pkg`（推荐）或 `*-mac-x64.dmg` | Intel 芯片 | [.pkg 安装包（推荐）](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.49/kiro-account-lite-1.0.49-mac-x64.pkg) · [.dmg 镜像](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.49/kiro-account-lite-1.0.49-mac-x64.dmg) |
-| Windows | `*-win-x64-setup.exe` | 64 位 Windows | [.exe 安装包](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.49/kiro-account-lite-1.0.49-win-x64-setup.exe) |
-| Linux | `*-linux-x86_64.AppImage` | 64 位 x86 Linux | [.AppImage](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.49/kiro-account-lite-1.0.49-linux-x86_64.AppImage) |
+| macOS (Apple Silicon) | `*-mac-arm64.pkg`（推荐）或 `*-mac-arm64.dmg` | Apple M 系列芯片 | [.pkg 安装包（推荐）](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.50/kiro-account-lite-1.0.50-mac-arm64.pkg) · [.dmg 镜像](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.50/kiro-account-lite-1.0.50-mac-arm64.dmg) |
+| macOS (Intel) | `*-mac-x64.pkg`（推荐）或 `*-mac-x64.dmg` | Intel 芯片 | [.pkg 安装包（推荐）](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.50/kiro-account-lite-1.0.50-mac-x64.pkg) · [.dmg 镜像](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.50/kiro-account-lite-1.0.50-mac-x64.dmg) |
+| Windows | `*-win-x64-setup.exe` | 64 位 Windows | [.exe 安装包](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.50/kiro-account-lite-1.0.50-win-x64-setup.exe) |
+| Linux | `*-linux-x86_64.AppImage` | 64 位 x86 Linux | [.AppImage](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.50/kiro-account-lite-1.0.50-linux-x86_64.AppImage) |
 
 不确定 Mac 是哪种芯片：**苹果菜单 → 关于本机**，看「芯片」一栏。
 
@@ -382,7 +385,7 @@ src/
   shared/                主进程与渲染进程共享的单一真源
     types.ts             共享类型与默认设置
     errors.ts            错误归一与「是否确定性失败」判定
-    refreshPolicy.ts     刷新跳过策略（手动 / 自动共用一份）
+    refreshPolicy.ts     刷新跳过策略与「最久未检查优先」排队（手动 / 自动共用一份）
     retryPolicy.ts       网关重试的状态码口径
     regions.ts           AWS 区域列表与分组
     portalLocale.ts      内置浏览器地区：预设、归一化、Accept-Language
@@ -420,6 +423,7 @@ src/
     kiroPermissions.ts   自动同意 AI 操作：两套机制读写与还原
     kiroCapability.ts    当前 IDE 版本是否支持自定义网关端点
     kiroProcess.ts       IDE 进程检测、打开、关闭与重启
+    kiroProfile.ts       切号后重写 kiroAgent 的 profile.json，让 IDE 立刻刷新状态栏用量
     kiroPortal.ts        内置浏览器：私密窗口、工具条、看门狗重试与地区
     ── API Key 网关
     keyService.ts        Key 管理与网关编排
@@ -447,6 +451,7 @@ src/
     dataBackup.ts        数据导出 / 导入（明文 JSON）与初始化
     backupScheduler.ts   备份计划：按周期静默导出，只保留最新几份
     usageHistory.ts      积分历史（防抖落盘）
+    refreshTaskLog.ts    账号 / API Key 刷新任务日志（独立文件，防抖落盘）
     logger.ts            内存环形缓冲、分片落盘、接管 console
     tray.ts              系统托盘
     updater.ts           版本检查，并带出当前平台安装包的大小与 SHA-256
@@ -462,12 +467,13 @@ src/
   renderer/src/
     App.vue / main.ts    根组件与启动入口（加载账号与 API Key、启动自动刷新）
     router/              路由
-    stores/              Pinia：accounts / keys / proxy / settings / update
+    stores/              Pinia：accounts / keys / proxy / settings / update / refreshLog
+    utils/rateGate.ts    批量刷新的频率限制（每刷新 N 个等待 M 秒）
     views/               Home / Accounts / Keys / Proxy / Tools / Logs / Settings / About
     components/
       layout/            侧栏、顶部导航、标题栏
       home/              主页的「当前使用」卡片与额度统计卡
-      accounts/          账号卡片、详情抽屉、添加 / 导入 / 导出、测活、订阅、批量操作
+      accounts/          账号卡片、详情抽屉、添加 / 导入 / 导出、测活、订阅、批量操作、刷新任务管理与结果弹窗
       keys/              API Key 卡片、详情抽屉、导入 / 导出、测活、网关历史、CLI 环境变量
       proxy/             反代的客户端图标、接口列表、反代 Key 管理
       tools/             常用工具卡片：机器码、Kiro UA 请求头版本号、出站域名、网络检测
@@ -496,7 +502,7 @@ src/
 
 ## 🔖 更新日志
 
-各版本变更记录见 [CHANGELOG.md](CHANGELOG.md)，当前版本 v1.0.49，最后更新于 2026-11-09。
+各版本变更记录见 [CHANGELOG.md](CHANGELOG.md)，当前版本 v1.0.50，最后更新于 2026-11-29。
 
 ---
 

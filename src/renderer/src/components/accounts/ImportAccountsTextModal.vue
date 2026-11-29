@@ -74,10 +74,10 @@ const importConcurrency = computed(
   () => settingsStore.settings.importConcurrency || DEFAULT_SETTINGS.importConcurrency
 )
 
-/** 只展示本次导入自身的校验进度，不显示后台批量刷新之类的其它任务 */
+/** 只展示本次导入自身的校验进度 */
 const validationProgress = computed(() => {
-  const task = accountsStore.task
-  if (!importing.value || !task.running || task.type !== 'import-validation') return null
+  const task = accountsStore.tasks.import
+  if (!importing.value || !task.running) return null
   return `校验进度 ${task.done}/${task.total}`
 })
 

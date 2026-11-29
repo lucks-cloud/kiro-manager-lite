@@ -34,7 +34,7 @@ async function submit(): Promise<void> {
   try {
     const result = await store.importText(text.value, region.value)
     if (result.error) return void message.error(result.error)
-    const synced = result.added ? await store.syncAll(false) : null
+    const synced = result.added ? await store.syncAll() : null
     if (synced && !synced.error) store.scheduleUsageRefresh()
     const syncText = synced && !synced.error ? `；校验成功 ${synced.success}，失败 ${synced.failed}` : ''
     message.success(

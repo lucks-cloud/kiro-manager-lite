@@ -14,7 +14,7 @@ import * as os from 'os'
 import * as path from 'path'
 import { log } from './logger'
 import { cleanChildEnv } from './childEnv'
-import { sleep, writeFileAtomic } from './utils'
+import { readTextIfExists, sleep, writeFileAtomic } from './utils'
 import { findBinary, installLabel, locateCliSync, locateClient } from './proxyClientInstall'
 import {
   getProxyClientBackup,
@@ -146,15 +146,6 @@ export function displayFiles(target: ProxyClientTarget): string[] {
   if (target === 'zcode') return [zcodeConfigPath()]
   if (target === 'kimi') return [kimiConfigPath()]
   return [codexProfilePath(), codexCatalogPath()]
-}
-
-async function readTextIfExists(file: string): Promise<string | null> {
-  try {
-    return await fs.readFile(file, 'utf-8')
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
-    throw error
-  }
 }
 
 /** 是不是普通对象（排除 null 与数组） */

@@ -149,8 +149,8 @@ export function log(level: LogLevel, raw: string): void {
 
 /**
  * 「有新日志」的推送合并成每 NOTIFY_MS 一次。
- * 原来每写一行就推一次 IPC：批量刷新时渲染层每条 console.info 都要转发回来再推回去，
- * 一来一回把 IPC 打满。界面那边本来就按 700ms 节流重查，这里合并不影响实时性。
+ * 若每写一行就推一次 IPC，批量刷新时渲染层每条 console.info 都要转发回来再推回去，
+ * 一来一回把 IPC 打满。界面按 700ms 节流重查，这里合并不影响实时性。
  */
 const NOTIFY_MS = 250
 let notifyTimer: ReturnType<typeof setTimeout> | null = null
@@ -180,8 +180,8 @@ export function queryLogs(query: LogQuery = {}): LogQueryResult {
 
   /*
    * 从最新往最旧遍历，只收前 limit 条，最后翻成时间升序。
-   * 原来是升序遍历 + 超出就 shift 掉最旧的：每次 shift 都要整体挪动数组，
-   * 命中上万条时就是上千万次元素移动，日志页每次刷新都卡一下。
+   * 不用「升序遍历 + 超出就 shift 掉最旧的」：每次 shift 都要整体挪动数组，
+   * 命中上万条时就是上千万次元素移动，日志页每次刷新都会卡。
    * matched 仍然统计全部命中数（界面上要显示「命中 N 条」）。
    */
   const hits: LogEntry[] = []

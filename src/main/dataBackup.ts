@@ -32,6 +32,7 @@ import {
   setProxyApiKeys
 } from './store'
 import { flushUsageHistory } from './usageHistory'
+import { clearRefreshTaskLogs } from './refreshTaskLog'
 import { flushGatewayHistory } from './gatewayHistory'
 import { flushProxyData } from './proxyServer'
 import type { AccountStoreData, DataBackupSummary, KeyGatewayData, ProxyApiKey } from '../shared/types'
@@ -236,6 +237,8 @@ export function applyBackup(file: DataFile): void {
 export function wipeLocalData(): void {
   resetStoreData()
   for (const name of AUX_STORES) auxStore(name).clear()
+  // 任务日志在内存里有缓存，走模块自己的清空，退出时的落盘才不会把旧日志写回去
+  clearRefreshTaskLogs()
   const userData = app.getPath('userData')
   for (const dir of [getBackupDir(), path.join(userData, 'login-browser')]) {
     if (existsSync(dir)) rmSync(dir, { recursive: true, force: true })
