@@ -17,13 +17,15 @@
 import { app } from 'electron'
 import { spawn } from 'child_process'
 import { createHash } from 'crypto'
-import { createWriteStream, existsSync, promises as fsp, constants as fsConstants } from 'fs'
+import { createReadStream, createWriteStream, existsSync, promises as fsp, constants as fsConstants } from 'fs'
+import type { Hash } from 'crypto'
 import { tmpdir } from 'os'
 import * as path from 'path'
 import { httpStream } from './net'
 import { resolveUpdateAsset } from './updater'
 import { cleanChildEnv } from './childEnv'
 import { errorMessage } from '../shared/errors'
+import { compareVersion } from '../shared/kiroVersion'
 import type { UpdateAsset, UpdateProgress } from '../shared/types'
 
 /** 下载目录：系统临时目录下单独一个子目录，启动时清掉上次的残留 */
@@ -52,10 +54,117 @@ function update(patch: Partial<UpdateProgress>, force = true): void {
   if (force) notify(state)
 }
 
+/**
+ * 断点续传的记录：和安装包放在一起，名为「安装包文件名.meta.json」。
+ * 只有名字、大小、sha256 都和这次要下的附件一致，才接着上次的 .part 往下下，
+ * 否则说明 Release 换过包，从头下载。
+ */
+interface DownloadMeta {
+  version: string
+  name: string
+  size: number
+  sha256: string
+}
+
+const metaFileOf = (fileName: string): string => `${fileName}.meta.json`
+const partFileOf = (fileName: string): string => `${fileName}.part`
+
+/** 启动时的清理完成前不开始下载，免得刚续上的文件被清掉 */
+let cleanupDone: Promise<void> = Promise.resolve()
+
 export function initUpdateInstaller(onProgress: Notify): void {
   notify = onProgress
-  // 上次留下的安装包（Windows 安装器运行中删不掉，只能下次启动清）与半截下载
-  void fsp.rm(UPDATE_DIR, { recursive: true, force: true }).catch(() => undefined)
+  cleanupDone = cleanupUpdateDir().catch(() => undefined)
+}
+
+/**
+ * 清理下载目录：比当前版本新的下载（半截的 .part 或已下完没安装的包）留着下次续传，
+ * 其余全部删掉：已经装上的版本的安装包（Windows 安装器运行中删不掉，只能下次启动清）、助手脚本等。
+ */
+async function cleanupUpdateDir(): Promise<void> {
+  let names: string[]
+  try {
+    names = await fsp.readdir(UPDATE_DIR)
+  } catch {
+    return
+  }
+  const keep = new Set<string>()
+  for (const name of names) {
+    if (!name.endsWith('.meta.json')) continue
+    const fileName = name.slice(0, -'.meta.json'.length)
+    const meta = await readMeta(path.join(UPDATE_DIR, name))
+    if (meta && meta.name === fileName && compareVersion(meta.version, app.getVersion()) > 0) {
+      keep.add(name)
+      keep.add(fileName)
+      keep.add(partFileOf(fileName))
+    }
+  }
+  await Promise.all(
+    names
+      .filter((name) => !keep.has(name))
+      .map((name) => fsp.rm(path.join(UPDATE_DIR, name), { recursive: true, force: true }).catch(() => undefined))
+  )
+}
+
+async function readMeta(file: string): Promise<DownloadMeta | null> {
+  try {
+    const meta = JSON.parse(await fsp.readFile(file, 'utf8')) as Partial<DownloadMeta>
+    if (
+      typeof meta.version !== 'string' ||
+      typeof meta.name !== 'string' ||
+      typeof meta.size !== 'number' ||
+      typeof meta.sha256 !== 'string'
+    ) {
+      return null
+    }
+    return meta as DownloadMeta
+  } catch {
+    return null
+  }
+}
+
+async function fileSize(file: string): Promise<number | null> {
+  try {
+    return (await fsp.stat(file)).size
+  } catch {
+    return null
+  }
+}
+
+/**
+ * 准备续传：返回 .part 里已有、可以接着用的字节数（0 表示从头下）。
+ * 上次已经下完并改名成正式文件名、但没装的，改回 .part，走同一套「补齐 + 整体校验」的流程。
+ */
+async function prepareResume(asset: UpdateAsset, version: string, target: string, partial: string): Promise<number> {
+  const metaFile = metaFileOf(target)
+  const meta = await readMeta(metaFile)
+  const sameAsset = !!meta && meta.name === asset.name && meta.size === asset.size && meta.sha256 === asset.sha256
+
+  if (sameAsset) {
+    if ((await fileSize(target)) === asset.size) {
+      await fsp.rm(partial, { force: true })
+      await fsp.rename(target, partial)
+    }
+    const size = await fileSize(partial)
+    if (size !== null && size <= asset.size) return size
+  }
+
+  await fsp.rm(target, { force: true })
+  await fsp.rm(partial, { force: true })
+  const fresh: DownloadMeta = { version, name: asset.name, size: asset.size, sha256: asset.sha256 }
+  await fsp.writeFile(metaFile, JSON.stringify(fresh), 'utf8')
+  return 0
+}
+
+/** 删掉下载目录里不属于这次下载的文件（比如更早一个版本的半截下载） */
+async function removeOtherDownloads(fileName: string): Promise<void> {
+  const own = new Set([fileName, partFileOf(fileName), metaFileOf(fileName)])
+  const names = await fsp.readdir(UPDATE_DIR).catch(() => [] as string[])
+  await Promise.all(
+    names
+      .filter((name) => !own.has(name))
+      .map((name) => fsp.rm(path.join(UPDATE_DIR, name), { recursive: true, force: true }).catch(() => undefined))
+  )
 }
 
 export function getUpdateProgress(): UpdateProgress {
@@ -112,20 +221,27 @@ export async function downloadUpdate(version: string): Promise<UpdateProgress> {
   update({ fileName, total: asset.size, expectedSha256: asset.sha256, actualSha256: undefined })
 
   const target = path.join(UPDATE_DIR, fileName)
-  const partial = `${target}.part`
+  const partial = path.join(UPDATE_DIR, partFileOf(fileName))
+  /** 文件确认损坏时才丢弃；网络中断、取消、应用退出都保留 .part，下次接着下 */
+  let discard = false
 
   try {
+    await cleanupDone
     await fsp.mkdir(UPDATE_DIR, { recursive: true })
-    await fsp.rm(partial, { force: true })
-    const hash = await streamToFile(asset, partial, signal)
+    await removeOtherDownloads(fileName)
+    const offset = await prepareResume(asset, version, target, partial)
+    if (offset > 0) console.log(`[Update] 从 ${offset} / ${asset.size} 字节处继续下载`)
+    const hash = await streamToFile(asset, partial, signal, offset)
 
     // 校验结果不论是否一致都带给界面，让用户能对照两边的值
     update({ phase: 'verifying', speed: 0, actualSha256: hash })
     const stat = await fsp.stat(partial)
     if (stat.size !== asset.size) {
+      discard = true
       throw new Error(`下载的文件大小不对（${stat.size} / ${asset.size} 字节），可能下载不完整，请重试`)
     }
     if (hash !== asset.sha256) {
+      discard = true
       throw new Error('安装包校验失败（sha256 不一致），文件可能损坏或被篡改，已删除，请重试')
     }
     await fsp.rm(target, { force: true })
@@ -136,7 +252,10 @@ export async function downloadUpdate(version: string): Promise<UpdateProgress> {
     update({ phase: 'ready', received: asset.size })
     console.log(`[Update] 安装包已就绪：${target}`)
   } catch (error) {
-    await fsp.rm(partial, { force: true }).catch(() => undefined)
+    if (discard) {
+      await fsp.rm(partial, { force: true }).catch(() => undefined)
+      await fsp.rm(metaFileOf(target), { force: true }).catch(() => undefined)
+    }
     if (signal.aborted) {
       update({ phase: 'canceled', speed: 0 })
       console.log('[Update] 用户取消了下载')
@@ -150,18 +269,56 @@ export async function downloadUpdate(version: string): Promise<UpdateProgress> {
   return state
 }
 
-/** 边下边写边算 sha256；返回十六进制摘要 */
-async function streamToFile(asset: UpdateAsset, file: string, signal: AbortSignal): Promise<string> {
-  const res = await httpStream(asset.url, {
-    method: 'GET',
-    headers: { 'User-Agent': `kiro-manager-lite/${app.getVersion()}`, Accept: 'application/octet-stream' },
-    signal,
-    connectTimeoutMs: 30_000
-  })
+/** 把文件前 length 个字节喂进摘要：续传时 sha256 要从文件开头算起 */
+async function hashPrefix(file: string, length: number, hash: Hash): Promise<void> {
+  if (length <= 0) return
+  for await (const chunk of createReadStream(file, { start: 0, end: length - 1 })) {
+    hash.update(chunk as Buffer)
+  }
+}
+
+/** 解析 Content-Range: bytes 123-456/789 的起点 */
+function contentRangeStart(value: string | null): number | null {
+  const match = value ? /^bytes\s+(\d+)-/i.exec(value) : null
+  return match ? Number(match[1]) : null
+}
+
+/**
+ * 边下边写边算 sha256；返回十六进制摘要。
+ * offset > 0 时带 Range 请求续传：服务器回 206 且起点对得上才追加写，
+ * 回 200（不支持 Range）就从头覆盖，起点不对或 416 则丢掉 .part 从头再下。
+ */
+async function streamToFile(asset: UpdateAsset, file: string, signal: AbortSignal, offset: number): Promise<string> {
+  const hash = createHash('sha256')
+  // 上次其实已经下完（比如校验前应用被关）：不用再请求，直接算摘要
+  if (offset === asset.size) {
+    update({ received: offset })
+    await hashPrefix(file, offset, hash)
+    return hash.digest('hex')
+  }
+
+  const headers: Record<string, string> = {
+    'User-Agent': `kiro-manager-lite/${app.getVersion()}`,
+    Accept: 'application/octet-stream'
+  }
+  if (offset > 0) headers.Range = `bytes=${offset}-`
+  const res = await httpStream(asset.url, { method: 'GET', headers, signal, connectTimeoutMs: 30_000 })
+
+  let start = 0
+  if (offset > 0) {
+    const badRange = res.status === 416 || (res.status === 206 && contentRangeStart(res.headers.get('content-range')) !== offset)
+    if (badRange) {
+      await res.body?.cancel().catch(() => undefined)
+      console.warn(`[Update] 续传请求返回 ${res.status}，改为从头下载`)
+      await fsp.rm(file, { force: true })
+      return streamToFile(asset, file, signal, 0)
+    }
+    if (res.status === 206) start = offset
+  }
   if (!res.ok || !res.body) throw new Error(`下载失败：GitHub 返回 ${res.status}`)
 
-  const hash = createHash('sha256')
-  const out = createWriteStream(file)
+  if (start > 0) await hashPrefix(file, start, hash)
+  const out = createWriteStream(file, { flags: start > 0 ? 'a' : 'w' })
   const reader = res.body.getReader()
 
   // 卡住检测：一段时间没收到数据就中断。复用同一个 signal 的话会被当成「用户取消」，这里单独记原因
@@ -177,7 +334,8 @@ async function streamToFile(asset: UpdateAsset, file: string, signal: AbortSigna
   const onAbort = (): void => void reader.cancel().catch(() => undefined)
   signal.addEventListener('abort', onAbort, { once: true })
 
-  let received = 0
+  let received = start
+  update({ received })
   let lastEmit = 0
   // 速度取最近一个窗口的平均值，避免一开始的突发把数字顶得很高
   let windowStart = Date.now()
@@ -223,7 +381,7 @@ async function streamToFile(asset: UpdateAsset, file: string, signal: AbortSigna
   return hash.digest('hex')
 }
 
-/** 取消正在进行的下载；已下好等待安装的，一并丢弃 */
+/** 取消正在进行的下载（已下的部分保留，下次同版本接着下）；已下好等待安装的，一并丢弃 */
 export async function cancelUpdate(): Promise<UpdateProgress> {
   if (state.phase === 'installing') throw new Error('已开始安装，无法取消')
   if (controller) {
@@ -326,10 +484,23 @@ async function launchHelper(file: string): Promise<void> {
     const script = path.join(UPDATE_DIR, 'install.ps1')
     // 带 BOM 的 UTF-8：Windows PowerShell 5 读不带 BOM 的脚本会按本地代码页解析中文路径
     await fsp.writeFile(script, `\ufeff${windowsScript(file)}`, 'utf8')
+    /*
+     * 不能直接 spawn powershell.exe 并设 detached：Node 在 Windows 上用 DETACHED_PROCESS 创建进程，
+     * 没有控制台的 Windows PowerShell 5 会一行脚本都不执行就以 0 退出；不设 detached 又会在本应用退出时被连带结束。
+     * 实测可行的做法是让 cmd 用 `start /b` 再拉起 PowerShell。
+     * 脚本路径经环境变量传给 cmd（%VAR% 只展开一次、不会再解析结果），
+     * 路径里的 & ^ % 括号、中文用户名都不会被 cmd 当成语法；外层引号由 /s 去掉。
+     */
     await spawnDetached(
-      'powershell.exe',
-      ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', script],
-      env
+      process.env.ComSpec || 'cmd.exe',
+      [
+        '/d',
+        '/s',
+        '/c',
+        '"start "" /b powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "%KML_UPDATE_SCRIPT%""'
+      ],
+      { ...env, KML_UPDATE_SCRIPT: script },
+      true
     )
     return
   }
@@ -350,9 +521,15 @@ async function launchHelper(file: string): Promise<void> {
   throw new Error('当前系统不支持应用内更新')
 }
 
-function spawnDetached(command: string, args: string[], env: NodeJS.ProcessEnv): Promise<void> {
+function spawnDetached(command: string, args: string[], env: NodeJS.ProcessEnv, verbatim = false): Promise<void> {
   return new Promise((resolve, reject) => {
-    const child = spawn(command, args, { detached: true, stdio: 'ignore', windowsHide: true, env })
+    const child = spawn(command, args, {
+      detached: true,
+      stdio: 'ignore',
+      windowsHide: true,
+      windowsVerbatimArguments: verbatim,
+      env
+    })
     child.once('error', (error) => reject(new Error(`无法启动安装助手：${errorMessage(error)}`)))
     child.once('spawn', () => {
       child.unref()

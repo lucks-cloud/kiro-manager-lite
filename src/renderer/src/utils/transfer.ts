@@ -62,25 +62,34 @@ function isIdpName(value: string): boolean {
  *
  * 导出字段可以任意勾选、排序，所以不按固定位置读，先按特征认出能认的段：
  * 邮箱含 @；登录方式是已知名字；AWS SSO OIDC 的 accessToken 以 aoa 开头、refreshToken 以 aor 开头；
- * clientSecret 是 JWT（eyJ 开头）。认不出的段再按经典顺序
+ * clientSecret 是 JWT（eyJ 开头）；紧挨在 clientSecret 前面、认不出的那段是 clientId
+ * （导出时 ID / Secret 总是成对跟在 RefreshToken 后面）。认不出的段再按经典顺序
  * 邮箱----密码----RefreshToken----ClientId----ClientSecret----登录方式 填进还空着的位置。
  */
 function parseKamiLine(line: string): AccountImportItem {
   const parts = splitCredentialLine(line).map((p) => p.trim())
   const slots: Partial<Record<'email' | 'password' | 'refreshToken' | 'clientId' | 'clientSecret' | 'provider', string>> = {}
-  const rest: string[] = []
-  for (const part of parts) {
-    if (!part) {
-      rest.push(part)
-      continue
-    }
-    if (!slots.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(part)) slots.email = part
-    else if (!slots.provider && isIdpName(part)) slots.provider = part
-    else if (/^aoa[A-Za-z0-9_-]{20,}$/.test(part)) continue // accessToken 短期有效，导入时不需要
-    else if (!slots.refreshToken && /^aor[A-Za-z0-9_-]{20,}$/.test(part)) slots.refreshToken = part
-    else if (!slots.clientSecret && /^eyJ[\w-]+\.[\w-]+\.[\w-]+$/.test(part)) slots.clientSecret = part
-    else rest.push(part)
+  type Kind = keyof typeof slots | 'accessToken'
+  /** 认出这一段是什么并记下；认不出返回 null */
+  const classify = (part: string): Kind | null => {
+    if (!part) return null
+    let kind: keyof typeof slots | null = null
+    if (!slots.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(part)) kind = 'email'
+    else if (!slots.provider && isIdpName(part)) kind = 'provider'
+    // accessToken 短期有效，导入时不需要
+    else if (/^aoa[A-Za-z0-9_-]{20,}$/.test(part)) return 'accessToken'
+    else if (!slots.refreshToken && /^aor[A-Za-z0-9_-]{20,}$/.test(part)) kind = 'refreshToken'
+    else if (!slots.clientSecret && /^eyJ[\w-]+\.[\w-]+\.[\w-]+$/.test(part)) kind = 'clientSecret'
+    if (kind) slots[kind] = part
+    return kind
   }
+  const kinds = parts.map(classify)
+  const secretAt = kinds.indexOf('clientSecret')
+  if (secretAt > 0 && kinds[secretAt - 1] === null && parts[secretAt - 1]) {
+    slots.clientId = parts[secretAt - 1]
+    kinds[secretAt - 1] = 'clientId'
+  }
+  const rest = parts.filter((_, i) => kinds[i] === null)
   // 经典顺序兜底：认不出的段依次填进还空着的位置（跳过 accessToken 这类导入用不到的）
   const order: (keyof typeof slots)[] = ['email', 'password', 'refreshToken', 'clientId', 'clientSecret', 'provider']
   for (const key of order) {

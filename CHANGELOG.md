@@ -3,6 +3,28 @@
 本文件记录 Kiro Manager Lite 的版本变更。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.0.51] - 2026-11-30
+
+本版本修复 Windows 应用内更新下载完后安装向导不出现的问题，并让应用内更新支持断点续传。
+
+### 新增
+
+- 应用内更新支持断点续传：下载中途网络中断、长时间无进展、取消更新或关闭应用后，再次下载同一版本时从已下载的位置继续；
+  安装包旁记录名称、大小与 sha256，Release 换过包则从头下载，下完仍对整个文件做大小与 sha256 校验。
+  已下完但没安装的安装包，下次直接复用；启动时只清理不比当前版本新的下载
+
+### 修复
+
+- Windows 下载完安装包点「立即重启」后应用退出、安装向导不出现：安装助手改由 cmd 的 `start /b` 拉起 PowerShell，
+  脚本路径经环境变量传入，路径含 `&`、`%`、括号或中文用户名时同样可用
+- 导出卡密 / TXT 时调整过字段顺序（如把密码排到 ID / Secret 后面），导回时 ClientId 会被当成密码：
+  现在紧挨在 ClientSecret 前面的那段按 ClientId 识别
+
+### 变更
+
+- 依赖升级：Electron 44.7.2 → 44.11.6，Vue 3.5.46、vue-router 5.5.3、Pinia 4.1、Vite 7.3.8、electron-builder 26.18、
+  undici 8.14、cbor-x 1.6.9、marked 18.3、DOMPurify 3.5 等补丁与小版本；TypeScript、Vite、electron-vite 的大版本暂不升级
+
 ## [1.0.50] - 2026-11-29
 
 本版本重做账号与 API Key 的批量刷新：每轮刷新记成任务日志、可随时终止、可按频率限制放慢节奏，
