@@ -62,7 +62,7 @@ async function submit(): Promise<void> {
   >
     <a-form layout="vertical">
       <a-form-item label="API Key" required>
-        <a-input v-model:value="key" class="mono" placeholder="ksk_..." allow-clear />
+        <a-input v-model:value="key" class="key-input" placeholder="ksk_..." allow-clear />
       </a-form-item>
       <a-form-item label="区域" required>
         <RegionSelect v-model:value="region" />
@@ -85,8 +85,12 @@ async function submit(): Promise<void> {
   color: var(--kal-muted);
 }
 
-.mono :deep(input),
-.mono {
+/*
+ * 只换等宽字体。不能用全局的 .mono：它带 font-size: 12px，
+ * 输入框会比下面的备注框矮一截、字也小一号
+ */
+.key-input :deep(input),
+.key-input {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 </style>

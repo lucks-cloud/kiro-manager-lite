@@ -3,6 +3,33 @@
 本文件记录 Kiro Manager Lite 的版本变更。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.0.52] - 2026-12-02
+
+本版本让 API Key 网关适配 Kiro 1.x 的新对话接口，修复部分用户在高版本 Kiro 上用 API Key 对话直接 403 的问题；
+同时修复 Windows 上「重启 IDE」拉不起来，并调整内置浏览器工具条与几处弹窗的尺寸。
+
+### 修复
+
+- API Key 网关适配 Kiro 1.x 的新对话接口 `POST /v1/responses`（CreateResponse）。kiro-agent 按服务端的 A/B 开关决定走新接口
+  还是旧的 generateAssistantResponse，所以同一版本的 IDE 有人正常、有人用不了：
+  - 新接口用 `x-amzn-kiro-profile` 请求头携带 profileArn，原先只剥掉 `x-amzn-kiro-profile-arn`，它和 ksk_ 一起发出去后上游回 403
+  - 新接口的响应是 SSE，积分在 `response.completed` / `response.incomplete` 的 `response.usage["kiro:credits"]` 里。
+    原先积分统计一直为 0，请求也被算成辅助请求，不计入成功率
+  - 新接口的错误体是 `{ error: { message, type, code } }`，现在日志能读出原因：`kiro:monthly_request_count`、`credit_balance_exhausted`、
+    `insufficient_quota` 按额度耗尽处理，不再自动重试；`/v1/responses` 的 429 / 5xx 也会按设置自动续接
+- Windows 上 Kiro IDE 装在自定义目录（如 D:\Kiro）时，「重启 IDE」能关掉却拉不起来，提示「已关闭 Kiro IDE，但没找到可执行文件」：
+  关闭前先从运行中的进程读出 Kiro.exe 的完整路径，按原路径重新拉起；IDE 原本没在运行时，
+  在默认目录之外再查 PATH 里的 kiro.cmd 与注册表卸载项
+- 「添加 Kiro API Key」弹窗里 API Key 输入框比备注框矮一截、字小一号，现在两者尺寸一致，Key 仍用等宽字体显示
+
+### 变更
+
+- 内置浏览器工具条调整布局：后退 / 前进 / 刷新移到地址栏左侧，带圆角描边底，与地址栏同高；
+  右上角的「⋯」改成「更多」下拉按钮，放在「跳转」右侧，菜单贴着按钮下沿弹出；第一行只留页面标题，相对整个窗口居中
+- API Key 页「网关未开启」与「开启 / 关闭网关」的确认弹窗跟随「设置 → 外观 → 控件尺寸」：
+  默认尺寸宽 416、标准按钮，大尺寸宽 520、大按钮
+- Kiro UA 请求头版本号对照表新增 1.6.2、1.6.8 两个 IDE 版本（36 个版本成对可选），两者的 aws-sdk-js 均为 1.0.44
+
 ## [1.0.51] - 2026-11-30
 
 本版本修复 Windows 应用内更新下载完后安装向导不出现的问题，并让应用内更新支持断点续传。

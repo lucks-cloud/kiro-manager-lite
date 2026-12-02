@@ -4,6 +4,8 @@
 //  1. 转发层计数——请求数、状态码，零解析成本
 //  2. 响应流解析——积分消耗，来自 generateAssistantResponse 的 event-stream：
 //       MeteringEvent → usage / unit / unitPlural（Kiro 的计费口径，服务端权威值）
+//     Kiro 1.x 的 /v1/responses 是 SSE，积分在 response.completed 的
+//       response.usage["kiro:credits"] → value / unit / unit_plural
 //
 // 不统计 token：实测 CodeWhisperer 的响应流里只有 meteringEvent，
 // 没有携带 tokenUsage 的 metadataEvent，token 恒为 0 拿不到有效数据。
@@ -12,6 +14,7 @@
 // 累计值与时间序列都持久化（见 gatewayHistory）：这些数字是用户关心的长期用量，
 // 不能因为重启应用或重开网关就归零。RPM 是个例外——它只有"最近一分钟"的含义，
 // 留在内存里即可，重启后自然为 0。
+import { StringDecoder } from 'string_decoder'
 import { jsonOf, takeFrames, type EventFrame } from './eventStream'
 import { log } from './logger'
 import {
@@ -130,22 +133,175 @@ function applyFrame(s: KeyGatewayUsageStats, frame: EventFrame): boolean {
   return false
 }
 
+/** 对话响应流的两种格式 */
+export type ChatStreamFormat = 'event-stream' | 'sse'
+
+interface UsageCollector {
+  feed: (chunk: Buffer) => void
+  finish: () => void
+  noteEncoding: (encoding: string) => void
+}
+
+/** 一次积分计费读数 */
+interface MeteringReading {
+  usage: number
+  unit?: string
+}
+
+/** 把一批计费读数合并成一次读改写，并写入积分时间序列 */
+function applyMetering(keyId: string, readings: MeteringReading[], startedAt?: number): void {
+  mutate(keyId, (s) => {
+    let gained = 0
+    for (const r of readings) {
+      s.metered += r.usage
+      gained += r.usage
+      if (r.unit) s.meteredUnit = r.unit
+    }
+    // 积分增量单独进时间序列，用于画积分曲线；与请求同桶便于对照
+    if (gained > 0) addPoint(keyId, { credits: gained }, startedAt)
+  })
+}
+
+function logCollected(keyId: string, label: string): void {
+  const s = getTotals(keyId)
+  log(
+    'info',
+    `[GatewayStats] [${label}] 累计积分 ${s.metered.toFixed(4)}${s.meteredUnit ? ' ' + s.meteredUnit : ''}`
+  )
+}
+
+/**
+ * 从 /v1/responses SSE 的一条 data 里取积分。
+ *
+ * 规则读自 kiro-agent 的 CreateResponse SSE 解析（Kiro 1.2.56、1.6.8 相同）：
+ * 只有 response.completed / response.incomplete 带用量，位置是
+ * response.usage["kiro:credits"] = { value, unit, unit_plural }，
+ * kiro-agent 再把它转成和旧接口一样的 meteringEvent { usage, unit, unitPlural }。
+ */
+function sseMetering(event: Record<string, unknown>): MeteringReading | undefined {
+  const type = event.type
+  if (type !== 'response.completed' && type !== 'response.incomplete') return undefined
+  const response = event.response as Record<string, unknown> | undefined
+  const usage = response?.usage as Record<string, unknown> | undefined
+  const credits = usage?.['kiro:credits'] as Record<string, unknown> | undefined
+  const value = num(credits?.value)
+  if (value === undefined) return undefined
+  const unit = credits?.unit_plural ?? credits?.unit
+  return { usage: value, unit: typeof unit === 'string' && unit.trim() ? unit.trim() : undefined }
+}
+
+/**
+ * SSE 单行最多缓存这么长；超了放弃解析，免得把整条响应攒在内存里。
+ * 与 kiro-agent 自己的上限相同（1.6.8 里是 4*1024*1024，超了它直接报错结束这一轮），
+ * 所以正常能完成的对话不会因为这个上限漏记积分。
+ */
+const MAX_SSE_LINE = 4 * 1024 * 1024
+
+/**
+ * /v1/responses 的 SSE 用量收集器。
+ * 按行切分，只解析 data: 行；跨 chunk 的半行留到下一次。kiro-agent 也是按行读的。
+ */
+function createSseCollector(keyId: string, label: string, startedAt?: number): UsageCollector {
+  let pending = ''
+  const decoder = new StringDecoder('utf8')
+  let hit = false
+  let eventCount = 0
+  let byteCount = 0
+  let encoding = ''
+  let gaveUp = false
+  const seen = new Set<string>()
+
+  const handleLines = (lines: string[]): void => {
+    const readings: MeteringReading[] = []
+    for (const raw of lines) {
+      const line = raw.trimEnd()
+      if (!line.startsWith('data:')) continue
+      const data = line.slice(5).trim()
+      if (!data || data === '[DONE]') continue
+      let event: Record<string, unknown>
+      try {
+        event = JSON.parse(data) as Record<string, unknown>
+      } catch {
+        continue
+      }
+      eventCount++
+      if (typeof event.type === 'string') seen.add(event.type)
+      const reading = sseMetering(event)
+      if (reading) readings.push(reading)
+    }
+    // 正文增量不改累计值，不必读改写，避免流式期间每个 chunk 都触发落盘
+    if (!readings.length) return
+    hit = true
+    applyMetering(keyId, readings, startedAt)
+  }
+
+  return {
+    noteEncoding(value: string): void {
+      encoding = value
+    },
+    feed(chunk: Buffer): void {
+      if (gaveUp || discardedKeys.has(keyId)) return
+      try {
+        byteCount += chunk.length
+        const text = decoder.write(chunk)
+        // 只在新到的这段里找换行：response.completed 带着整份输出，一行可能有几 MB，
+        // 每个 chunk 都把攒下的半行重新 split 一遍，扫描量会随行长平方增长
+        const lastNewline = text.lastIndexOf('\n')
+        if (lastNewline < 0) {
+          pending += text
+        } else {
+          const lines = (pending + text.slice(0, lastNewline)).split('\n')
+          pending = text.slice(lastNewline + 1)
+          handleLines(lines)
+        }
+        if (pending.length > MAX_SSE_LINE) {
+          gaveUp = true
+          pending = ''
+        }
+      } catch {
+        // 解析失败绝不能影响转发：统计是附加功能
+        pending = ''
+      }
+    },
+    finish(): void {
+      if (discardedKeys.has(keyId)) return
+      try {
+        if (!gaveUp) {
+          pending += decoder.end()
+          if (pending) handleLines([pending])
+        }
+      } catch {
+        /* ignore */
+      }
+      pending = ''
+      if (hit) return logCollected(keyId, label)
+      log(
+        'warn',
+        `[GatewayStats] [${label}] 未解析到积分计费事件（SSE，收到 ${byteCount} 字节 / ${eventCount} 个事件` +
+          `${encoding ? ` / content-encoding=${encoding}` : ''}` +
+          `${seen.size ? ` / 事件类型 ${[...seen].slice(0, 12).join(',')}` : ''}）`
+      )
+    }
+  }
+}
+
 /**
  * 创建一个流式用量收集器。
  *
  * 网关把上游响应同时喂给 IDE 和这里：feed 只做帧切分与数值累加，
  * 不缓存正文，长会话也不会涨内存。跨 chunk 的半个帧留在 rest 里等下一次。
+ *
+ * format 区分两种对话接口：旧的 generateAssistantResponse 是 AWS event-stream，
+ * Kiro 1.x 的 /v1/responses 是 SSE。
  */
 export function createUsageCollector(
   keyId: string,
   label: string,
   /** 该次请求发起的时间，积分要和请求归到同一个分钟桶 */
-  startedAt?: number
-): {
-  feed: (chunk: Buffer) => void
-  finish: () => void
-  noteEncoding: (encoding: string) => void
-} {
+  startedAt?: number,
+  format: ChatStreamFormat = 'event-stream'
+): UsageCollector {
+  if (format === 'sse') return createSseCollector(keyId, label, startedAt)
   let buffer: Buffer = Buffer.alloc(0)
   let hit = false
   let frameCount = 0

@@ -371,6 +371,20 @@ const restartingIde = ref(false)
 const conflictPrompt = ref<{ conflict: KeyGatewayConflict; keyId?: string } | null>(null)
 const inspectingConflict = ref(false)
 const forcingTakeover = ref(false)
+
+/**
+ * 开关网关前的确认弹窗。
+ * select：网关未开启时点了某张卡片的「使用」，确认后开启网关并用这个 Key；
+ * toggle：工具栏的开启 / 关闭网关，开启时用列表最上方的 Key。
+ *
+ * 写在模板里而不是 Modal.confirm：Modal.confirm 不在 a-config-provider 里，
+ * 「设置 → 外观 → 控件尺寸」管不到它的按钮，宽度也是写死的 416。
+ */
+type GatewayConfirm =
+  | { kind: 'select'; entry: KeyEntry }
+  | { kind: 'toggle'; enabling: boolean; entry?: KeyEntry }
+const gatewayConfirm = ref<GatewayConfirm | null>(null)
+const gatewayConfirmBusy = ref(false)
 const restartPromptTitle = computed(() => {
   if (restartPrompt.value?.reason === 'gateway-enabled') return 'API Key 接管已开启'
   if (restartPrompt.value?.reason === 'gateway-disabled') return 'API Key 接管已关闭'
@@ -636,6 +650,8 @@ function clearDeletedKeyUi(ids: string[]): void {
   if (conflictPrompt.value?.keyId && deleted.has(conflictPrompt.value.keyId)) {
     conflictPrompt.value = null
   }
+  const confirmEntry = gatewayConfirm.value?.entry
+  if (confirmEntry && deleted.has(confirmEntry.id)) gatewayConfirm.value = null
   busyActions.value = new Set(
     [...busyActions.value].filter((key) => !deleted.has(key.slice(0, key.lastIndexOf(':'))))
   )
@@ -736,15 +752,60 @@ async function enableGatewayAndSelect(entry: KeyEntry): Promise<void> {
 
 async function confirmEnableGatewayAndSelect(entry: KeyEntry): Promise<void> {
   if (await guardConflict(entry.id)) return
-  const label = keyConfirmationLabel(entry)
-  Modal.confirm({
-    title: 'API Key 网关未开启',
-    content: `切换到 ${label} 前需要先开启网关。开启后会将 Kiro IDE 的 AI 请求端点切换到本地网关。`,
-    okText: '开启网关并使用该 API Key',
-    okType: 'primary',
-    cancelText: '取消',
-    onOk: () => enableGatewayAndSelect(entry)
-  })
+  gatewayConfirm.value = { kind: 'select', entry }
+}
+
+const gatewayConfirmTitle = computed(() => {
+  const prompt = gatewayConfirm.value
+  if (prompt?.kind === 'select') return 'API Key 网关未开启'
+  return prompt?.enabling ? '开启 API Key 网关' : '关闭 API Key 网关'
+})
+
+const gatewayConfirmContent = computed(() => {
+  const prompt = gatewayConfirm.value
+  if (!prompt) return ''
+  if (prompt.kind === 'select') {
+    return `切换到 ${keyConfirmationLabel(prompt.entry)} 前需要先开启网关。开启后会将 Kiro IDE 的 AI 请求端点切换到本地网关。`
+  }
+  return prompt.enabling
+    ? `开启后会将 Kiro IDE 的 AI 请求端点切换到本地网关，并使用列表最上方的第一个 API Key：${prompt.entry ? keyConfirmationLabel(prompt.entry) : ''}`
+    : '关闭后会停止接管 Kiro IDE 的 AI 请求，并还原官方端点。'
+})
+
+const gatewayConfirmOkText = computed(() => {
+  const prompt = gatewayConfirm.value
+  if (prompt?.kind === 'select') return '开启网关并使用该 API Key'
+  return prompt?.enabling ? '开启网关' : '关闭网关'
+})
+
+/** 关闭网关用红色确认按钮，开启用主色 */
+const gatewayConfirmDanger = computed(
+  () => gatewayConfirm.value?.kind === 'toggle' && !gatewayConfirm.value.enabling
+)
+
+/** 执行中不让关：请求已经发出去，关掉弹窗也撤不回 */
+function closeGatewayConfirm(): void {
+  if (!gatewayConfirmBusy.value) gatewayConfirm.value = null
+}
+
+/**
+ * 确认后执行，完成即关掉弹窗。
+ * enableGatewayAndSelect 失败且没转去强制接管时会抛错，此时保持弹窗打开（与原先 Modal.confirm 的行为一致），
+ * 失败原因 handleEnableError 已经提示过，这里不再重复。
+ */
+async function submitGatewayConfirm(): Promise<void> {
+  const prompt = gatewayConfirm.value
+  if (!prompt || gatewayConfirmBusy.value) return
+  gatewayConfirmBusy.value = true
+  try {
+    if (prompt.kind === 'select') await enableGatewayAndSelect(prompt.entry)
+    else await toggleGateway(prompt.enabling, prompt.entry)
+    gatewayConfirm.value = null
+  } catch {
+    /* 见上方注释 */
+  } finally {
+    gatewayConfirmBusy.value = false
+  }
 }
 
 /** 结束占用旧端点的其它本地网关，并把端点强制改写到本应用 */
@@ -1002,17 +1063,7 @@ async function confirmToggleGateway(): Promise<void> {
     return
   }
   if (enabling && (await guardConflict(firstKey?.id))) return
-  Modal.confirm({
-    title: enabling ? '开启 API Key 网关' : '关闭 API Key 网关',
-    content: enabling
-      ? `开启后会将 Kiro IDE 的 AI 请求端点切换到本地网关，并使用列表最上方的第一个 API Key：${firstKey ? keyConfirmationLabel(firstKey) : ''}`
-      : '关闭后会停止接管 Kiro IDE 的 AI 请求，并还原官方端点。',
-    okText: enabling ? '开启网关' : '关闭网关',
-    okType: 'primary',
-    okButtonProps: { danger: !enabling },
-    cancelText: '取消',
-    onOk: () => toggleGateway(enabling, firstKey)
-  })
+  gatewayConfirm.value = { kind: 'toggle', enabling, entry: firstKey }
 }
 
 function openConfig(): void {
@@ -1535,6 +1586,31 @@ onUnmounted(() => store.stopStatsPolling())
       @close="gatewayHistoryTarget = null"
     />
 
+    <!-- 宽度按控件尺寸取（settings 的 confirmWidth），按钮尺寸由 App 的 a-config-provider 统一给 -->
+    <a-modal
+      v-if="gatewayConfirm"
+      :open="true"
+      :width="settingsStore.confirmWidth"
+      :mask-closable="false"
+      :keyboard="!gatewayConfirmBusy"
+      :closable="!gatewayConfirmBusy"
+      :ok-text="gatewayConfirmOkText"
+      :ok-button-props="{ danger: gatewayConfirmDanger }"
+      :cancel-button-props="{ disabled: gatewayConfirmBusy }"
+      :confirm-loading="gatewayConfirmBusy"
+      cancel-text="取消"
+      @ok="submitGatewayConfirm"
+      @cancel="closeGatewayConfirm"
+    >
+      <template #title>
+        <span class="restart-title">
+          <ExclamationCircleFilled style="color: #faad14" />
+          {{ gatewayConfirmTitle }}
+        </span>
+      </template>
+      <p class="gateway-confirm-text">{{ gatewayConfirmContent }}</p>
+    </a-modal>
+
     <a-modal
       v-if="restartPrompt"
       :open="true"
@@ -1682,6 +1758,8 @@ onUnmounted(() => store.stopStatsPolling())
 .port-row :deep(.ant-input-number) { width: 100%; }
 .restart-title { display: inline-flex; align-items: center; gap: 8px; }
 .restart-lead { margin: 0 0 12px; }
+/* 隐私打码关闭时 Key 是一长串不带空格的字符，允许在任意处折行，免得撑出弹窗 */
+.gateway-confirm-text { margin: 0; overflow-wrap: anywhere; }
 .restart-tip { margin: 0 0 14px; font-size: 12px; }
 .conflict-endpoints { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
 .conflict-endpoint { padding: 3px 8px; border-radius: 6px; background: var(--kal-block-bg); font-size: 12px; }

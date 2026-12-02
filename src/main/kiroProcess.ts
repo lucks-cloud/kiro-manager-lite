@@ -10,6 +10,8 @@ import * as path from 'path'
 import { sleep, waitUntil } from './utils'
 import type { RestartIdeResult } from '../shared/types'
 import { cleanChildEnv } from './childEnv'
+import { log } from './logger'
+import { locateApp } from './proxyClientInstall'
 
 /** 每轮等待 IDE 退出的间隔 */
 const QUIT_POLL_MS = 300
@@ -50,9 +52,41 @@ export async function isKiroRunning(): Promise<boolean> {
 /** IDE 已经完全退出 */
 const kiroStopped = async (): Promise<boolean> => !(await isKiroRunning())
 
+/**
+ * Windows 上最近一次确认可用的 Kiro.exe 完整路径。
+ *
+ * 关闭用的是 taskkill /IM Kiro.exe，按进程名认，装在哪都关得掉；拉起却要知道 exe 在哪。
+ * 用户把 Kiro 装到 D:\ 之类的自定义目录时，默认目录一个都对不上，就会「关得掉、开不起来」。
+ * 所以关闭前先从运行中的进程上把路径记下来，重新拉起时优先用它。
+ */
+let lastKiroExe: string | undefined
+
+/** 正在运行的 Kiro.exe 的完整路径；没在跑或读不到（例如 IDE 以管理员身份运行）时返回 undefined */
+async function runningKiroExe(): Promise<string | undefined> {
+  const res = await run(
+    'powershell.exe',
+    [
+      '-NoProfile',
+      '-NonInteractive',
+      '-Command',
+      // 输出强制 UTF-8：默认按系统代码页（中文系统是 GBK）输出，用户名带中文时路径乱码，existsSync 永远对不上
+      '[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-Process -Name Kiro -ErrorAction SilentlyContinue | Where-Object { $_.Path } | Select-Object -First 1 -ExpandProperty Path'
+    ],
+    10_000
+  )
+  const exe = res.stdout
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .find(Boolean)
+  return exe && fs.existsSync(exe) ? exe : undefined
+}
+
 /** 优雅退出，必要时强杀。返回是否确认已退出 */
 async function quitKiro(): Promise<boolean> {
   if (!(await isKiroRunning())) return false
+
+  // 进程一退就查不到路径了，必须在关之前记
+  if (process.platform === 'win32') lastKiroExe = (await runningKiroExe()) ?? lastKiroExe
 
   if (process.platform === 'darwin') {
     await run('osascript', ['-e', 'quit app "Kiro"'])
@@ -72,26 +106,59 @@ async function quitKiro(): Promise<boolean> {
   return waitUntil(kiroStopped, 10, QUIT_POLL_MS)
 }
 
+/**
+ * Kiro 安装器会把 <安装目录>\bin 加进 PATH（里面是命令行入口 kiro.cmd），往上一级就是安装目录。
+ * PATH 里的目录偶尔带引号，去掉再比。
+ */
+function kiroDirsFromPath(): string[] {
+  return (process.env.PATH || '')
+    .split(path.delimiter)
+    .map((dir) => dir.replace(/"/g, '').trim())
+    .filter((dir) => dir && fs.existsSync(path.join(dir, 'kiro.cmd')))
+    .map((dir) => path.dirname(dir))
+}
+
+/**
+ * Windows 上 Kiro IDE 的查找规则，交给 locateApp：先看下面这些目录，都没有再查注册表卸载项。
+ * 关键字 Kiro 会同时命中 Kiro Manager Lite、Kiro Crew 等卸载项，但 locateApp 以目录里真有 Kiro.exe 为准，不会认错。
+ */
+const KIRO_IDE_APP: Parameters<typeof locateApp>[0] = {
+  mac: { app: 'Kiro.app' },
+  win: {
+    exe: ['Kiro.exe'],
+    dirs: () => {
+      const home = os.homedir()
+      const local = process.env.LOCALAPPDATA || path.join(home, 'AppData', 'Local')
+      return [
+        // 用户级安装（默认）与全机安装
+        path.join(local, 'Programs', 'Kiro'),
+        path.join(home, 'AppData', 'Local', 'Programs', 'Kiro'),
+        path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Kiro'),
+        ...kiroDirsFromPath()
+      ]
+    },
+    keywords: ['Kiro']
+  }
+}
+
+/** Linux 上 Kiro 可执行文件的常见位置 */
+const LINUX_KIRO_CANDIDATES = [
+  '/usr/bin/kiro',
+  '/usr/local/bin/kiro',
+  // deb / rpm 包的实际安装位置，/usr/bin/kiro 只是指向它的软链，个别发行版不建软链
+  '/usr/share/kiro/kiro',
+  '/opt/Kiro/kiro',
+  '/opt/kiro/kiro',
+  '/snap/bin/kiro'
+]
+
 /** Windows / Linux 上找 Kiro 可执行文件 */
-function findKiroExecutable(): string | undefined {
-  const home = os.homedir()
-  const candidates =
-    process.platform === 'win32'
-      ? [
-          path.join(home, 'AppData', 'Local', 'Programs', 'kiro', 'Kiro.exe'),
-          path.join(process.env.LOCALAPPDATA || '', 'Programs', 'kiro', 'Kiro.exe'),
-          path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Kiro', 'Kiro.exe')
-        ]
-      : [
-          '/usr/bin/kiro',
-          '/usr/local/bin/kiro',
-          // deb / rpm 包的实际安装位置，/usr/bin/kiro 只是指向它的软链，个别发行版不建软链
-          '/usr/share/kiro/kiro',
-          '/opt/Kiro/kiro',
-          '/opt/kiro/kiro',
-          '/snap/bin/kiro'
-        ]
-  return candidates.find((p) => p && fs.existsSync(p))
+async function findKiroExecutable(): Promise<string | undefined> {
+  if (process.platform === 'win32') {
+    if (lastKiroExe && fs.existsSync(lastKiroExe)) return lastKiroExe
+    return (await locateApp(KIRO_IDE_APP)) ?? undefined
+  }
+  return LINUX_KIRO_CANDIDATES.find((p) => fs.existsSync(p))
 }
 
 /** 拉起 IDE */
@@ -100,12 +167,20 @@ async function startKiro(): Promise<boolean> {
     const res = await run('open', ['-a', 'Kiro'])
     return res.ok
   }
-  const exe = findKiroExecutable()
-  if (!exe) return false
+  const exe = await findKiroExecutable()
+  if (!exe) {
+    log('warn', '[KiroIDE] 没找到 Kiro IDE 可执行文件：默认目录、PATH 与注册表卸载项里都没有')
+    return false
+  }
   try {
     // detached + unref：管理器自身退出时不会把 IDE 一起带走
     // 不把本应用的 Electron 环境变量带给 Kiro IDE（原因见 childEnv）
-    spawn(exe, [], { detached: true, stdio: 'ignore', windowsHide: false, env: cleanChildEnv() }).unref()
+    const child = spawn(exe, [], { detached: true, stdio: 'ignore', windowsHide: false, env: cleanChildEnv() })
+    // 权限不足等启动失败是异步的 error 事件，不监听会变成主进程的未捕获异常
+    child.on('error', (err) => log('warn', `[KiroIDE] 启动 ${exe} 失败：${err.message}`))
+    child.unref()
+    if (process.platform === 'win32') lastKiroExe = exe
+    log('info', `[KiroIDE] 已拉起 ${exe}`)
     return true
   } catch {
     return false

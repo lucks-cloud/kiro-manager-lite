@@ -82,7 +82,11 @@ export const QUOTA_EXHAUSTED_REASONS = new Set([
   'MONTHLY_REQUEST_COUNT',
   'USAGE_LIMIT_REACHED',
   'OVERAGE_REQUEST_LIMIT_EXCEEDED',
-  'CONVERSATION_LIMIT_EXCEEDED'
+  'CONVERSATION_LIMIT_EXCEEDED',
+  // Kiro 1.x /v1/responses 的 error.code（credit_balance_exhausted）与 error.type（insufficient_quota），
+  // 由网关去掉 kiro: 前缀后转大写得到；kiro-agent（1.2.56、1.6.8）把两者都映射成 402
+  'CREDIT_BALANCE_EXHAUSTED',
+  'INSUFFICIENT_QUOTA'
 ])
 
 const VALID_STATUSES = new Set(RETRYABLE_STATUS_OPTIONS.map((o) => o.status))

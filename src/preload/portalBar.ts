@@ -22,10 +22,14 @@ export interface PortalBarState {
 export type PortalBarAction = 'back' | 'forward' | 'reload' | 'stop' | 'menu' | 'navigate'
 
 contextBridge.exposeInMainWorld('portalBar', {
-  /** payload 目前只有 navigate 用到，传地址栏里输入的内容 */
+  /** payload：navigate 传地址栏里输入的内容；menu 传「更多」按钮下沿的位置（JSON：{ x, y }） */
   action: (name: PortalBarAction, payload?: string) =>
     ipcRenderer.send('portal-bar:action', name, payload),
   onState: (cb: (state: PortalBarState) => void) => {
     ipcRenderer.on('portal-bar:state', (_e, state: PortalBarState) => cb(state))
+  },
+  /** 「更多」菜单关闭（选了某项或点了别处），按钮据此退出按下态 */
+  onMenuClosed: (cb: () => void) => {
+    ipcRenderer.on('portal-bar:menu-closed', () => cb())
   }
 })

@@ -36,7 +36,7 @@ const PORTAL_ORIGIN = 'https://app.kiro.dev'
  */
 const PARTITION = 'kiro-portal-private'
 
-/** 工具条高度：第一行按钮 + 标题，第二行地址栏 */
+/** 工具条高度：第一行标题（macOS 红绿灯也在这一行），第二行后退前进刷新 + 地址栏 + 跳转 + 更多 */
 const BAR_HEIGHT = 44 + 38
 
 /**
@@ -580,7 +580,7 @@ function bindBarActions(): void {
         wc.stop()
         break
       case 'menu':
-        popupBarMenu(entry.win, wc)
+        popupBarMenu(entry.win, wc, entry.bar, menuAnchor(payload))
         break
       case 'navigate': {
         const target = toNavigableUrl(payload || '')
@@ -617,8 +617,33 @@ function toNavigableUrl(input: string): string {
   return `https://www.baidu.com/s?wd=${encodeURIComponent(text)}`
 }
 
-/** 三个点里的菜单，用原生 Menu 而不是自绘下拉：外观与系统一致，也不会被内容视图裁切 */
-function popupBarMenu(win: BaseWindow, wc: Electron.WebContents): void {
+/**
+ * 「更多」按钮传来的菜单位置（工具条页面里的坐标）。
+ * 工具条视图贴在窗口内容区的左上角，页面坐标就是 Menu.popup 要的窗口内容区坐标。
+ * 解析失败时返回 undefined，菜单退回到鼠标位置弹出。
+ */
+function menuAnchor(payload?: string): { x: number; y: number } | undefined {
+  try {
+    const { x, y } = JSON.parse(payload || '') as { x?: unknown; y?: unknown }
+    if (typeof x === 'number' && typeof y === 'number' && Number.isFinite(x) && Number.isFinite(y)) {
+      return { x: Math.max(0, Math.round(x)), y: Math.max(0, Math.round(y)) }
+    }
+  } catch {
+    /* 没带位置 */
+  }
+  return undefined
+}
+
+/**
+ * 「更多」下拉菜单，用原生 Menu 而不是自绘下拉：外观与系统一致，也不会被内容视图裁切。
+ * 关闭时通知工具条，让按钮退出按下态。
+ */
+function popupBarMenu(
+  win: BaseWindow,
+  wc: Electron.WebContents,
+  bar: Electron.WebContents,
+  anchor?: { x: number; y: number }
+): void {
   const url = wc.getURL()
 
   /**
@@ -669,7 +694,13 @@ function popupBarMenu(win: BaseWindow, wc: Electron.WebContents): void {
       label: wc.isDevToolsOpened() ? '关闭开发者工具' : '打开开发者工具',
       click: () => (wc.isDevToolsOpened() ? wc.closeDevTools() : wc.openDevTools({ mode: 'right' }))
     }
-  ]).popup({ window: win })
+  ]).popup({
+    window: win,
+    ...anchor,
+    callback: () => {
+      if (!bar.isDestroyed()) bar.send('portal-bar:menu-closed')
+    }
+  })
 }
 
 function escapeHtml(text: string): string {
@@ -748,18 +779,26 @@ function barHtml(padLeft: number): string {
     border-bottom: 1px solid #e3e5e8;
     -webkit-user-select: none; user-select: none;
   }
-  /* 第一行：导航按钮 + 标题 + 更多。空白处可拖动窗口，控件上再单独关掉 */
+  /*
+   * 第一行：只放标题，整行可拖动窗口；macOS 的红绿灯也压在这一行。
+   * 左右留一样宽，标题才是相对整个窗口居中，不会被红绿灯的让位挤偏
+   */
   #row1 {
-    flex: 0 0 44px; display: flex; align-items: center; gap: 4px;
-    padding-left: ${padLeft}px; padding-right: 8px;
+    flex: 0 0 44px; display: flex; align-items: center;
+    padding: 0 ${padLeft}px;
     -webkit-app-region: drag;
   }
-  /* 第二行：地址栏。整行不可拖动，否则点不进输入框 */
+  /* 第二行：后退 / 前进 / 刷新 + 地址栏 + 跳转 + 更多。整行不可拖动，否则点不进输入框 */
   #row2 {
     flex: 0 0 38px; display: flex; align-items: center; gap: 6px;
     padding: 0 8px 6px;
     -webkit-app-region: no-drag;
   }
+  #nav { flex: 0 0 auto; display: flex; align-items: center; gap: 4px; }
+  /* 后退 / 前进 / 刷新：和地址栏、「更多」同一套圆角描边底，高度都是 28 */
+  #nav button { height: 28px; border: 1px solid #dcdfe3; background: #fff; }
+  #nav button:hover:not(:disabled) { background: #eef0f3; }
+  #nav button:disabled { background: #fafbfc; border-color: #e6e8eb; }
   #url {
     flex: 1; min-width: 0; height: 28px; padding: 0 10px;
     font: inherit; color: #1f2328;
@@ -772,6 +811,15 @@ function barHtml(padLeft: number): string {
     border-radius: 7px; background: #6c5ce7; color: #fff; font: inherit;
   }
   #go:hover { background: #5b4bd6; }
+  /* 更多操作：描边按钮 + 下拉箭头，一眼看出点开是菜单；菜单打开期间保持按下态 */
+  #more {
+    width: auto; height: 28px; padding: 0 8px 0 10px;
+    display: flex; align-items: center; gap: 4px;
+    border: 1px solid #dcdfe3; background: #fff; font: inherit; color: #3c4043;
+  }
+  #more:hover, #more.open { background: #eef0f3; }
+  #more .chevron { width: 12px; height: 12px; transition: transform 0.15s; }
+  #more.open .chevron { transform: rotate(180deg); }
   button {
     -webkit-app-region: no-drag;
     flex: 0 0 auto; width: 28px; height: 28px;
@@ -804,29 +852,28 @@ function barHtml(padLeft: number): string {
 </style></head>
 <body>
   <div id="row1">
-    <button id="back" title="后退 (⌘/Ctrl + [)">
-      <svg viewBox="0 0 24 24"><path d="M15 19l-7-7 7-7" /></svg>
-    </button>
-    <button id="forward" title="前进 (⌘/Ctrl + ])">
-      <svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" /></svg>
-    </button>
-    <button id="reload" title="刷新 (⌘/Ctrl + R)">
-      <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7" /><path d="M20 5v6h-6" /></svg>
-    </button>
-
     <div id="title"></div>
-
-    <button id="dots" title="更多">
-      <svg viewBox="0 0 24 24" style="fill: currentColor; stroke: none">
-        <circle cx="5" cy="12" r="1.7" /><circle cx="12" cy="12" r="1.7" /><circle cx="19" cy="12" r="1.7" />
-      </svg>
-    </button>
   </div>
 
   <div id="row2">
+    <div id="nav">
+      <button id="back" title="后退 (⌘/Ctrl + [)">
+        <svg viewBox="0 0 24 24"><path d="M15 19l-7-7 7-7" /></svg>
+      </button>
+      <button id="forward" title="前进 (⌘/Ctrl + ])">
+        <svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" /></svg>
+      </button>
+      <button id="reload" title="刷新 (⌘/Ctrl + R)">
+        <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7" /><path d="M20 5v6h-6" /></svg>
+      </button>
+    </div>
     <input id="url" type="text" spellcheck="false" autocomplete="off"
            placeholder="输入网址后回车跳转，非网址按百度搜索" />
     <button id="go" title="跳转">跳转</button>
+    <button id="more" title="更多操作" aria-haspopup="menu" aria-expanded="false">
+      更多
+      <svg class="chevron" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" /></svg>
+    </button>
   </div>
   <div id="progress"></div>
 
@@ -841,7 +888,18 @@ function barHtml(padLeft: number): string {
   $('back').onclick = function () { window.portalBar.action('back') }
   $('forward').onclick = function () { window.portalBar.action('forward') }
   $('reload').onclick = function () { window.portalBar.action(loading ? 'stop' : 'reload') }
-  $('dots').onclick = function () { window.portalBar.action('menu') }
+  var moreEl = $('more')
+  var setMenuOpen = function (open) {
+    moreEl.className = open ? 'open' : ''
+    moreEl.setAttribute('aria-expanded', open ? 'true' : 'false')
+  }
+  // 把按钮左下角的位置带过去，菜单贴着按钮下沿弹出，而不是跟着鼠标
+  moreEl.onclick = function () {
+    var r = moreEl.getBoundingClientRect()
+    setMenuOpen(true)
+    window.portalBar.action('menu', JSON.stringify({ x: Math.round(r.left), y: Math.round(r.bottom + 4) }))
+  }
+  window.portalBar.onMenuClosed(function () { setMenuOpen(false) })
 
   var go = function () {
     var value = urlEl.value.trim()

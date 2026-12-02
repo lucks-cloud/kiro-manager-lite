@@ -1,7 +1,55 @@
 {
-   "generatedAt" : "Thu Nov 26 07:27:13 2026 UTC",
+   "generatedAt" : "Tue Dec  1 14:33:45 2026 UTC",
    "note" : "awsSdkVersion 取 @aws/codewhisperer-streaming-client 的最高版本；同一 IDE 打包了多份时 packages 里会全部列出",
    "versions" : [
+      {
+         "awsSdkVersion" : "1.0.44",
+         "bundleVersion" : "1.6.8",
+         "ide" : "1.6.8",
+         "packages" : {
+            "@amzn/codewhisperer-runtime" : [
+               "1.0.0"
+            ],
+            "@amzn/kiro-control-plane-bearer-client" : [
+               "1.0.0"
+            ],
+            "@amzn/kiro-runtime-service-typescript-client" : [
+               "1.0.0"
+            ],
+            "@amzn/kiro-web-portal-service-bearer-typescript-client" : [
+               "1.0.0"
+            ],
+            "@aws/codewhisperer-streaming-client" : [
+               "1.0.39",
+               "1.0.44"
+            ]
+         },
+         "status" : "ok"
+      },
+      {
+         "awsSdkVersion" : "1.0.44",
+         "bundleVersion" : "1.6.2",
+         "ide" : "1.6.2",
+         "packages" : {
+            "@amzn/codewhisperer-runtime" : [
+               "1.0.0"
+            ],
+            "@amzn/kiro-control-plane-bearer-client" : [
+               "1.0.0"
+            ],
+            "@amzn/kiro-runtime-service-typescript-client" : [
+               "1.0.0"
+            ],
+            "@amzn/kiro-web-portal-service-bearer-typescript-client" : [
+               "1.0.0"
+            ],
+            "@aws/codewhisperer-streaming-client" : [
+               "1.0.39",
+               "1.0.44"
+            ]
+         },
+         "status" : "ok"
+      },
       {
          "awsSdkVersion" : "1.0.44",
          "bundleVersion" : "1.5.49",

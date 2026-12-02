@@ -53,6 +53,14 @@ export const useSettingsStore = defineStore('settings', () => {
   const compactSize = computed<'middle' | 'large'>(() =>
     settings.value.componentSize === 'large' ? 'large' : 'middle'
   )
+  /**
+   * 确认类弹窗（一段说明 + 取消 / 确定）的宽度。
+   *
+   * 默认尺寸沿用 antd 确认框的 416；大尺寸下按钮高 40、字号 16，416 宽的框里文案折成好几行，
+   * 放宽到普通弹窗的 520。给写在模板里的 a-modal 用：Modal.confirm 渲染在 App 的 a-config-provider 之外，
+   * 按钮尺寸不跟这项设置走。
+   */
+  const confirmWidth = computed(() => (settings.value.componentSize === 'large' ? 520 : 416))
 
   /** 主题色同时写入 CSS 变量，供 antd 之外的自定义样式使用 */
   function applyTheme(): void {
@@ -92,6 +100,7 @@ export const useSettingsStore = defineStore('settings', () => {
     primaryColor,
     toolbarSize,
     compactSize,
+    confirmWidth,
     load,
     update
   }

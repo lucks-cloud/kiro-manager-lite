@@ -2,7 +2,7 @@
 //
 // 本地启动两个反向代理服务器，把 Kiro IDE 发来的请求凭证换成用户的 API Key
 //（ksk_），剥离 profileArn，并转发到 Kiro 官方网关：
-//   - runtime.{region}.kiro.dev     生成面（KRS：generateAssistantResponse 等）
+//   - runtime.{region}.kiro.dev     生成面（KRS：generateAssistantResponse、Kiro 1.x 的 /v1/responses 等）
 //   - management.{region}.kiro.dev  控制面（CPS：模型列表、用量等）
 // 认证方式：Authorization: Bearer ksk_...  +  tokentype: API_KEY，且请求体
 // 不能带 profileArn（那属于 IDE 的 OAuth 登录，会让 ksk_ 被 403）。
@@ -111,14 +111,21 @@ function shouldInterceptStatus(status: number): boolean {
 
 /**
  * 把上游的失败响应体压成一行可读说明写进日志。
- * 上游错误统一是 { message, reason } 形状，非 JSON 时截断原文兜底。
+ * 旧接口是 { message, reason, __type }，/v1/responses 是 { error: { message, code, type } }，
+ * 非 JSON 时截断原文兜底。
  */
 function describeFailure(body: Buffer): string {
   if (!body.length) return ''
   const text = body.toString('utf8')
   try {
     const parsed = JSON.parse(text) as Record<string, unknown>
-    const parts = [parsed.message, parsed.reason, parsed.__type]
+    // /v1/responses（Kiro 1.x）的错误体是 OpenAI 风格：{ error: { message, type, code } }
+    const nested = openAiError(parsed)
+    const parts = (
+      nested
+        ? [nested.message, nested.code, nested.type]
+        : [parsed.message, parsed.reason, parsed.__type]
+    )
       .filter((v): v is string => typeof v === 'string' && !!v.trim())
       .map((v) => v.trim())
     if (parts.length) return parts.join(' / ').slice(0, 240)
@@ -128,12 +135,35 @@ function describeFailure(body: Buffer): string {
   return text.replace(/\s+/g, ' ').trim().slice(0, 240)
 }
 
-/** 从限流响应体里取 reason 字段，取不到返回 undefined */
+/** 取 OpenAI 风格错误体里的 error 对象；不是这种形状返回 undefined */
+function openAiError(parsed: Record<string, unknown>): Record<string, unknown> | undefined {
+  const error = parsed.error
+  return error && typeof error === 'object' && !Array.isArray(error)
+    ? (error as Record<string, unknown>)
+    : undefined
+}
+
+/**
+ * 从失败响应体里取 reason，取不到返回 undefined。
+ *
+ * 旧接口（generateAssistantResponse）直接带 reason 字段，值形如 MONTHLY_REQUEST_COUNT。
+ * /v1/responses 改成 { error: { code } }，code 形如 kiro:monthly_request_count / credit_balance_exhausted。
+ * kiro-agent（1.2.56、1.6.8）自己就是去掉 kiro: 前缀再转大写还原成旧枚举，这里照做，
+ * 让额度耗尽的硬保护（QUOTA_EXHAUSTED_REASONS）对两种接口都生效。
+ */
 function throttleReasonOf(body: Buffer): string | undefined {
   try {
     const parsed = JSON.parse(body.toString('utf8')) as Record<string, unknown>
     const reason = parsed.reason ?? parsed.Reason
-    return typeof reason === 'string' && reason.trim() ? reason.trim() : undefined
+    if (typeof reason === 'string' && reason.trim()) return reason.trim()
+    // code 更具体，优先用它；没有 code 时退回 type（如 insufficient_quota）
+    const nested = openAiError(parsed)
+    for (const value of [nested?.code, nested?.type]) {
+      if (typeof value === 'string' && value.trim()) {
+        return value.trim().replace(/^kiro:/, '').toUpperCase()
+      }
+    }
+    return undefined
   } catch {
     return undefined
   }
@@ -153,11 +183,21 @@ function isRetryableResponse(status: number, reason?: string): boolean {
 
 
 /**
- * 只有对话接口的响应才是带用量事件的 event-stream。
+ * 只有对话接口的响应才带用量事件。
  * 模型列表、用量查询、/mcp 这些不会有 tokenUsage / meteringEvent，无需解析。
+ *
+ * Kiro 1.x 新增了对话接口 CreateResponse（POST /v1/responses），响应是 SSE 而不是 AWS event-stream，
+ * 用量解析按 ChatStreamFormat 区分。两个接口并存：1.6.8 的 kiro-agent 按服务端下发的 A/B 开关
+ * AB_CREATE_RESPONSE_API 决定走哪个，没命中实验的仍走 generateAssistantResponse，
+ * 所以同一版本的 IDE 有的用户正常、有的用户 403，网关两种都要认。
  */
 function isChatPath(cleanPath: string): boolean {
-  return /generateAssistantResponse|SendMessage|converse/i.test(cleanPath)
+  return isResponsesPath(cleanPath) || /generateAssistantResponse|SendMessage|converse/i.test(cleanPath)
+}
+
+/** CreateResponse 的路径：kiro-agent 用 new URL('/v1/responses', krsEndpoint) 拼出，不带查询串 */
+function isResponsesPath(cleanPath: string): boolean {
+  return /^\/v1\/responses\/?$/i.test(cleanPath)
 }
 
 /** 读完一个响应流；仅用于限流这类小响应体 */
@@ -181,8 +221,14 @@ function stripHopByHop(headers: http.IncomingHttpHeaders): Record<string, string
 
 // ---- profileArn 剥离 ----
 
-/** InvokeMCP 用这个请求头携带 profileArn，必须与 body 里的一样剥掉 */
-const PROFILE_ARN_HEADER = 'x-amzn-kiro-profile-arn'
+/**
+ * 携带 profileArn 的请求头，必须与 body 里的一样剥掉：
+ *   - x-amzn-kiro-profile-arn：InvokeMCP（POST /mcp）
+ *   - x-amzn-kiro-profile：Kiro 1.x 新对话接口 CreateResponse（POST /v1/responses），
+ *     读自 kiro-agent 的 create-response-raw：`...o?{"x-amzn-kiro-profile":o}:{}`（1.2.56、1.6.8 相同）。
+ *     CreateResponse 的请求体顶层同样带 profileArn，由 stripProfileArnFromBody 剥掉
+ */
+const PROFILE_ARN_HEADERS = new Set(['x-amzn-kiro-profile-arn', 'x-amzn-kiro-profile'])
 function scrubProfileArn(node: unknown): boolean {
   if (!node || typeof node !== 'object') return false
   let changed = false
@@ -227,7 +273,8 @@ function injectAuthHeaders(
     // 它属于 IDE 的 OAuth 登录身份，和 ksk_ 一起发过去会被判定
     // 「The bearer token included in the request is invalid.」并回 403。
     // body 里的 profileArn 已由 stripProfileArnFromBody 处理，这里补上请求头这一路。
-    if (lk === PROFILE_ARN_HEADER) continue
+    // /v1/responses 用的是 x-amzn-kiro-profile，漏掉它同样会 403 access_denied。
+    if (PROFILE_ARN_HEADERS.has(lk)) continue
     if (HOP_BY_HOP.has(lk)) continue
     if (v !== undefined) headers[k] = v as string | string[]
   }
@@ -655,7 +702,12 @@ function forwardGeneric(
           // 成功的对话响应里带着服务端回传的 token 与计费用量，顺路统计。
           // 只旁听不拦截：给 IDE 的数据照常原样 pipe，流式输出的实时性不受影响。
           const collector = okStatus && chat
-            ? createUsageCollector(credential.id, label, startedAt)
+            ? createUsageCollector(
+                credential.id,
+                label,
+                startedAt,
+                isResponsesPath(cleanPath) ? 'sse' : 'event-stream'
+              )
             : null
           if (collector) {
             // 用独立的 PassThrough 分流，而不是在 upRes 上挂 data 监听：
