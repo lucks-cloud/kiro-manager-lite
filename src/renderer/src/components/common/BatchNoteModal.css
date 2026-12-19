@@ -1,0 +1,10 @@
+@scope (.batch-note-modal) {
+  .tip {
+    margin: 0 0 12px;
+    font-size: 12px;
+  }
+
+  .muted {
+    color: var(--kal-muted);
+  }
+}

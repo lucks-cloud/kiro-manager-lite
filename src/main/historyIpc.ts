@@ -4,7 +4,8 @@ import {
   appendUsagePoint,
   clearUsageHistory,
   getRecentUsage,
-  getUsageHistory
+  getUsageHistory,
+  pollRecentUsage
 } from './usageHistory'
 import {
   abortStaleRefreshTaskLogs,
@@ -37,12 +38,15 @@ export function registerHistoryIpc(): void {
   /** 某个 Key 的调用历史（按分钟聚合），用于画请求 / 成功率 / 积分曲线 */
   handle('key-gateway:history', (_e, keyId: string) => ok(getPoints(keyId)))
 
-  // ============ 积分变化日志 ============
-  handle('usage:history', (_e, accountId: string) => ok(getUsageHistory(accountId)))
-  // 列表按「最近半小时 / 一小时消耗」排序时批量取值；API Key 的 id 要带 key: 前缀
-  handle('usage:recent', (_e, subjectIds: string[]) =>
-    ok(getRecentUsage(Array.isArray(subjectIds) ? subjectIds : []))
-  )
+  // 积分变化日志
+  handle('usage:history', (_e, accountId: string, mode?: 'columns') => ok(getUsageHistory(accountId, mode)))
+  handle('usage:recent', (event, ids: string[] | null, revision?: number) => {
+    if (ids !== null && (!Array.isArray(ids) || ids.some(id => typeof id !== 'string'))) {
+      throw Error('Invalid usage subjects')
+    }
+    if (revision === undefined) return ok(getRecentUsage(ids ?? []))
+    return { success: true, ...pollRecentUsage(event.sender.id, ids, revision) }
+  })
 
   handle('usage:record', (_e, batch: string | [string, AccountUsage][], point?: AccountUsage) => {
     if (typeof batch === 'string' && point) return ok({ recorded: appendUsagePoint(batch, point) })
@@ -61,7 +65,7 @@ export function registerHistoryIpc(): void {
     ok({ cleared: clearUsageHistory(accountId) })
   )
 
-  // ============ 账号刷新任务日志 ============
+  // 账号刷新任务日志
   handle('refresh-log:list', (_e, mode?: 'summary' | 'detail', id?: string) =>
     ok(getRefreshTaskLogs(mode, id))
   )

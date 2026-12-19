@@ -1,8 +1,5 @@
-import { computed } from 'vue'
+import { derive } from '@/state/cell'
 import { t } from '@/i18n'
 
-/**
- * 应用一句话介绍：首页欢迎横幅与关于页「关于本应用」共用，改一处两边一致。
- * 用 computed 跟着界面语言变；模板里直接 {{ APP_TAGLINE }}，会自动解包。
- */
-export const APP_TAGLINE = computed(() => t('app.appTagline'))
+/** 首页欢迎横幅的简短介绍，随界面语言更新。 */
+export const APP_TAGLINE = derive(() => t('app.appTagline'))

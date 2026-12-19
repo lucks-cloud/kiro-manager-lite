@@ -1,0 +1,122 @@
+@scope (.outbound-domains-card, .outbound-domains-card-dialog) {
+  :scope.tool-card {
+    border: 1px solid var(--kal-border);
+    box-shadow: none;
+  }
+  /* 标题区（.kal-tool-row / -main / -title / -desc / -hint）与其它工具卡共用，在 assets/styles.css */
+
+  .summary {
+    margin-top: 14px;
+    font-size: 12px;
+  }
+
+  /* 一个域名一个标签：圆角 chip，内含主机名与次数徽标；点主机名打开该域名的出站明细 */
+  .domain-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .domain-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 100%;
+    padding: 4px 8px 4px 10px;
+    border: 1px solid var(--kal-border);
+    border-radius: 999px;
+    background: var(--kal-block-bg);
+    font-size: 12.5px;
+  }
+  /* a 标签默认是链接色，这里先跟随正文，悬停 / 键盘聚焦时再变主题色 */
+  .dt-host {
+    max-width: 420px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: inherit;
+    cursor: pointer;
+    transition: color 0.15s;
+  }
+  .dt-host:hover,
+  .dt-host:focus-visible {
+    color: var(--kal-primary);
+    outline: none;
+  }
+  .dt-count {
+    flex: 0 0 auto;
+    min-width: 18px;
+    padding: 0 6px;
+    height: 18px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9px;
+    background: color-mix(in srgb, var(--kal-primary) 14%, transparent);
+    color: var(--kal-primary);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .empty {
+    margin-top: 16px;
+    font-size: 12px;
+  }
+
+  /* 内容区设最小高度：记录很少时弹窗也不会缩成一条 */
+  .detail-body {
+    min-height: 280px;
+  }
+  .detail-meta {
+    font-size: 12px;
+    margin-bottom: 8px;
+  }
+  .detail-list .vl-viewport {
+    max-height: 60vh;
+  }
+  .detail-row {
+    min-width: 0;
+    width: 100%;
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    padding: 6px 4px;
+    font-size: 12.5px;
+  }
+  .vl-row:not([data-index="0"]) .detail-row {
+    border-top: 1px dashed var(--kal-border);
+  }
+  .ev-time {
+    flex: 0 0 auto;
+    font-size: 11.5px;
+    white-space: nowrap;
+  }
+  /* 超出一行省略；整行可点，悬停高亮提示可复制 */
+  .ev-url {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: inherit;
+    cursor: pointer;
+    border-radius: 4px;
+    padding: 1px 4px;
+    transition:
+      background 0.15s,
+      color 0.15s;
+  }
+  .ev-url:hover,
+  .ev-url:focus-visible {
+    background: color-mix(in srgb, var(--kal-primary) 12%, transparent);
+    color: var(--kal-primary);
+    outline: none;
+  }
+
+  .mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  .muted {
+    color: var(--kal-muted);
+  }
+}

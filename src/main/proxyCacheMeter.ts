@@ -1,13 +1,5 @@
-// 本地反代：估算每次请求的提示缓存读取 / 写入
-//
-// Kiro 的响应流里没有缓存用量：协议里定义了 metadataEvent.tokenUsage（cacheReadInputTokens /
-// cacheWriteInputTokens），但 kiro.rs、Kiro-Go 和本项目实测都没收到过（收到了就直接用真实值，见 proxyUpstream）。
-// 两个参考项目都是在本地估算，这里的做法与 Kiro-Go 的 promptCacheTracker 同一思路，简化成提示缓存最基本的规则：
-//  - 缓存按「账号 + 实际模型」隔离：换了号或换了模型，之前的缓存都用不上（这也是会话粘连要省的那部分钱）；
-//  - 一次请求把整段提示（系统提示 + 工具 + 全部消息）写进缓存，5 分钟没再用就过期，每命中一次续期；
-//  - 下一次请求的提示若以某次缓存过的整段提示开头（只追加不改写的历史正是这样），这一段就算读取，
-//    其余部分算写入；提示太短（不足 1024 token）不进缓存，与 Anthropic 的最小缓存长度一致。
-// 只比较消息边界上的前缀指纹，不存原文。估出的是「按提示前缀能省多少」的参考值，不是 Kiro 的计费数。
+// 上游缺少缓存统计时，按账号和实际模型估算提示缓存的读写量。
+// 只保存消息边界的前缀指纹，命中时续期。短提示不参与估算，真实用量优先。
 import { createHash } from 'crypto'
 import type { NormalizedRequest } from './proxyConvert'
 
@@ -34,10 +26,7 @@ interface PromptPrefixes {
  */
 const entries = new Map<string, { at: number; tokens: number }>()
 
-/**
- * 把请求切成边界块：第一块是系统提示与工具定义（客户端每轮原样发，最适合缓存），之后每条消息一块，
- * 指纹逐块累积：每个边界的指纹都包含它之前的全部内容，所以前缀里任何一处改写都会让后面的指纹全变。
- */
+/** 边界指纹累积整段前缀，任意位置的修改都会影响其后的匹配结果。 */
 export function promptPrefixes(request: Pick<NormalizedRequest, 'system' | 'tools' | 'messages'>): PromptPrefixes {
   const blocks = [
     `${request.system}\n${JSON.stringify(request.tools ?? [])}`,
@@ -78,13 +67,16 @@ export function meterPromptCache(
   totalInputTokens: number,
   now = Date.now()
 ): CacheEstimate {
-  const count = prefixes.hashes.length
-  if (!count || totalInputTokens <= 0) return { readTokens: 0, writeTokens: 0 }
+  const hashes = prefixes.hashes
+  const last = hashes.at(-1)
+  if (last === undefined || totalInputTokens <= 0) return { readTokens: 0, writeTokens: 0 }
 
   // 最长的、还没过期的已缓存前缀
   let readTokens = 0
-  for (let i = count - 1; i >= 0; i--) {
-    const key = keyOf(scope, prefixes.hashes[i])
+  for (let i = hashes.length - 1; i >= 0; i--) {
+    const hash = hashes[i]
+    if (hash === undefined) continue
+    const key = keyOf(scope, hash)
     const hit = entries.get(key)
     if (!hit) continue
     if (now - hit.at > TTL_MS) {
@@ -97,6 +89,6 @@ export function meterPromptCache(
   }
 
   if (totalInputTokens < MIN_CACHEABLE_TOKENS) return { readTokens, writeTokens: 0 }
-  touch(keyOf(scope, prefixes.hashes[count - 1]), now, totalInputTokens)
+  touch(keyOf(scope, last), now, totalInputTokens)
   return { readTokens, writeTokens: Math.max(0, totalInputTokens - readTokens) }
 }

@@ -1,8 +1,8 @@
-// 한국어 · keys：API Key 管理页 views/KeysView.vue 与 stores/keys.ts
+// 한국어 · keys：API Key 管理页 views/KeysView.tsx 与 stores/keys.ts
 import type { Namespace } from '../types'
 
 export default {
-  // ============ stores/keys.ts ============
+  // stores/keys.ts
   trashFailed: '휴지통으로 이동하지 못했습니다',
   restoreFailed: '휴지통에서 복원하지 못했습니다',
   addFailed: '추가하지 못했습니다',
@@ -22,7 +22,7 @@ export default {
   saveConfigFailed: '구성을 저장하지 못했습니다',
   detectFailed: '감지에 실패했습니다',
 
-  // ============ 게이트웨이 카드 ============
+  // 게이트웨이 카드
   takeoverTitle: 'API Key 인수',
   statusRunning: '실행 중',
   statusStarting: '시작 중',
@@ -42,7 +42,7 @@ export default {
   autoRetryOn: '게이트웨이 오류 시 자동 이어가기(켜짐)',
   autoRetryOff: '게이트웨이 오류 시 자동 이어가기(꺼짐)',
 
-  // ============ 로컬 게이트웨이를 지원하지 않는 버전 ============
+  // 로컬 게이트웨이를 지원하지 않는 버전
   unsupportedTitle: '현재 Kiro 버전은 로컬 게이트웨이를 지원하지 않습니다',
   unsupportedDetected: 'Kiro {version}이(가) 감지되었습니다. 이 버전은 로컬 게이트웨이를 지원하지 않습니다.',
   unsupportedUpgrade: 'Kiro를 0.12.xxx 이상으로 업그레이드한 후 사용하세요.',
@@ -53,14 +53,14 @@ export default {
   goDownloadOfficial: 'Kiro 공식 사이트에서 최신 버전 다운로드 →',
   gotIt: '알겠습니다',
 
-  // ============ 검색 범위 ============
+  // 검색 범위
   scopeAll: '스마트 검색',
   scopeAllPlaceholder: 'API Key / 이메일 / 메모 검색',
   scopeKeyPlaceholder: 'API Key만 검색',
   scopeEmailPlaceholder: '이메일만 검색',
   scopeNotePlaceholder: '메모만 검색',
 
-  // ============ 도구 모음과 통계 표시줄 ============
+  // 도구 모음과 통계 표시줄
   batchQuery: '일괄 조회',
   addApiKey: 'API Key 추가',
   totalCount: 'API Key {count}개',
@@ -83,14 +83,14 @@ export default {
   removeCount: '삭제({count}개)',
   selectedCount: '{count}개 선택됨',
 
-  // ============ 빈 상태 ============
+  // 빈 상태
   trashNoMatch: '휴지통에 조건에 맞는 Key가 없습니다',
   trashEmpty: '휴지통이 비어 있습니다',
   backToList: 'API Key 목록으로 돌아가기',
   noMatch: '일치하는 Key가 없습니다',
   noKeys: '아직 API Key가 없습니다. 먼저 추가하세요',
 
-  // ============ 휴지통, 메모, 삭제 ============
+  // 휴지통, 메모, 삭제
   movedToTrash: 'API Key {count}개를 휴지통으로 이동했습니다',
   movedOutOfTrash: 'API Key {count}개를 휴지통에서 복원했습니다',
   batchNoteSet: 'Key {count}개에 메모를 설정했습니다',
@@ -115,7 +115,7 @@ export default {
   fullKeyCopied: '전체 API Key를 복사했습니다',
   addKeyFirst: '먼저 API Key를 추가하세요',
 
-  // ============ 오른쪽 클릭 메뉴 ============
+  // 오른쪽 클릭 메뉴
   menuSetNote: '메모 설정',
   menuSetGroup: '그룹 설정',
   menuListModels: '사용 가능한 모델 조회',
@@ -128,7 +128,7 @@ export default {
   menuWithCount: '{label}({count}개)',
   listModelsQueryFailed: '사용 가능한 모델을 조회하지 못했습니다',
 
-  // ============ 게이트웨이 켜기/끄기, Key 전환 ============
+  // 게이트웨이 켜기/끄기, Key 전환
   keyWithNote: '{note} ({key})',
   enableGatewayFailed: '게이트웨이를 켜지 못했습니다: {error}',
   gatewayNotEnabledTitle: 'API Key 게이트웨이가 꺼져 있습니다',
@@ -141,7 +141,7 @@ export default {
   confirmDisableContent: '끄면 Kiro IDE의 AI 요청 인수를 중지하고 공식 엔드포인트를 복원합니다.',
   enableAndUseKey: '게이트웨이를 켜고 이 API Key 사용',
 
-  // ============ 재시작 안내 ============
+  // 재시작 안내
   takeoverEnabledTitle: 'API Key 인수를 켰습니다',
   takeoverDisabledTitle: 'API Key 인수를 껐습니다',
   keySwitchedTitle: '현재 API Key를 전환했습니다',
@@ -164,7 +164,7 @@ export default {
   restartNow: '지금 Kiro IDE 재시작',
   restartIdeFailed: 'Kiro IDE를 재시작하지 못했습니다',
 
-  // ============ 다른 로컬 게이트웨이와의 충돌 ============
+  // 다른 로컬 게이트웨이와의 충돌
   conflictTitle: 'Kiro IDE가 다른 로컬 게이트웨이에 인수되어 있습니다',
   conflictLead:
     'Kiro IDE의 AI 요청 엔드포인트가 현재 아래 로컬 주소를 가리키고 있습니다. 다른 게이트웨이나 유사한 도구가 인수 중입니다:',
@@ -180,7 +180,7 @@ export default {
   forceTakeoverFailed: '강제 인수에 실패했습니다: {error}',
   forceTakeoverDone: 'Kiro IDE의 AI 요청 엔드포인트를 강제로 인수했습니다',
 
-  // ============ 사용량 새로 고침 ============
+  // 사용량 새로 고침
   syncDone: '구독과 한도를 동기화했습니다',
   skipInvalidCount: '자격 증명이 무효한 API Key {count}개',
   skipExhaustedCount: '한도를 모두 사용한 API Key {count}개',
@@ -191,7 +191,7 @@ export default {
   refreshDone: '사용량 새로 고침 완료: 성공 {success}, 실패 {failed}{skipped}',
   refreshAborted: '사용량 새로 고침 중단됨: 성공 {success}, 실패 {failed}{skipped}',
 
-  // ============ 대화상자: 리전 변경, 일괄 조회, 게이트웨이 구성 ============
+  // 대화상자: 리전 변경, 일괄 조회, 게이트웨이 구성
   regionTitle: '리전 변경',
   region: '리전',
   regionChangeWarning:

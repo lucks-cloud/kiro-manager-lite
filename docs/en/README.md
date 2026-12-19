@@ -9,15 +9,17 @@
 </p>
 
 <p align="center">
-  Kiro multi-account / API Key management · Quick sign-in to Kiro IDE / CLI / Crew · Local proxy & client setup · Local gateway & call stats · Auto refresh of tokens/credits · Tools · Built-in private browser · Runs in the tray
+  Manage multiple Kiro accounts and API keys in one place. Switch accounts in Kiro IDE, CLI, and Crew, track credit usage, and review model requests.<br>
+  Kiro Manager Lite is an Electron desktop app for Windows, macOS, and Linux. Its interface uses React, TypeScript, and Ant Design.
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.0.53-6c5ce7" alt="version">
-  <img src="https://img.shields.io/badge/updated-2026--11--09-2f9e44" alt="updated">
+  <img src="https://img.shields.io/badge/version-1.0.54-6c5ce7" alt="version">
+  <img src="https://img.shields.io/badge/updated-2026--12--19-2f9e44" alt="updated">
   <img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="license">
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey" alt="platform">
-  <img src="https://img.shields.io/badge/Vue-3-42b883" alt="vue">
+  <img src="https://img.shields.io/badge/React-19.3.1-149ECA" alt="React 19.3.1">
+  <img src="https://img.shields.io/badge/Ant%20Design-6.7.4-1677FF" alt="Ant Design 6.7.4">
   <img src="https://img.shields.io/badge/Electron-44-47848f" alt="electron">
 </p>
 
@@ -190,7 +192,10 @@ See how 12 clients work after setup in **[One-click setup screenshots](proxy-cli
   "Reset" clears all data and restores any external config that was changed, just like a fresh install; scheduled backup is on by default, silently backing up every 30 minutes and keeping the latest 3 copies, and both the interval and the number of copies can be changed
 - Account refresh can switch between the REST / CBOR usage APIs; API Key refresh can switch between the Management API (default) / REST / CBOR, and falls back to the Management API automatically when REST or CBOR is rejected
 - **Network proxy**: supports http / https / socks5 / socks5h, optionally with a username and password, and takes effect on save; the card explains which requests go through the proxy and which connect directly
-- **Cloud sign-in, import, models and chat** is on by default and uses the first official address. Two transport forms exist: a [relay](../../cloud-services/relay/README.md) and a [direct](../../cloud-services/direct/README.md) backend, with traffic protected by HTTPS and end-to-end encryption in transit. The Official addresses include both relay and direct backends, and the address dropdown labels each one with its mode.
+- **Cloud sign-in, import, models and chat** is on by default and uses the first official address. Two transport forms exist: a [relay](../../cloud-services/relay/README.md) and a [direct](../../cloud-services/direct/README.md) backend. Both encrypt traffic in transit: the relay uses two layers of TLS, and direct mode negotiates an AES-256-GCM session key with the server's public key, both over HTTPS. The Official addresses include both relay and direct backends, and the address dropdown labels each one with its mode.
+- The relay server forwards encrypted data only. The direct server decrypts requests and can read any tokens, API keys and test messages they contain.
+- Cloud forwarding covers online sign-in, validation when adding or importing accounts and API keys, model queries and in-app health check chats. See the [cloud forwarding guide](../../cloud-services/README.md) for self-hosting instructions.
+- **Local proxy → Parameters → Refresh models** follows the cloud setting. Agents, desktop apps and Kiro IDE connected through the local proxy or API Key gateway always send chats over the local network. Retries and account switches stay on that route.
 - Adding a custom address queries its `/v1/mode` to detect whether it is a relay or a direct backend and picks the transport accordingly.
 - Below Network proxy, select an address and save. A self-hosted HTTPS address can be added under Custom → Add, with a connection test before saving. Enable the feature, review the destination and risks, then confirm. Changing the saved destination requires fresh consent.
 - Gateway ports, plus shortcuts to open the data, backup and log folders
@@ -209,14 +214,14 @@ See how 12 clients work after setup in **[One-click setup screenshots](proxy-cli
 
 <p align="center">
   <a href="https://github.com/lucks-cloud/kiro-manager-lite/releases/latest">
-    <img src="https://img.shields.io/badge/⬇%20Download%20latest-v1.0.53-6c5ce7?style=for-the-badge" alt="Download latest">
+    <img src="https://img.shields.io/badge/⬇%20Download%20latest-v1.0.54-6c5ce7?style=for-the-badge" alt="Download latest">
   </a>
   <a href="https://github.com/lucks-cloud/kiro-manager-lite/releases">
     <img src="https://img.shields.io/badge/All%20versions-Releases-24292f?style=for-the-badge&logo=github" alt="All versions">
   </a>
 </p>
 
-**Latest version: v1.0.53** (2026-12-17) · See [CHANGELOG.md](../../CHANGELOG.md) (Chinese) for what changed
+**Latest version: v1.0.54** (2026-12-19) · See [CHANGELOG.md](../../CHANGELOG.md) (Chinese) for what changed
 
 ### Choose the right installer
 
@@ -224,10 +229,10 @@ See how 12 clients work after setup in **[One-click setup screenshots](proxy-cli
 
 | Platform | File | For | Quick download |
 | --- | --- | --- | --- |
-| macOS (Apple Silicon) | `*-mac-arm64.pkg` (recommended) or `*-mac-arm64.dmg` | Apple M-series chips | [.pkg installer (recommended)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.53/kiro-account-lite-1.0.53-mac-arm64.pkg) · [.dmg image](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.53/kiro-account-lite-1.0.53-mac-arm64.dmg) |
-| macOS (Intel) | `*-mac-x64.pkg` (recommended) or `*-mac-x64.dmg` | Intel chips | [.pkg installer (recommended)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.53/kiro-account-lite-1.0.53-mac-x64.pkg) · [.dmg image](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.53/kiro-account-lite-1.0.53-mac-x64.dmg) |
-| Windows | `*-win-x64-setup.exe` | 64-bit Windows | [.exe installer](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.53/kiro-account-lite-1.0.53-win-x64-setup.exe) |
-| Linux | `*-linux-x86_64.AppImage` | 64-bit x86 Linux | [.AppImage](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.53/kiro-account-lite-1.0.53-linux-x86_64.AppImage) |
+| macOS (Apple Silicon) | `*-mac-arm64.pkg` (recommended) or `*-mac-arm64.dmg` | Apple M-series chips | [.pkg installer (recommended)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.54/kiro-account-lite-1.0.54-mac-arm64.pkg) · [.dmg image](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.54/kiro-account-lite-1.0.54-mac-arm64.dmg) |
+| macOS (Intel) | `*-mac-x64.pkg` (recommended) or `*-mac-x64.dmg` | Intel chips | [.pkg installer (recommended)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.54/kiro-account-lite-1.0.54-mac-x64.pkg) · [.dmg image](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.54/kiro-account-lite-1.0.54-mac-x64.dmg) |
+| Windows | `*-win-x64-setup.exe` | 64-bit Windows | [.exe installer](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.54/kiro-account-lite-1.0.54-win-x64-setup.exe) |
+| Linux | `*-linux-x86_64.AppImage` | 64-bit x86 Linux | [.AppImage](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.54/kiro-account-lite-1.0.54-linux-x86_64.AppImage) |
 
 Not sure which chip your Mac has? Open **Apple menu → About This Mac** and check the "Chip" field.
 
@@ -334,11 +339,12 @@ For screenshots of each client after one-click setup, see [One-click setup tests
 
 | Layer | Choice |
 | --- | --- |
-| Frontend framework | Vue 3 + TypeScript |
-| Desktop framework | Electron 44 |
-| State management | Pinia |
-| UI components | Ant Design Vue 4 |
-| Build tools | Vite + electron-vite |
+| Frontend framework | React 19.3.1 + TypeScript 6.0.3 |
+| Desktop framework | Electron 44.12.2 |
+| State management | MobX 7.1.8 + mobx-react-lite 5.1.4 |
+| Routing | React Router 7.18.8 |
+| UI components | Ant Design for React 6.7.4 |
+| Build tools | Vite 8.4.2 + electron-vite 6.0.0 |
 | Networking | undici (unified fetch + proxy) |
 | Persistence | electron-store (encrypted storage + scheduled JSON backups) |
 | Serialization | cbor-x (CBOR API of the Kiro web portal) |
@@ -367,6 +373,8 @@ npm run build
 npm run build:mac
 ```
 
+[React renderer development and regression tests (Chinese)](../renderer.md)
+
 ---
 
 ## 📂 Project structure
@@ -384,6 +392,7 @@ npm run build:mac
 │   └── 安装指南.txt          Installation guide bundled into the macOS DMG
 ├── docs/
 │   ├── i18n.md              i18n: writing rules, glossary and steps for adding a language
+│   ├── renderer.md          React renderer development and regression tests (Chinese)
 │   ├── image/               Logo and community group QR code shared by all languages
 │   ├── zh-CN/               Simplified Chinese proxy-clients.md (one-click setup tests) and screenshots/ (UI screenshots; proxy/ holds the proxy client screenshots)
 │   └── en/ zh-TW/ ja/ ko/ vi/  Other languages: their own README.md, proxy-clients.md and screenshots/, laid out like zh-CN
@@ -496,13 +505,14 @@ src/
     index.d.ts           window.api types visible to the renderer process
     portalBar.ts         For the built-in browser toolbar, fully isolated from the main window
   renderer/src/
-    App.vue / main.ts    Root component and startup entry (loads accounts and API Keys, starts auto refresh)
-    router/              Routes
-    i18n/                Renderer translation function, $t in templates, and <I18nT> for components inside sentences
+    App.tsx / main.tsx   Root component and startup entry (loads accounts and API Keys, starts auto refresh)
+    router/              React Router
+    i18n/                Renderer translations with t() and inline components with <I18nT>
     locales/             UI strings in six languages; Simplified Chinese ships with the main bundle, other languages load on demand
-    stores/              Pinia: accounts / keys / proxy / settings / update / refreshLog
+    state/               Observable state and React hooks
+    stores/              MobX (accounts / keys / proxy / relay / settings / update / refreshLog)
     utils/rateGate.ts    Rate limit for bulk refresh (wait M seconds after every N refreshed)
-    views/               Home / Accounts / Keys / Proxy / Tools / Logs / Settings / About
+    views/               Home / Accounts / Keys / Proxy / Relay / Tools / Logs / Settings / About
     components/
       layout/            Sidebar, top navigation, title bar
       home/              The "In use" cards and quota stat cards on Home
@@ -511,7 +521,7 @@ src/
       proxy/             Reverse proxy client icons, endpoint list, reverse proxy Key management
       tools/             Tool cards: Machine ID, Kiro UA header version, outbound domains, network check
       common/            Shared by both list pages: filters, groups, sorting, bulk lookup, privacy mask, model cascader, virtual list, etc.
-    composables/         Privacy mask checks, list multi-select, context menu, streaming health check, recent usage, chart sizing
+    hooks/               list multi-select, context menu, streaming health check, recent usage, chart sizing
     utils/               Formatting, masking, import / export, Key-derived values, cascader positioning, charts, tray bridge, etc.
     assets/              Global styles and images
 ```
@@ -520,7 +530,7 @@ src/
 
 ## 🔒 Security
 
-- Credentials are encrypted on this device. The relay can see the source IP, target service and region. Credentials and chats stay encrypted end to end between the desktop app and Kiro or AWS.
+- The app encrypts account credentials and API keys on this device. In relay mode, the app connects to the relay over HTTPS, then establishes TLS with Kiro or AWS inside the tunnel and verifies the upstream certificate; the relay forwards the encrypted data as is. In direct mode, the app negotiates a one-time AES-256-GCM session key with the server's public key, and requests and responses are encrypted inside that channel.
 - The renderer process has contextIsolation on and nodeIntegration off, and every system call goes through the preload allowlist
 - Exports contain credentials that can sign in directly, so don't put them anywhere public; you can turn off "Include credentials" when exporting
 - During Google / GitHub online sign-in, the `kiro://` protocol is temporarily registered to this app (the Kiro authorization service only accepts this fixed callback address), and it's unregistered as soon as sign-in finishes or the app quits, so it never holds on to Kiro IDE's protocol
@@ -535,7 +545,7 @@ src/
 
 ## 🔖 Changelog
 
-See [CHANGELOG.md](../../CHANGELOG.md) (Chinese) for the changes in each version. The current version is v1.0.53, last updated on 2026-12-17.
+See [CHANGELOG.md](../../CHANGELOG.md) (Chinese) for the changes in each version. The current version is v1.0.54, last updated on 2026-12-19.
 
 ---
 

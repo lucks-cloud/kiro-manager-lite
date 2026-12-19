@@ -1,7 +1,7 @@
 // 日本語 · app：主进程的应用外壳：macOS 菜单栏、托盘、主窗口、在线登录回调页、内置浏览器、应用内更新
 import type { MainNamespace } from '../types'
 export default {
-  // ============ macOS メニューバーと「このアプリについて」 ============
+  // macOS メニューバーと「このアプリについて」
   dialogOk: 'OK',
   aboutCopy: 'コピー',
   aboutVersion: 'バージョン: {version}',
@@ -40,7 +40,7 @@ export default {
   menuCloseWindow: 'ウインドウを閉じる',
   menuBringAllToFront: 'すべてを手前に移動',
 
-  // ============ トレイ ============
+  // トレイ
   traySignedIn: 'ログイン中：{email}',
   traySignedOut: 'Kiro IDE にログインしていません',
   trayCurrentAccount: '現在のアカウント',
@@ -56,7 +56,7 @@ export default {
   trayQuit: '終了',
   trayTooltipSignedOut: 'Kiro Manager Lite · 未ログイン',
 
-  // ============ ウィンドウを閉じるときのダイアログ ============
+  // ウィンドウを閉じるときのダイアログ
   closeMinimize: 'トレイに最小化',
   closeQuit: 'アプリを終了',
   closeCancel: 'キャンセル',
@@ -64,7 +64,7 @@ export default {
   closeMessage: 'ウィンドウを閉じたらどうしますか？',
   closeDetail: '「設定 - システムトレイ」でこの動作を固定すると、毎回確認されなくなります。',
 
-  // ============ オンラインログイン ============
+  // オンラインログイン
   loginOrgNotEnabled:
     '認証に失敗しました：この組織では Amazon Q Developer の権限が有効になっていない可能性があります。IAM Identity Center の管理者に問い合わせてください',
   loginIdcNotFound:
@@ -92,7 +92,7 @@ export default {
   loginTokenFailed: 'Token の取得に失敗しました',
   loginTokenFailedDetail: 'Token の取得に失敗しました：{detail}',
 
-  // ============ 認証コールバックページ ============
+  // 認証コールバックページ
   callbackSuccessTitle: '認証に成功しました',
   callbackSuccessHint: 'トークンを取得しています。このページを閉じて Kiro Manager Lite に戻ってかまいません。',
   callbackFailedHint: 'このページを閉じて、アプリで詳細を確認してください。',
@@ -101,7 +101,7 @@ export default {
   callbackOpenApp: 'Kiro Manager Lite を開く',
   callbackAppOpened: 'Kiro Manager Lite を起動しました。このタブは閉じてかまいません。',
 
-  // ============ 内蔵ブラウザ ============
+  // 内蔵ブラウザ
   browserWindowTitle: 'Kiro 公式サイト',
   browserAccountWindowTitle: 'Kiro 公式サイト - {email}',
   browserRetrying: '接続できません。再試行しています（{attempt}/{total}）…',
@@ -132,11 +132,11 @@ export default {
   browserHttpOnly: 'http(s) のリンクのみ対応しています',
   openUrlHttpOnly: 'http/https のリンクのみ対応しています',
 
-  // ============ ネットワーク ============
+  // ネットワーク
   cloudUnavailable: '{origin} 経由で Kiro に接続できません。設定で接続テストを行うか、クラウド URL を変更してください。',
   connectTimeout: '接続がタイムアウトしました',
 
-  // ============ アップデートの確認 ============
+  // アップデートの確認
   updateConnectTimeout:
     'GitHub への接続がタイムアウトしました。ネットワークまたはプロキシの設定を確認して再試行してください',
   updateConnectFailed: 'GitHub に接続できません。ネットワークまたはプロキシの設定を確認してください',
@@ -152,7 +152,7 @@ export default {
   updateAlreadyLatest: 'すでに最新バージョンです',
   updateNoAsset: 'このバージョンにはお使いのシステム用のインストーラーがありません。GitHub から手動でダウンロードしてください',
 
-  // ============ アップデートのダウンロードとインストール ============
+  // アップデートのダウンロードとインストール
   updateBadFileName: 'インストーラーのファイル名が不正です',
   updateBadVersion: 'バージョン番号が不正です',
   updateInstalling: 'アップデートをインストール中です',

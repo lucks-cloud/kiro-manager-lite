@@ -1,0 +1,121 @@
+@scope (.group-grid) {
+  /*
+   * 最多约五行高，超出自己滚动 ——
+   * 几十上百个分组时不能把面板 / 弹窗一路撑到屏幕外。
+   *
+   * position: relative 让它成为格子的 offsetParent：拖拽的几何快照用的是
+   * offsetTop / offsetLeft，相对内容盒取值，滚动时不会变，快照因此始终有效。
+   */
+  :scope.group-grid {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    max-height: 232px;
+    overflow-y: auto;
+    /* 滚动条占位，避免出现滚动条时格子宽度突变 */
+    scrollbar-gutter: stable;
+  }
+
+  /*
+   * 固定排数：行高取格子的实际高度（上下内边距 7 + 内容 20 + 边框 2 = 36），
+   * 总高 = 排数 × 行高 + 间距。align-content: start 让行贴顶，不被拉伸撑满；
+   * 超出这个高度由 overflow-y: auto 在内部滚动，弹窗不会跟着无限增高。
+   */
+  :scope.group-grid.fixed {
+    --rows: 10;
+    --row: 36px;
+    grid-auto-rows: var(--row);
+    align-content: start;
+    height: calc(var(--row) * var(--rows) + 8px * (var(--rows) - 1));
+    max-height: none;
+  }
+
+  /*
+   * 提交顺序那一帧要把过渡整体关掉，用 !important 是因为跟手阶段的
+   * transition: none 写在行内，类选择器的优先级压不过行内。
+   */
+  :scope.group-grid.no-anim .group-cell {
+    transition: none !important;
+  }
+
+  .group-cell {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    padding: 7px 8px 7px 6px;
+    border: 1px solid var(--kal-border);
+    border-radius: 8px;
+    background: transparent;
+    cursor: pointer;
+    /* 长按拖动会选中文字，禁掉更像在拖一个块 */
+    user-select: none;
+    transition:
+      transform 0.18s ease,
+      border-color 0.15s ease,
+      background 0.15s ease;
+  }
+
+  .group-cell:hover {
+    border-color: var(--kal-primary);
+  }
+
+  /* 选中态：主题色描边 + 带透明度的主题色底，文字跟着变主色（与常用工具里状态码选中一致） */
+  .group-cell.on {
+    border-color: var(--kal-primary);
+    background: color-mix(in srgb, var(--kal-primary) 12%, transparent);
+    color: var(--kal-primary);
+  }
+
+  /* 被拖起来的那个：虚线 + 底色，浮在同伴之上跟着光标走 */
+  .group-cell.dragging,
+  .group-cell.dragging:hover {
+    position: relative;
+    z-index: 5;
+    border: 1px dashed var(--kal-primary);
+    background: rgba(124, 58, 237, 0.12);
+    cursor: grabbing;
+  }
+
+  /* 归位途中层级保持抬高，滑动时不会被相邻格子压住 */
+  .group-cell.settling {
+    position: relative;
+    z-index: 5;
+  }
+
+  .grip {
+    flex: 0 0 auto;
+    color: var(--kal-muted);
+    font-size: 12px;
+  }
+
+  .group-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 13px;
+  }
+
+  .group-count {
+    flex: 0 0 auto;
+    font-size: 12px;
+  }
+
+  .group-more {
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 5px;
+    color: var(--kal-muted);
+  }
+
+  .group-more:hover {
+    background: rgba(0, 0, 0, 0.06);
+    color: var(--kal-text);
+  }
+}

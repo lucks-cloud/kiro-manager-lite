@@ -1,0 +1,164 @@
+@scope (.model-section) {
+  :scope.model-section {
+    margin-bottom: 24px;
+  }
+  .model-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 8px;
+  }
+  /* 与表单其他项的标签同一观感 */
+  .model-title {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 8px;
+    font-size: 14px;
+  }
+  .model-count {
+    font-size: 12px;
+  }
+  .model-actions {
+    display: inline-flex;
+    flex: 0 0 auto;
+    gap: 8px;
+  }
+  .model-hint {
+    margin: -2px 0 10px;
+    font-size: 12px;
+  }
+  .fetch-note.success {
+    color: #52c41a;
+  }
+  .fetch-note.warning {
+    color: #d48806;
+  }
+  .fetch-note.error {
+    color: #ff4d4f;
+    word-break: break-word;
+  }
+
+  .model-empty {
+    padding: 18px 12px;
+    border: 1px dashed var(--kal-border);
+    border-radius: 8px;
+    font-size: 13px;
+    text-align: center;
+  }
+
+  /* 列：手柄 | 显示名 | 实际请求模型 | 上下文窗口 | 输出上限 | 思考等级 | 图片 | 删除，列头与各行共用 */
+  .model-grid {
+    display: grid;
+    grid-template-columns: 20px minmax(0, 1fr) minmax(0, 1fr) 130px 130px minmax(0, 0.9fr) 36px 32px;
+    align-items: center;
+    gap: 8px;
+  }
+  .model-columns {
+    padding-bottom: 6px;
+    font-size: 12px;
+    color: var(--kal-muted);
+  }
+  .model-columns .required::before {
+    content: '*';
+    margin-inline-end: 4px;
+    color: #ff4d4f;
+  }
+  .center {
+    display: flex;
+    justify-content: center;
+  }
+  /* GPT 窗口提醒：从显示名那一列排到图片那一列，单独一行 */
+  .row-hint {
+    grid-column: 2 / -2;
+    margin-top: -2px;
+    color: #d48806;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  /* position: relative 让各行的 offsetTop 以列表为准，拖动的位移都按它算 */
+  .model-list {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .model-list.dragging {
+    cursor: grabbing;
+    user-select: none;
+  }
+  .model-row {
+    position: relative;
+    border-radius: 8px;
+    transition:
+      transform 0.16s ease,
+      box-shadow 0.16s;
+  }
+  /* 只给拖起来的那行垫底色：它盖在别的行上面，输入框之间的空隙不能透出下面那行 */
+  .model-row.lifted {
+    z-index: 2;
+    background: var(--kal-card-bg);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.15);
+  }
+  .model-list.no-anim .model-row {
+    transition: none;
+  }
+
+  .row-handle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--kal-muted);
+    cursor: grab;
+  }
+  .row-handle:hover:not(:disabled) {
+    color: var(--kal-primary);
+    background: var(--kal-block-bg);
+  }
+  .row-handle:focus-visible {
+    outline: 2px solid var(--kal-primary);
+    outline-offset: 1px;
+  }
+  .row-handle:disabled {
+    cursor: default;
+    opacity: 0.4;
+  }
+  .model-list.dragging .row-handle {
+    cursor: grabbing;
+  }
+
+  /* 不要上下箭头：两列数字框窄，箭头会把「例如：128000」的占位挤掉一半；数值都是直接输入的 */
+  .row-context {
+    width: 100%;
+  }
+  /* 思考等级的简写不要标签底色，看起来和普通下拉框的文字一样 */
+  .row-efforts .ant-select-selection-overflow-item-rest .ant-select-selection-item {
+    margin: 0;
+    /* 与没选时的「未设置」占位文字左边对齐：占位离边框 11px，选择区自带 4px 内边距 */
+    padding-inline: 7px 0;
+    border: 0;
+    background: transparent;
+  }
+  .row-delete {
+    color: var(--kal-muted);
+  }
+  .row-delete:hover {
+    color: #ff4d4f;
+  }
+
+  .model-error {
+    margin-top: 8px;
+    color: #ff4d4f;
+    font-size: 13px;
+  }
+  .muted {
+    color: var(--kal-muted);
+  }
+}

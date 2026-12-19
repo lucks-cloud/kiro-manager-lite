@@ -48,24 +48,7 @@ function modelFamily(id: string): string {
   return lower.split(/[.-]/).slice(0, 2).join('-') || lower
 }
 
-/**
- * 一个模型在 /v1/models 里的完整条目。
- *
- * 为什么要这么多字段：OpenAI 标准只规定了 id / object / created / owned_by，
- * 但各客户端会从别的字段里读上限和能力——
- *  - context_length / max_tokens：OpenRouter 风格，Cherry Studio、LobeChat 读这两个；
- *  - max_input_tokens / max_output_tokens：LiteLLM 风格；
- *  - limit / modalities / reasoning / tool_call / attachment / cost / interleaved：
- *    models.dev 那套，OpenCode 靠它决定上下文窗口、能不能传图、推理内容走哪个字段；
- *  - capabilities：少数客户端读的嵌套版本。
- * 缺了这些，客户端只能按默认值（常见是 4K / 8K）来裁剪上下文，1M 的模型也被当成小模型用。
- *
- * 字段全部来自上游 ListAvailableModels，不写死；取不到的才用兜底值。
- * 两处容易写错的：
- *  - created 用秒，不是毫秒（1790732462123）：OpenAI 规范是 Unix 秒；
- *  - reasoning 按「该模型有没有推理档位」判断，不能只认 Claude 那种 thinking 字段，
- *    否则 gpt-5.6 明明有六个档位却标成 reasoning: false，客户端就不会给它开推理。
- */
+/** /v1/models 同时返回模型标识与客户端所需的能力信息，推理能力按各个模型单独标注。 */
 function modelEntry(model: KiroModelInfo, created: number): Record<string, unknown> {
   const id = model.modelId
   const name = model.modelName || id
@@ -138,7 +121,7 @@ function modelEntry(model: KiroModelInfo, created: number): Record<string, unkno
         }
       : {}),
 
-    // OpenAI 旧版字段，个别 SDK 反序列化时要求存在
+    // 部分 OpenAI SDK 反序列化所需的兼容字段。
     permission: [],
     root: id,
     parent: null

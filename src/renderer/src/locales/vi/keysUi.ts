@@ -1,7 +1,7 @@
 // Tiếng Việt · keysUi：API Key 相关组件 components/keys/*
 import type { Namespace } from '../types'
 export default {
-  // ============ Dùng chung ============
+  // Dùng chung
   region: 'Khu vực',
   currentInUse: 'Đang dùng',
   switchToKey: 'Chuyển sang Key này',
@@ -15,19 +15,19 @@ export default {
   requestCount: 'Số yêu cầu',
   creditsConsumed: 'Credits đã dùng',
 
-  // ============ AddApiKeyModal ============
+  // AddApiKeyModal
   addTitle: 'Thêm Kiro API Key',
   addRegionHint: 'Mỗi Key có thể thuộc khu vực khác nhau, chọn sai sẽ khiến việc tra hạn mức và gửi yêu cầu thất bại',
   addNotePlaceholder: 'Ví dụ: Key chính',
   addSuccess: 'Đã thêm và xác minh API Key',
   addVerifyFailed: 'Đã lưu Key nhưng xác minh từ xa thất bại: {error}',
 
-  // ============ ImportApiKeysModal ============
+  // ImportApiKeysModal
   importTitle: 'Nhập API Key hàng loạt',
   importRegionHint: 'Các Key trong lô này dùng chung khu vực này, sau khi nhập có thể chỉnh từng Key trên thẻ',
   importPlaceholder: 'Mỗi dòng một API Key bắt đầu bằng ksk_, tự động bỏ qua dòng trống và mục trùng lặp',
 
-  // ============ ExportApiKeysModal ============
+  // ExportApiKeysModal
   exportTitle: 'Xuất API Key',
   exportScopeSelected: 'Đã chọn {count}',
   exportScopeAll: 'Tất cả {count}',
@@ -43,7 +43,7 @@ export default {
   exportCopied: 'Đã sao chép {count} API Key vào bộ nhớ tạm',
   exportDone: 'Đã xuất {count} API Key',
 
-  // ============ BatchKeyModelsModal ============
+  // BatchKeyModelsModal
   modelsAlert:
     'Lần lượt truy vấn các mô hình khả dụng của từng API Key theo thứ tự danh sách, một Key lỗi không ảnh hưởng các Key sau. Các gói đăng ký khác nhau có thể dùng được các mô hình khác nhau.',
   modelsEmpty: 'Không có API Key nào trong nhóm này',
@@ -51,7 +51,7 @@ export default {
   copyFullKeyTip: 'Nhấp để sao chép API Key đầy đủ',
   keyCopied: 'Đã sao chép API Key',
 
-  // ============ ApiKeyTestModal ============
+  // ApiKeyTestModal
   testTitle: 'Kiểm tra hoạt động API Key',
   testCurrentKey: 'API Key hiện tại: {key}',
   testOkLabel: 'API Key dùng được',
@@ -66,14 +66,13 @@ export default {
   testStart: 'Bắt đầu kiểm tra',
   testFailed: 'Kiểm tra thất bại',
 
-  // ============ ApiKeyBatchTestModal ============
+  // ApiKeyBatchTestModal
   batchTestTitle: 'Kiểm tra hoạt động API Key hàng loạt',
   batchTestWarning: 'Kiểm tra hàng loạt sẽ gửi một cuộc hội thoại thật cho mỗi Key, có thể tiêu tốn hạn mức',
   batchTestWarningDesc:
     'Chỉ những Key thực sự dùng được mới tiêu tốn hạn mức (mỗi Key tính một yêu cầu, lời nhắc đã rút ngắn tối đa); Key đã hết hiệu lực hoặc bị chặn sẽ bị phía upstream từ chối ngay, không phát sinh tiêu tốn. Để tránh bị coi là hoạt động bất thường, các Key được kiểm tra lần lượt theo thứ tự danh sách.',
   batchTestTotal: 'Tổng {count}',
   batchTestOkCount: 'Dùng được {count}',
-  batchTestFailCount: 'Thất bại {count}',
   batchTestPendingCount: 'Chưa kiểm tra {count}',
   batchTestProgress: 'Đang kiểm tra {done}/{total}',
   batchTestFinished: 'Đã xong',
@@ -85,7 +84,7 @@ export default {
   batchTestStart: 'Bắt đầu kiểm tra',
   batchTestRestart: 'Kiểm tra lại',
 
-  // ============ GatewayRetryModal ============
+  // GatewayRetryModal
   retryTitle: 'Tự động thử lại khi Gateway gặp lỗi',
   retryDesc:
     'Khi bật, Gateway API Key gặp giới hạn tốc độ của Kiro sẽ tự chờ rồi gửi lại, cuộc hội thoại không bị ngắt và không cần bấm tiếp tục thủ công.',
@@ -104,7 +103,7 @@ export default {
   retryDisabled: 'Đã tắt: lỗi sẽ được chuyển thẳng cho Kiro IDE',
   retryResetDone: 'Đã khôi phục các mã trạng thái đề xuất',
 
-  // ============ KiroCliConnectModal ============
+  // KiroCliConnectModal
   cliTitle: 'Kết nối Kiro CLI bằng API Key',
   cliLead:
     'Kiro CLI đăng nhập bằng cách đọc biến môi trường {env}, không cần trình duyệt, phù hợp cho CI/CD và script tự động hóa.',
@@ -145,7 +144,7 @@ export default {
   cliRemoved: 'Đã gỡ bỏ KIRO_API_KEY',
   cliCommandCopied: 'Đã sao chép lệnh (gồm API Key đầy đủ)',
 
-  // ============ KeyCard ============
+  // KeyCard
   cardUpdatedAt: 'Mức sử dụng và Credits cập nhật lúc {time}',
   cardNotSynced: 'Chưa đồng bộ',
   cardNoGatewayRequests: 'Key này chưa gửi yêu cầu nào qua Gateway cục bộ',
@@ -172,7 +171,7 @@ export default {
   cardCopyTip: 'Sao chép API Key đầy đủ',
   cardCliTip: 'Kết nối Kiro CLI bằng API Key này',
 
-  // ============ GatewayHistoryModal ============
+  // GatewayHistoryModal
   historyTitle: 'Lịch sử gọi Gateway',
   historyTitleWithLabel: 'Lịch sử gọi Gateway · {label}',
   historyColTime: 'Thời gian (theo phút)',
@@ -192,7 +191,7 @@ export default {
     'Thao tác này đồng thời xóa số yêu cầu, tỷ lệ thành công, Credits đã dùng tích lũy và toàn bộ biểu đồ lịch sử. Không thể hoàn tác.',
   historyResetDone: 'Đã xóa thống kê Gateway của Key này',
 
-  // ============ ApiKeyDetailDrawer ============
+  // ApiKeyDetailDrawer
   detailTitle: 'Chi tiết API Key',
   detailRefreshUsage: 'Làm mới mức sử dụng',
   detailTest: 'Kiểm tra hoạt động',
@@ -225,6 +224,6 @@ export default {
   detailEmailCopied: 'Đã sao chép email',
   detailExported: 'Đã xuất',
 
-  // ============ ApiKeyFilterPanel ============
+  // ApiKeyFilterPanel
   filterMatched: 'Khớp {count} API Key'
 } satisfies Namespace<'keysUi'>

@@ -1,0 +1,49 @@
+@scope (.vg-viewport) {
+  :scope.vg-viewport {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overflow-anchor: none;
+    padding: 3px 3px 8px;
+  }
+  /* 卡片视口由外层 flex 分配宽高。只隔离滚动容器，保留每行的自然高度和测量。 */
+  :scope.vg-viewport.vg-cards {
+    contain: strict;
+  }
+  :scope.vg-viewport.kal-batch-list {
+    height: 46vh;
+    padding: 0;
+    display: block;
+  }
+  .vg-canvas {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+  }
+  .vg-row {
+    display: grid;
+    contain: layout style;
+  }
+  /* 只有单列列表需要按可用宽度调整布局。整列共享一个查询容器。 */
+  .vg-list {
+    container-type: inline-size;
+  }
+  .vg-row > .vg-cell {
+    display: flex;
+    min-width: 0;
+  }
+  /* 卡片直接参与行网格布局，保留复用槽的 DOM 与 key。 */
+  .vg-cards .vg-row > .vg-cell {
+    display: contents;
+  }
+  .vg-row > .vg-cell > * {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .vg-recycled .account-card,
+  .vg-recycled .key-card,
+  .vg-recycled .ant-tag {
+    transition: none;
+  }
+}

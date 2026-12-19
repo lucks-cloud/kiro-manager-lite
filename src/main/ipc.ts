@@ -186,7 +186,7 @@ function cancelDialog(controller?: AbortController): IpcResult<unknown> {
 }
 
 export function createDialogHandlers() {
-  // ============ 账号测活（真实对话）============
+  // 账号测活（真实对话）
 
   // 一个请求一个 AbortController，账号与 API Key 测活分别管理，避免 requestId 相同时相互取消。
   const accountChatAborters = new Map<string, AbortController>()
@@ -446,12 +446,8 @@ export function registerIpc(profile: StandaloneServices): void {
   profile.registerDialogs(createDialogHandlers())
 
   /**
-   * 导入、清除之后重启应用：各模块的内存缓存、定时器、已启动的网关与反代都还是旧数据，
-   * 逐个通知它们重载容易漏，重启最可靠。
-   *
-   * 不走正常退出流程（will-quit 里会把内存里的旧用量、旧日志刷回磁盘，盖掉刚写入的数据），
-   * 所以这里先手动做完退出时必须做的事：还原 Kiro IDE 端点、停反代、交还 kiro:// 协议，
-   * 然后由调用方写数据，最后 app.exit 立即退出、不再给任何定时器运行的机会。
+   * 导入或清除数据时先还原 IDE 端点、停止反代并交还 kiro://，再由调用方写盘和重启。
+   * 跳过常规退出时的缓存回写，防止覆盖导入结果。
    */
   function stopServicesForRelaunch(): void {
     cancelLogin()

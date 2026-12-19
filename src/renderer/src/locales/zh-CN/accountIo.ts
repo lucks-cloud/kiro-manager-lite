@@ -1,6 +1,6 @@
 // 简体中文（源语言） · accountIo：账号的导入 / 导出 / 字段选择 / Kiro 工具检测 / 批量生成 API Key
 export default {
-  // ============ 两个导入弹窗共用（ImportAccountsFileModal / ImportAccountsTextModal） ============
+  // 两个导入弹窗共用（ImportAccountsFileModal / ImportAccountsTextModal）
   kindFullBackup: '完整备份',
   kindCredentialItems: '凭证条目',
   noValidCredentials: '没有解析出有效凭证，请检查格式',
@@ -20,7 +20,7 @@ export default {
   noEmail: '未提供邮箱',
   startImport: '开始导入',
 
-  // ============ ImportAccountsFileModal：从文件导入 ============
+  // ImportAccountsFileModal：从文件导入
   importFileTitle: '从文件导入账号',
   kindUnparsable: '无法解析',
   /** name 是文件名 */
@@ -41,7 +41,7 @@ export default {
   /** count 是可导入的文件数 */
   startImportFiles: '开始导入（{count} 个文件）',
 
-  // ============ ImportAccountsTextModal：粘贴文本导入 ============
+  // ImportAccountsTextModal：粘贴文本导入
   importTextTitle: '粘贴文本导入账号',
   textPlaceholder:
     '支持以下任意一种格式：\n\n' +
@@ -57,7 +57,7 @@ export default {
   /** concurrency 是导入并发数 */
   textCredentialHint: '· 导入时会联网校验并拉取用量，并发 {concurrency}（可在设置里调整）',
 
-  // ============ ExportAccountsModal：导出账号 ============
+  // ExportAccountsModal：导出账号
   exportTitle: '导出账号',
   /** count 是要导出的账号数（有勾选时是勾选数） */
   scopeSelected: '已选 {count} 个',
@@ -94,7 +94,7 @@ export default {
   exportAsZip: '导出为压缩包',
   splitExport: '逐个分割导出',
 
-  // ============ ExportFieldPicker：导出字段选择 ============
+  // ExportFieldPicker：导出字段选择
   fieldsTitle: '导出字段',
   /** count 是已勾选的字段数 */
   fieldsHint: '已选 {count} 项 · 点击勾选，长按拖动排序',
@@ -102,7 +102,7 @@ export default {
   fieldViewOnlyTip: '仅用于查看，导入时不会读取',
   fieldViewOnly: '查看',
 
-  // ============ KiroToolsCheckModal / utils/kiroToolsCheck：登录 Kiro CLI 前的安装检测 ============
+  // KiroToolsCheckModal / utils/kiroToolsCheck：登录 Kiro CLI 前的安装检测
   /** 安装命令在哪个终端里跑；拼进 runIn */
   shellTerminal: '终端',
   cliWinNote: '官网首页的 curl … | bash 是 macOS / Linux 用的，Windows 请用上面这条。',
@@ -140,7 +140,7 @@ export default {
   continueLoginAll: '继续全部登录',
   continueLoginCli: '继续登录 Kiro CLI',
 
-  // ============ BatchCreateApiKeyModal：批量生成 API Key ============
+  // BatchCreateApiKeyModal：批量生成 API Key
   batchApiKeyTitle: '批量生成 API Key',
   batchApiKeyAlert:
     '按列表顺序逐个为账号生成一个 API Key，单个失败不影响后续账号。完整 Key 只显示这一次，生成后请复制或添加到 API Key 管理。',
@@ -154,10 +154,6 @@ export default {
   closeAnyway: '仍然关闭',
   /** count 是账号数 */
   totalAccounts: '共 {count} 个账号',
-  /** count 是成功数 */
-  statOk: '成功 {count}',
-  /** count 是失败数 */
-  statFail: '失败 {count}',
   /** count 是未生成数 */
   statPending: '未生成 {count}',
   /** current 是正在生成的序号，total 是总数 */

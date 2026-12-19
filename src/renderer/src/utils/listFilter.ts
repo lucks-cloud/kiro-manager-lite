@@ -35,13 +35,14 @@ export function selectionSet<T>(items: readonly T[]): Set<T> | null {
 /** 全部命中时沿用原列表，避免宽泛的搜索触发排序和虚拟网格重建。 */
 export function filterList<T>(items: T[], matches: (item: T) => boolean): T[] {
   let result: T[] | undefined
-  for (let i = 0; i < items.length; i++) {
-    const item = items[i]
+  let i = 0
+  for (const item of items) {
     if (matches(item)) {
       result?.push(item)
     } else {
       result ??= items.slice(0, i)
     }
+    i++
   }
   return result ?? items
 }

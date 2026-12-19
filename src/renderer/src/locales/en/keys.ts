@@ -1,8 +1,8 @@
-// English · keys：API Key 管理页 views/KeysView.vue 与 stores/keys.ts
+// English · keys：API Key 管理页 views/KeysView.tsx 与 stores/keys.ts
 import type { Namespace } from '../types'
 
 export default {
-  // ============ stores/keys.ts ============
+  // stores/keys.ts
   trashFailed: 'Failed to move to Trash',
   restoreFailed: 'Failed to restore from Trash',
   addFailed: 'Failed to add',
@@ -22,7 +22,7 @@ export default {
   saveConfigFailed: 'Failed to save configuration',
   detectFailed: 'Detection failed',
 
-  // ============ Gateway card ============
+  // Gateway card
   takeoverTitle: 'API Key takeover',
   statusRunning: 'Running',
   statusStarting: 'Starting',
@@ -42,7 +42,7 @@ export default {
   autoRetryOn: 'Auto-resume on gateway errors (on)',
   autoRetryOff: 'Auto-resume on gateway errors (off)',
 
-  // ============ Unsupported Kiro version ============
+  // Unsupported Kiro version
   unsupportedTitle: 'This Kiro version does not support the local gateway',
   unsupportedDetected: 'Detected Kiro {version}, which does not support the local gateway.',
   unsupportedUpgrade: 'Upgrade Kiro to 0.12.xxx or later to use it.',
@@ -53,14 +53,14 @@ export default {
   goDownloadOfficial: 'Download the latest version from the Kiro website →',
   gotIt: 'Got it',
 
-  // ============ Search scope ============
+  // Search scope
   scopeAll: 'Smart search',
   scopeAllPlaceholder: 'Search API Key / email / note',
   scopeKeyPlaceholder: 'Search API Key only',
   scopeEmailPlaceholder: 'Search email only',
   scopeNotePlaceholder: 'Search note only',
 
-  // ============ Toolbar & stats bar ============
+  // Toolbar & stats bar
   batchQuery: 'Bulk lookup',
   addApiKey: 'Add API Key',
   totalCount: '{count} API Key(s)',
@@ -83,14 +83,14 @@ export default {
   removeCount: 'Delete ({count})',
   selectedCount: '{count} selected',
 
-  // ============ Empty states ============
+  // Empty states
   trashNoMatch: 'No matching keys in Trash',
   trashEmpty: 'Trash is empty',
   backToList: 'Back to API Keys',
   noMatch: 'No matching keys',
   noKeys: 'No API Keys yet. Add one first',
 
-  // ============ Trash, notes, delete ============
+  // Trash, notes, delete
   movedToTrash: 'Moved {count} API Key(s) to Trash',
   movedOutOfTrash: 'Restored {count} API Key(s) from Trash',
   batchNoteSet: 'Set note for {count} key(s)',
@@ -115,7 +115,7 @@ export default {
   fullKeyCopied: 'Full API Key copied',
   addKeyFirst: 'Add an API Key first',
 
-  // ============ Context menu ============
+  // Context menu
   menuSetNote: 'Set note',
   menuSetGroup: 'Set group',
   menuListModels: 'View available models',
@@ -128,7 +128,7 @@ export default {
   menuWithCount: '{label} ({count})',
   listModelsQueryFailed: 'Failed to query available models',
 
-  // ============ Gateway toggle & key switch ============
+  // Gateway toggle & key switch
   keyWithNote: '{note} ({key})',
   enableGatewayFailed: 'Failed to enable gateway: {error}',
   gatewayNotEnabledTitle: 'API Key gateway is off',
@@ -142,7 +142,7 @@ export default {
     "Disabling it stops taking over Kiro IDE's AI requests and restores the official endpoints.",
   enableAndUseKey: 'Enable gateway and use this API Key',
 
-  // ============ Restart prompt ============
+  // Restart prompt
   takeoverEnabledTitle: 'API Key takeover enabled',
   takeoverDisabledTitle: 'API Key takeover disabled',
   keySwitchedTitle: 'Current API Key switched',
@@ -166,7 +166,7 @@ export default {
   restartNow: 'Restart Kiro IDE now',
   restartIdeFailed: 'Failed to restart Kiro IDE',
 
-  // ============ Conflict with another local gateway ============
+  // Conflict with another local gateway
   conflictTitle: 'Kiro IDE is taken over by another local gateway',
   conflictLead:
     "Kiro IDE's AI request endpoints currently point to the local addresses below, which means another gateway or similar tool is taking over:",
@@ -182,7 +182,7 @@ export default {
   forceTakeoverFailed: 'Force takeover failed: {error}',
   forceTakeoverDone: "Forcibly took over Kiro IDE's AI request endpoints",
 
-  // ============ Usage refresh ============
+  // Usage refresh
   syncDone: 'Subscription and quota synced',
   skipInvalidCount: '{count} API Key(s) with invalid credentials',
   skipExhaustedCount: '{count} API Key(s) out of quota',
@@ -193,7 +193,7 @@ export default {
   refreshDone: 'Usage refresh complete: {success} succeeded, {failed} failed{skipped}',
   refreshAborted: 'Usage refresh stopped: {success} succeeded, {failed} failed{skipped}',
 
-  // ============ Dialogs: region, bulk lookup, gateway config ============
+  // Dialogs: region, bulk lookup, gateway config
   regionTitle: 'Change region',
   region: 'Region',
   regionChangeWarning:

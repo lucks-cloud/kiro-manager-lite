@@ -1,15 +1,15 @@
-// Tiếng Việt · tools：常用工具 components/tools/* 与 views/ToolDetailView.vue、views/ToolsView.vue
+// Tiếng Việt · tools：常用工具 components/tools/* 与 views/ToolDetailView.tsx、views/ToolsView.tsx
 import type { Namespace } from '../types'
 
 export default {
-  // ============ Trang công cụ và trang chi tiết ============
+  // Trang công cụ và trang chi tiết
   toolsHome: 'Công cụ',
   notFoundTitle: 'Không tìm thấy công cụ này',
   notFoundDesc: 'Có thể công cụ đã bị gỡ bỏ hoặc đổi tên',
   backToTools: 'Quay lại Công cụ',
   openDirFailed: 'Không mở được thư mục',
 
-  // ============ Danh sách công cụ: tiêu đề và mô tả thẻ (registry.ts) ============
+  // Danh sách công cụ: tiêu đề và mô tả thẻ (registry.ts)
   autoApproveTitle: 'Tự động đồng ý thao tác AI',
   autoApproveDesc:
     'Kiro chạy lệnh terminal, đọc/ghi tệp, gửi yêu cầu mạng và tìm kiếm mà không hiện hộp xác nhận cho từng thao tác; tắt đi sẽ khôi phục cấu hình ban đầu',
@@ -27,7 +27,7 @@ export default {
   creditsDesc:
     'Dựa trên thời gian còn lại của tháng hiện tại theo UTC, tính chi phí tháng này và credits nhận được khi nâng cấp từ Free lên từng gói; hỗ trợ chọn thời điểm',
 
-  // ============ Tự động đồng ý thao tác AI ============
+  // Tự động đồng ý thao tác AI
   autoApproveCardTitle: 'Tự động đồng ý thao tác AI (lệnh / tệp / mạng)',
   autoApprovePartial: 'Có hiệu lực một phần',
   autoApproveCardDesc:
@@ -65,7 +65,7 @@ export default {
   autoApprovePointTrust: 'Chỉ nên bật tạm thời trong các dự án bạn tin tưởng và tắt ngay khi dùng xong.',
   autoApproveConfirmOk: 'Tôi đã hiểu rủi ro, vẫn bật',
 
-  // ============ Đặt lại và khôi phục Machine ID ============
+  // Đặt lại và khôi phục Machine ID
   machineIdStateLoading: 'Đang đọc',
   machineIdStateNoBackup: 'Chưa sao lưu',
   machineIdStateOriginal: 'Machine ID gốc',
@@ -105,7 +105,7 @@ export default {
   machineIdChanged: 'Khác với bản sao lưu gốc',
   machineIdRegistry: 'Registry',
 
-  // ============ Phiên bản trong header UA của Kiro ============
+  // Phiên bản trong header UA của Kiro
   versionRecommended: '{version} (khuyên dùng)',
   versionIdeLabel: 'Phiên bản Kiro IDE',
   versionSdkLabel: 'Phiên bản AWS SDK',
@@ -150,7 +150,7 @@ export default {
   versionResetPointDiscard: 'Các thay đổi đang chỉnh sửa nhưng chưa lưu sẽ bị hủy.',
   versionConfirmReset: 'Xác nhận khôi phục',
 
-  // ============ Thống kê tên miền kết nối ra ngoài ============
+  // Thống kê tên miền kết nối ra ngoài
   outboundClearFailed: 'Xóa thất bại',
   outboundCleared: 'Đã xóa thống kê tên miền kết nối ra ngoài',
   outboundDetailTitleHost: 'Chi tiết kết nối ra ngoài · {host}',
@@ -177,7 +177,7 @@ export default {
   outboundNoDetail: 'Không có bản ghi chi tiết.',
   outboundDownload: 'Tải chi tiết',
 
-  // ============ Kiểm tra mạng ============
+  // Kiểm tra mạng
   networkIpFailed: 'Truy vấn IP thất bại',
   networkTestFailed: 'Kiểm tra thất bại',
   networkNoIpYet: 'Chưa truy vấn được IP',
@@ -190,7 +190,7 @@ export default {
   networkRetestSite: 'Nhấn để kiểm tra lại {host}',
   networkUnreachable: 'Không kết nối được',
 
-  // ============ Máy tính credits theo gói ============
+  // Máy tính credits theo gói
   creditsCurrencyUsd: 'USD',
   creditsCurrencyCny: 'CNY · Tỷ giá {rate}',
   creditsZoneLocal: 'Giờ máy ({offset})',

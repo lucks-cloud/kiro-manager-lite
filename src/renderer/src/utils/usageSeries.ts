@@ -2,18 +2,21 @@ import type { UsageHistoryColumns, UsageHistoryEntry } from '@shared/types'
 
 type History = UsageHistoryColumns | UsageHistoryEntry[]
 
-/** 两版共用的只读快照。切换宽度时复用范围和统计值。 */
+// 对象列表和按列返回的快照共用视图，重排图表时不复制明细。
 export function usageSeries(input: History) {
-  const length = Array.isArray(input) ? input.length : input.at.length
-  const at = Array.isArray(input) ? (i: number) => input[i].at : (i: number) => input.at[i]
-  const current = Array.isArray(input) ? (i: number) => input[i].current : (i: number) => input.current[i]
+  const length = Array.isArray(input)
+    ? input.length
+    : Math.min(input.at.length, input.current.length, input.limit.length, input.delta.length, input.percentUsed.length)
+  // 所有采样、分页和悬停索引均限定在完整行的范围内。
+  const at = Array.isArray(input) ? (i: number) => input[i]!.at : (i: number) => input.at[i]!
+  const current = Array.isArray(input) ? (i: number) => input[i]!.current : (i: number) => input.current[i]!
 
   function entry(i: number): UsageHistoryEntry {
-    if (Array.isArray(input)) return input[i]
+    if (Array.isArray(input)) return input[i]!
     const extra = input.extra
     return {
-      at: input.at[i], current: input.current[i], limit: input.limit[i],
-      delta: input.delta[i], percentUsed: input.percentUsed[i],
+      at: at(i), current: current(i), limit: input.limit[i]!,
+      delta: input.delta[i]!, percentUsed: input.percentUsed[i]!,
       baseCurrent: extra.baseCurrent?.[i] ?? undefined,
       baseLimit: extra.baseLimit?.[i] ?? undefined,
       freeTrialCurrent: extra.freeTrialCurrent?.[i] ?? undefined,
@@ -25,7 +28,7 @@ export function usageSeries(input: History) {
 
   let minTime = 0, maxTime = 0, maxCurrent = 0, consumed = 0
   if (Array.isArray(input)) {
-    // 旧接口返回对象数组，单次遍历得出统计量，不排序也不丢弃重复采样。
+    // 一次遍历计算统计量，按顺序保留重复采样。
     minTime = maxTime = input[0]?.at ?? 0
     for (const sample of input) {
       minTime = Math.min(minTime, sample.at)
@@ -42,7 +45,7 @@ export function usageSeries(input: History) {
   }
 
   function page(number: number, size: number) {
-    const end = Math.max(0, length - (number - 1) * size)
+    const end = Math.max(0, length - Math.max(0, number - 1) * size)
     return Array.from({ length: Math.min(end, size) }, (_, offset) => {
       const index = end - offset - 1
       const row = entry(index)

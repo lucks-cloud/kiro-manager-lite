@@ -1,9 +1,9 @@
+import { cell, derive, deriveSnapshot, snapshot, singleton } from '@/state/cell'
+import { createAtom, runInAction } from 'mobx'
 import { TableLoader } from '@/utils/tableLoader'
 import type { AccountOverview } from '@shared/overview'
 import { RowLookup } from '@/utils/rowLookup'
 import { deadlineTimer } from '@/utils/deadline'
-import { acceptHMRUpdate, defineStore } from 'pinia'
-import { computed, customRef, ref, shallowRef, toRaw, type Ref } from 'vue'
 import {
   DEFAULT_SETTINGS,
   type Account,
@@ -32,7 +32,7 @@ import { runPool } from '@/utils/format'
 import type { ImportReporter } from '@/utils/importProgress'
 import { createRateGate, type RateGate } from '@/utils/rateGate'
 import { now } from '@/utils/now'
-import { useRefreshLogStore, type RefreshSteps } from './refreshLog'
+import { getRefreshLogStore, type RefreshSteps } from './refreshLog'
 import {
   countByGroup,
   findGroupByName,
@@ -47,15 +47,14 @@ import { createScopedSearchText } from '@/utils/searchText'
 import {
   groupIdsOf,
   isTrashed,
-  sameGroupIds,
-  validGroupIdsOf,
+  groupAssignment,
   withGroupIds
 } from '@shared/itemGroups'
 import { AccountWriter } from '@/utils/accountSave'
 import { recordImportedUsage, toPlain } from '@/utils/ipc'
 import { isSocialIdp, normalizeIdp } from '@/utils/transfer'
 import { t } from '@/i18n'
-import { useSettingsStore } from './settings'
+import { getSettingsStore } from './settings'
 
 /** 搜索框左侧的范围选择 */
 type AccountSearchScope = 'all' | 'email' | 'nickname' | 'note'
@@ -212,39 +211,84 @@ function emptyUsage(): Account['usage'] {
   return { current: 0, limit: 0, percentUsed: 0, lastUpdated: 0 }
 }
 
-/** 账号表变化通知界面的最小间隔（毫秒），见 accounts 的说明 */
-const ACCOUNTS_NOTIFY_MS = 120
+/** 托盘和侧栏共用统计。记录当前账号的位置，展示时读取最新行。 */
+function accountMembership(rows: readonly Account[]) {
+  let trashed = 0, switchable = 0, ide = -1, cli = -1
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i]!
+    if (ide < 0 && row.isActive) ide = i
+    if (cli < 0 && row.isActiveCli) cli = i
+    if (isTrashed(row)) trashed++
+    else if (row.status === 'active' && !row.isActive) switchable++
+  }
+  return { trashed, switchable, ide, cli }
+}
 
-/**
- * 浅层 ref，写入立即生效、通知节流：
- *  - 读 .value 永远拿到最新写入的值（对所有逻辑代码透明）；
- *  - 距上次通知超过 wait 时立即通知，否则在这段时间末尾补一次，最后一次修改一定会通知到。
- */
-function throttledShallowRef<T>(initial: T, wait: number): Ref<T> {
-  return customRef<T>((track, trigger) => {
-    let value = initial
-    let lastNotify = 0
-    let timer: ReturnType<typeof setTimeout> | null = null
-    const notify = (): void => {
-      timer = null
-      lastNotify = Date.now()
-      trigger()
+/** 列表和持久化读取不可变快照，任务按 ID 立即读取最新行。 */
+function accountRows() {
+  const notifyMs = 120
+  const lookup = new RowLookup<Account>()
+  const changed = createAtom('account rows')
+  let edits = lookup.edit([])
+  let membership: ReturnType<typeof accountMembership> | undefined
+  function members() {
+    changed.reportObserved()
+    return membership ??= accountMembership(edits.snapshot())
+  }
+
+  let lastNotify = 0
+  let timer: ReturnType<typeof setTimeout> | undefined
+  function notify(): void {
+    timer = undefined
+    lastNotify = Date.now()
+    changed.reportChanged()
+  }
+  function invalidate(): void {
+    if (timer) return
+    const elapsed = Date.now() - lastNotify
+    if (elapsed < 0 || elapsed >= notifyMs) notify()
+    else timer = setTimeout(notify, notifyMs - elapsed)
+  }
+
+  return {
+    get value(): Account[] {
+      changed.reportObserved()
+      return edits.snapshot()
+    },
+    set value(next: Account[]) {
+      if (next === edits.snapshot()) return
+      edits = lookup.edit(next)
+      membership = undefined
+      invalidate()
+    },
+    get trashed() { return members().trashed },
+    get switchable() { return members().switchable },
+    active(client: 'ide' | 'cli') {
+      const index = members()[client]
+      return index < 0 ? null : edits.snapshot()[index] ?? null
+    },
+    get(id: string) {
+      changed.reportObserved()
+      return edits.get(id)
+    },
+    patch(id: string, changes: Partial<Account>) {
+      const updated = edits.update(id, row => {
+        const next = { ...row, ...changes }
+        if (membership) {
+          if (row.isActive !== next.isActive || row.isActiveCli !== next.isActiveCli ||
+              isTrashed(row) !== isTrashed(next)) {
+            membership = undefined
+          } else if (row.status !== next.status && !row.isActive && !isTrashed(row)) {
+            membership.switchable += Number(next.status === 'active') - Number(row.status === 'active')
+          }
+        }
+        return next
+      })
+      if (!updated) return false
+      invalidate()
+      return true
     }
-    return {
-      get() {
-        track()
-        return value
-      },
-      set(next) {
-        if (Object.is(next, value)) return
-        value = next
-        if (timer) return
-        const elapsed = Date.now() - lastNotify
-        if (elapsed >= wait) notify()
-        else timer = setTimeout(notify, wait - elapsed)
-      }
-    }
-  })
+  }
 }
 
 /** 统计里「即将重置」的天数阈值 */
@@ -274,39 +318,29 @@ const AUTO_REFRESH_WINDOW_MS = 30 * 60_000
 /** 接口没给 expiresIn 时的兜底有效期（秒） */
 const DEFAULT_EXPIRES_IN = 3600
 
-export const useAccountsStore = defineStore('accounts', () => {
-  const settingsStore = useSettingsStore()
-  const refreshLog = useRefreshLogStore()
+export const getAccountsStore = singleton(() => {
+  const settingsStore = getSettingsStore()
+  const refreshLog = getRefreshLogStore()
 
-  /*
-   * 浅层响应式：账号可能有上千个，深层响应式要给每个账号的每层字段都建代理。
-   * 这里的所有写法都是整组替换（map / slice 后赋值），从不就地改某个账号的字段，
-   * 所以只追踪 .value 就够了。新增写法时也要保持「替换而不是就地修改」。
-   *
-   * 另外把「通知界面」节流成最多每 ACCOUNTS_NOTIFY_MS 一次：
-   * 批量刷新时每个账号回来都要整表换一次，上千个账号就是上千次整表重新筛选、排序、
-   * 重算统计与分组计数，界面会一直卡着。节流后读到的始终是最新数组（这里的代码照常读写），
-   * 只是依赖它的计算属性和界面最多每 120ms 跟进一次。第一次修改立即通知，单次操作没有延迟。
-   */
-  const accounts = throttledShallowRef<Account[]>([], ACCOUNTS_NOTIFY_MS)
+  const accounts = accountRows()
   /** 分组定义，始终按 order 升序维护，界面直接按数组顺序渲染 */
-  const groups = ref<AccountGroup[]>([])
-  const activeAccountId = ref<string | null>(null)
+  const groups = snapshot<AccountGroup[]>([])
+  const activeAccountId = cell<string | null>(null)
   /** Kiro CLI / KiroCrew 当前使用中账号 id；与 IDE 的激活账号相互独立 */
-  const cliActiveAccountId = ref<string | null>(null)
-  const selectedIds = ref<string[]>([])
+  const cliActiveAccountId = cell<string | null>(null)
+  const selectedIds = snapshot<string[]>([])
   /**
    * 是否正在看回收站。打开时列表只显示回收站里的账号（搜索与筛选也只作用于它们），
    * 关闭时回收站里的账号对列表、搜索、筛选计数完全不可见。
    */
-  const trashView = ref(false)
-  const loading = ref(false)
-  const tasks = ref<Record<AccountTaskLane, AccountTaskState>>({
+  const trashView = cell(false)
+  const loading = cell(false)
+  const tasks = cell<Record<AccountTaskLane, AccountTaskState>>({
     import: idleTask('import-validation'),
     key: idleTask('account-key-refresh'),
     usage: idleTask('account-usage-refresh')
   })
-  const filter = ref<AccountFilter>({
+  const filter = cell<AccountFilter>({
     search: '',
     statuses: [],
     subscriptions: [],
@@ -317,7 +351,7 @@ export const useAccountsStore = defineStore('accounts', () => {
     queries: []
   })
 
-  // ============ 持久化 ============
+  // 持久化
 
   let saveTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -346,7 +380,7 @@ export const useAccountsStore = defineStore('accounts', () => {
     else saveTimer = setTimeout(write, 600)
   }
 
-  const overview = shallowRef<AccountOverview | null>(null)
+  const overview = snapshot<AccountOverview | null>(null)
   const loader = new TableLoader(
     'accounts',
     mode => window.api.loadAccounts(mode),
@@ -393,31 +427,28 @@ export const useAccountsStore = defineStore('accounts', () => {
     void syncActiveFromCli().catch(error => console.error('[Account]', error))
   }
 
-  // ============ 查询 ============
+  // 查询
 
-  /*
-   * id 索引按数组身份缓存，不用计算属性：账号表的通知是节流的（见 accounts 的说明），
-   * 计算属性在通知到达前会一直给旧值，而 get 被各个操作在修改后立刻调用，必须拿到最新的。
-   */
-  const accountIndex = new RowLookup<Account>()
+  const get = accounts.get
 
-  function get(id: string): Account | undefined {
-    return accountIndex.get(accounts.value, id)
-  }
-
-  // The home cards and tray can display marked rows while all write paths
-  // still see an empty table until the complete snapshot has arrived.
-  const displayedRows = computed(() => overview.value?.activeRows ?? accounts.value)
-  const activeAccount = computed(() => displayedRows.value.find((a) => a.isActive) ?? null)
-  /** Kiro CLI / KiroCrew 当前使用中的账号 */
-  const activeAccountCli = computed(() => displayedRows.value.find((a) => a.isActiveCli) ?? null)
+  const activeAccount = derive(() => overview.value
+    ? overview.value.activeRows?.find(row => row.isActive) ?? null
+    : accounts.active('ide'))
+  const activeAccountCli = derive(() => overview.value
+    ? overview.value.activeRows?.find(row => row.isActiveCli) ?? null
+    : accounts.active('cli'))
+  const switchableCount = derive(() => {
+    if (!overview.value) return accounts.switchable
+    const active = activeAccount.value
+    return overview.value.normal - (active?.status === 'active' && !isTrashed(active) ? 1 : 0)
+  })
 
   /**
    * 请求打开某个账号详情的信号。
    * 页头的「IDE / Kiro CLI 当前」标签点进来，由 AccountsView 监听并打开对应账号的详情抽屉。
    * 用「id + 时间戳」而非纯 id：连点同一个账号也能再次触发监听。
    */
-  const detailRequest = ref<{ id: string; at: number } | null>(null)
+  const detailRequest = cell<{ id: string; at: number } | null>(null)
   function requestAccountDetail(id: string): void {
     detailRequest.value = { id, at: Date.now() }
   }
@@ -427,7 +458,7 @@ export const useAccountsStore = defineStore('accounts', () => {
    * 那里有安装检测弹窗、切号结果弹窗与卡片上的加载态，两处行为完全一致。
    * 账户管理页消费后清空，避免返回时重复执行。
    */
-  const loginRequest = ref<{ id: string; action: AccountLoginAction; at: number } | null>(null)
+  const loginRequest = cell<{ id: string; action: AccountLoginAction; at: number } | null>(null)
   function requestAccountLogin(id: string, action: AccountLoginAction): void {
     loginRequest.value = { id, action, at: Date.now() }
   }
@@ -435,33 +466,27 @@ export const useAccountsStore = defineStore('accounts', () => {
     loginRequest.value = null
   }
 
-  // ============ 分组 ============
+  // 分组
 
   /** id -> 分组，供卡片取名与筛选判断已删除分组 */
-  const groupMap = computed(() => new Map(groups.value.map((g) => [g.id, g])))
+  const groupMap = deriveSnapshot(groups, list => new Map(list.map(g => [g.id, g])))
 
   /** 各分组下的账号数，外加「未分组」一项，用于面板上的计数（回收站里的不计） */
-  const groupCounts = computed(() => countByGroup(accounts.value, groups.value))
+  const groupCounts = derive(() => countByGroup(accounts.value, groups.value))
 
   /** 正常列表不含回收站。回收站为空时共享只读快照，避免单行刷新也复制整表。 */
-  const liveAccounts = computed(() => filterList(accounts.value, (a) => !isTrashed(a)))
-  /** 回收站里的账号数，显示在回收站按钮的角标上；只计数，不分配数组 */
-  const trashedCount = computed(() => {
-    let trashed = 0
-    for (const a of accounts.value) {
-      if (isTrashed(a)) trashed++
-    }
-    return trashed
-  })
+  const liveAccounts = deriveSnapshot(accounts, rows => accounts.trashed ? filterList(rows, a => !isTrashed(a)) : rows)
+  const trashedAccounts = deriveSnapshot(accounts, rows => rows.filter(isTrashed))
+  const trashedCount = derive(() => accounts.trashed)
   /** 正常列表里的账号数，侧栏只需要这个数字，不必为它生成 liveAccounts */
-  const liveCount = computed(() => overview.value?.count ?? (accounts.value.length - trashedCount.value))
+  const liveCount = derive(() => overview.value?.count ?? (accounts.value.length - trashedCount.value))
 
   /**
    * 当前所在这一边（正常列表或回收站）的账号，顺序与 accounts 一致。
    * 批量查询、筛选与统计都只作用于这一边，共用这一份，不必各自再过滤一遍整表。
    */
-  const sideAccounts = computed(() => {
-    return trashView.value ? accounts.value.filter(isTrashed) : liveAccounts.value
+  const sideAccounts = derive(() => {
+    return trashView.value ? trashedAccounts.value : liveAccounts.value
   })
 
   /** 新建分组；同名直接复用已有的那个，避免建出一堆重名分组 */
@@ -531,11 +556,10 @@ export const useAccountsStore = defineStore('accounts', () => {
   function setGroupForAccounts(ids: string[], groupIds: string[]): number {
     const target = new Set(ids.filter(Boolean))
     if (!target.size) return 0
-    const wanted = groupIds.filter((id) => groupMap.value.has(id))
+    const { wanted, changes } = groupAssignment(groupIds, groupMap.value)
     let changed = 0
     const next = accounts.value.map((account) => {
-      if (!target.has(account.id)) return account
-      if (sameGroupIds(validGroupIdsOf(account, (id) => groupMap.value.has(id)), wanted)) return account
+      if (!target.has(account.id) || !changes(account)) return account
       changed++
       return withGroupIds(account, wanted)
     })
@@ -548,7 +572,7 @@ export const useAccountsStore = defineStore('accounts', () => {
   }
 
   /** 各搜索范围对应的字段，取值与缓存见 createScopedSearchText */
-  const searchTextOf = createScopedSearchText<Account, AccountSearchScope>({
+  const searchText = createScopedSearchText<Account, AccountSearchScope>({
     all: (a) => `${a.email} ${a.nickname ?? ''} ${a.note ?? ''}`,
     email: (a) => a.email,
     nickname: (a) => a.nickname ?? '',
@@ -560,14 +584,14 @@ export const useAccountsStore = defineStore('accounts', () => {
    * 只在当前所在的一边（正常列表或回收站）里查，不受其它筛选影响，
    * 这样「未找到」就是真的不在这里，而不是被筛选挡住了。
    */
-  const batchQuery = computed<BatchQueryResult | null>(() => {
+  const batchQuery = derive<BatchQueryResult | null>(() => {
     const queries = filter.value.queries
     if (!queries.length) return null
     // 批量查询固定按「邮箱 + 昵称 + 备注」匹配，不跟搜索框的范围选择走
-    return runBatchQuery(sideAccounts.value, (a) => searchTextOf(a, 'all'), queries)
+    return runBatchQuery(sideAccounts.value, searchText.all.value, queries)
   })
 
-  const filtered = computed(() => {
+  const filtered = derive(() => {
     const {
       search,
       statuses,
@@ -600,6 +624,7 @@ export const useAccountsStore = defineStore('accounts', () => {
     // 只有选了 Token 状态才读时钟：否则列表会跟着全局时钟每 5 秒重算一遍
     const tokenAt = tokenStateSet ? now.value : 0
     const keyword = search.trim().toLowerCase()
+    const readText = keyword ? searchText[searchScope].value : null
     const queryMatched = batchQuery.value?.matched ?? null
     if (!keyword && !groupSet && !queryMatched && !statusSet && !subscriptionSet &&
         !idpSet && !tokenStateSet && !daysRemainingRanged &&
@@ -615,7 +640,7 @@ export const useAccountsStore = defineStore('accounts', () => {
       // 批量查询：命中任意一个关键字（邮箱 / 昵称 / 备注模糊匹配）
       if (queryMatched && !queryMatched.has(a.id)) return false
       // 搜索：智能搜索走邮箱 + 昵称 + 备注，选了具体字段就只搜那一个
-      if (keyword && !searchTextOf(a, searchScope).includes(keyword)) return false
+      if (readText && !readText(a).includes(keyword)) return false
       // 多分组：命中所选任一分组即可；分组都已被删除的账号视为未分组
       if (groupSet && !matchesGroupFilter(a, groupSet, groupExists)) return false
       if (statusSet && !statusSet.has(a.status)) return false
@@ -674,8 +699,7 @@ export const useAccountsStore = defineStore('accounts', () => {
   }
 
   /** 工具栏只需状态和即将重置数量。打开筛选面板时再一起统计套餐与登录方式。 */
-  const stats = computed(() => {
-    const scope = sideAccounts.value
+  const stats = deriveSnapshot(sideAccounts, scope => {
     const byStatus: Record<AccountStatus, number> = {
       active: 0,
       expired: 0,
@@ -691,7 +715,7 @@ export const useAccountsStore = defineStore('accounts', () => {
       if ((subscription.daysRemaining ?? 99) <= EXPIRING_SOON_DAYS) expiringSoon++
     }
 
-    // 缓存跟随本次列表快照。换表或切到回收站后，旧引用仍对应原来的账号。
+    // 缓存绑定列表快照，切换列表不会改变已取得的账号引用。
     let options: ReturnType<typeof countFilterOptions> | undefined
     return {
       total: scope.length,
@@ -707,34 +731,37 @@ export const useAccountsStore = defineStore('accounts', () => {
    * 单独放一个 computed：它依赖时钟（每 5 秒一跳），放进 stats 会让顶部统计标签跟着反复重算；
    * 只有筛选面板打开时才有人读它，没人读就不会计算。
    */
-  const tokenStats = computed<Record<TokenState, number>>(() => {
+  const tokenStats = derive<Record<TokenState, number>>(() => {
     const at = now.value
     const counts: Record<TokenState, number> = { valid: 0, expired: 0 }
     for (const a of sideAccounts.value) counts[tokenStateOf(a, at)]++
     return counts
   })
 
-  // ============ 增删改 ============
+  // 增删改
 
-  /*
-   * 查重索引按数组身份缓存：导入几千个账号时每条都要查一次，
-   * 逐条扫整表是「导入数 × 账号数」次比较，几万个账号时会卡住好几秒。
-   * 判定规则不变：userId 相同，或邮箱 + 登录方式相同即视为已存在。
-   */
-  let dupIndex: { list: Account[]; userIds: Set<string>; emailIdp: Set<string> } | null = null
-  function exists(email?: string, userId?: string, idp?: IdpType): boolean {
-    const list = accounts.value
-    if (dupIndex?.list !== list) {
-      const userIds = new Set<string>()
-      const emailIdp = new Set<string>()
-      for (const a of list) {
-        if (a.userId) userIds.add(a.userId)
-        emailIdp.add(`${a.email}\u0000${a.idp}`)
+  /** 查重索引仅在本批导入期间存活。并行编辑替换账号表时重新读取已入库的身份。 */
+  function importDuplicates() {
+    const accepted = new Set<string>()
+    let indexed: Account[] | undefined
+    const userIds = new Set<string>()
+    const emailIdp = new Set<string>()
+    return (email: string, idp: IdpType, userId?: string): boolean => {
+      const list = accounts.value
+      if (indexed !== list) {
+        indexed = list
+        userIds.clear()
+        emailIdp.clear()
+        for (const row of list) {
+          if (row.userId) userIds.add(row.userId)
+          emailIdp.add(`${row.email}\u0000${row.idp}`)
+        }
       }
-      dupIndex = { list, userIds, emailIdp }
+      const key = `${email}\u0000${idp}`
+      if ((userId && userIds.has(userId)) || (email && emailIdp.has(key)) || accepted.has(key)) return true
+      accepted.add(key)
+      return false
     }
-    if (userId && dupIndex.userIds.has(userId)) return true
-    return !!email && dupIndex.emailIdp.has(`${email}\u0000${idp}`)
   }
 
   /** 用校验结果拼出完整账号对象 */
@@ -746,14 +773,7 @@ export const useAccountsStore = defineStore('accounts', () => {
     profileArn?: string
   }
 
-  /**
-   * 一批导入所用的 createdAt 基准。
-   *
-   * 取「现在」与「库里最大 createdAt」的较大值：批内会按条数往上加偏移，
-   * 若只用 Date.now()，上一批很大（比如 5000 条，占掉 5 秒的偏移空间）时，
-   * 紧接着导入的第二批会落进上一批的区间里，排序就交叠了。
-   * 不用展开运算符求最大值——账号上万时 Math.max(...arr) 会爆栈。
-   */
+  /** 按当前时间与库内最大 createdAt 确定时间基准，避免连续导入大批数据时排序交错。 */
   function importBaseTime(): number {
     let max = Date.now()
     for (const account of accounts.value) {
@@ -805,7 +825,8 @@ export const useAccountsStore = defineStore('accounts', () => {
     if (!res.success || !res.data) return { ok: false, error: res.error || t('accounts.verifyFailed') }
 
     const idp = (input.provider || 'BuilderId') as IdpType
-    if (exists(res.data.email, res.data.userId, idp)) {
+    const { email, userId } = res.data
+    if (accounts.value.some(row => (userId && row.userId === userId) || (email && row.email === email && row.idp === idp))) {
       return { ok: false, error: t('accounts.accountExists', { email: res.data.email }) }
     }
 
@@ -870,15 +891,11 @@ export const useAccountsStore = defineStore('accounts', () => {
   }
 
   function updateAccount(id: string, patch: Partial<Account>): void {
-    const next = accountIndex.patch(accounts.value, id, patch)
-    if (!next) return
-    accounts.value = next
-    persist()
+    if (accounts.patch(id, patch)) persist()
   }
 
   /**
-   * 批量覆盖备注：选中的账号统一改成同一个 note（空串表示清空）。
-   * 一次性换数组引用 + 单次 persist，避免逐个 updateAccount 触发 N 次写盘。
+   * 批量覆盖备注，空串表示清空。整批更新只换一次数组并持久化一次。
    * @returns 实际改动的账号数
    */
   function setNoteForAccounts(ids: string[], note: string): number {
@@ -957,7 +974,7 @@ export const useAccountsStore = defineStore('accounts', () => {
     return { removed: res.data.removed }
   }
 
-  // ============ 批量导入 ============
+  // 批量导入
 
   async function importItems(items: AccountImportItem[], report: ImportReporter): Promise<void> {
     tasks.value.import = {
@@ -967,8 +984,7 @@ export const useAccountsStore = defineStore('accounts', () => {
       total: items.length
     }
     const created: Account[] = []
-    // 本批已入队的 email|idp，用 Set 查重避免逐个线性扫描（几千条时是 O(n²)）
-    const createdKeys = new Set<string>()
+    const duplicate = importDuplicates()
     /** 本批统一的时间基准，各条按输入下标偏移，保证列表顺序与文件顺序一致 */
     const baseTime = importBaseTime()
     const total = items.length
@@ -1006,12 +1022,10 @@ export const useAccountsStore = defineStore('accounts', () => {
             return
           }
           const email = res.data.email || item.email || ''
-          const key = `${email}|${idp}`
-          if (exists(email, res.data.userId, idp) || createdKeys.has(key)) {
+          if (duplicate(email, idp, res.data.userId)) {
             report(index, { state: 'skipped', email })
             return
           }
-          createdKeys.add(key)
           const account = buildAccount(
             { ...res.data, email },
             {
@@ -1090,21 +1104,9 @@ export const useAccountsStore = defineStore('accounts', () => {
   /** 恢复完整导出文件（保留用量、订阅等快照） */
   function importFullData(data: AccountExportData, report: ImportReporter): void {
     const created: Account[] = []
-    // 与 importItems 一致，用 Set 查重避免逐条线性扫描
-    const createdKeys = new Set<string>()
-    /*
-     * createdAt 一律按「导入这一刻」重排，不沿用备份文件里的原值。
-     *
-     * 列表默认按 createdAt 倒序，沿用原值会让刚恢复的账号按它们的历史时间
-     * 散落在列表各处，用户根本找不到自己刚导进来的是哪些。
-     * 批内按下标偏移，倒序下用 total - i 让文件里靠前的排在更上方。
-     */
+    const duplicate = importDuplicates()
     const baseTime = importBaseTime()
-    /*
-     * 导入弹窗可能把解析结果放在响应式状态里再传进来，取原始对象再用：
-     * 否则账号的 credentials / usage 等字段存进 store 的是代理，保存时只能退回整表 JSON 往返（见 snapshotForIpc）。
-     */
-    const list = toRaw(data.accounts ?? [])
+    const list = data.accounts ?? []
     const total = list.length
 
     /*
@@ -1114,6 +1116,7 @@ export const useAccountsStore = defineStore('accounts', () => {
      */
     const groupsBefore = groups.value.length
     const groupIdMap = restoreGroups(data.groups)
+    const existingGroups = groupMap.value
 
     for (const [i, raw] of list.entries()) {
       if (typeof raw?.credentials?.refreshToken !== 'string' || !raw.credentials.refreshToken.trim()) {
@@ -1129,19 +1132,13 @@ export const useAccountsStore = defineStore('accounts', () => {
       }
       const idp = normalizeIdp(raw.idp)
       const email = raw.email || ''
-      const key = `${email}|${idp}`
-      if (exists(email, raw.userId, idp) || createdKeys.has(key)) {
+      if (duplicate(email, idp, raw.userId)) {
         report(i, { state: 'skipped', provider: idp })
         continue
       }
-      createdKeys.add(key)
-      /*
-       * 分组 id 先走映射；映射不到时若本机正好有这个分组（同机恢复、或老备份
-       * 没带 groups 字段）就沿用，否则当未分组处理，不留悬空引用。
-       */
-      // 老备份只有单个 groupId、新备份是 groupIds，groupIdsOf 两种都认
+      // 分组 ID 优先映射到本机同名分组，无法匹配时仅保留本机存在的 ID。
       const mappedGroupIds = groupIdsOf(raw)
-        .map((id) => groupIdMap.get(id) ?? (groupMap.value.has(id) ? id : undefined))
+        .map((id) => groupIdMap.get(id) ?? (existingGroups.has(id) ? id : undefined))
         .filter((id): id is string => !!id)
       // 导入的账号一律进正常列表，不保留备份里的回收站标记
       const { trashedAt: _dropTrash, ...restRaw } = withGroupIds(raw, mappedGroupIds)
@@ -1161,11 +1158,11 @@ export const useAccountsStore = defineStore('accounts', () => {
     }
 
     if (created.length) accounts.value = [...accounts.value, ...created]
-    // 只新增了分组（账号全跳过）也要落盘，否则新分组下次启动就丢了
+    // 即使所有账号都跳过，也需要保存新增分组。
     if (created.length || groups.value.length !== groupsBefore) persist(true)
   }
 
-  // ============ 刷新 Token ============
+  // 刷新 Token
 
   function applySnapshot(previous: Account, snapshot: AccountSnapshot): void {
     const { id } = previous
@@ -1213,8 +1210,7 @@ export const useAccountsStore = defineStore('accounts', () => {
       return { ok: false, error: raw }
     }
 
-    // 请求期间凭证可能已被主进程主动续期更新过，这里重新取一次，
-    // 否则展开的是 await 之前的旧 credentials，会把新值覆盖回去
+    // 等待异步操作后重新读取凭证，避免覆盖并行更新。
     const latest = get(id) ?? account
     updateAccount(id, {
       credentials: renewCredentials(latest.credentials, res.data),
@@ -1241,12 +1237,7 @@ export const useAccountsStore = defineStore('accounts', () => {
     if (!account) return
     updateAccount(payload.accountId, {
       credentials: renewCredentials(account.credentials, payload),
-      /*
-       * 主进程续期后没能写进 IDE，说明它已不是 IDE 激活账号，续期也随之停止调度。
-       * 这里同步清掉 isActive，让 refreshExpiringKeys 重新接管它；
-       * 否则它会被主动续期和自动刷新同时排除，一直到 token 过期才被动刷新，
-       * 那时 refreshToken 很可能已被 IDE 换废。
-       */
+      /* 主进程无法将续期结果写入 IDE 时清除激活标记，由 refreshExpiringKeys 接管刷新。 */
       ...(payload.syncedToIde ? {} : { isActive: false }),
       status: 'active',
       lastError: undefined
@@ -1298,12 +1289,9 @@ export const useAccountsStore = defineStore('accounts', () => {
     })
   }
 
-  /**
-   * 每条通道各自的非响应式运行态。
-   * aborted：用户终止 / 新任务接管 / 关窗时置位，让正在跑的那轮在下一个账号前停下；
-   * run：正在跑的那轮，接管前要等它真正退出，避免同一通道两轮并行。
-   */
-  const laneRuns: Record<RefreshLane, { aborted: boolean; run: Promise<unknown> | null }> = {
+  /** 同一通道只允许一个任务执行。接管等待期间，仅最新的请求可以启动。 */
+  const requested: Partial<Record<RefreshLane, symbol>> = {}
+  const laneRuns: Record<RefreshLane, { aborted: boolean; run: Promise<BatchResult> | null }> = {
     key: { aborted: false, run: null },
     usage: { aborted: false, run: null }
   }
@@ -1327,21 +1315,19 @@ export const useAccountsStore = defineStore('accounts', () => {
   }
 
   /** 当前是否有可终止的账号刷新任务（导入校验不算） */
-  const refreshTaskRunning = computed(
+  const refreshTaskRunning = derive(
     () => tasks.value.key.running || tasks.value.usage.running
   )
 
   /** 任一刷新通道处于「正在终止」 */
-  const refreshAborting = computed(
+  const refreshAborting = derive(
     () => tasks.value.key.aborting || tasks.value.usage.aborting
   )
 
-  /**
-   * 终止正在进行的账号刷新（手动或自动都可以）。不传 lane 则两条通道都终止。
-   * 已发出的请求会等它返回，之后不再开始新的账号；本轮按「已中止」记入任务日志。
-   */
+  /** 终止指定通道，等待在途请求完成并记录中止状态。 */
   function abortRefresh(lane?: RefreshLane): void {
     for (const target of lane ? [lane] : REFRESH_LANES) {
+      delete requested[target]
       const state = tasks.value[target]
       if (!state.running) continue
       laneRuns[target].aborted = true
@@ -1404,7 +1390,7 @@ export const useAccountsStore = defineStore('accounts', () => {
   type BatchKind = keyof typeof BATCH_META
 
   /** 密钥与用量一起刷的那轮是否在跑：它占着密钥通道，同时也在刷用量 */
-  const fullRefreshRunning = computed(
+  const fullRefreshRunning = derive(
     () => tasks.value.key.running && tasks.value.key.type === 'account-full-refresh'
   )
 
@@ -1419,17 +1405,8 @@ export const useAccountsStore = defineStore('accounts', () => {
   }
 
   /**
-   * 批量刷新。ids 决定入队顺序（并发执行，完成顺序不保证），
-   * 调用方按界面排序传入即可让靠前的账号先开始。
-   * onProgress 用于实时反馈进度，不传则静默执行。
-   *
-   * 密钥刷新与用量刷新各走一条通道，互不等待、可以同时进行；同一条通道同一时刻只跑一轮，
-   * 新任务（例如手动触发）先让该通道正在跑的那轮停下。
-   * both：每个账号刷完密钥立即刷它的用量与积分，再取下一个账号。
-   * 节奏由批量并发与设置里的频率限制（每刷新 N 个等待 M 秒）控制。
-   *
-   * only：仅对 both 生效，这些账号只做其中一步——额度已用完、且「用完不再刷新」的「密钥」「积分余量」
-   * 只开了一个时，key 表示只刷密钥，usage 表示只刷积分余量。
+   * 按 ids 顺序并发启动任务，完成顺序取决于响应。密钥与用量通道独立，同通道只运行一轮。
+   * both 依次刷新单个账号的密钥和用量，按账号的刷新策略可仅执行其中一步。
    */
   async function runBatch(
     ids: string[],
@@ -1439,10 +1416,22 @@ export const useAccountsStore = defineStore('accounts', () => {
     only?: ReadonlyMap<string, 'key' | 'usage'>
   ): Promise<BatchResult> {
     if (ids.length === 0) return { success: 0, failed: 0, skipped: 0, messages: [] }
-    await Promise.all(lanesToTakeOver(kind).map((lane) => stopLaneRun(lane)))
     const lane = BATCH_META[kind].lane
-    const run = executeBatch(ids, kind, onProgress, trigger, only)
-    laneRuns[lane].run = run
+    const required = kind === 'both' ? REFRESH_LANES : [lane]
+    const ticket = Symbol()
+    for (const target of required) requested[target] = ticket
+    const active = lanesToTakeOver(kind).filter(target => laneRuns[target].run)
+    if (active.length) {
+      await Promise.all(active.map(stopLaneRun))
+      if (required.some(target => requested[target] !== ticket)) {
+        return { success: 0, failed: 0, skipped: 0, messages: [], aborted: true }
+      }
+    }
+    const run = runInAction(() => {
+      const task = executeBatch(ids, kind, onProgress, trigger, only)
+      laneRuns[lane].run = task
+      return task
+    })
     try {
       return await run
     } finally {
@@ -1487,12 +1476,12 @@ export const useAccountsStore = defineStore('accounts', () => {
           if (runtime.aborted) return
           if (!(await gate.enter())) return
           // 另一条通道正在处理这个账号：等它处理完再动，见 inFlight
-          while (inFlight.has(id)) {
-            if (runtime.aborted) {
-              gate.leave()
-              return
-            }
+          while (!runtime.aborted && inFlight.has(id)) {
             await new Promise((resolve) => setTimeout(resolve, 150))
+          }
+          if (runtime.aborted) {
+            gate.leave()
+            return
           }
           inFlight.add(id)
           // 单个账号的异常必须就地兜住：抛出去会中断所在的并发通道，
@@ -1521,18 +1510,23 @@ export const useAccountsStore = defineStore('accounts', () => {
           }
         },
         // 上游按突发流量限流，通道同帧起跑时一批里总有几个吃 403
-        { staggerMs: 400 }
+        { staggerMs: 400, shouldStop: () => runtime.aborted }
       )
       finished = !runtime.aborted
     } finally {
       result.aborted = !finished
-      recorder.finish(finished ? 'done' : 'aborted')
-      state.running = false
-      state.aborting = false
-      state.throttleUntil = null
-      state.logId = null
-      runtime.aborted = false
-      persist(true)
+      try {
+        recorder.finish(finished ? 'done' : 'aborted')
+      } finally {
+        runInAction(() => {
+          state.running = false
+          state.aborting = false
+          state.throttleUntil = null
+          state.logId = null
+          runtime.aborted = false
+        })
+        persist(true)
+      }
       console.info(
         `[Account] ${state.label}结束：共 ${ids.length}，成功 ${result.success}，失败 ${result.failed}` // i18n-ignore：console 日志，不翻译
       )
@@ -1540,7 +1534,7 @@ export const useAccountsStore = defineStore('accounts', () => {
     return result
   }
 
-  // ============ 切号 / IDE 同步 ============
+  // 切号 / IDE 同步
 
   async function switchTo(
     id: string
@@ -1698,14 +1692,14 @@ export const useAccountsStore = defineStore('accounts', () => {
     return { ok: true }
   }
 
-  // ============ 自动刷新调度 ============
+  // 自动刷新调度
 
   /** 两条自动任务各自的锁：一轮没跑完不重入，但两条之间互不等待 */
   const autoRunning: Record<AutoKind, boolean> = { key: false, usage: false }
 
   /** 下一轮密钥 / 用量刷新的时间戳，未启用时为 null，供界面展示 */
-  const nextKeyRefreshAt = ref<number | null>(null)
-  const nextUsageRefreshAt = ref<number | null>(null)
+  const nextKeyRefreshAt = cell<number | null>(null)
+  const nextUsageRefreshAt = cell<number | null>(null)
 
   /**
    * 上次真正跑完一轮的时间，落 localStorage 跨启动保留。
@@ -1732,7 +1726,7 @@ export const useAccountsStore = defineStore('accounts', () => {
   } as const
 
   // 已生效的间隔（分钟）。设置对象是整体替换的，换主题、折叠侧边栏这类无关改动
-  // 也会触发外部的 watch，靠这两个值判断间隔是否真的变了，避免倒计时被无故清零
+  // 也会触发外部订阅，靠这两个值判断间隔是否真的变了，避免倒计时被无故清零
   const appliedInterval: Record<AutoKind, number> = { key: 0, usage: 0 }
 
   function readLastRun(kind: AutoKind): number {
@@ -1753,17 +1747,8 @@ export const useAccountsStore = defineStore('accounts', () => {
     Math.max(1, settingsStore.settings[AUTO_TASKS[kind].interval]) * 60_000
 
   /**
-   * 只处理即将过期的账号（剩余有效期 < AUTO_REFRESH_WINDOW_MS）。
-   *
-   * refreshToken 是轮换式的，刷一次旧值立即作废，所以刷得越勤、轮换失败与限流的
-   * 面就越大，而 token 本身有 1 小时寿命，没必要每轮都换。
-   *
-   * IDE 当前激活账号在「主动续期」开启时排除在外：它每次轮换都必须同步写入 IDE 的
-   * token 文件，同步失败就会让 IDE 被登出。主进程的主动续期专门负责这个账号
-   * （剩 15 分钟时刷 + 写盘 + 失败即停止调度交给 IDE 兜底），两边同时刷同一个账号
-   * 反而会互相拿到已作废的旧 token。主动续期关闭时，这里照常覆盖它。
-   *
-   * 开了「用完不再刷新 → 密钥」时，额度已用完、还没到重置时间的账号也跳过（IDE 当前账号除外，见 skipsExhaustedKey）。
+   * 只处理即将到期的密钥。启用主动续期时，IDE 当前账号由专用任务刷新并同步写盘。
+   * 其余账号按额度策略决定是否跳过本轮。
    */
   async function refreshExpiringKeys(): Promise<void> {
     const renewalOn = settingsStore.settings.proactiveRenewalEnabled
@@ -1790,14 +1775,7 @@ export const useAccountsStore = defineStore('accounts', () => {
     await runBatch(ids, 'refresh', undefined, 'auto')
   }
 
-  /**
-   * 覆盖全部值得刷的账号，界面上保持静默，只往控制台记录，避免定时弹通知打扰。
-   *
-   * 跳过封禁与凭证失效的账号：自动刷新是每隔一段时间就跑一轮的，
-   * 把必然 401 / 403 的账号一直带着刷，只会白耗时间并在日志里堆无效告警。
-   * 临时故障（网络、限流、5xx）不在跳过范围内，下一轮照常重试。
-   * 开了「用完不再刷新 → 积分余量」时，额度已用完、还没到重置时间的账号也跳过。
-   */
+  /** 后台静默刷新用量，跳过封禁、凭证失效及策略排除的账号。临时错误留待下轮重试。 */
   async function refreshAllUsage(): Promise<void> {
     // 回收站里的账号是冷藏的，不参与自动刷新用量
     const live = liveAccounts.value
@@ -1901,10 +1879,7 @@ export const useAccountsStore = defineStore('accounts', () => {
     [nextKeyRefreshAt, nextUsageRefreshAt], autoTick
   )
 
-  /**
-   * 该任务整轮从现在开始重新计时。
-   * 手动全量刷新完也调它，避免刚刷完又马上被自动任务刷一次。
-   */
+  /** 任务完成后重新计时，手动全量刷新也重置下一轮间隔。 */
   function scheduleRefresh(kind: AutoKind): void {
     const { enabled, interval, nextAt } = AUTO_TASKS[kind]
     appliedInterval[kind] = settingsStore.settings[interval]
@@ -1928,13 +1903,7 @@ export const useAccountsStore = defineStore('accounts', () => {
     scheduleRefresh('usage')
   }
 
-  /**
-   * 按「上次跑完的时间 + 间隔」对齐下一轮，而不是从现在起算。
-   *
-   * 冷启动、长时间休眠、或把间隔从长调短之后，如果已经越过应刷时间，
-   * 这里算出的时间点就落在过去，下一个 tick（1 秒内）立刻补跑一轮，
-   * 不必再干等一个完整间隔。
-   */
+  /** 按上次完成时间加间隔安排任务，逾期时在下一次 tick 补跑。 */
   function alignNextRun(kind: AutoKind): number {
     const interval = intervalMs(kind)
     const due = readLastRun(kind) + interval
@@ -1977,31 +1946,36 @@ export const useAccountsStore = defineStore('accounts', () => {
 
   return {
     // 状态
-    accounts,
-    overview,
+    get accounts() { return accounts.value },
+    get overview() { return overview.value },
     ensureRows,
     ensureSummary,
-    liveAccounts,
-    liveCount,
-    trashedCount,
-    trashView,
-    activeAccount,
-    activeAccountCli,
-    detailRequest,
+    get liveAccounts() { return liveAccounts.value },
+    get sideAccounts() { return sideAccounts.value },
+    get liveCount() { return liveCount.value },
+    get trashedCount() { return trashedCount.value },
+    get switchableCount() { return switchableCount.value },
+    get trashView() { return trashView.value },
+    set trashView(value: typeof trashView.value) { trashView.value = value },
+    get activeAccount() { return activeAccount.value },
+    get activeAccountCli() { return activeAccountCli.value },
+    get detailRequest() { return detailRequest.value },
     requestAccountDetail,
-    loginRequest,
+    get loginRequest() { return loginRequest.value },
     requestAccountLogin,
     clearLoginRequest,
-    selectedIds,
-    loading,
-    tasks,
-    fullRefreshRunning,
-    filter,
+    get selectedIds() { return selectedIds.value },
+    set selectedIds(value: typeof selectedIds.value) { selectedIds.value = value },
+    get loading() { return loading.value },
+    get tasks() { return tasks.value },
+    get fullRefreshRunning() { return fullRefreshRunning.value },
+    get filter() { return filter.value },
+    set filter(value: typeof filter.value) { filter.value = value },
     // 查询
-    filtered,
-    batchQuery,
-    stats,
-    tokenStats,
+    get filtered() { return filtered.value },
+    get batchQuery() { return batchQuery.value },
+    get stats() { return stats.value },
+    get tokenStats() { return tokenStats.value },
     get,
     applyFilter,
     // 增删改
@@ -2012,9 +1986,9 @@ export const useAccountsStore = defineStore('accounts', () => {
     listModels,
     setNoteForAccounts,
     // 分组
-    groups,
-    groupMap,
-    groupCounts,
+    get groups() { return groups.value },
+    get groupMap() { return groupMap.value },
+    get groupCounts() { return groupCounts.value },
     addGroup,
     renameGroup,
     removeGroup,
@@ -2029,8 +2003,8 @@ export const useAccountsStore = defineStore('accounts', () => {
     checkStatus,
     applyRenewedCredentials,
     runBatch,
-    refreshAborting,
-    refreshTaskRunning,
+    get refreshAborting() { return refreshAborting.value },
+    get refreshTaskRunning() { return refreshTaskRunning.value },
     abortRefresh,
     switchTo,
     loginToCli,
@@ -2039,16 +2013,11 @@ export const useAccountsStore = defineStore('accounts', () => {
     syncActiveFromCli,
     logoutIde,
     logoutCli,
-    nextKeyRefreshAt,
-    nextUsageRefreshAt,
+    get nextKeyRefreshAt() { return nextKeyRefreshAt.value },
+    get nextUsageRefreshAt() { return nextUsageRefreshAt.value },
     scheduleKeyRefresh,
     scheduleUsageRefresh,
     startAutoRefresh,
     stopAutoRefresh: stopTick
   }
 })
-
-// setup 风格的 store 默认不参与 HMR，改完 store 后运行中的实例会缺少新增方法
-if (import.meta.hot) {
-  import.meta.hot.accept(acceptHMRUpdate(useAccountsStore, import.meta.hot))
-}

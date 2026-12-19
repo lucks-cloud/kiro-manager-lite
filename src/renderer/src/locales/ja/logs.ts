@@ -1,4 +1,4 @@
-// 日本語 · logs：系统日志页 views/LogsView.vue
+// 日本語 · logs：系统日志页 views/LogsView.tsx
 import type { Namespace } from '../types'
 export default {
   rangeAll: 'すべての期間',

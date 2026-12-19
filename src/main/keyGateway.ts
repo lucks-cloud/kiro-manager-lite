@@ -1,13 +1,6 @@
-// Kiro API Key 网关（ksk_ 反向代理）
-//
-// 本地启动两个反向代理服务器，把 Kiro IDE 发来的请求凭证换成用户的 API Key
-//（ksk_），剥离 profileArn，并转发到 Kiro 官方网关：
-//   - runtime.{region}.kiro.dev     生成面（KRS：generateAssistantResponse、Kiro 1.x 的 /v1/responses 等）
-//   - management.{region}.kiro.dev  控制面（CPS：模型列表、用量等）
-// 认证方式：Authorization: Bearer ksk_...  +  tokentype: API_KEY，且请求体
-// 不能带 profileArn（那属于 IDE 的 OAuth 登录，会让 ksk_ 被 403）。
-//
-// 本地代理默认使用 KRS 19830 / CPS 19831。
+// 本机 KRS 和 CPS 网关使用所选 API Key 转发 IDE 请求，移除 IDE 登录身份相关字段。
+import { errorMessage } from '../shared/errors'
+import { requestPath } from './utils'
 import * as http from 'http'
 import * as https from 'https'
 import * as zlib from 'zlib'
@@ -61,16 +54,7 @@ function maskKey(k: string): string {
   return k.slice(0, 8) + '…' + k.slice(-4)
 }
 
-// ---------------------------------------------------------------------------
-// 错误自动续接
-//
-// Kiro 服务端限流会回 429 ThrottlingException，kiro-agent 把它转成
-// 「Too many requests, please wait before trying again.」并中断对话，
-// 用户得手动点继续。5xx 同理。开关打开后由网关自己退避重发，IDE 完全感知不到。
-//
-// 拦哪些状态码由用户在常用工具页勾选，候选与说明见 shared/retryPolicy。
-// 唯一的硬保护是额度耗尽：那种情况重试必然失败，无论用户怎么勾都直接透传。
-// ---------------------------------------------------------------------------
+// 按 shared/retryPolicy 和用户勾选的状态码退避重试。额度耗尽时直接返回上游错误。
 
 /**
  * 重试用固定间隔，不做指数退避。
@@ -88,7 +72,7 @@ let retryStatuses = new Set<number>()
 let maxAttempts = 10
 let retryDelayMs = 100
 
-/** 由设置页写入；关闭时转发行为与改造前完全一致 */
+/** 从设置页同步网关自动重试开关、状态码、次数与间隔。 */
 export function setGatewayRetryPolicy(
   enabled: boolean,
   statuses: number[],
@@ -147,14 +131,7 @@ function openAiError(parsed: Record<string, unknown>): Record<string, unknown> |
     : undefined
 }
 
-/**
- * 从失败响应体里取 reason，取不到返回 undefined。
- *
- * 旧接口（generateAssistantResponse）直接带 reason 字段，值形如 MONTHLY_REQUEST_COUNT。
- * /v1/responses 改成 { error: { code } }，code 形如 kiro:monthly_request_count / credit_balance_exhausted。
- * kiro-agent（1.2.56、1.6.8）自己就是去掉 kiro: 前缀再转大写还原成旧枚举，这里照做，
- * 让额度耗尽的硬保护（QUOTA_EXHAUSTED_REASONS）对两种接口都生效。
- */
+/** 统一提取 generateAssistantResponse 的 reason 与 /v1/responses 的 error.code。 */
 function throttleReasonOf(body: Buffer): string | undefined {
   try {
     const parsed = JSON.parse(body.toString('utf8')) as Record<string, unknown>
@@ -186,15 +163,7 @@ function isRetryableResponse(status: number, reason?: string): boolean {
 
 
 
-/**
- * 只有对话接口的响应才带用量事件。
- * 模型列表、用量查询、/mcp 这些不会有 tokenUsage / meteringEvent，无需解析。
- *
- * Kiro 1.x 新增了对话接口 CreateResponse（POST /v1/responses），响应是 SSE 而不是 AWS event-stream，
- * 用量解析按 ChatStreamFormat 区分。两个接口并存：1.6.8 的 kiro-agent 按服务端下发的 A/B 开关
- * AB_CREATE_RESPONSE_API 决定走哪个，没命中实验的仍走 generateAssistantResponse，
- * 所以同一版本的 IDE 有的用户正常、有的用户 403，网关两种都要认。
- */
+/** 仅解析对话流中的用量。按 ChatStreamFormat 区分 AWS event-stream 和 /v1/responses 的 SSE。 */
 function isChatPath(cleanPath: string): boolean {
   return isResponsesPath(cleanPath) || /generateAssistantResponse|SendMessage|converse/i.test(cleanPath)
 }
@@ -232,7 +201,7 @@ function stripHopByHop(headers: http.IncomingHttpHeaders): Record<string, string
   return out
 }
 
-// ---- profileArn 剥离 ----
+// profileArn 剥离
 
 /**
  * 携带 profileArn 的请求头，必须与 body 里的一样剥掉：
@@ -281,12 +250,7 @@ function injectAuthHeaders(
   for (const [k, v] of Object.entries(incoming || {})) {
     const lk = k.toLowerCase()
     if (lk === 'host' || lk === 'authorization' || lk === 'content-length' || lk === 'tokentype') continue
-    // InvokeMCP（POST /mcp）把 profileArn 放在请求头而不是请求体里：
-    //   InvokeMCPRequest.profileArn → httpHeader: "x-amzn-kiro-profile-arn"
-    // 它属于 IDE 的 OAuth 登录身份，和 ksk_ 一起发过去会被判定
-    // 「The bearer token included in the request is invalid.」并回 403。
-    // body 里的 profileArn 已由 stripProfileArnFromBody 处理，这里补上请求头这一路。
-    // /v1/responses 用的是 x-amzn-kiro-profile，漏掉它同样会 403 access_denied。
+    // InvokeMCP 与 /v1/responses 使用不同的 profile 请求头。API Key 请求须移除 IDE 登录身份相关头，避免混用鉴权方式。
     if (PROFILE_ARN_HEADERS.has(lk)) continue
     if (HOP_BY_HOP.has(lk)) continue
     if (v !== undefined) headers[k] = v as string | string[]
@@ -305,10 +269,7 @@ function injectAuthHeaders(
   return headers
 }
 
-// ---------------------------------------------------------------------------
-// 网关 CPS 只将模型请求送往云端，用量请求保持原有直连。
-// API Key 页自己的用量同步与模型列表走 net.ts（见 fetchUsageRaw / listApiKeyModels）。
-// ---------------------------------------------------------------------------
+// 网关 CPS 仅对模型请求使用云端，用量请求直连。API Key 页通过 net.ts 发起查询。
 interface ApiResponse {
   statusCode: number
   body: string
@@ -352,17 +313,7 @@ function apiGet(base: string, urlPath: string, key: string, operation?: 'models'
   })
 }
 
-// ---------------------------------------------------------------------------
-// API Key 用量查询（API Key 页的同步、自动刷新）
-//
-// 日常用量查询跟随本机网络代理。添加和导入时使用对应的验证链路。
-// 三个接口实测都认 ksk_，返回同一份用量（设置 → API Key 刷新 → 用量接口）：
-//   management  管理面 Get-Usage-Limits，Kiro IDE 的 API Key 模式用的就是它（默认）
-//   rest        Amazon Q getUsageLimits：必须带 tokentype: API_KEY，且只能打 Key 所在区域
-//   cbor        网页门户 GetUserUsageAndLimits：与账号的 CBOR 用量接口同一个
-// REST / CBOR 遇到 400 / 401 / 403 时回退管理面再查一次：否则换个接口就可能把正常的 Key
-// 判成凭证失效，而凭证失效的 Key 在全量与自动刷新里会被跳过，不手动刷新就一直停着。
-// ---------------------------------------------------------------------------
+// API Key 用量查询按设置选择管理面、REST 或 CBOR 接口。日常刷新使用本机网络，添加和导入使用验证链路。
 
 /** isEmailRequired=true 时上游会在 userInfo.email 里带上该 Key 绑定的注册邮箱 */
 const USAGE_QUERY = 'origin=AI_EDITOR&resourceType=AGENTIC_REQUEST&isEmailRequired=true'
@@ -526,8 +477,7 @@ function extractBreakdown(data: Record<string, unknown> | null): {
   const bonuses: BonusUsage[] = []
   const rawBonuses = Array.isArray(credit?.bonuses) ? (credit.bonuses as Record<string, unknown>[]) : []
   for (const b of rawBonuses) {
-    // 只排除已过期 / 已撤销的奖励；用完的奖励上游常把 status 从 ACTIVE 改成 INACTIVE 等，
-    // 若按「非 ACTIVE 就跳过」会让额度用光后奖励凭空消失、总积分缩回基础额度，这里保留它。
+    // 奖励额度耗尽后仍计入用量统计，不能仅按 ACTIVE 过滤。
     const bonusStatus = typeof b.status === 'string' ? b.status.toUpperCase() : ''
     if (['EXPIRED', 'REVOKED', 'CANCELLED', 'CANCELED'].includes(bonusStatus)) continue
     const u = pickNum(b, ['currentUsageWithPrecision', 'currentUsage'])
@@ -584,9 +534,9 @@ export async function fetchAccountInfo(region: string, key: string): Promise<Acc
   }
 }
 
-// ---------------------------------------------------------------------------
+// -
 // 本地代理服务器
-// ---------------------------------------------------------------------------
+// -
 interface KeyCredential {
   id: string
   key: string
@@ -645,24 +595,23 @@ function forwardGeneric(
     try {
       target = new URL(baseFn(region) + req.url)
     } catch (e) {
-      sendMessage(res, 500, 'bad target url: ' + (e as Error).message)
+      sendMessage(res, 500, 'bad target url: ' + errorMessage(e))
       return
     }
     const headers = injectAuthHeaders(req.headers, target.host, credential.key)
     if (bodyBuf.length) headers['content-length'] = String(Buffer.byteLength(bodyBuf))
     const keyTag = 'key (' + maskKey(credential.key) + ')'
-    const cleanPath = (req.url || '').split('?')[0]
+    const cleanPath = requestPath(req.url || '')
     const amzTarget = String(req.headers['x-amz-target'] || '')
     const chat = isChatPath(cleanPath) || isChatTarget(amzTarget)
-    const models = /\/list-?available-?models\/?$/i.test(cleanPath) || /\.ListAvailableModels$/i.test(amzTarget)
+    // 只允许明确的模型查询使用云端。对话路径上的操作头不能改变对话的网络线路。
+    const models = !chat && (cleanPath === '/'
+      ? /\.ListAvailableModels$/i.test(amzTarget)
+      : /\/list-?available-?models\/?$/i.test(cleanPath))
     // awsJson 请求的路径都是 /，日志里换成操作名才看得出是哪个接口
     const opLabel = cleanPath === '/' && amzTarget ? `${cleanPath} ${amzTarget}` : cleanPath
 
-    /*
-     * IDE 中途取消（关掉对话、切走）时要把上游请求一起断掉：
-     * 否则上游流会一直读到 300 秒超时，排队中的重试也照样发出去，白占连接和额度。
-     * 用 writableEnded 区分：正常转发完 res 也会 close，那时不能再动上游。
-     */
+    /* IDE 提前断开时中止上游请求和待执行的重试。writableEnded 区分正常结束和中断。 */
     let current: http.ClientRequest | null = null
     let clientGone = false
     res.on('close', () => {
@@ -696,7 +645,7 @@ function forwardGeneric(
         {
           method: req.method,
           hostname: target.hostname,
-          createConnection: gatewayConnection(target.hostname, chat ? 'chat' : models ? 'models' : undefined),
+          createConnection: models ? gatewayConnection(target.hostname, 'models') : undefined,
           port: 443,
           path: target.pathname + target.search,
           headers,
@@ -876,7 +825,7 @@ function makeCpsHandler(getCredential: KeyProvider, getRegion: RegionProvider): 
     const credential = preflight(req, res, getCredential)
     if (!credential) return
     const region = getRegion()
-    const clean = (req.url || '/').split('?')[0]
+    const clean = requestPath(req.url || '/')
     const amzTarget = String(req.headers['x-amz-target'] || req.headers['x-amzn-target'] || '')
     const norm = (s: string): string => String(s).replace(/[^a-z0-9]/gi, '').toLowerCase()
     const key = norm(clean) + '|' + norm(amzTarget)
@@ -969,9 +918,9 @@ class ProxyServer {
   }
 }
 
-// ---------------------------------------------------------------------------
+// -
 // 网关生命周期：由 keyService 驱动
-// ---------------------------------------------------------------------------
+// -
 let krsServer: ProxyServer | null = null
 let cpsServer: ProxyServer | null = null
 

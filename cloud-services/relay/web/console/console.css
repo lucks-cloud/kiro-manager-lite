@@ -1,63 +1,112 @@
-.wrap {width:min(1240px,92%);margin-inline:auto}
-.topbar {background:var(--surface);border-bottom:1px solid var(--line)}
-.topbar .wrap,.brand,nav,nav a,.account,.account button,.outlet,.tools,.section-head,.heading,.more {
+/*
+ * 侧边栏 + 顶部页面栏，两者都是悬浮的圆角卡片，与窗口边缘和彼此之间留出 --gap。
+ * --side-w 是侧栏宽度；--frame-offset 是内容区中线相对窗口中线偏移量的两倍，
+ * 固定定位的提示条据此居中在内容区。
+ */
+.shell {
+  --side-w:232px;--gap:12px;--frame-offset:calc(var(--side-w) + var(--gap));
+  min-height:100vh
+}
+.brand,.side-version,.pagebar,.account,.tools,.heading,.more {
   display:flex;align-items:center
 }
-.topbar .wrap {min-height:70px;gap:clamp(24px,5vw,76px)}
-.brand {gap:10px;white-space:nowrap;font-size:20px;letter-spacing:-.045em;font-weight:670}
-.brand .mark {width:39px}
-nav {align-self:stretch;gap:clamp(20px,2.6vw,42px)}
-nav a {align-self:stretch;gap:8px;position:relative;color:var(--muted);font-weight:550;white-space:nowrap;padding:0 2px}
-nav a:hover,nav a[aria-current],.more {color:var(--brand)}
-nav a[aria-current]::after {content:"";position:absolute;bottom:-1px;left:0;right:0;height:3px;border-radius:4px 4px 0 0;background:currentColor}
-.account {margin-left:auto;gap:8px}
-.account button {justify-content:center}
-.outlet {gap:8px;color:var(--ok);font-size:13px;margin-right:12px}
-.outlet::before,.badge::before,.legend i,.tip i {content:"";display:inline-block;border-radius:50%;width:7px;height:7px;background:currentColor}
-.outlet::before {box-shadow:0 0 0 4px var(--ok-bg)}
-.account .logout {width:auto;padding:0 8px;gap:7px;font-size:13px}
-main.wrap {display:grid;grid-template-columns:minmax(0,1fr);gap:20px;padding:32px 0 52px}
-.heading,.section-head {justify-content:space-between;gap:16px}
-.heading {margin-bottom:5px}
-h1 {font-size:26px;font-weight:650;letter-spacing:-.025em}
+.sidebar {
+  position:fixed;top:var(--gap);bottom:var(--gap);left:var(--gap);z-index:30;width:var(--side-w);
+  display:flex;flex-direction:column;padding:16px 12px 12px;background:var(--surface);
+  border:1px solid var(--line);border-radius:18px;box-shadow:0 1px 2px #0f172a08;
+  overflow:hidden auto;transition:width .2s ease,transform .2s ease
+}
+.brand {gap:10px;min-height:44px;padding:0 8px;margin-bottom:22px;white-space:nowrap}
+.brand .mark {width:36px}
+.brand b {display:block;font-size:16px;font-weight:670;letter-spacing:-.03em;line-height:1.25}
+.brand small {display:block;font-size:12px;color:var(--muted);line-height:1.4}
+.sidebar .ant-menu {background:transparent;border-inline-end:0!important;font-weight:550}
+.sidebar .ant-menu-item .lucide {width:18px;height:18px}
+.side-foot {display:grid;gap:4px;margin-top:auto;padding-top:12px;border-top:1px solid var(--line)}
+.side-version {
+  justify-content:space-between;gap:8px;margin-bottom:6px;padding:9px 12px;border-radius:10px;
+  background:var(--subtle);font-size:12px;color:var(--muted);white-space:nowrap
+}
+.side-version b {font-weight:600;color:var(--copy)}
+.side-version:hover b {color:var(--brand)}
+@media(min-width:761px) {
+  .shell.collapsed {--side-w:72px}
+  .collapsed .brand,.collapsed .side-version {justify-content:center;padding-inline:0}
+  .collapsed .brand span,.collapsed .side-version span {display:none}
+  .collapsed .side-version b {font-size:11px}
+}
+.backdrop,.menu {display:none}
+.frame {
+  margin-left:calc(var(--side-w) + var(--gap) * 2);padding-right:var(--gap);min-width:0;
+  transition:margin-left .2s ease
+}
+/* 吸顶的外层用页面底色填满顶栏上方的空隙，滚动时内容不会从缝里露出来 */
+.topbar {position:sticky;top:0;z-index:20;padding-top:var(--gap);background:var(--bg)}
+.pagebar {
+  gap:12px;height:56px;padding:0 14px 0 20px;background:var(--surface);
+  border:1px solid var(--line);border-radius:14px;box-shadow:0 1px 2px #0f172a08
+}
+.pagebar h1 {font-size:16px;font-weight:640;letter-spacing:-.01em;white-space:nowrap}
+.account {margin-left:auto;gap:8px;min-width:0}
+.badge::before,.legend i,.tip i {content:"";display:inline-block;border-radius:50%;width:7px;height:7px;background:currentColor}
+.outlet {margin-right:6px;white-space:nowrap}
+.outlet .ant-badge-status-text {font-size:13px;color:var(--copy)}
+.account .ant-tag {margin:0;height:24px;display:inline-flex;align-items:center;gap:6px;padding-inline:9px;border-radius:999px;font-size:12px;font-weight:600}
+.service-state .ant-badge-status-dot {width:6px;height:6px}
+.service-alert .ant-alert-action .lucide {width:15px;height:15px}
+.modal-copy {color:var(--copy)}
+.modal-copy + .modal-copy {margin-top:8px}
+.content {
+  width:min(1240px,100%);margin-inline:auto;display:grid;grid-template-columns:minmax(0,1fr);
+  gap:20px;padding:20px 0 40px
+}
+.heading {justify-content:space-between;gap:16px}
+.heading {flex-wrap:wrap}
 h2 {font-size:16px;font-weight:620}
+.more {color:var(--brand)}
 .heading p,.hint,.empty {font-size:13px;color:var(--muted)}
-.heading p {margin-top:4px}
 .tools {gap:10px}
 .tools .lucide,.more .lucide {width:16px;height:16px}
 .tools .ant-select-prefix {display:flex;align-items:center;color:var(--muted);margin-inline-end:8px}
 .tools .filter-domain {min-width:144px;max-width:225px}
 .tools .filter-range {width:156px}
 .tools button {flex:none}
-.panel {background:var(--surface);border:1px solid var(--line);border-radius:16px;min-width:0}
-.section-head {padding:21px 24px}
+/* 卡片（antd Card）标题前的图标 */
+.card-title {display:inline-flex;align-items:center;gap:8px}
+.card-title .lucide {width:17px;height:17px;color:var(--brand)}
+.ant-card {min-width:0}
+.ant-card-extra .hint {font-weight:400}
 .more {gap:6px;font-size:13px;font-weight:500}
 .more:hover {text-decoration:underline}
 .empty {display:grid;place-items:center;min-height:160px}
 @media(max-width:960px) {
-  .topbar .wrap {gap:24px}
-  .brand {font-size:18px;gap:8px}
-  .brand .mark {width:34px}
-  .account .outlet,.logout span {display:none}
   .tools .filter-domain {max-width:165px}
+  .account .outlet {display:none}
 }
+/* 窄屏通过菜单按钮打开侧栏抽屉。 */
 @media(max-width:760px) {
-  .wrap {width:calc(100% - 32px)}
-  .topbar .wrap {flex-wrap:wrap;gap:0;padding-top:12px}
-  nav {order:3;width:100%;justify-content:space-around;gap:4px;height:50px;margin-top:6px}
-  nav a {font-size:13px;gap:6px}
-  nav .lucide {width:16px}
-  .account {gap:0}
-  main.wrap {padding:20px 0 32px;gap:14px}
-  .heading {flex-wrap:wrap;gap:12px}
-  h1 {font-size:22px}
+  .shell {--gap:8px;--frame-offset:0px}
+  .sidebar {width:248px;transform:translateX(calc(-100% - var(--gap) * 2))}
+  .nav-open .sidebar {transform:none;box-shadow:0 12px 40px #0004}
+  .backdrop {
+    display:block;position:fixed;inset:0;z-index:25;background:#0007;opacity:0;pointer-events:none;
+    transition:opacity .2s ease
+  }
+  .nav-open .backdrop {opacity:1;pointer-events:auto}
+  body:has(.nav-open) {overflow:hidden}
+  .frame {margin-left:0;padding-inline:var(--gap)}
+  .menu {display:inline-grid;margin-left:-6px}
+  .pagebar {height:52px;padding:0 10px;gap:6px;border-radius:12px}
+  .account {gap:6px}
+  .account .service-state {display:none}
+  .content {padding:14px 0 28px;gap:14px}
+  .heading {gap:12px}
   .heading p {font-size:12px}
   .heading .tools:has(.ant-select) {width:100%}
   .tools {gap:7px}
   .tools .filter-domain,.tools .filter-range {min-width:0;flex:1;max-width:none}
   .tools .ant-select-prefix {display:none}
-  .section-head {padding:16px;flex-wrap:wrap;gap:12px}
-  .panel {border-radius:13px}
+  .ant-card-head {padding-inline:16px}
   h2 {font-size:15px}
 }
 @media(max-width:365px) {
@@ -65,6 +114,7 @@ h2 {font-size:16px;font-weight:620}
   .heading .tools .ant-select {width:100%;grid-column:1}
   .heading .tools .ant-btn {grid-column:2}
   .heading .tools button:first-of-type {grid-row:1}
+  .account .mode-tag {display:none}
 }
 /* Mount Ant overlays at #root and lock scrolling without injecting an inline style. */
 body:has(#root [role="dialog"]) {overflow:hidden}

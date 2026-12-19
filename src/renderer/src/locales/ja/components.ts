@@ -2,7 +2,7 @@
 import type { Namespace } from '../types'
 
 export default {
-  // ============ 共通 ============
+  // 共通
   download: 'ダウンロード',
   downloadFailed: 'ダウンロードに失敗しました',
   listSeparator: '、',
@@ -17,14 +17,14 @@ export default {
   refetch: '再取得',
   credits: 'クレジット',
 
-  // ============ 疎通テストのリクエスト（TestOutputPanel / ChatAttemptList） ============
+  // 疎通テストのリクエスト（TestOutputPanel / ChatAttemptList）
   attemptNo: '{n} 回目',
   attemptViewTip: '{n} 回目のリクエストの完全なレスポンスを表示',
   attemptCancelled: '中止済み',
   attemptNoResponse: '応答なし',
   attemptNoProfileArn: 'profileArn なし',
 
-  // ============ 新しいバージョン（UpdateAvailableModal / stores/update） ============
+  // 新しいバージョン（UpdateAvailableModal / stores/update）
   updateTitle: '新しいバージョンがあります',
   updateAvailable: '新しいバージョンに更新できます',
   updatePublishedAt: '公開日 {date}',
@@ -66,7 +66,7 @@ export default {
   updateCheckFailed: '更新の確認に失敗しました。しばらくしてから再試行してください',
   updateInstallFailed: 'インストーラーの起動に失敗しました',
 
-  // ============ モデルの一括取得（BatchModelsModalBase） ============
+  // モデルの一括取得（BatchModelsModalBase）
   batchModelsTitle: 'モデルを一括取得',
   batchConcurrency: '同時実行数',
   noModelsReturned: '公式から利用可能なモデルが返されませんでした',
@@ -82,8 +82,8 @@ export default {
   batchModelsExported: '{count} 件の{noun}のモデル一覧をエクスポートしました',
   batchModelsFilename: '{prefix}{count}-{stamp}.{ext}',
   batchModelsTotal: '全 {count} 件の{noun}',
-  batchModelsOk: '成功 {count}',
-  batchModelsFail: '失敗 {count}',
+  batchOk: '成功 {count}',
+  batchFail: '失敗 {count}',
   batchModelsPending: '未取得 {count}',
   batchModelsProgress: '取得中 {current}/{total}',
   batchModelsFilterLabel: 'モデル数別',
@@ -100,7 +100,7 @@ export default {
   batchModelsAborting: '中止しています',
   batchModelsAbort: '中止',
 
-  // ============ 疎通テストのレスポンス（TestOutputPanel） ============
+  // 疎通テストのレスポンス（TestOutputPanel）
   testViewBrief: '簡易（テキストは先頭 3 フレームのみ）',
   testViewAll: 'すべてのイベントフレーム',
   testOmittedFrames: '残り {count} フレームの {type} を省略（テキストフレームに含まれていたフィールド：{fields}）',
@@ -126,7 +126,7 @@ export default {
   testTruncatedNote: 'イベントが多すぎるため、先頭の一部のみ保持しています。上の返信テキストには影響しません。',
   testCopyJson: '完全な JSON をコピー',
 
-  // ============ グループ（GroupGrid / GroupManageModal / GroupPickerModal / GroupPanel） ============
+  // グループ（GroupGrid / GroupManageModal / GroupPickerModal / GroupPanel）
   groupDelete: 'グループを削除',
   groupDeleteConfirm: 'グループ「{name}」を削除しますか？',
   groupRename: 'グループ名を編集',
@@ -165,14 +165,14 @@ export default {
   groupMatched: '{entity} {count} 件が該当',
   groupClearFilter: 'グループの絞り込みを解除',
 
-  // ============ メモの一括設定（BatchNoteModal） ============
+  // メモの一括設定（BatchNoteModal）
   noteSet: 'メモを設定',
   noteBatchSet: 'メモを一括設定',
   noteSingleTip: '空欄にするとこの{entity}のメモを消去します。',
   noteBatchTip: '選択した {count} 件の{entity}のメモを上書きします。空欄にするとこれらの{entity}のメモを消去します。',
   notePlaceholder: '例：メイン / 様子見 / 某チャネル',
 
-  // ============ 一括検索（BatchQueryModal / BatchQueryTag） ============
+  // 一括検索（BatchQueryModal / BatchQueryTag）
   batchQueryTitle: '一括検索',
   batchQueryReadClipboardFailed: 'クリップボードの読み取りに失敗しました',
   batchQueryClipboardEmpty: 'クリップボードが空です',
@@ -189,14 +189,14 @@ export default {
   batchQueryMissingCopied: '見つからなかった {count} 件をコピーしました',
   batchQueryCopyMissing: '見つからなかったものをコピー（{count}）',
 
-  // ============ ウィンドウを閉じる（CloseConfirmModal） ============
+  // ウィンドウを閉じる（CloseConfirmModal）
   closeTitle: 'ウィンドウを閉じる',
   closeQuestion: 'ウィンドウを閉じたあとの動作を選んでください',
   closeHint: '「設定 - システムトレイ」でこの動作を固定すると、毎回確認されなくなります。',
   closeQuit: 'アプリを終了',
   closeMinimize: 'トレイに最小化',
 
-  // ============ フィルター（ItemFilterPanel / DateRangeFilter） ============
+  // フィルター（ItemFilterPanel / DateRangeFilter）
   filterSubscription: 'プラン',
   filterUsage: '使用量 (%)',
   filterCredit: '総クレジット',
@@ -209,12 +209,12 @@ export default {
   dateStart: '開始日時',
   dateEnd: '終了日時',
 
-  // ============ 表示形式（DisplayModeSelect） ============
+  // 表示形式（DisplayModeSelect）
   displayCard: 'カード表示',
   displayCompact: 'コンパクトカード表示',
   displayList: 'リスト表示',
 
-  // ============ モデル（ModelListModal / ModelCascader） ============
+  // モデル（ModelListModal / ModelCascader）
   modelListTitle: '利用可能なモデル',
   modelListCount: '{count} 件',
   modelListLoading: 'Kiro 公式に利用可能なモデルを問い合わせています…',
@@ -229,24 +229,24 @@ export default {
   modelEffortDefaultLevel: '{level}（デフォルト）',
   modelSelectPlaceholder: 'モデルを選択',
 
-  // ============ パスメニュー（PathMenu） ============
+  // パスメニュー（PathMenu）
   pathCopied: 'パスをコピーしました',
   pathCopy: 'パスをコピー',
   pathReveal: 'フォルダを開く',
 
-  // ============ プライバシーマスク（PrivacyToggleButton） ============
+  // プライバシーマスク（PrivacyToggleButton）
   privacyOn: 'プライバシーマスク中',
   privacyOff: 'プライバシーマスク',
   privacyFields: 'マスク対象',
   privacyRestoreDefault: 'デフォルトに戻す',
   privacySettings: 'マスク対象を設定',
 
-  // ============ リージョン（RegionSelect） ============
+  // リージョン（RegionSelect）
   regionCustom: 'カスタム',
   regionCustomOption: '-- カスタム --',
   regionCustomPlaceholder: 'カスタムリージョン（例：cn-north-1）',
 
-  // ============ ゴミ箱（TrashToggle） ============
+  // ゴミ箱（TrashToggle）
   trashBack: '一覧に戻る',
   trash: 'ゴミ箱',
   trashAria: 'ゴミ箱、{count} 件',

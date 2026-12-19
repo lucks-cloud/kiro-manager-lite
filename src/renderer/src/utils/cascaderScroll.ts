@@ -1,4 +1,4 @@
-import { nextTick } from 'vue'
+import { afterRender } from './afterRender'
 
 /**
  * 级联下拉展开时，把一级菜单滚到当前选中项，并尽量放在列中间。
@@ -12,7 +12,7 @@ import { nextTick } from 'vue'
  */
 export function scrollCascaderToActive(popupClass: string, value: string | undefined): void {
   if (!value) return
-  void nextTick(() => attempt(popupClass, value, 6))
+  void afterRender(() => attempt(popupClass, value, 6))
 }
 
 function attempt(popupClass: string, value: string, tries: number): void {

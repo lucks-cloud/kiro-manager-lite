@@ -1,12 +1,12 @@
 // Tiếng Việt · service：账号与 API Key 服务、IPC 处理、表格导出、机器码、数据备份、网络检测
 import type { MainNamespace } from '../types'
 export default {
-  // ============ Chung ============
+  // Chung
   listSeparator: ', ',
   errorSeparator: '; ',
   unknownError: 'Lỗi không xác định',
 
-  // ============ API Key và gateway (keyService.ts) ============
+  // API Key và gateway (keyService.ts)
   regionInvalid: 'Định dạng khu vực không hợp lệ, chỉ cho phép chữ thường, chữ số và dấu gạch ngang',
   regionRequired: 'Khu vực không được để trống',
   apiKeyPrefixInvalid: 'API Key phải bắt đầu bằng ksk_',
@@ -44,7 +44,7 @@ export default {
   gatewayConfigSaved: 'Đã lưu cấu hình gateway',
   takeoverRestoreFailed: 'Khôi phục tiếp quản bằng API Key lần trước thất bại: {error}',
 
-  // ============ Tài khoản: xác minh, làm mới, chuyển, ghi vào Kiro CLI (accountService.ts) ============
+  // Tài khoản: xác minh, làm mới, chuyển, ghi vào Kiro CLI (accountService.ts)
   refreshTokenMissing: 'Thiếu Refresh Token',
   idcClientRequired: 'Tài khoản IdC cần cung cấp cả Client ID và Client Secret',
   oidcCredentialsMissing: 'Thiếu thông tin xác thực làm mới OIDC (clientId / clientSecret)',
@@ -67,7 +67,7 @@ export default {
   cliRefreshFailed:
     'Làm mới Token thất bại, đã hủy ghi để tránh kiro-cli lưu thông tin xác thực đã mất hiệu lực. Nguyên nhân: {error}',
 
-  // ============ Machine ID (kiroMachineId.ts) ============
+  // Machine ID (kiroMachineId.ts)
   sharedDeviceIdLabel: 'deviceid dùng chung',
   machineIdFileLabel: 'Tệp machineid',
   machineIdWriteFailed: 'Ghi {label} thất bại: {error}',
@@ -78,17 +78,17 @@ export default {
   kiroDataDirMissing: 'Không tìm thấy thư mục dữ liệu Kiro. Hãy cài đặt và khởi động Kiro IDE một lần trước',
   noMachineIdBackup: 'Chưa có bản sao lưu, không thể khôi phục',
 
-  // ============ Kiểm tra mạng (networkCheck.ts) ============
+  // Kiểm tra mạng (networkCheck.ts)
   ipResponseUnrecognized: '{source} trả về nội dung không nhận dạng được',
   ipQueryFailed: 'Truy vấn IP thất bại: {errors}',
   unknownSiteTarget: 'Mục tiêu kiểm tra không xác định',
   siteTimeout: 'Hết thời gian kết nối ({seconds}s)',
 
-  // ============ Nhập dữ liệu (dataBackup.ts) ============
+  // Nhập dữ liệu (dataBackup.ts)
   backupUnreadable: 'Không đọc được tệp này: không phải JSON hợp lệ hoặc tệp đã bị hỏng',
   backupNotOurs: 'Tệp này không phải tệp dữ liệu do Kiro Manager Lite xuất',
 
-  // ============ IPC: hộp thoại và lỗi (ipc.ts) ============
+  // IPC: hộp thoại và lỗi (ipc.ts)
   userCancelled: 'Người dùng đã hủy',
   noLocalKiroLogin: 'Không có trạng thái đăng nhập Kiro trên máy',
   cliRevealOutOfScope: 'Chỉ có thể định vị các tệp trong thư mục dữ liệu kiro-cli',

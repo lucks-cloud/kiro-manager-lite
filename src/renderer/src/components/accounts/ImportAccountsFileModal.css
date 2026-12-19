@@ -1,0 +1,108 @@
+@scope (.import-accounts-file-modal) {
+  .footer-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 16px;
+  }
+
+  .modal-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  /*
+   * 拖拽区加高。ant 的 .ant-upload-wrapper 是 span 且没设 display，
+   * dragger 的 height prop 只是往它上面写 inline height，对 inline 元素无效，
+   * 所以高度只能由这里的 min-height 撑出来。
+   */
+  .tool-dragger {
+    display: block;
+  }
+
+  .tool-dragger .ant-upload-drag {
+    min-height: 220px;
+  }
+
+  /* 由包裹层控制垂直居中，保留上传按钮的表格布局。 */
+  .drop-inner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 190px;
+  }
+
+  .drop-icon {
+    margin: 0 0 12px;
+    font-size: 56px;
+    line-height: 1;
+    color: var(--kal-primary);
+  }
+
+  .drop-title {
+    margin: 0 0 6px;
+    font-size: 16px;
+  }
+
+  .drop-hint {
+    margin: 0 auto;
+    max-width: 440px;
+    color: var(--kal-muted);
+    font-size: 12.5px;
+    line-height: 1.8;
+  }
+
+  .file-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 240px;
+    overflow-y: auto;
+    margin-top: 14px;
+  }
+
+  .file-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: var(--kal-block-bg);
+  }
+
+  .file-index {
+    flex: 0 0 auto;
+    width: 20px;
+    text-align: center;
+    color: var(--kal-muted);
+    font-size: 12px;
+  }
+
+  .file-body {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .file-name {
+    font-size: 13px;
+    word-break: break-all;
+  }
+
+  .file-meta {
+    margin-top: 1px;
+    font-size: 12px;
+  }
+
+  .file-error {
+    color: #cf1322;
+  }
+
+  .hint-line {
+    margin-top: 10px;
+    font-size: 12px;
+  }
+}

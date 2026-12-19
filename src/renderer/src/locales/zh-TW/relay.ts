@@ -5,7 +5,7 @@ export default {
   closeConfirm: '將還原所有透過 API 反代接入的命令列和桌面用戶端，包含其他供應商。部分應用程式可能需要退出。保留供應商與本機反代設定。',
   closed: 'API 反代已關閉，已還原 {count} 個用戶端',
   closeFailed: '部分用戶端還原失敗，服務仍在執行。請檢查後重試。',
-  // ---- RelayView：供應商列表 ----
+  // RelayView：供應商列表
   title: 'API 反向代理',
   intro: '用戶端裡寫的是本機轉發位址和本應用程式產生的 Key，請求經本應用程式原樣轉給供應商：不做協定轉換，供應商的真實 Key 不寫進用戶端，每個請求都記錄日誌。',
   connectedClients: '已接入用戶端',
@@ -32,7 +32,7 @@ export default {
     '只刪除本程式中儲存的供應商資料。已寫入用戶端的設定不會自動撤銷，但接著它的用戶端之後的請求會失敗；需要的話在下方對相應用戶端點「還原」，或改接別的供應商。',
   providerDeleted: '已刪除「{name}」',
 
-  // ---- RelayProviderModal ----
+  // RelayProviderModal
   addProviderTitle: '新增供應商',
   editProviderTitle: '編輯「{name}」',
   fieldName: '名稱',
@@ -112,13 +112,13 @@ export default {
   providerAdded: '已新增「{name}」',
   providerSaved: '已儲存「{name}」',
 
-  // ---- stores/relay.ts ----
+  // stores/relay.ts
   loadFailed: '讀取供應商失敗',
   saveFailed: '儲存失敗',
   deleteFailed: '刪除失敗',
   setCurrentFailed: '設定失敗',
 
-  // ---- ClientSetupPanel ----
+  // ClientSetupPanel
   clientsHint:
     '點卡片可檢視設定檔位置與寫入 / 還原操作。寫入的是本機轉發位址、這個用戶端專用的本機 Key 和目前供應商的模型；一個用戶端同一時間只接一方（本機反向代理或某個供應商），後寫入的覆蓋先寫入的，「還原」回到最初的原始設定。',
   currentProvider: '目前供應商',
@@ -157,7 +157,7 @@ export default {
   restartHintZcode: 'ZCode 會自動重新載入，在模型選擇器中選擇目前供應商的模型即可；沒有出現就重新啟動一下。',
   restartHintKimi: '設定只在啟動時讀取，重新啟動 Kimi Code 後在模型選擇器中選擇目前供應商的模型即可。',
 
-  // ---- RelayLogCard ----
+  // RelayLogCard
   logCount: '（{count} 筆）',
   logsHint:
     '所有接到 API 反向代理的用戶端都經本機轉發，每個請求一筆：狀態碼、耗時、輸入 / 輸出 / 快取讀寫 token。輸入依 Anthropic 的口徑計未命中快取的部分（OpenAI 系給的總輸入已扣掉快取）；供應商的回應裡沒有用量時 token 記為空。即時更新，最多保留 1000 筆。',
@@ -173,7 +173,7 @@ export default {
   logsClearFailed: '清除失敗',
   logsCleared: '已清除',
 
-  // ---- 本机转发服务（RelayView）与请求日志详情（RelayLogCard） ----
+  // 本机转发服务（RelayView）与请求日志详情（RelayLogCard）
   serverLabel: '本機轉發',
   serverRunning: '執行中',
   serverStopped: '未啟動',

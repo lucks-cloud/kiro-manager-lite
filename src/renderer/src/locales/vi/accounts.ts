@@ -1,8 +1,8 @@
-// Tiếng Việt · accounts：账户管理页 views/AccountsView.vue、stores/accounts.ts、components/accounts/AccountCard.vue
+// Tiếng Việt · accounts：账户管理页 views/AccountsView.tsx、stores/accounts.ts、components/accounts/AccountCard.tsx
 import type { Namespace } from '../types'
 
 export default {
-  // ============ stores/accounts.ts ============
+  // stores/accounts.ts
   tokenValid: 'Hợp lệ',
   tokenExpired: 'Đã hết hạn',
   verifyFailed: 'Xác minh thất bại',
@@ -22,7 +22,7 @@ export default {
   taskFullRefresh: 'Làm mới token và credits hàng loạt',
   restartIdeFailed: 'Khởi động lại Kiro IDE thất bại',
 
-  // ============ Nút làm mới trên thanh công cụ ============
+  // Nút làm mới trên thanh công cụ
   refreshingFull: 'Đang làm mới token và credits...',
   refreshingKeyAndUsage: 'Đang làm mới token, mức sử dụng/credits...',
   refreshingKey: 'Đang làm mới token...',
@@ -33,7 +33,7 @@ export default {
   refreshUsageMenu: 'Làm mới mức sử dụng và credits{suffix}',
   refreshBothMenu: 'Làm mới token, mức sử dụng và credits{suffix}',
 
-  // ============ Phạm vi tìm kiếm ============
+  // Phạm vi tìm kiếm
   searchSmart: 'Tìm kiếm thông minh',
   searchAllPlaceholder: 'Tìm email / biệt danh / ghi chú',
   searchEmailPlaceholder: 'Chỉ tìm email',
@@ -41,7 +41,7 @@ export default {
   searchNicknamePlaceholder: 'Chỉ tìm biệt danh',
   searchNotePlaceholder: 'Chỉ tìm ghi chú',
 
-  // ============ Thanh công cụ và thống kê ============
+  // Thanh công cụ và thống kê
   batchQuery: 'Tra cứu hàng loạt',
   addAccount: 'Thêm tài khoản',
   importFromFile: 'Nhập từ tệp',
@@ -67,7 +67,7 @@ export default {
   removeCount: 'Xóa ({count})',
   selectedCount: 'Đã chọn {count}',
 
-  // ============ Trạng thái trống ============
+  // Trạng thái trống
   emptyHint: 'Chưa có tài khoản nào, hãy thêm hoặc nhập trước',
   trashNoMatch: 'Không có tài khoản nào phù hợp trong thùng rác',
   trashEmpty: 'Thùng rác trống',
@@ -75,11 +75,11 @@ export default {
   addCardSub: 'Đăng nhập trực tuyến hoặc dán thông tin xác thực',
   noMatch: 'Không có tài khoản phù hợp với điều kiện lọc',
 
-  // ============ Hộp thoại tra cứu hàng loạt ============
+  // Hộp thoại tra cứu hàng loạt
   batchQueryFields: 'email, biệt danh, ghi chú',
   batchQueryPlaceholder: 'a@gmail.com\n@outlook.com\ntừ khóa trong ghi chú',
 
-  // ============ Ghi chú, thao tác trên từng tài khoản ============
+  // Ghi chú, thao tác trên từng tài khoản
   noteSet: 'Đã đặt ghi chú cho {count} tài khoản',
   noteCleared: 'Đã xóa ghi chú của {count} tài khoản',
   keyRefreshedSynced: 'Đã làm mới token và đồng bộ sang Kiro IDE',
@@ -93,7 +93,7 @@ export default {
   switchFailed: 'Chuyển thất bại: {error}',
   accountLabelWithNickname: '{nickname} ({email})',
 
-  // ============ Đăng nhập Kiro CLI / Đăng nhập tất cả ============
+  // Đăng nhập Kiro CLI / Đăng nhập tất cả
   noAccountToLogin: 'Không có tài khoản cần đăng nhập',
   cliLoginFailed: 'Đăng nhập Kiro CLI thất bại',
   cliLoginFailedLead:
@@ -118,7 +118,7 @@ export default {
     'Thông tin xác thực đã được ghi, bạn có thể chạy kiro-cli whoami trong terminal để tự kiểm tra; nếu không được, hãy làm mới tài khoản này rồi thử lại.',
   cliEffectiveTip: 'kiro-cli / KiroCrew đang chạy sẽ áp dụng ở lần đọc thông tin xác thực tiếp theo.',
 
-  // ============ Thùng rác và xóa ============
+  // Thùng rác và xóa
   movedToTrash: 'Đã chuyển {count} tài khoản vào thùng rác',
   restoredFromTrash: 'Đã khôi phục {count} tài khoản từ thùng rác',
   accountGone: 'Tài khoản không còn tồn tại',
@@ -136,7 +136,7 @@ export default {
   deleteManyContent:
     'Sau khi xóa sẽ không thể khôi phục, nên xuất bản sao lưu trước; bạn cũng có thể chuyển vào thùng rác trước.',
 
-  // ============ Menu chuột phải ============
+  // Menu chuột phải
   menuSetNote: 'Đặt ghi chú',
   menuSetGroup: 'Đặt nhóm',
   menuCreateApiKey: 'Tạo API Key',
@@ -151,7 +151,7 @@ export default {
   menuRemoveSelected: 'Xóa tài khoản đã chọn ({count})',
   menuWithCount: '{label} ({count})',
 
-  // ============ Làm mới hàng loạt ============
+  // Làm mới hàng loạt
   batchKeyDone: 'Làm mới token hoàn tất',
   batchKeyAborted: 'Đã dừng làm mới token',
   batchUsageDone: 'Làm mới mức sử dụng hoàn tất',
@@ -169,7 +169,7 @@ export default {
   batchResultWithFailed: '{title}: thành công {success}, thất bại {failed}{skipped}',
   batchResult: '{title}: thành công {success}{skipped}',
 
-  // ============ Đăng xuất ============
+  // Đăng xuất
   logoutIdeTitle: 'Đăng xuất {email}',
   logoutIdeContent:
     'Ứng dụng sẽ thử xóa tất cả tệp trong ~/.aws/sso/cache. Bạn có thể bị đăng xuất khỏi các ứng dụng khác dùng chung thư mục này. Sau đó, hãy đăng nhập lại hoặc chuyển tài khoản trong IDE.',
@@ -180,7 +180,7 @@ export default {
     'Thao tác này sẽ dọn thông tin xác thực kiro-cli trên máy (chuỗi khóa và data.sqlite3), Kiro CLI / KiroCrew sẽ cần đăng nhập lại.',
   logoutCliDone: 'Đã đăng xuất Kiro CLI',
 
-  // ============ components/accounts/AccountCard.vue ============
+  // components/accounts/AccountCard.tsx
   cardUpdatedTitle: 'Mức sử dụng và credits cập nhật lúc {time}',
   cardQuotaBase: 'Cơ bản',
   cardQuotaTrial: 'Dùng thử',

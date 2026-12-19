@@ -1,0 +1,25 @@
+@scope (.app-sidebar) {
+  .brand-logo-wrap {
+    position: relative;
+    width: 34px;
+    height: 34px;
+    cursor: pointer;
+  }
+
+  .brand-update-badge {
+    position: absolute;
+    top: -7px;
+    right: -20px;
+    z-index: 1;
+    padding: 0 5px;
+    border: 2px solid var(--kal-sidebar-bg);
+    border-radius: 9px;
+    color: #fff;
+    background: #ff4d4f;
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 16px;
+    white-space: nowrap;
+    box-shadow: 0 2px 6px rgba(255, 77, 79, 0.3);
+  }
+}

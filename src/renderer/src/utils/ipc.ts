@@ -1,11 +1,11 @@
 // 与主进程通信时的数据处理
-import { isProxy } from 'vue'
+import { isObservable } from 'mobx'
 import type { Account, AccountUsage } from '../../../shared/types'
 
 /**
  * 转成可结构化克隆的普通对象。
  *
- * store 里的账号是 Vue 响应式代理，直接经 IPC 发送会触发
+ * 表单或任务数据中可能含有 MobX 可观察对象，直接经 IPC 发送会触发
  * "An object could not be cloned"，所以传参前先剥掉代理。
  */
 export function toPlain<T>(value: T): T {
@@ -49,7 +49,7 @@ export function isPlainData(value: unknown, depth = 0): boolean {
   if (type !== 'object' || depth > MAX_PLAIN_DEPTH) return false
   const obj = value as object
   if (plainChecked.has(obj)) return true
-  if (isProxy(obj)) return false
+  if (isObservable(obj)) return false
   const proto = Object.getPrototypeOf(obj)
   if (Array.isArray(obj) ? proto !== Array.prototype : proto !== Object.prototype && proto !== null) {
     return false

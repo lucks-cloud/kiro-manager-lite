@@ -2,7 +2,7 @@
 import type { Namespace } from '../types'
 
 export default {
-  // ============ 多个组件共用 ============
+  // 多个组件共用
   region: '區域',
   nickname: '暱稱',
   registerPassword: '註冊密碼',
@@ -17,7 +17,7 @@ export default {
   openInSystemBrowser: '用系統預設瀏覽器開啟',
   subscriptionLink: '訂閱連結',
 
-  // ============ AddAccountModal ============
+  // AddAccountModal
   addMethodOnline: '線上登入',
   addMethodOnlineDesc: '開啟瀏覽器授權，自動取得憑證',
   addMethodOidc: 'OIDC 憑證',
@@ -86,7 +86,7 @@ export default {
   addPasswordPlaceholder: '請輸入註冊密碼，僅儲存在本機供查閱',
   addVerifyAndAdd: '驗證並新增',
 
-  // ============ AccountDetailDrawer ============
+  // AccountDetailDrawer
   detailTokenExpired: '已於 {time} 過期',
   detailTokenExpiresIn: '{time}（約 {minutes} 分鐘後）',
   detailOpenPortalFailed: '開啟官網失敗',
@@ -124,7 +124,7 @@ export default {
   detailOpenPortalTip: '用此帳號的憑證在私密視窗登入 Kiro 官網後台',
   detailOpenPortal: '前往官網',
 
-  // ============ BatchSubscriptionModal ============
+  // BatchSubscriptionModal
   batchSubGenerateFailed: '產生訂閱連結失敗',
   batchSubCopyTip: '選擇要複製的欄位，依 {fields} 的順序排列。',
   batchSubCopied: '已複製 {count} 個訂閱連結到剪貼簿',
@@ -144,8 +144,6 @@ export default {
     '為每個帳號產生所選方案的 Stripe 訂閱連結，依清單順序逐一產生，單個失敗不影響後續帳號；已有訂閱的帳號會判定為失敗。連結需要在瀏覽器中開啟以完成付款。',
   batchSubPlanType: '訂閱類型',
   batchSubTotal: '共 {count} 個帳號',
-  batchSubStatOk: '成功 {count}',
-  batchSubStatFail: '失敗 {count}',
   batchSubStatPending: '未產生 {count}',
   batchSubProgress: '正在產生 {current}/{total}',
   batchSubCopyLink: '複製連結',
@@ -162,7 +160,7 @@ export default {
   batchSubStart: '開始產生',
   batchSubCopyPickerTitle: '複製到剪貼簿（{count} 個帳號）',
 
-  // ============ CreateApiKeyModal ============
+  // CreateApiKeyModal
   apiKeyPrefixColumn: 'API Key（僅前綴）',
   apiKeyActions: '操作',
   apiKeyListFailed: '取得 API Key 清單失敗',
@@ -184,7 +182,7 @@ export default {
   apiKeyAddToManager: '新增到 API Key 管理',
   apiKeyCopy: '複製 API Key',
 
-  // ============ SubscriptionModal ============
+  // SubscriptionModal
   subQueryFailed: '查詢訂閱資訊失敗',
   subManageWindowTitle: '訂閱管理 - {email}',
   subOpenBillingFailed: '開啟帳單頁失敗',
@@ -204,7 +202,7 @@ export default {
   subCheckout: '開通並付款',
   subCopyOnlyTip: '只產生付款連結並複製，不開啟瀏覽器',
 
-  // ============ EditAccountModal ============
+  // EditAccountModal
   editTitle: '編輯帳號',
   editRefreshTokenRequired: 'Refresh Token 不能為空',
   editSaved: '已儲存'

@@ -1,0 +1,109 @@
+@scope (.batch-subscription-modal) {
+  .plan-bar {
+    margin-bottom: 6px;
+  }
+  .plan-label {
+    margin-bottom: 8px;
+    font-size: 13px;
+  }
+  /* 档位单选：平铺成一排，每项用圆角边框包成一块；选中项边框与底色跟随主题色（与反代页的 boxed-radio 同一套） */
+  .plan-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .plan-options .ant-radio-wrapper {
+    flex: 1 1 140px;
+    min-width: 0;
+    margin: 0;
+    padding: 6px 10px;
+    border: 1px solid var(--kal-border);
+    border-radius: 6px;
+    transition:
+      border-color 0.2s,
+      background 0.2s;
+  }
+  .plan-options .ant-radio-wrapper:not(.ant-radio-wrapper-disabled):hover {
+    border-color: var(--kal-primary);
+  }
+  .plan-options .ant-radio-wrapper-checked {
+    border-color: var(--kal-primary);
+    background: color-mix(in srgb, var(--kal-primary) 8%, transparent);
+  }
+  .plan-option {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.4;
+  }
+  .plan-title {
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .plan-price {
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  .stage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    min-height: 360px;
+  }
+  .stage-text {
+    font-size: 13px;
+  }
+  .summary {
+    margin: 10px 0;
+  }
+
+  .row {
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .row-email {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  /*
+   * 链接可点：平时沿用说明的灰色，悬停、菜单展开时高亮成主题色并加下划线。
+   * inline-block + max-width 让可点区域只有文字本身，长链接照样省略号截断。
+   */
+  .row-url {
+    display: inline-block;
+    max-width: 100%;
+    margin-top: 2px;
+    vertical-align: top;
+    color: var(--kal-muted);
+    font-size: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: color 0.15s;
+  }
+  .row-url:hover,
+  .row-url.ant-dropdown-open {
+    color: var(--kal-primary);
+    text-decoration: underline;
+  }
+
+  /* 复制选字段弹窗：与批量获取模型的选字段弹窗同一套排版 */
+  .copy-tip {
+    margin: 0 0 12px;
+    font-size: 12px;
+  }
+  .copy-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+}

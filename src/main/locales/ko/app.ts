@@ -1,7 +1,7 @@
 // 한국어 · app：主进程的应用外壳：macOS 菜单栏、托盘、主窗口、在线登录回调页、内置浏览器、应用内更新
 import type { MainNamespace } from '../types'
 export default {
-  // ============ macOS 메뉴 막대와 정보 대화상자 ============
+  // macOS 메뉴 막대와 정보 대화상자
   dialogOk: '확인',
   aboutCopy: '복사',
   aboutVersion: '버전: {version}',
@@ -40,7 +40,7 @@ export default {
   menuCloseWindow: '윈도우 닫기',
   menuBringAllToFront: '모두 앞으로 가져오기',
 
-  // ============ 트레이 ============
+  // 트레이
   traySignedIn: '로그인됨: {email}',
   traySignedOut: 'Kiro IDE에 로그인되어 있지 않음',
   trayCurrentAccount: '현재 계정',
@@ -56,7 +56,7 @@ export default {
   trayQuit: '종료',
   trayTooltipSignedOut: 'Kiro Manager Lite · 로그인 안 됨',
 
-  // ============ 창 닫기 대화상자 ============
+  // 창 닫기 대화상자
   closeMinimize: '트레이로 최소화',
   closeQuit: '앱 종료',
   closeCancel: '취소',
@@ -64,7 +64,7 @@ export default {
   closeMessage: '창을 닫으면 어떻게 할까요?',
   closeDetail: '"설정 - 시스템 트레이"에서 이 동작을 고정하면 매번 묻지 않습니다.',
 
-  // ============ 온라인 로그인 ============
+  // 온라인 로그인
   loginOrgNotEnabled:
     '인증 실패: 이 조직에 Amazon Q Developer 권한이 활성화되지 않았을 수 있습니다. IAM Identity Center 관리자에게 문의하세요',
   loginIdcNotFound:
@@ -91,7 +91,7 @@ export default {
   loginTokenFailed: 'Token 가져오기 실패',
   loginTokenFailedDetail: 'Token 가져오기 실패: {detail}',
 
-  // ============ 인증 콜백 페이지 ============
+  // 인증 콜백 페이지
   callbackSuccessTitle: '인증 성공',
   callbackSuccessHint: '토큰을 가져오는 중입니다. 이 페이지를 닫고 Kiro Manager Lite로 돌아가도 됩니다.',
   callbackFailedHint: '이 페이지를 닫고 앱으로 돌아가 자세한 내용을 확인하세요.',
@@ -100,7 +100,7 @@ export default {
   callbackOpenApp: 'Kiro Manager Lite 열기',
   callbackAppOpened: 'Kiro Manager Lite를 열었습니다. 이 탭을 닫아도 됩니다.',
 
-  // ============ 내장 브라우저 ============
+  // 내장 브라우저
   browserWindowTitle: 'Kiro 공식 사이트',
   browserAccountWindowTitle: 'Kiro 공식 사이트 - {email}',
   browserRetrying: '연결할 수 없어 다시 시도하는 중 ({attempt}/{total})…',
@@ -131,11 +131,11 @@ export default {
   browserHttpOnly: 'http(s) 링크만 지원합니다',
   openUrlHttpOnly: 'http/https 링크만 지원합니다',
 
-  // ============ 네트워크 ============
+  // 네트워크
   cloudUnavailable: '{origin} 경유로 Kiro에 연결할 수 없습니다. 설정에서 연결을 테스트하거나 클라우드 주소를 변경하세요.',
   connectTimeout: '연결 시간 초과',
 
-  // ============ 업데이트 확인 ============
+  // 업데이트 확인
   updateConnectTimeout: 'GitHub 연결 시간이 초과되었습니다. 네트워크 또는 프록시 설정을 확인한 후 다시 시도하세요',
   updateConnectFailed: 'GitHub에 연결할 수 없습니다. 네트워크 또는 프록시 설정을 확인하세요',
   updateConnectFailedCode: 'GitHub에 연결할 수 없습니다. 네트워크 또는 프록시 설정을 확인하세요 ({code})',
@@ -150,7 +150,7 @@ export default {
   updateAlreadyLatest: '이미 최신 버전입니다',
   updateNoAsset: '이 버전에는 현재 시스템용 설치 파일이 없습니다. GitHub에서 직접 다운로드하세요',
 
-  // ============ 업데이트 다운로드 및 설치 ============
+  // 업데이트 다운로드 및 설치
   updateBadFileName: '설치 파일 이름이 올바르지 않습니다',
   updateBadVersion: '버전 번호가 올바르지 않습니다',
   updateInstalling: '업데이트를 설치하는 중입니다',

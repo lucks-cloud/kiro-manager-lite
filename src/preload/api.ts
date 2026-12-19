@@ -168,10 +168,7 @@ export function createApi(invoke: Invoke, subscribe: Subscribe, md5: (text: stri
     /** 打包导出：多个文件装进一个 zip */
     exportToZip: (bundle: unknown, filename: string) =>
       invoke('file:export-zip', bundle, filename),
-    /*
-     * 交给主进程写剪贴板：Electron 44 起 clipboard 模块不再暴露给渲染进程（含 preload），
-     * 直接用会拿到 undefined。调用方不关心结果，这里不等它返回。
-     */
+    /* 剪贴板操作交给主进程执行。 */
     writeClipboard: (text: string) => {
       void invoke('clipboard:write', text)
     },

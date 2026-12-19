@@ -17,7 +17,7 @@ interface TrayCallbacks {
 /** 登记一次后长期保留，供设置里动态关闭再启用托盘时复用 */
 let callbacks: TrayCallbacks | null = null
 
-// ============ 图标 ============
+// 图标
 
 const iconCache = new Map<string, NativeImage>()
 
@@ -42,7 +42,7 @@ function icon(name: string, size = 16): NativeImage {
   }
 }
 
-// ============ 菜单 ============
+// 菜单
 
 function disabled(label: string, iconName?: string): MenuItemConstructorOptions {
   return { label, enabled: false, ...(iconName ? { icon: icon(iconName) } : {}) }

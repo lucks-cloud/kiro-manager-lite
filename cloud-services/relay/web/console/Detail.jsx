@@ -1,41 +1,34 @@
-import { Fragment, useEffect, useState } from 'react'
-import { Alert, Drawer, Typography } from 'antd'
+import { useState } from 'react'
+import { useReadTask } from './useReadTask'
+import { Alert, Descriptions, Drawer, Typography } from 'antd'
 import { api, bytes, duration, elapsed, isDebugId, live, services } from './api'
 import { Operation, routeLabel, Status } from './Connections'
 
 const stamp = t => new Date(t).toLocaleString('sv-SE') + '.' + String(Math.trunc(t) % 1000).padStart(3, '0')
 
 function Fields({ title, pairs }) {
-  return <section className="fields">
-    <h3>{title}</h3>
-    <dl>{Object.entries(pairs).map(([label, value]) =>
-      <Fragment key={label}><dt>{label}</dt><dd>{value}</dd></Fragment>)}</dl>
-  </section>
+  return <Descriptions className="fields" title={title} column={1} size="small" colon={false}
+    items={Object.entries(pairs).map(([label, value]) => ({ key: label, label, children: value }))}/>
 }
 
 export default function Detail({ initial, close }) {
   const [{ row, now }, setDetail] = useState(initial)
   const [error, setError] = useState('')
   const [open, setOpen] = useState(true)
-  useEffect(() => {
+  useReadTask(async signal => {
     if (!open || !live(initial.row)) return
-    const controller = new AbortController()
-    let timer
-    async function poll() {
-      try {
-        const next = await api('records/' + initial.row.id, undefined, controller.signal)
-        setDetail(next)
-        setError('')
-        if (!live(next.row)) return
-      } catch (e) {
-        if (controller.signal.aborted) return
-        setError(e.message)
-        if (e.status === 404) return
-      }
-      timer = setTimeout(poll, 2000)
+    try {
+      const next = await api('records/' + initial.row.id, undefined, signal)
+      if (signal.aborted) return
+      setDetail(next)
+      setError('')
+      if (!live(next.row)) return
+    } catch (e) {
+      if (signal.aborted) return
+      setError(e.message)
+      if (e.status === 404) return
     }
-    poll()
-    return () => { clearTimeout(timer); controller.abort() }
+    return 2000
   }, [initial, open])
   return <Drawer getContainer="#root" open={open} onClose={() => setOpen(false)} afterOpenChange={visible => !visible && close()}
     title={'连接详情  #' + row.id} size={440} placement="right">

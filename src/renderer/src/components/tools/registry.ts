@@ -5,7 +5,7 @@
  * 工具正文按需加载：进入二级页面才挂载，像出站域名统计的轮询、网络检测的测速，
  * 只在打开那个工具时才运行，离开即停。
  */
-import type { AsyncComponentLoader, Component } from 'vue'
+import type { ComponentType } from 'react'
 import {
   CalculatorOutlined,
   GlobalOutlined,
@@ -13,7 +13,7 @@ import {
   TagsOutlined,
   ThunderboltOutlined,
   WifiOutlined
-} from '@ant-design/icons-vue'
+} from '@ant-design/icons'
 import { t } from '@/i18n'
 
 interface ToolEntry {
@@ -23,11 +23,11 @@ interface ToolEntry {
   title: string
   /** 卡片上的一行简介，放不下时省略号截断，悬停看全文 */
   desc: string
-  icon: Component
+  icon: ComponentType
   /** 图标圆底的颜色，明暗主题下都用白色图标 */
   color: string
   /** 二级页面的正文（工具卡片本体） */
-  load: AsyncComponentLoader
+  load: () => Promise<{default:ComponentType}>
 }
 
 export const TOOLS: readonly ToolEntry[] = [
@@ -41,7 +41,7 @@ export const TOOLS: readonly ToolEntry[] = [
     },
     icon: ThunderboltOutlined,
     color: '#fa8c16',
-    load: () => import('@/components/tools/ShellAutoApproveCard.vue')
+    load: () => import('@/components/tools/ShellAutoApproveCard')
   },
   {
     id: 'machine-id',
@@ -53,7 +53,7 @@ export const TOOLS: readonly ToolEntry[] = [
     },
     icon: IdcardOutlined,
     color: '#1677ff',
-    load: () => import('@/components/tools/MachineIdCard.vue')
+    load: () => import('@/components/tools/MachineIdCard')
   },
   {
     id: 'kiro-version',
@@ -65,7 +65,7 @@ export const TOOLS: readonly ToolEntry[] = [
     },
     icon: TagsOutlined,
     color: '#722ed1',
-    load: () => import('@/components/tools/KiroVersionCard.vue')
+    load: () => import('@/components/tools/KiroVersionCard')
   },
   {
     id: 'outbound-domains',
@@ -77,7 +77,7 @@ export const TOOLS: readonly ToolEntry[] = [
     },
     icon: GlobalOutlined,
     color: '#13c2c2',
-    load: () => import('@/components/tools/OutboundDomainsCard.vue')
+    load: () => import('@/components/tools/OutboundDomainsCard')
   },
   {
     id: 'network-check',
@@ -89,7 +89,7 @@ export const TOOLS: readonly ToolEntry[] = [
     },
     icon: WifiOutlined,
     color: '#52c41a',
-    load: () => import('@/components/tools/NetworkCheckCard.vue')
+    load: () => import('@/components/tools/NetworkCheckCard')
   },
   {
     id: 'kiro-credits',
@@ -101,7 +101,7 @@ export const TOOLS: readonly ToolEntry[] = [
     },
     icon: CalculatorOutlined,
     color: '#eb2f96',
-    load: () => import('@/components/tools/KiroCreditsCard.vue')
+    load: () => import('@/components/tools/KiroCreditsCard')
   }
 ]
 

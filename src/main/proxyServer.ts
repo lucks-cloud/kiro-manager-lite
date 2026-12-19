@@ -46,7 +46,7 @@ import {
   cachedModelIds,
   callUpstream,
   ensureToken as ensureProxyToken,
-  ensureUpstreamToken,
+  ensureModelToken,
   fetchProxyModels,
   poolMembers,
   poolOptionsFrom,
@@ -94,7 +94,7 @@ import { rememberSearch, restoreSearchResults, searchMarker } from './searchMemo
 import { resolveSession } from './proxySession'
 import { meterPromptCache, promptPrefixes } from './proxyCacheMeter'
 
-/** 配置里的数值夹到可用范围；缺失或非数字（旧配置、手改配置文件）回落默认值 */
+/** 数值限制在配置范围内，缺失或无效时使用默认值。 */
 function clampNumber(value: unknown, min: number, max: number, fallback: number): number {
   const n = typeof value === 'number' && Number.isFinite(value) ? value : fallback
   return Math.min(max, Math.max(min, n))
@@ -154,7 +154,7 @@ export function initProxyServer(notifier: Notifier, version?: string): void {
   }
 }
 
-// ============ 状态 ============
+// 状态
 
 function host(): string {
   return config.allowLan ? '0.0.0.0' : '127.0.0.1'
@@ -178,7 +178,7 @@ function pushStatus(): void {
   if (watching('proxy:status')) notify('status', proxyStatus())
 }
 
-// ============ 日志 ============
+// 日志
 
 /**
  * 这一轮客户端发来了什么类型的内容。
@@ -187,11 +187,7 @@ function pushStatus(): void {
  * 把历史也算进来的话几乎每条都是「文本 + 图片 + 工具结果」，看不出这一轮在干什么。
  */
 function inputTypesOf(messages: NormMessage[]): ProxyInputType[] {
-  let last: NormMessage | undefined
-  // 从后往前找，不必为了 reverse 复制整条历史
-  for (let i = messages.length - 1; i >= 0 && !last; i--) {
-    if (messages[i].role === 'user') last = messages[i]
-  }
+  const last = messages.findLast((message) => message.role === 'user')
   if (!last) return []
   const types: ProxyInputType[] = []
   if (last.text.trim()) types.push('text')
@@ -271,7 +267,7 @@ export function resetProxyStats(): void {
   flushProxyLogs(true)
 }
 
-// ============ 按账号累计用量 ============
+// 按账号累计用量
 //
 // 存在 proxyUsageStore：内存累加，和按 Key 的用量合并成一次落盘。
 
@@ -298,7 +294,7 @@ export function clearProxyUsage(): void {
   clearAccountUsage()
 }
 
-// ============ 模型列表 ============
+// 模型列表
 
 export function proxyModels(): ProxyModelCache | null {
   return getProxyModels()
@@ -312,7 +308,7 @@ export async function refreshProxyModels(): Promise<ProxyModelCache> {
   return cache
 }
 
-// ============ HTTP 基础 ============
+// HTTP 基础
 
 function readBody(req: http.IncomingMessage): Promise<Buffer> {
   return new Promise((resolve, reject) => {
@@ -423,7 +419,7 @@ function adminAuthorized(req: http.IncomingMessage): boolean {
   return check.ok || check.status === 429
 }
 
-// ============ 请求处理 ============
+// 请求处理
 
 /**
  * 用账号池跑一次 Kiro MCP 搜索，失败就换下一个账号。
@@ -466,7 +462,7 @@ async function rawKiroModels(): Promise<unknown> {
   const [first] = poolMembers(poolOptionsFrom(config))
   if (!first) throw new Error(t('proxy.noAvailableAccount'))
   if (first.kind === 'apiKey') return listRawApiKeyModels(first.key.key, first.key.region)
-  const ready = await ensureUpstreamToken(first.account)
+  const ready = await ensureModelToken(first.account)
   return withAccountSession(ready, () => listRawKiroModels({
     accessToken: ready.credentials.accessToken,
     profileArn: ready.profileArn || ready.credentials.profileArn,
@@ -532,7 +528,7 @@ async function adminRoute(path: string, url: URL): Promise<unknown> {
     // live fields in the same turn, even when the listener stops mid-read.
     const totals = accountStatistics()
     const live = {
-      // ---- 通用字段 ----
+      // 通用字段
       totalRequests: stats.requests,
       successRequests: stats.succeeded,
       failedRequests: stats.failed,
@@ -541,7 +537,7 @@ async function adminRoute(path: string, url: URL): Promise<unknown> {
       outputTokens: stats.outputTokens,
       uptime: uptimeMs(),
       startTime: startedAt || null,
-      // ---- 本应用自有的 ----
+      // 本应用自有的
       running: !!server?.listening,
       credits: stats.credits,
       successRate: stats.requests ? stats.succeeded / stats.requests : 0
@@ -782,20 +778,7 @@ async function handleChat(ctx: HandleContext): Promise<void> {
   // 缓存估算用的前缀指纹：后面的联网搜索循环会往 messages 里追加，必须趁原样时取（见 proxyCacheMeter）
   const promptCache = promptPrefixes(request)
 
-  /*
-   * 主动给模型挂一个联网搜索工具，不等客户端来要。
-   *
-   * 为什么不依赖客户端声明：Codex 的 web_search 是「托管工具」，它只在自己认定
-   * provider 支持时才挂上来，而这个判定藏在模型目录的一堆字段里（tool_mode、
-   * supports_search_tool、web_search_tool_type…），跨版本还会变。实测即使
-   * web_search = "live" + supports_standalone_web_search = true，
-   * Codex 依然可能一个 web_search 都不发，模型于是说「没有可用的搜索工具」，
-   * 或者退化成自己用 curl 去抓网页。
-   *
-   * 由反代注入，这条链路就完全不受客户端脾气影响：
-   * 工具对 Kiro 的模型可见 → 模型调用 → 反代拦下来打 Kiro 的 MCP 搜索 → 结果回灌。
-   * 客户端从头到尾看不到这个工具，也就不会收到它无法执行的调用。
-   */
+  /* 由本地反代执行托管搜索，避免向客户端返回无法执行的工具调用。 */
   if (config.disableTools) {
     /*
      * 禁用工具调用：连客户端自己声明的工具一起去掉，模型只能纯文本作答。
@@ -829,11 +812,7 @@ async function handleChat(ctx: HandleContext): Promise<void> {
     request.webSearch = undefined
   }
 
-  /*
-   * 会话：同一段对话固定 conversationId，并（开了会话粘连时）固定在同一个账号上。
-   * 上游的提示缓存按账号隔离、按内容前缀匹配，两样都稳定才可能命中。
-   * 在补回搜索结果之前取指纹，用的是客户端原样发来的第一条 user 消息。
-   */
+  /* 使用未补入搜索结果的首条用户消息计算指纹，稳定 conversationId 和会话粘连选择的账号。 */
   const firstUser = request.messages.find((m) => m.role === 'user')
   const session = resolveSession(request.sessionHint, ctx.headers, {
     system: request.system,
@@ -842,7 +821,7 @@ async function handleChat(ctx: HandleContext): Promise<void> {
   })
   const sessionKey = config.sessionAffinity ? session.key : undefined
 
-  // 历史里反代做过的搜索，把当时的结果补回去，原因见 searchMemory
+  // 按 searchMemory 补回对话历史中的搜索结果。
   const restoredSearches = restoreSearchResults(request.messages)
   if (restoredSearches) log('debug', `[Proxy] 已为历史补回 ${restoredSearches} 次联网搜索的结果`)
 
@@ -1041,7 +1020,7 @@ async function handleChat(ctx: HandleContext): Promise<void> {
         onEndpoint: (host) => {
           entry.endpoint = host
         },
-        // 只记首字之前的：换号重试时以最后一次为准，正好对应最终出字的那次
+        // 首字输出前只保留最后一次尝试的记录。
         onTiming: (phase) => {
           if (firstTokenAt) return
           const ms = Date.now() - startedAtMs
@@ -1476,7 +1455,7 @@ const listener: http.RequestListener = (req, res) => {
         return
       }
 
-      const request = gemini
+      const request = gemini?.[1]
         ? normalizeGeminiRequest(body, gemini[1], gemini[2] === 'streamGenerateContent')
         : isResponses
           ? normalizeResponsesRequest(body)
@@ -1515,7 +1494,7 @@ const listener: http.RequestListener = (req, res) => {
   })()
 }
 
-// ============ API 端点在线调试 ============
+// API 端点在线调试
 
 const TRY_TIMEOUT_MS = 120_000
 
@@ -1583,7 +1562,7 @@ export async function tryProxyEndpoint(input: {
   }
 }
 
-// ============ 生命周期 ============
+// 生命周期
 
 /** 新监听启动时，缺少模型缓存才后台拉取一次。失败不影响服务或后续手动刷新。 */
 function primeProxyModels(): void {

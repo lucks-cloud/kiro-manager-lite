@@ -5,7 +5,7 @@
 //  - 模糊匹配：和搜索框一样按「包含」判断，不区分大小写
 //  - 多个关键字之间是「或」：命中任意一个就显示
 // 统一转小写并去重。
-import { message } from 'ant-design-vue'
+import { message } from 'antd'
 import { t } from '@/i18n'
 
 /** 一次最多查这么多个：再多就不是「查询」而是整表导入了，界面也会卡 */
@@ -70,8 +70,7 @@ function batchIndex(words: string[], rowCount: number) {
     ? new Map<number, { indices: number[]; row: number }>()
     : null
   const direct: number[] = []
-  for (let i = 0; i < words.length; i++) {
-    const word = words[i]
+  for (const [i, word] of words.entries()) {
     if (!buckets || word.length < 3) {
       direct.push(i)
       continue
@@ -105,7 +104,7 @@ export function runBatchQuery<T extends { id: string }>(
   textOf: (item: T) => string,
   queries: readonly string[]
 ): BatchQueryResult {
-  // 调用方传入 Vue 响应式数组。一次读取全部查询词，避免逐行访问代理。
+  // 调用方传入 可观察数组。一次读取全部查询词，避免逐行访问代理。
   const words = Array.from(queries)
   const matched = new Set<string>()
   const hit = new Uint8Array(words.length)
@@ -115,7 +114,8 @@ export function runBatchQuery<T extends { id: string }>(
   function check(text: string, indices: number[], found: boolean): boolean {
     for (const i of indices) {
       // 行命中后仍需统计其它尚未命中的词。
-      if ((found && hit[i]) || !text.includes(words[i])) continue
+      const word = words[i]
+      if ((found && hit[i]) || word === undefined || !text.includes(word)) continue
       found = true
       if (!hit[i]) {
         hit[i] = 1
@@ -126,8 +126,9 @@ export function runBatchQuery<T extends { id: string }>(
     return found
   }
 
-  for (let row = 0; row < items.length; row++) {
-    const item = items[row]
+  let row = -1
+  for (const item of items) {
+    row++
     const text = textOf(item)
     let found = check(text, direct, false)
     if (buckets && buckets.size) {

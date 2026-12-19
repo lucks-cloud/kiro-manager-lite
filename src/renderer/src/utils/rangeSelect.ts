@@ -7,7 +7,7 @@
  * 卡片与复选框只把「勾 / 不勾」往外抛，拿不到点击事件，所以 Shift 是否按下
  * 在 window 的捕获阶段记录下来，toggle 时读取。
  */
-import { onBeforeUnmount, onMounted } from 'vue'
+import { useEffect, useEffectEvent, useRef } from 'react'
 
 interface RangeSelectOptions {
   /** 当前列表顺序（已筛选、已排序）的 id */
@@ -28,35 +28,35 @@ function shortcutBlocked(target: EventTarget | null): boolean {
 export function useRangeSelect(options: RangeSelectOptions): {
   toggle: (id: string, checked: boolean) => void
 } {
-  let shift = false
-  let anchor: string | null = null
+  const shift = useRef(false)
+  const anchor = useRef<string | null>(null)
 
   const recordShift = (e: MouseEvent): void => {
-    shift = e.shiftKey
+    shift.current = e.shiftKey
     // Shift 点击会把两次点击之间的文字选中，范围勾选时没有意义；输入框里的 Shift 选字不拦
     if (e.shiftKey && !shortcutBlocked(e.target)) e.preventDefault()
   }
 
-  const onKeydown = (e: KeyboardEvent): void => {
+  const onKeydown = useEffectEvent((e: KeyboardEvent) => {
     if (e.key.toLowerCase() !== 'a' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return
     if (shortcutBlocked(e.target)) return
     e.preventDefault()
     options.selectAll()
-  }
+  })
 
-  onMounted(() => {
+  useEffect(() => {
     window.addEventListener('mousedown', recordShift, true)
     window.addEventListener('keydown', onKeydown)
-  })
-  onBeforeUnmount(() => {
-    window.removeEventListener('mousedown', recordShift, true)
-    window.removeEventListener('keydown', onKeydown)
-  })
+    return () => {
+      window.removeEventListener('mousedown', recordShift, true)
+      window.removeEventListener('keydown', onKeydown)
+    }
+  }, [])
 
   function toggle(id: string, checked: boolean): void {
-    if (shift && anchor && anchor !== id) {
+    if (shift.current && anchor.current && anchor.current !== id) {
       const order = options.order()
-      const from = order.indexOf(anchor)
+      const from = order.indexOf(anchor.current)
       const to = order.indexOf(id)
       // 锚点被筛掉了就退回单个勾选
       if (from !== -1 && to !== -1) {
@@ -65,7 +65,7 @@ export function useRangeSelect(options: RangeSelectOptions): {
         return
       }
     }
-    anchor = id
+    anchor.current = id
     options.apply([id], checked)
   }
 

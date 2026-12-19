@@ -1,20 +1,4 @@
-// 订阅：查可开通档位、生成 Stripe 账单管理 / 结算链接
-//
-// 这两个接口和 kiroApi 里的 CBOR 门户接口同属 KiroWebPortalService，但认证方式不同：
-// 用量那几个操作只看 Bearer token，而订阅相关操作**强制 CSRF 双提交**——
-// 必须同时带上 x-csrf-token 头和与之配对的 UserId cookie，少一个就是
-//   401 UnauthorizedException: Invalid CSRF token   （只给头、没带 UserId）
-//   400 BadRequestException:  CSRF token is required（头都没给）
-// 门户返回的订阅管理与结算链接规则
-//   - token 从 https://app.kiro.dev/ 的 <meta name="csrf-token"> 取，
-//     UserId 从同一次响应的 Set-Cookie 取，两者是一对，分开用会被拒；
-//   - Bearer、origin/referer、amz-sdk-* 头一概不影响结果，因此不发；
-//   - profileArn 可有可无（换成别的账号 ARN 甚至不带都照样 200），所以不发；
-//   - GenerateSubscriptionManagementUrl 不带 subscriptionType 时只对「已订阅」
-//     账号返回 billing.stripe.com 的账单管理链接，未订阅账号回
-//     400 The request contains invalid parameters.，这是正常信号而不是故障；
-//   - 带上 subscriptionType 时返回 checkout.stripe.com 的结算链接（未订阅账号），
-//     已订阅账号则仍然返回账单管理链接，由 Stripe 侧负责改套餐。
+// 订阅查询与结算要求配对的 x-csrf-token 和 UserId cookie。按订阅状态区分结算链接与账单管理链接。
 import { encode, decode } from 'cbor-x'
 import { KIRO_PORTAL_BASE, KIRO_PORTAL_ORIGIN } from './kiroEndpoints'
 import { httpRequest } from './net'

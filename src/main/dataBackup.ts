@@ -1,21 +1,6 @@
-// 数据导出 / 导入（明文 JSON）与初始化
-//
-// 导出只带「换台机器也要接着用」的数据，其余（设置、反代监听配置、桌面 agent 写入记录、日志……）一律不带：
-//  - accounts：账号（含凭证、分组、当前账号）
-//  - apiKeys：Kiro API Key 列表与分组（不含网关开关、端口、IDE 端点原值，那些和本机绑定）
-//  - accountUsageHistory：账号的积分变化记录
-//  - apiKeyUsageHistory：API Key 的调用统计与分钟曲线
-//  - proxyApiKeys：本地反代的 API Key（默认 Key + 自定义 Key）
-//  - relayProviders：API反代的供应商（含各自的 API Key）与当前选中的那个。
-//    哪个客户端接着哪个供应商、请求日志不带：那是本机客户端配置的状态，换台机器就对不上了
-//
-// 兼容性约定（以后增减字段照这个来）：
-//  - 顶层 format 固定，用来认文件；schemaVersion 只在「旧版读不懂新格式」时才加一，新增字段、新增分区都不用加。
-//  - 每个分区都可以缺：缺了就是这份文件不带这部分，导入时这部分保持本机现状，不会被清空。
-//  - 读不认识的分区直接跳过；记录里不认识的字段原样保留（新版本导出、旧版本导入再导出也不会丢）。
-//  - 升级格式时在 migrate 里把旧版本转换成当前结构，导入代码只面对最新结构。
-//
-// 文件是明文，里面有账号凭证与 API Key，界面上会提醒妥善保管。
+// 明文 JSON 备份包含账号凭证、分组、API Key、用量和供应商数据。监听端口、客户端绑定和请求日志留在本机。
+// format 标识备份类型，只有不兼容的结构变更才递增 schemaVersion。
+// 导入时跳过未知分区，保留未知字段，缺失分区保持本机内容。结构转换集中在 migrate。
 import { app } from 'electron'
 import Store from 'electron-store'
 import { existsSync, rmSync } from 'fs'
@@ -159,10 +144,7 @@ export async function buildBackup(): Promise<string> {
   return `${JSON.stringify(file, null, 2)}\n`
 }
 
-/**
- * 旧版本结构转换成当前结构。现在只有 v1；以后改了不兼容的结构，在这里按版本逐级转换，
- * 例如 if (file.schemaVersion < 2) { 把 v1 的写法改成 v2 }。
- */
+/** 按 schemaVersion 将备份转换为导入所需的结构。 */
 function migrate(file: DataFile): DataFile {
   return file
 }
@@ -273,8 +255,7 @@ export async function wipeLocalData(): Promise<void> {
   for (const dir of [getBackupDir(), path.join(userData, 'login-browser')]) {
     if (existsSync(dir)) rmSync(dir, { recursive: true, force: true })
   }
-  // 升级到 electron-store 12 时留下的主库副本（见 store.backupBeforeStoreFormatChange），
-  // 里面也是账号凭证，清除全部数据时必须一起删掉
+  // 主库格式转换时的备份包含凭据，清除全部数据时须一并删除。
   const legacyCopy = path.join(userData, `${PRE_UPGRADE_STORE_COPY}.json`)
   if (existsSync(legacyCopy)) rmSync(legacyCopy, { force: true })
 }

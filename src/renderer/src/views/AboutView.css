@@ -1,0 +1,287 @@
+@scope (.about-view, .about-view-dialog) {
+  /* 宽窗口均分两列，窄窗口为技术栈留出空间，同时避免拆开左侧的版本号。 */
+  .version-info {
+    container-type: inline-size;
+  }
+
+  .version-info .ant-descriptions-view table {
+    width: 100%;
+  }
+
+  .version-info .ant-descriptions-row:first-child > :first-child {
+    width: clamp(34cqi, 100cqi - 42rem, 50cqi);
+  }
+
+  .tech-stack {
+    text-wrap: balance;
+  }
+
+  .tech-stack > span {
+    white-space: nowrap;
+  }
+
+  /* ============ 关于本应用 / 主要功能 ============ */
+  .card-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .card-title-icon {
+    color: var(--kal-primary);
+  }
+
+  .intro-card .ant-card-body,
+  .feature-card .ant-card-body {
+    padding: 16px;
+  }
+
+  .intro-text {
+    margin: 0 0 12px;
+    font-size: 13px;
+    line-height: 1.9;
+  }
+
+  .intro-text:last-child {
+    margin-bottom: 0;
+  }
+
+  .feature-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .feature-item {
+    display: flex;
+    align-items: baseline;
+    gap: 2px;
+    padding: 4px 0;
+    font-size: 13px;
+    line-height: 1.8;
+  }
+
+  .feature-check {
+    flex: 0 0 auto;
+    margin-right: 6px;
+    color: var(--kal-primary);
+    font-size: 12px;
+  }
+
+  .feature-name {
+    flex: 0 0 auto;
+    font-weight: 600;
+    color: var(--kal-primary);
+  }
+
+  .feature-sep {
+    flex: 0 0 auto;
+    color: var(--kal-muted);
+  }
+
+  /* 说明文字占据剩余宽度，长句在窄窗口下正常换行 */
+  .feature-desc {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .credits-card .ant-card-body {
+    padding: 16px;
+  }
+
+  /* 项目名是链接：悬停加下划线，与正文里的其它外链一致 */
+  .credit-link:hover,
+  .credit-link:focus-visible {
+    text-decoration: underline;
+    outline: none;
+  }
+
+  /* 最后一张卡片别贴着内容区底边 */
+  .credits-card {
+    margin-bottom: 24px;
+  }
+
+  /* ============ 头部横幅 ============ */
+  .hero {
+    position: relative;
+    overflow: hidden;
+    margin-bottom: 16px;
+    padding: 40px 24px 36px;
+    border: 1px solid var(--kal-border);
+    border-radius: 12px;
+    background: var(--kal-card-bg);
+    text-align: center;
+  }
+
+  .hero-blob {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(40px);
+    background: radial-gradient(circle, var(--kal-primary), transparent 70%);
+    opacity: 0.18;
+    pointer-events: none;
+  }
+
+  .hero-blob-a {
+    top: -60px;
+    right: -30px;
+    width: 180px;
+    height: 180px;
+  }
+
+  .hero-blob-b {
+    bottom: -60px;
+    left: -20px;
+    width: 150px;
+    height: 150px;
+  }
+
+  .hero-main {
+    position: relative;
+  }
+
+  /* 品牌标识：logo 单独居中，应用名放在下方 */
+  .hero-logo {
+    display: block;
+    width: 72px;
+    height: 72px;
+    margin: 0 auto;
+    border-radius: 18px;
+    object-fit: cover;
+  }
+
+  .hero-title {
+    margin: 18px 0 8px;
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--kal-primary);
+  }
+
+  .hero-version {
+    margin: 0 0 24px;
+    font-size: 13px;
+  }
+
+  /* ============ 检查更新弹窗 ============ */
+  .check-result {
+    text-align: center;
+    padding: 8px 0 4px;
+  }
+
+  .check-icon {
+    font-size: 40px;
+  }
+
+  .check-icon.ok {
+    color: #52c41a;
+  }
+
+  .check-icon.error {
+    color: #ff4d4f;
+  }
+
+  .check-spinner {
+    display: inline-flex;
+    margin: 2px 0 4px;
+  }
+
+  .check-detail {
+    max-width: 340px;
+    margin: 0 auto;
+    font-size: 12.5px;
+    line-height: 1.7;
+  }
+
+  .check-error {
+    max-width: 350px;
+    margin: 0 auto 6px;
+    color: #ff4d4f;
+    font-size: 12.5px;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+  }
+
+  .check-footer-loading {
+    display: inline-block;
+    padding: 5px 0;
+    font-size: 12px;
+  }
+
+  .check-title {
+    margin: 10px 0 6px;
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  /* ============ 交流群弹窗 ============ */
+  .group-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+
+  /* 原图是竖长图，宽度撑满弹窗的同时限高，避免小窗口下弹窗超出视口 */
+  .group-qr {
+    width: 100%;
+    max-width: 380px;
+    height: auto;
+    max-height: 62vh;
+    object-fit: contain;
+    border-radius: 8px;
+    background: #fff;
+  }
+
+  .group-tip {
+    font-size: 12px;
+  }
+
+  .author {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .author-main {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .author-name {
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  .author-link {
+    font-size: 12px;
+    word-break: break-all;
+  }
+
+  .sponsor-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+
+  .sponsor-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 10px;
+    border-radius: 10px;
+    background: var(--kal-block-bg);
+  }
+
+  /* 只固定宽度，高度按原图比例走，避免二维码被压变形 */
+  .sponsor-qr {
+    width: 260px;
+    height: auto;
+    border-radius: 8px;
+    background: #fff;
+  }
+
+  .sponsor-label {
+    font-size: 12px;
+  }
+}

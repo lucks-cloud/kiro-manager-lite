@@ -1,8 +1,8 @@
-// English · proxy：本地反代页 views/ProxyView.vue
+// English · proxy：本地反代页 views/ProxyView.tsx
 import type { Namespace } from '../types'
 
 export default {
-  // ---- 通用 ----
+  // 通用
   nounAccount: 'account',
   nounApiKey: 'API Key',
   nounAccounts: 'accounts',
@@ -17,7 +17,7 @@ export default {
   streaming: 'Streaming',
   nonStreaming: 'Non-streaming',
 
-  // ---- 风险提示 ----
+  // 风险提示
   riskTitle: 'The reverse proxy carries risks. Use it with care',
   collapse: 'Collapse',
   expand: 'Expand',
@@ -37,7 +37,7 @@ export default {
   riskConfig:
     "{title}: One-click setup rewrites the client's local config files. This app makes a full backup first and supports one-click restore, but we still recommend keeping a copy of your own.",
 
-  // ---- 状态与开关 ----
+  // 状态与开关
   proxyTitle: 'Local proxy',
   statusRunning: 'Running',
   statusStopped: 'Stopped',
@@ -58,7 +58,7 @@ export default {
   copyFullKeyTip: 'Click to copy the full API Key',
   keyNotSet: 'Not set. Click "Regenerate" at the top right to create one',
 
-  // ---- 监听地址与端口 ----
+  // 监听地址与端口
   portRequired: 'Please enter a port',
   savedRestarted: 'Saved. The service restarted on the new address',
   listenAddress: 'Listen address',
@@ -70,7 +70,7 @@ export default {
   portChangedWarn:
     'After changing the port, clients already set up with one click still point to the old address and need to be set up again',
 
-  // ---- API Key ----
+  // API Key
   generateFailed: 'Failed to generate',
   keyRegenerated: 'API Key regenerated',
   regenerateConfirmTitle: 'Regenerate the API Key?',
@@ -79,7 +79,7 @@ export default {
   regenerateConfirmContent:
     'The old Key stops working immediately. Clients that connect with it need to switch to the new Key.',
 
-  // ---- 启动前的风险确认 ----
+  // 启动前的风险确认
   startRiskAccount:
     'This is unofficial use. Unusual traffic may trigger risk controls, and accounts may be rate-limited or even banned.',
   startRiskCredits:
@@ -88,7 +88,7 @@ export default {
     'Content sent by clients (source code, keys, etc.) is forwarded upstream as is. Keep the API Key check on.',
   startConfirm: 'I understand, turn it on',
 
-  // ---- 参数 ----
+  // 参数
   paramsTitle: 'Parameters',
   accountSource: 'Account source',
   sourceAccount: 'Account',
@@ -198,7 +198,7 @@ export default {
   requireApiKey: 'Require API Key',
   requireApiKeyWarn: 'Turning off the check lets any program on this computer use your account quota for free',
 
-  // ---- 客户端接入：卡片 ----
+  // 客户端接入：卡片
   clientsTitle: 'One-click setup for agents',
   groupCli: 'CLI agents',
   groupCliHint: 'Run in a terminal',
@@ -211,7 +211,7 @@ export default {
   clientsHint:
     'Click a card to see where the config files are and to write or restore them. For other OpenAI-compatible clients (Cherry Studio, Cline, Continue, etc.), enter the {url} above and the API Key manually.',
 
-  // ---- 客户端详情弹窗 ----
+  // 客户端详情弹窗
   pointedHere: 'Points to this proxy',
   installedPickHint: "If it's already installed, {link}",
   clickToSet: 'click here to set its location',
@@ -238,7 +238,7 @@ export default {
   autoDetectRestored: 'Switched back to auto-detect',
   revealFailed: 'Failed to open the folder',
 
-  // ---- 写入 / 还原弹窗 ----
+  // 写入 / 还原弹窗
   promptTitleApplyConfirm: 'Write {name} config',
   promptTitleRestoreConfirm: 'Restore {name} config',
   promptTitleApplyRunning: 'Writing {name} config',
@@ -322,7 +322,7 @@ export default {
   restartHintKimi:
     'The config is only read at startup. Restart Kimi Code, then pick a model with the Kiro prefix in the model picker.',
 
-  // ---- 请求日志 ----
+  // 请求日志
   logTitle: 'Request log',
   logCount: '({count} entries, live)',
   clearLogs: 'Clear log',
@@ -366,13 +366,13 @@ export default {
   streamSearchCalls: 'Managed searches {count}',
   streamRequestBody: 'Request body {size}',
 
-  // ---- 按账号消耗 ----
+  // 按账号消耗
   usageByAccount: 'Usage by account',
   usageRequests: '{count} requests',
   usageFailed: '{count} failed',
   usageCredits: '{credits} credits',
 
-  // ---- 单条日志详情 ----
+  // 单条日志详情
   logDetailTitle: 'Request details',
   colClient: 'Client',
   clientUnknown: 'Unidentified',

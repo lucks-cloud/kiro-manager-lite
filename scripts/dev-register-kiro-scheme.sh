@@ -1,17 +1,6 @@
 #!/usr/bin/env bash
-#
-# 开发模式专用：给 node_modules 里的开发用 Electron.app 声明 kiro:// 自定义协议。
-#
-# 为什么需要：macOS 上 app.setAsDefaultProtocolClient('kiro') 只对「Info.plist 已声明该
-# scheme」的 bundle 生效。打包版由 electron-builder 按 electron-builder.yml 声明了 kiro，
-# 没问题；但 `npm run dev` 跑的是 node_modules/electron 里的 Electron.app，它的 Info.plist
-# 没声明 kiro，于是社交登录的 kiro:// 回调抢不到，会被别的应用接走。这里在 dev 启动前
-# 给它补上声明并重新登记，使 dev 模式也能把回调收回本应用。
-#
-# 影响范围：只改本机 node_modules 的开发用 Electron（npm install / 升级 electron 后会被
-# 重置，重跑 dev 即可自动再打一次）。打包产物的 Info.plist 另行生成，与此脚本完全无关。
-#
-# 幂等：已声明过 kiro 就直接跳过，不会重复修改、不会反复触碰签名。
+# 开发环境为 Electron.app 注册 kiro://，确保 macOS 允许临时设置登录回调处理程序。
+# 仅在缺少声明时更新 Info.plist 并重新签名，发布包由 electron-builder 声明。
 set -u
 
 # 仅 macOS 需要（Windows 写注册表、Linux 写 .desktop，运行时注册即可，无需预声明）
@@ -27,7 +16,7 @@ LSREGISTER="/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchS
   exit 0
 }
 
-# 已声明过 kiro:// 就不再处理（避免每次 dev 都改 Info.plist 与重新签名）
+# 跳过已注册 kiro:// 的应用，避免重复签名。
 if "$PB" -c "Print :CFBundleURLTypes" "$PLIST" 2>/dev/null | grep -q "kiro"; then
   exit 0
 fi

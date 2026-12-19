@@ -1,0 +1,34 @@
+@scope (.api-key-batch-test-modal) {
+  .summary {
+    margin-bottom: 10px;
+  }
+
+  .row-list {
+    max-height: 46vh;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  /* 每个 Key 一个圆角模块，状态靠右 */
+  .row {
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .row-key {
+    font-size: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .row-note {
+    margin-top: 2px;
+    color: var(--kal-muted);
+    font-size: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}

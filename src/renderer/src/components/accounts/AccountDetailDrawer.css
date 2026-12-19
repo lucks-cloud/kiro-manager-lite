@@ -1,0 +1,33 @@
+@scope (.account-detail-drawer) {
+  /* 长值按字符换行，复制按钮保持在右侧。 */
+  .cell-value {
+    flex: 0 1 auto;
+    min-width: 0;
+    word-break: break-all;
+  }
+  .cell-action {
+    flex: 0 0 auto;
+  }
+
+  /* 邮箱、User ID 可点复制：悬停变主题色 */
+  .copy-text {
+    cursor: pointer;
+    transition: color 0.15s;
+  }
+  .copy-text:hover {
+    color: var(--kal-primary);
+  }
+
+  /* 凭证框可点复制：常态留透明描边占位，悬停时描边与文字一起变主题色，尺寸不跳 */
+  .copy-box {
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition:
+      color 0.15s,
+      border-color 0.15s;
+  }
+  .copy-box:hover {
+    color: var(--kal-primary);
+    border-color: var(--kal-primary);
+  }
+}

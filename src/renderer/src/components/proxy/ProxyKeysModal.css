@@ -1,0 +1,240 @@
+@scope (.proxy-keys-modal-content) {
+  /* 名称与「当前使用」标签同一行：名称过长时省略，标签不被挤掉 */
+  .name-cell {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+  }
+  .name-cell .key-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .name-cell .mini-tag {
+    flex: 0 0 auto;
+  }
+
+  /* 操作列的文字按钮紧挨着排，去掉 link 按钮自带的左右内边距 */
+  .row-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .row-actions .ant-btn {
+    padding: 0;
+    height: auto;
+  }
+
+  .title {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  /* 固定高度：列表 0 行到几十行、列表与详情之间切换，弹窗都不跳 */
+  .modal-body {
+    display: flex;
+    flex-direction: column;
+    height: clamp(520px, calc(80vh - 108px), 720px);
+  }
+
+  .create-form .ant-form-item {
+    margin-bottom: 0;
+  }
+
+  .list-head {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: space-between;
+    margin: 16px 0 8px;
+  }
+  .list-title {
+    font-weight: 500;
+  }
+
+  .table-area {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    border: 1px solid var(--kal-border);
+    border-radius: 8px;
+  }
+
+  .key-name {
+    font-weight: 600;
+  }
+  .mini-tag {
+    margin-left: 6px;
+    font-size: 11px;
+    line-height: 17px;
+  }
+
+  .key-cell {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+  }
+  .key-cell .ant-btn {
+    width: 22px;
+    height: 22px;
+    min-width: 22px;
+    padding: 0;
+  }
+  .key-text {
+    font-size: 12px;
+    word-break: break-all;
+  }
+
+  .limit-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 12px;
+  }
+  .limit-cell .ant-progress {
+    margin: 0;
+    line-height: 1;
+  }
+
+  .detail-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: var(--kal-block-bg);
+  }
+
+  .stat-cards {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .stat-card {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 10px 12px;
+    border: 1px solid var(--kal-border);
+    border-radius: 10px;
+    font-size: 12px;
+  }
+  .stat-card strong {
+    font-size: 20px;
+    line-height: 1.3;
+  }
+  .stat-card .sub {
+    font-size: 11px;
+  }
+
+  /* 标签页撑满详情剩余高度，内容区一路传下去，表格容器才能量到真实可用高度 */
+  .detail-tabs {
+    flex: 1;
+    min-height: 0;
+    margin-top: 8px;
+  }
+  .detail-tabs .ant-tabs-body-holder {
+    flex: 1;
+    min-height: 0;
+  }
+  .detail-tabs .ant-tabs-body,
+  .detail-tabs .ant-tabs-content {
+    height: 100%;
+  }
+  .fill-box {
+    height: 100%;
+  }
+
+  /*
+   * 日期范围不写死宽度：大尺寸下字号更大，两个 YYYY-MM-DD 会被截断。
+   * 留足最小宽度，日期按字符宽度自然撑开
+   */
+  .range-picker {
+    flex: 0 0 auto;
+    min-width: 280px;
+  }
+  .range-picker .ant-picker-input > input {
+    min-width: 10ch;
+  }
+
+  .chart-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+    font-size: 12px;
+  }
+  .chart-box {
+    position: relative;
+    padding: 4px 0;
+    border-radius: 12px;
+    background: var(--kal-block-bg);
+  }
+  .chart {
+    display: block;
+    width: 100%;
+  }
+  .chart-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 200px;
+    font-size: 13px;
+  }
+  .grid line {
+    stroke: var(--kal-border);
+    stroke-width: 1;
+  }
+  .grid text {
+    fill: var(--kal-muted);
+    font-size: 10.5px;
+  }
+  .hover-line {
+    stroke: var(--kal-muted);
+    stroke-width: 1;
+    stroke-dasharray: 3 3;
+  }
+  .tooltip {
+    position: absolute;
+    z-index: 2;
+    pointer-events: none;
+    padding: 6px 10px;
+    border: 1px solid var(--kal-border);
+    border-radius: 8px;
+    background: var(--kal-card-bg);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+    font-size: 12px;
+    line-height: 1.6;
+    white-space: nowrap;
+  }
+  .tooltip-time {
+    color: var(--kal-muted);
+    font-size: 11px;
+  }
+
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+  .bad {
+    color: #ff4d4f;
+  }
+  .mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  .muted {
+    color: var(--kal-muted);
+  }
+}
+
+.proxy-keys-modal .table-area .ant-table-thead > tr > th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}

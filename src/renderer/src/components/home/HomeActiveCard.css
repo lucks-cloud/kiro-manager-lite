@@ -1,0 +1,165 @@
+@scope (.home-card) {
+  /* 尺寸、圆角、间距与 AccountCard 的 mode-compact 保持一致 */
+  :scope.home-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    height: 100%;
+    padding: 16px 16px 8px;
+    border: 1px solid var(--kal-border);
+    border-radius: 16px;
+    background: var(--kal-card-bg);
+    cursor: pointer;
+    user-select: none;
+    transition:
+      box-shadow 0.16s ease,
+      transform 0.16s ease;
+  }
+  :scope.home-card:not(.is-empty):hover,
+  :scope.home-card:not(.is-empty):focus-visible {
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
+    transform: translateY(-1px);
+    outline: none;
+  }
+  :scope.home-card.is-empty {
+    cursor: default;
+    padding-bottom: 16px;
+  }
+
+  .card-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .identity {
+    flex: 1 1 auto;
+    min-width: 0;
+    line-height: 1.35;
+  }
+  .primary,
+  .secondary,
+  .note {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .primary {
+    font-weight: 600;
+    font-size: 13.5px;
+  }
+  :scope.home-card:hover .primary {
+    color: var(--kal-primary);
+  }
+  .secondary,
+  .note {
+    font-size: 12px;
+    color: var(--kal-muted);
+  }
+  .head-tag {
+    margin: 0;
+    flex: 0 0 auto;
+  }
+
+  .tag-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 0;
+    min-width: 0;
+  }
+  .tag-row > * {
+    flex: 0 0 auto;
+  }
+
+  /* 紧凑模式的用量块：柱状条与百分比同排，下面一行是总额 + 更新时间 */
+  .usage-block {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 8px;
+    row-gap: 8px;
+    padding: 12px;
+    border-radius: 12px;
+    background: var(--kal-block-bg);
+  }
+  .usage-bars {
+    flex: 1 1 auto;
+    min-width: 60px;
+    display: flex;
+    align-items: stretch;
+    gap: 2px;
+    height: 14px;
+  }
+  .bar {
+    flex: 1 1 0;
+    border-radius: 2px;
+    background: var(--kal-bar-off);
+  }
+  .bar.on {
+    background: var(--bar-on);
+  }
+  .usage-percent {
+    flex: 0 0 auto;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1;
+  }
+  .usage-percent small {
+    font-size: 12px;
+    font-weight: 700;
+    margin-left: 1px;
+  }
+  .usage-foot {
+    flex: 1 0 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12.5px;
+  }
+  .usage-number {
+    font-weight: 600;
+  }
+  .usage-foot span:last-child {
+    white-space: nowrap;
+  }
+
+  .error-line {
+    font-size: 11.5px;
+    line-height: 18px;
+    color: #ff4d4f;
+    background: rgba(255, 77, 79, 0.08);
+    border-radius: 8px;
+    padding: 5px 8px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .card-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: auto;
+    padding: 6px 0;
+    font-size: 11.5px;
+    line-height: 1.4;
+  }
+  .card-foot span {
+    white-space: nowrap;
+  }
+  .warn {
+    color: #faad14;
+  }
+
+  .empty-title {
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .card-empty {
+    margin: auto 0;
+    padding: 12px 0;
+  }
+}

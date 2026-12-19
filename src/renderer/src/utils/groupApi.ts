@@ -5,8 +5,8 @@
  * Key 存在主进程、每个动作都是一次异步 IPC。为了让分组面板与批量弹窗只写一份，
  * 这里把两套差异收敛成同一个接口 —— 一律 async，一律「返回错误文案或 null」。
  */
-import { useAccountsStore } from '@/stores/accounts'
-import { useKeysStore } from '@/stores/keys'
+import { getAccountsStore } from '@/stores/accounts'
+import { getKeysStore } from '@/stores/keys'
 import type { AccountGroup } from '@shared/types'
 import { validGroupIdsOf } from '@shared/itemGroups'
 import { EMPTY_GROUP_NAME } from '@/utils/groups'
@@ -33,7 +33,7 @@ export interface GroupApi {
 
 /** 账号侧：store 里是同步方法，这里包成 async 以对齐接口 */
 export function accountGroupApi(): GroupApi {
-  const store = useAccountsStore()
+  const store = getAccountsStore()
   return {
     // 用 getter 而不是取值：组件渲染时才访问，响应式才跟得上
     get groups() {
@@ -71,7 +71,7 @@ export function accountGroupApi(): GroupApi {
 
 /** API Key 侧：store 方法本身就是异步 IPC，直接转发 */
 export function keyGroupApi(): GroupApi {
-  const store = useKeysStore()
+  const store = getKeysStore()
   return {
     get groups() {
       return store.groups

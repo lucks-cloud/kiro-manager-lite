@@ -1,7 +1,7 @@
-// ============================================
+// =
 // 账户管理 —— 主进程 / 渲染进程共享类型
-// ============================================
-import { CLOUD_PRESETS, type CloudMode } from './cloud'
+// =
+import { DEFAULT_CLOUD_URL, type CloudMode } from './cloud'
 import { DEFAULT_REGION } from './regions'
 import { DEFAULT_BACKUP_CYCLE, DEFAULT_BACKUP_KEEP, type BackupCycle } from './backupSchedule'
 import { DEFAULT_PORTAL_LOCALE, type PortalLocale } from './portalLocale'
@@ -224,7 +224,7 @@ export interface AccountStoreData {
   version: number
   accounts: Account[]
   activeAccountId?: string | null
-  /** 分组定义；老数据没有该字段时按空数组处理 */
+  /** 缺少分组定义时按空数组处理。 */
   groups?: AccountGroup[]
 }
 
@@ -290,9 +290,9 @@ export interface BatchResult {
   aborted?: boolean
 }
 
-// ============================================
+// =
 // 账号刷新任务日志
-// ============================================
+// =
 
 /** 任务日志最多保留的条数，超出丢弃最早的 */
 export const REFRESH_TASK_LOG_LIMIT = 30
@@ -381,7 +381,7 @@ export interface RefreshTaskDetail extends RefreshTaskLog {
   }
 }
 
-// ============ IPC 结果 ============
+// IPC 结果
 
 export interface IpcResult<T = undefined> {
   success: boolean
@@ -484,7 +484,7 @@ export interface OnlineLoginCredentials {
 
 export type OnlineLoginMethod = 'Google' | 'Github' | 'BuilderId' | 'Enterprise'
 
-// ============ 系统日志 ============
+// 系统日志
 
 /** 日志级别，按严重程度升序 */
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error'
@@ -638,7 +638,7 @@ export interface SwitchAccountResult {
   notes?: string[]
 }
 
-// ============ 写入 Kiro CLI（KiroCrew 共用同一套凭证） ============
+// 写入 Kiro CLI（KiroCrew 共用同一套凭证）
 
 /** 渲染层发起「登录 Kiro CLI」时带的账号凭证 */
 export interface KiroCliLoginInput {
@@ -884,9 +884,9 @@ export interface AppInfo {
   systemLanguage: LanguageCode
 }
 
-// ============================================
+// =
 // 表格导出（xlsx）
-// ============================================
+// =
 
 /** 单元格取值：数字走数值格式，字符串走文本，null 留空 */
 export type XlsxCellValue = string | number | null
@@ -931,9 +931,9 @@ export interface ExportBundle {
   files: { name: string; content: string }[]
 }
 
-// ============================================
+// =
 // 常用工具：Kiro Agent 命令审批配置
-// ============================================
+// =
 
 /** 「自动同意 AI 操作（命令 / 文件 / 网络）」涉及的一种配置机制 */
 export interface ShellAutoApproveTarget {
@@ -948,7 +948,7 @@ export interface ShellAutoApproveTarget {
   fileExists: boolean
   /** 本应用写入的配置当前是否在位 */
   applied: boolean
-  /** 该机制现在是否可写（不可写时给出 blockedReason） */
+  /** 是否允许写入，不可写时提供 blockedReason。 */
   writable: boolean
   /** 不可写原因，或需要提醒用户的说明 */
   note?: string
@@ -977,7 +977,7 @@ export interface ShellAutoApproveStatus {
   targets: ShellAutoApproveTarget[]
 }
 
-// ============ 机器码 ============
+// 机器码
 
 /**
  * Kiro IDE 用到的各处设备标识。
@@ -1038,7 +1038,7 @@ export interface MachineIdActionResult {
   warnings: string[]
 }
 
-// ============ 本地反代 ============
+// 本地反代
 
 /** 凭证来源：账号管理里的 OAuth 账号，或 API Key 管理里的 Kiro API Key（ksk_） */
 export type ProxyAccountSource = 'account' | 'apiKey'
@@ -1242,7 +1242,6 @@ export interface ProxyStatus {
 
 export type ProxyProtocol = 'anthropic' | 'openai' | 'responses' | 'gemini'
 
-/** 一条请求日志；流式期间会多次推送同一 id 的更新 */
 /** 请求输入里出现的内容类型 */
 export type ProxyInputType = 'text' | 'image' | 'toolResult'
 
@@ -1267,10 +1266,7 @@ export interface ProxyLogEntry {
   keyName?: string
   /** 客户端带来的完整 Key 值：详情里要能认出、复制实际用的是哪串，名称可能被改过或重名 */
   keyValue?: string
-  /**
-   * 发请求的客户端：按「一键写入」时 Key 带的后缀认出（见 proxyKeys.clientProxyKey）。
-   * 手动配置、升级前写入的客户端用的是不带后缀的 Key，认不出时为空。
-   */
+  /** 客户端标识来自一键写入的 Key 后缀，无法识别时留空。 */
   client?: ProxyClientTarget
   state: 'pending' | 'streaming' | 'success' | 'error'
   httpStatus?: number
@@ -1327,7 +1323,7 @@ export interface ProxyLogEntry {
   sticky?: ProxyStickyOutcome
 }
 
-// ============ 反代的多 API Key ============
+// 反代的多 API Key
 
 /** 默认 Key 在列表与用量里用的固定 id；它的明文存在 ProxyConfig.apiKey */
 export const PROXY_DEFAULT_KEY_ID = 'default'
@@ -1507,7 +1503,7 @@ export interface ProxyClientState {
   relaySupported?: boolean
 }
 
-// ============ API反代（第三方模型供应商，经本机转发） ============
+// API反代（第三方模型供应商，经本机转发）
 //
 // 客户端里写的是本机转发服务的地址（127.0.0.1:<端口>）和这个客户端专用的本机 Key，
 // 转发服务按 Key 认出是哪个客户端、它接的是哪个供应商，换上供应商的真实地址与 Key 原样转发，
@@ -1598,10 +1594,7 @@ export interface RelayProvider {
   baseUrl: string
   /** 供应商支持的协议，决定哪些客户端能接入 */
   protocols: RelayProtocol[]
-  /**
-   * 模型列表（从供应商获取或手填），按这个顺序写进客户端的模型选择器。
-   * 旧版本存的是纯 id 字符串数组，读出时由 cleanRelayModels 转成这个形状。
-   */
+  /** 按此顺序填充客户端模型选择器。读取时由 cleanRelayModels 将字符串 ID 规范化为对象。 */
   models: RelayModel[]
   /** 写进客户端的默认模型（模型的 id）；为空时取 models 的第一个 */
   defaultModel?: string
@@ -1721,7 +1714,7 @@ export interface RelayLogsResult {
   stats: RelayLogStats
 }
 
-// ============ 网络检测 ============
+// 网络检测
 
 /** 当前出口 IP 信息；请求走应用的代理设置，反映的是 Kiro 请求实际的出口 */
 export interface IpInfo {
@@ -1839,17 +1832,11 @@ export type LayoutMode = 'side' | 'top'
 export const DEFAULT_PRIMARY_COLOR = '#7c3aed'
 
 export interface AppSettings {
-  /**
-   * 界面语言：具体语言代码，或 system 跟随系统（见 shared/i18n/core 的 LANGUAGES）。
-   * 新装默认跟随系统；从没有这项的旧版本升级上来的按简体中文处理（见主进程 store.getSettings），界面不会突然换语言。
-   */
+  /** 新装默认跟随系统，已有配置缺少语言字段时按简体中文处理。 */
   language: LanguageSetting
   /** 主题色，十六进制色值 */
   primaryColor: string
-  /**
-   * 主题风格。已存设置里只有 darkMode 字段而没有它时，
-   * 主进程读设置时按 darkMode 换算成 light / dark（见 store.getSettings），保持原有明暗。
-   */
+  /** 主题字段缺失时，主进程按 darkMode 推导浅色或深色。 */
   themeMode: ThemeMode
   /** 布局风格：左右（导航在左侧）或上下（导航在顶部） */
   layoutMode: LayoutMode
@@ -1901,15 +1888,9 @@ export interface AppSettings {
    */
   refreshThrottleEvery: number
   refreshThrottleWaitSeconds: number
-  /**
-   * 额度用完的账号不再刷新积分余量（自动刷新与未勾选时的全量刷新）。
-   * 到了额度重置时间自动恢复刷新；开了超额付费的账号不算用完。判定见 shared/refreshPolicy。
-   */
+  /** 全量及自动刷新可跳过额度耗尽的账号用量，重置后恢复。允许超额付费的账号除外。 */
   skipExhaustedAccountUsage: boolean
-  /**
-   * 额度用完的账号不再刷新密钥，生效范围与恢复时机同 skipExhaustedAccountUsage。
-   * IDE 当前登录的账号不受影响，照常刷新。判定见 shared/refreshPolicy 的 accountRefreshPlan。
-   */
+  /** 密钥刷新复用额度跳过规则，IDE 当前激活账号除外。 */
   skipExhaustedAccountKey: boolean
   /** 用量接口类型 */
   usageApiType: 'rest' | 'cbor'
@@ -1939,7 +1920,7 @@ export interface AppSettings {
   /** API Key 刷新的频率限制，含义同 refreshThrottleEvery / refreshThrottleWaitSeconds */
   apiKeyThrottleEvery: number
   apiKeyThrottleWaitSeconds: number
-  /** 额度用完的 API Key 不再刷新用量，含义同 skipExhaustedAccountUsage */
+  /** API Key 用量刷新按额度策略跳过已耗尽的条目。 */
   skipExhaustedKeyUsage: boolean
   /**
    * API Key 用量接口：management = 管理面 Get-Usage-Limits（Kiro IDE 的 API Key 模式用的），
@@ -2035,7 +2016,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   proxyUrl: '',
   // 默认开启云端转发，使用第一个官方地址
   cloudEnabled: true,
-  cloudUrl: CLOUD_PRESETS[0],
+  cloudUrl: DEFAULT_CLOUD_URL,
   cloudCustomUrls: [],
   cloudCustomModes: {},
   confirmBeforeDelete: true,
@@ -2068,9 +2049,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   keyPrivacyFields: [...DEFAULT_KEY_PRIVACY_FIELDS]
 }
 
-// ============================================
+// =
 // Key 管理（Kiro API Key / ksk_ 网关）
-// ============================================
+// =
 
 /** 与输入的非空行一一对应。重复行复用已存在的条目 ID。 */
 type KeyImportOutcome =
@@ -2200,7 +2181,7 @@ export interface KeyFilter {
 export interface KeyGatewayData {
   version: number
   keys: KeyEntry[]
-  /** 分组定义；老数据没有该字段时按空数组处理 */
+  /** 缺少分组定义时按空数组处理。 */
   groups?: AccountGroup[]
   /** 当前激活（用于连接）的 key id */
   activeKeyId?: string | null
@@ -2290,7 +2271,7 @@ export interface KeyGatewayReleaseResult {
   port: number
   /** 该端口上监听的进程（不含本应用自身） */
   pids: number[]
-  /** 端口是否已不再被其它进程占用 */
+  /** 端口是否已释放。 */
   stopped: boolean
   message: string
 }

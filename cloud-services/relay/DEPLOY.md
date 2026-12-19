@@ -6,10 +6,10 @@
 
 | 项目 | 值 |
 | --- | --- |
-| 源码目录 | `/opt/kiro-cloud-services` |
-| Compose 项目 / 服务 | `kiro-cloud-services` / `relay` |
+| 源码目录 | `/opt/kiro-cloud-services-relay` |
+| Compose 项目 / 服务 | `kiro-cloud-services-relay` / `relay` |
 | 容器 / 镜像 | `kiro-cloud-services-relay` |
-| 数据卷 | `kiro-cloud-services_relay-data`（挂载在 `/app/data`） |
+| 数据卷 | `kiro-cloud-services-relay_relay-data`（挂载在 `/app/data`） |
 | 本机端口 | `127.0.0.1:18473` |
 | 证书与状态目录 | `/var/lib/kiro-cloud` |
 | Nginx 站点文件 | `kiro-cloud-<域名>.conf`、`00-kiro-cloud-zones.conf` |
@@ -38,8 +38,8 @@ scp /tmp/kiro-relay.tar.gz root@<服务器>:/tmp/
 在服务器上解压：
 
 ```bash
-mkdir -p /opt/kiro-cloud-services
-tar -xzf /tmp/kiro-relay.tar.gz -C /opt/kiro-cloud-services
+mkdir -p /opt/kiro-cloud-services-relay
+tar -xzf /tmp/kiro-relay.tar.gz -C /opt/kiro-cloud-services-relay
 ```
 
 隐藏文件 `.dockerignore` 必须一起上传。不要上传账号导出、生产环境配置或工作区的其他文件。
@@ -47,7 +47,7 @@ tar -xzf /tmp/kiro-relay.tar.gz -C /opt/kiro-cloud-services
 ## 3. 启动容器
 
 ```bash
-cd /opt/kiro-cloud-services
+cd /opt/kiro-cloud-services-relay
 docker compose config --quiet
 docker compose up -d --build --wait
 curl -fsS http://127.0.0.1:18473/healthz
@@ -61,7 +61,7 @@ curl -fsS http://127.0.0.1:18473/healthz
 脚本用固定版本的 Certbot 容器签发证书，执行 `issue` 时会接受 Let's Encrypt 服务条款。要登记邮箱，先 `export ACME_EMAIL=...`。
 
 ```bash
-cd /opt/kiro-cloud-services
+cd /opt/kiro-cloud-services-relay
 export VHOST_DIR=/etc/nginx/conf.d
 for d in relay.example.org; do
   bash deploy/nginx.sh prepare "$d" || break
@@ -92,11 +92,11 @@ deny all;
 先模拟续期，成功后安装定时任务。确认 cron 正在运行，且 `/etc/cron.d/kiro-cloud` 没有被其他任务占用。示例每天检查两次，只在有新证书时重载 Nginx。
 
 ```bash
-cd /opt/kiro-cloud-services
+cd /opt/kiro-cloud-services-relay
 bash deploy/nginx.sh check-renewal
 cat > /etc/cron.d/kiro-cloud <<'CRON'
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-17 2,14 * * * root /bin/bash /opt/kiro-cloud-services/deploy/nginx.sh renew >>/var/lib/kiro-cloud/logs/renew.log 2>&1
+17 2,14 * * * root /bin/bash /opt/kiro-cloud-services-relay/deploy/nginx.sh renew >>/var/lib/kiro-cloud/logs/renew.log 2>&1
 CRON
 chmod 644 /etc/cron.d/kiro-cloud
 ```
@@ -130,24 +130,33 @@ docker exec kiro-cloud-services-relay cat /app/data/admin.key
 
 ```bash
 docker exec kiro-cloud-services-relay node -e 'const c=require("node:crypto"),f=require("node:fs"),a="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";f.writeFileSync("/app/data/admin.key",Array.from({length:32},()=>a[c.randomInt(a.length)]).join("")+"\n",{mode:0o600})'
-cd /opt/kiro-cloud-services && docker compose restart relay
+cd /opt/kiro-cloud-services-relay && docker compose restart relay
 ```
 
 ## 7. 更新
 
 重建容器会中断正在进行的连接，请在空闲时操作。数据卷保持不变，管理密钥、记录和代理配置都会保留，重建后用原密钥重新登录管理端。
 
-1. 按第 2 节上传并覆盖 `/opt/kiro-cloud-services` 的源码，包括 `web/`、`package.json`、`package-lock.json`、`vite.config.mjs`、`Dockerfile` 和 `.dockerignore`。
+1. 按第 2 节上传并覆盖 `/opt/kiro-cloud-services-relay` 的源码，包括 `src/`、`web/`、`package.json`、`package-lock.json`、`vite.config.mjs`、`CHANGELOG.md`、`Dockerfile` 和 `.dockerignore`。
 2. 在该目录执行 `docker compose up -d --build --wait`。
 3. 如果 `deploy/nginx.sh` 的模板有变化，按原来的 `VHOST_DIR` 对每个域名重新执行 `prepare`。
-4. 按第 6 节验证。
+4. 按第 6 节验证，然后登录后台打开「关于」页，确认版本号和构建时间已更新。平时可以在同一页点「检查更新」，看 GitHub 上是否有新版本。
+
+从 1.2.0 之前的版本升级时，服务代码已从根目录移到 `src/`，测试移到 `test/`。解压覆盖后根目录会留下旧的 `*.mjs`，它们不会进入镜像，可以删除：
+
+```bash
+cd /opt/kiro-cloud-services-relay
+rm -f admin-ui.mjs admin.mjs logger.mjs outbound.mjs server.mjs storage.mjs admin.test.mjs server.test.mjs
+```
+
+发布新版本时，同时修改 `package.json` 的 `version` 和 `CHANGELOG.md`，后台在构建时读取这两处显示版本和更新日志。
 
 更新前可以先给当前镜像打一个标签留作回滚：`docker tag kiro-cloud-services-relay:latest kiro-cloud-services-relay:prev`。定期更新 Dockerfile 和脚本里锁定的镜像摘要。
 
 ## 8. 日常维护
 
 ```bash
-cd /opt/kiro-cloud-services
+cd /opt/kiro-cloud-services-relay
 docker compose ps
 docker compose logs --tail=50 relay
 nginx -t
@@ -156,6 +165,8 @@ tail /var/lib/kiro-cloud/logs/renew.log
 
 - **备份**：在维护窗口停止容器，完整备份数据卷，包括 `relay.sqlite`、可能存在的 WAL 文件、`admin.key` 和 `config.key`。备份要另行加密保存，不要随部署包分发。
 - **不要执行** `docker compose down -v`，它会删除数据卷。
-- **停止**：先让桌面端切换到其他可用地址或关闭云端功能，再执行 `docker compose down`，证书和 Nginx 文件会保留。永久下线时同时停用对应站点文件和续期任务。
+- **临时停用**：在后台「关于」页点「停止服务」。云端请求会被拒绝，管理后台照常可用，容器和数据不受影响，随时可以在同一位置重新启动。
+- **停止容器**：先让桌面端切换到其他可用地址或关闭云端功能，再执行 `docker compose down`，证书和 Nginx 文件会保留。永久下线时同时停用对应站点文件和续期任务。
 - 业务服务不记录请求正文和凭据，站点默认关闭 Nginx 访问日志。
+- 容器日志（`docker compose logs`，以及宝塔等面板的「编排日志」）只记录启动、退出、服务启停、出站切换、代理测试、清空记录和错误，不记录逐条连接、来源 IP、凭据或对话。逐条连接和管理操作在后台查看。
 - 使用自编反向代理时：管理端需要保留 Host、Origin、Cookie、Content-Type 和 X-Kiro-Admin，并覆盖 X-Real-IP；隧道路径需要保留 Upgrade 配置并转发 `X-Kiro-Operation`。

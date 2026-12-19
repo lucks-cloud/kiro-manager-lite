@@ -1,0 +1,24 @@
+@scope (.batch-create-api-key-modal) {
+  .summary {
+    margin-bottom: 10px;
+  }
+
+  .row {
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .row-email {
+    font-size: 13px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .row-key {
+    margin-top: 2px;
+    color: var(--kal-muted);
+    font-size: 12px;
+    word-break: break-all;
+  }
+}

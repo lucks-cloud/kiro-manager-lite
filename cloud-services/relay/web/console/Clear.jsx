@@ -1,30 +1,36 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import { useReadTask } from './useReadTask'
 import { Alert, Modal, Radio } from 'antd'
 import { api, fmt } from './api'
 
 const ranges = { '1h': '最近 1 小时', '6h': '最近 6 小时', '1d': '最近 1 天',
-  '3d': '最近 3 天', '7d': '最近 7 天', '30d': '最近一个月', all: '全部记录' }
+  '3d': '最近 3 天', '7d': '最近 7 天', '30d': '最近一个月' }
 const stamp = t => new Date(t).toLocaleString('sv-SE')
 
-export default function Clear({ cancel, done }) {
+/** 连接记录和操作日志共用的清空弹窗：先预览各范围的数量，确认时凭预览令牌删除 */
+export default function Clear({ kind, title, intro, warning, all, cancel, done }) {
   const [range, setRange] = useState('1h')
   const [preview, setPreview] = useState(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const count = preview?.counts[range]
-  async function load() {
+  async function load(signal) {
     setPreview(null)
-    try { setPreview(await api('records/preview', {})) }
-    catch (e) { setError(e.message) }
+    try {
+      const result = await api(kind + '/preview', {}, signal)
+      if (!signal?.aborted) setPreview(result)
+    } catch (e) {
+      if (!signal?.aborted) setError(e.message)
+    }
   }
-  useEffect(() => { load() }, [])
+  useReadTask(load, [])
 
   async function confirm() {
     if (busy || !count) return
     setBusy(true)
     setError('')
     try {
-      const { deleted } = await api('records/clear', { range, token: preview.token })
+      const { deleted } = await api(kind + '/clear', { range, token: preview.token })
       done(deleted)
     } catch (e) {
       if (e.status === 409) {
@@ -34,19 +40,19 @@ export default function Clear({ cancel, done }) {
     } finally { setBusy(false) }
   }
 
-  return <Modal getContainer="#root" open title="清空连接记录" onCancel={() => !busy && cancel()} onOk={confirm}
+  return <Modal getContainer="#root" open title={title} onCancel={() => !busy && cancel()} onOk={confirm}
     closable={!busy} cancelButtonProps={{ disabled: busy }} confirmLoading={busy}
     okButtonProps={{ danger: true, disabled: !count }} okText={count ? '确认清空 ' + fmt(count) + ' 条' : '确认清空'}>
-    <p>按连接开始时间清空所有域名的记录，不受当前筛选条件限制。</p>
+    <p>{intro}</p>
     {preview ? <>
       <Radio.Group aria-label="清空范围" className="ranges" value={range} onChange={e => setRange(e.target.value)} disabled={busy}>
-        {Object.entries(ranges).map(([key, label]) => <Radio value={key} key={key}>
+        {Object.entries({ ...ranges, all }).map(([key, label]) => <Radio value={key} key={key}>
           {label}<span>{fmt(preview.counts[key])} 条</span>
         </Radio>)}
       </Radio.Group>
       <p className="hint">{range === 'all' ? '截至 ' : stamp(preview.starts[range]) + ' 至 '}{stamp(preview.now)}</p>
-      <p className="warning">清空后无法恢复，相关统计将同步更新。现有连接不会断开。</p>
-    </> : !error && <p>正在统计记录…</p>}
+      <p className="warning">{warning}</p>
+    </> : !error && <p>正在统计…</p>}
     {error && <Alert type="error" title={error}/>}
   </Modal>
 }

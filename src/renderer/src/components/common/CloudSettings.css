@@ -1,0 +1,19 @@
+.cloud-consent {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  line-height: 1.65;
+}
+.cloud-destination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--kal-block-bg);
+  overflow-wrap: anywhere;
+}
+.cloud-destination .ant-tag {
+  margin-inline-end: 0;
+}

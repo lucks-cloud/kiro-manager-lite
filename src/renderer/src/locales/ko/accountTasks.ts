@@ -1,7 +1,7 @@
 // 한국어 · accountTasks：账号的刷新任务日志、积分历史、测活、切号结果、批量获取模型、筛选面板
 import type { Namespace } from '../types'
 export default {
-  // ============ 多个组件共用 ============
+  // 多个组件共用
   refreshKeyFailed: '토큰 갱신 실패: {error}',
   refreshUsageFailed: '사용량 갱신 실패: {error}',
   failureSeparator: '; ',
@@ -16,7 +16,7 @@ export default {
   nounAccount: '계정',
   clickToCopy: '클릭하여 복사',
 
-  // ============ refreshTaskMeta ============
+  // refreshTaskMeta
   kindKey: '토큰 갱신',
   kindUsage: '사용량 및 크레딧 갱신',
   kindBoth: '토큰 및 사용량·크레딧 갱신',
@@ -25,7 +25,7 @@ export default {
   statusDone: '완료',
   statusAborted: '중단됨',
 
-  // ============ RefreshTaskLogModal ============
+  // RefreshTaskLogModal
   taskLogTitle: '작업 관리',
   taskScopeAccount: '계정 갱신 작업',
   taskScopeApiKey: 'API Key 갱신 작업',
@@ -49,7 +49,7 @@ export default {
   durationMinutes: '{minutes}분 {seconds}초',
   durationHours: '{hours}시간 {minutes}분',
 
-  // ============ RefreshTaskDetailModal ============
+  // RefreshTaskDetailModal
   refreshResultTitle: '갱신 결과',
   colEmailOrApiKey: '이메일 / API Key',
   searchEmail: '이메일 검색',
@@ -60,7 +60,7 @@ export default {
   usageStepFailReason: '사용량·크레딧 갱신 실패 원인',
   exportedResults: '결과 {count}건을 내보냈습니다',
 
-  // ============ UsageHistoryModal ============
+  // UsageHistoryModal
   usageHistoryTitle: '크레딧 변화',
   nounSubject: '항목',
   clearFailed: '지우기 실패',
@@ -86,7 +86,7 @@ export default {
   tooltipUsed: '사용 {current} / {limit}',
   tooltipDelta: '변화 {value}',
 
-  // ============ AccountTestModal ============
+  // AccountTestModal
   testTitle: '계정 상태 확인',
   testOkLabel: '계정 사용 가능',
   testCurrentAccount: '현재 계정: {account}',
@@ -104,7 +104,7 @@ export default {
   testOutputHint: '“테스트 시작”을 클릭하면 스트리밍 응답이 여기에 실시간으로 표시됩니다',
   testStart: '테스트 시작',
 
-  // ============ SwitchResultModal ============
+  // SwitchResultModal
   openDirFailed: '폴더를 열지 못했습니다',
   switchOk: '전환 성공',
   switchVerifyFailed: '기록했지만 검증에 실패했습니다',
@@ -126,7 +126,7 @@ export default {
   switchRestartLater: '나중에 직접 다시 시작',
   switchRestartIde: 'Kiro IDE 다시 시작',
 
-  // ============ BatchModelsModal ============
+  // BatchModelsModal
   modelsAlert:
     '목록 순서대로 각 계정에서 사용할 수 있는 모델을 Kiro 공식 서버에 하나씩 조회합니다. 하나가 실패해도 나머지 계정에는 영향이 없습니다. 구독 등급에 따라 사용할 수 있는 모델이 다를 수 있습니다.',
   modelsEmpty: '이 구간에는 계정이 없습니다',
@@ -135,7 +135,7 @@ export default {
   clickToCopyEmail: '클릭하여 이메일 복사',
   emailCopied: '이메일을 복사했습니다',
 
-  // ============ AccountFilterPanel ============
+  // AccountFilterPanel
   filterMatched: '계정 {count}개 일치',
   filterSignInMethod: '로그인 방식',
   filterTokenState: 'Token 상태'

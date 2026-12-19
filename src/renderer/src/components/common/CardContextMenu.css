@@ -1,0 +1,10 @@
+.context-anchor {
+  position: fixed;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+
+.card-context-menu {
+  min-width: 160px;
+}

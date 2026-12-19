@@ -1,7 +1,7 @@
 // 日本語 · accountTasks：账号的刷新任务日志、积分历史、测活、切号结果、批量获取模型、筛选面板
 import type { Namespace } from '../types'
 export default {
-  // ============ 多个组件共用 ============
+  // 多个组件共用
   refreshKeyFailed: 'トークンの更新に失敗しました：{error}',
   refreshUsageFailed: '使用量の更新に失敗しました：{error}',
   failureSeparator: '；',
@@ -16,7 +16,7 @@ export default {
   nounAccount: 'アカウント',
   clickToCopy: 'クリックしてコピー',
 
-  // ============ refreshTaskMeta ============
+  // refreshTaskMeta
   kindKey: 'トークン更新',
   kindUsage: '使用量とクレジットの更新',
   kindBoth: 'トークンと使用量・クレジットの更新',
@@ -25,7 +25,7 @@ export default {
   statusDone: '完了',
   statusAborted: '中止済み',
 
-  // ============ RefreshTaskLogModal ============
+  // RefreshTaskLogModal
   taskLogTitle: 'タスク管理',
   taskScopeAccount: 'アカウント更新タスク',
   taskScopeApiKey: 'API Key 更新タスク',
@@ -49,7 +49,7 @@ export default {
   durationMinutes: '{minutes} 分 {seconds} 秒',
   durationHours: '{hours} 時間 {minutes} 分',
 
-  // ============ RefreshTaskDetailModal ============
+  // RefreshTaskDetailModal
   refreshResultTitle: '更新結果',
   colEmailOrApiKey: 'メールアドレス / API Key',
   searchEmail: 'メールアドレスを検索',
@@ -60,7 +60,7 @@ export default {
   usageStepFailReason: '使用量・クレジット更新の失敗理由',
   exportedResults: '{count} 件の結果をエクスポートしました',
 
-  // ============ UsageHistoryModal ============
+  // UsageHistoryModal
   usageHistoryTitle: 'クレジットの推移',
   nounSubject: '対象',
   clearFailed: '消去に失敗しました',
@@ -86,7 +86,7 @@ export default {
   tooltipUsed: '使用済み {current} / {limit}',
   tooltipDelta: '変化 {value}',
 
-  // ============ AccountTestModal ============
+  // AccountTestModal
   testTitle: 'アカウント疎通テスト',
   testOkLabel: 'アカウント利用可能',
   testCurrentAccount: '現在のアカウント：{account}',
@@ -104,7 +104,7 @@ export default {
   testOutputHint: '「テスト開始」をクリックすると、ストリーミングの返信がここにリアルタイムで表示されます',
   testStart: 'テスト開始',
 
-  // ============ SwitchResultModal ============
+  // SwitchResultModal
   openDirFailed: 'フォルダを開けませんでした',
   switchOk: '切り替えました',
   switchVerifyFailed: '書き込み済みですが、検証に失敗しました',
@@ -126,7 +126,7 @@ export default {
   switchRestartLater: '後で手動で再起動',
   switchRestartIde: 'Kiro IDE を再起動',
 
-  // ============ BatchModelsModal ============
+  // BatchModelsModal
   modelsAlert:
     'リストの順に、各アカウントで使えるモデルを Kiro 公式に 1 件ずつ照会します。1 件失敗しても後続のアカウントには影響しません。サブスクリプションのプランによって使えるモデルが異なる場合があります。',
   modelsEmpty: 'この区分にはアカウントがありません',
@@ -135,7 +135,7 @@ export default {
   clickToCopyEmail: 'クリックしてメールアドレスをコピー',
   emailCopied: 'メールアドレスをコピーしました',
 
-  // ============ AccountFilterPanel ============
+  // AccountFilterPanel
   filterMatched: '{count} 件のアカウントが該当',
   filterSignInMethod: 'ログイン方法',
   filterTokenState: 'Token の状態'

@@ -1,19 +1,5 @@
-// Kiro CLI 凭证写入层
-//
-// Kiro IDE 把 token 存在 ~/.aws/sso/cache/kiro-auth-token.json（见 kiroAuth.ts），
-// 而 Kiro CLI（命令行 `kiro-cli`）用的是另一套存储：
-//   - macOS：登录钥匙串里的 generic password（account 为空串），data.sqlite3 的 auth_kv 作镜像
-//   - 其它平台：data.sqlite3 的 auth_kv（钥匙串不可用时 CLI 本身就回落到它）
-//     Windows 实测（kiro-cli 3.1.0）也是这样：不用凭据管理器，库在 %LOCALAPPDATA%\kiro-cli\data.sqlite3
-// 登录方式、当前 profile 这类元信息存在同库的 state 表。
-//
-// KiroCrew 不保存自己的凭证：它的 Kiro harness 声明 entitlement_source =
-// host_identity_store，即「`kiro-cli login` 写入的那套」，登录失败的指引也是让用户去跑
-// kiro-cli login。所以写好这里，KiroCrew 一并生效。
-//
-// 只写 token 不够：切到社交账号时，CLI 读 state 表的 api.codewhisperer.profile 取
-// profileArn，缺 profile_name 会让 `kiro-cli chat --list-models` 报
-// "missing field `profile_name`"，表现为只能看到 1 个模型。三处都要按 CLI 的格式写到位。
+// CLI 使用独立于 IDE 的凭证存储。macOS 使用登录钥匙串并同步 SQLite，其他平台使用 data.sqlite3 的 auth_kv。
+// 账号身份、授权信息与 profile_name 需符合 CLI 的读取格式。
 import { execFile } from 'child_process'
 import { existsSync, realpathSync } from 'fs'
 import * as fs from 'fs/promises'
@@ -52,8 +38,7 @@ function kiroCliDataDir(): string {
     return path.join(home, 'Library', 'Application Support', 'kiro-cli')
   }
   if (process.platform === 'win32') {
-    // 实测 kiro-cli 3.1.0（官方 install.ps1 安装）：程序与 data.sqlite3 都在 %LOCALAPPDATA%\kiro-cli。
-    // 只有 %APPDATA%（Roaming）下有、%LOCALAPPDATA% 下没有库时才用前者，兼容可能的旧版本布局。
+    // 优先使用 LOCALAPPDATA 下的数据库，找不到时尝试另一布局。
     const local = path.join(winLocalAppData(), 'kiro-cli')
     const roaming = path.join(process.env.APPDATA || path.join(home, 'AppData', 'Roaming'), 'kiro-cli')
     return existsSync(path.join(local, 'data.sqlite3')) || !existsSync(roaming) ? local : roaming
@@ -147,7 +132,7 @@ export function kiroCliRevealablePath(target: string): string | null {
   return same ? resolved : null
 }
 
-// ============ 钥匙串（仅 macOS） ============
+// 钥匙串（仅 macOS）
 
 /** execFile 的 promise 版，不抛错，返回退出码与输出 */
 function execCli(
@@ -201,7 +186,7 @@ async function keychainDelete(service: string): Promise<void> {
   await execCli(SECURITY_BIN, ['delete-generic-password', '-a', '', '-s', service])
 }
 
-// ============ sqlite（auth_kv / state） ============
+// sqlite（auth_kv / state）
 
 interface DbSnapshot {
   authKv: Record<string, string>
@@ -263,7 +248,7 @@ function deleteState(db: DatabaseSync, key: string): void {
   db.prepare('DELETE FROM state WHERE key = ?').run(key)
 }
 
-// ============ 备份 ============
+// 备份
 
 interface CliAuthBackup {
   writtenAt: number
@@ -297,7 +282,7 @@ async function backupBefore(
   return file
 }
 
-// ============ 校验 ============
+// 校验
 
 /** 运行 kiro-cli 子命令（best-effort），没有可执行文件时返回 null */
 async function runKiroCli(
@@ -315,13 +300,7 @@ interface VerifyOutcome {
   verifyError?: string
 }
 
-/**
- * 写盘后用 kiro-cli 的 whoami 确认身份已被识别（社交登录 email 为 null 属正常）。
- *
- * 不跑 `chat --list-models`：那条命令要十几秒到几十秒，而下拉菜单是逐个账号点的，
- * 等待会直接体现在交互上。whoami 足以判断凭证是否被 CLI 接受；
- * 模型列表相关的问题由写入时保证 profile_name 完整来规避。
- */
+/** 写入后用 kiro-cli whoami 确认身份，社交登录允许 email 为空。模型列表依赖完整的 profile_name。 */
 async function verifyWithCli(): Promise<VerifyOutcome> {
   const who = await runKiroCli(['whoami', '-f', 'json'], 15_000)
   if (!who) return { verified: false, verifyError: t('kiro.cliBinaryNotFound') }
@@ -341,7 +320,7 @@ async function verifyWithCli(): Promise<VerifyOutcome> {
   }
 }
 
-// ============ 对外：写入 ============
+// 对外：写入
 
 interface WriteKiroCliInput {
   accessToken: string
@@ -425,7 +404,7 @@ export async function writeKiroCliAuth(input: WriteKiroCliInput): Promise<KiroCl
         scopes: KIRO_OIDC_SCOPES
       }
 
-  // ---- 钥匙串（macOS）----
+  // 钥匙串（macOS）
   let keychainWritten = false
   if (process.platform === 'darwin') {
     if (isSocial) {
@@ -442,7 +421,7 @@ export async function writeKiroCliAuth(input: WriteKiroCliInput): Promise<KiroCl
     notes.push(t('kiro.cliNoKeychain'))
   }
 
-  // ---- sqlite（auth_kv 镜像 + state）----
+  // sqlite（auth_kv 镜像 + state）
   withDb(dbPath, (db) => {
     if (isSocial) {
       upsertAuthKv(db, SOCIAL_TOKEN_KEY, JSON.stringify(socialToken))

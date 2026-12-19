@@ -1,7 +1,7 @@
 // Tiếng Việt · shared：src/shared 下各模块的展示文案（导出字段、重试状态码、备份周期、隐私字段、门户地区、区域等）
 import type { SharedNamespace } from '../types'
 export default {
-  // ============ exportFields ============
+  // exportFields
   exportFieldEmail: 'Email',
   exportFieldPassword: 'Mật khẩu',
   exportFieldRefreshTokenNote: 'Tài khoản có ID / Secret sẽ tự động kèm theo phía sau',
@@ -13,16 +13,16 @@ export default {
   exportFieldTotalCredits: 'Tổng Credits',
   exportFieldStatus: 'Trạng thái',
 
-  // ============ privacyFields ============
+  // privacyFields
   privacyEmail: 'Email',
   privacyNickname: 'Biệt danh',
   privacyNote: 'Ghi chú',
   privacyGroup: 'Thẻ nhóm',
 
-  // ============ regions ============
+  // regions
   regionCustom: '{region} (tùy chỉnh)',
 
-  // ============ retryPolicy ============
+  // retryPolicy
   retry429Label: 'Quá nhiều yêu cầu',
   retry429Desc: 'Kiro giới hạn tần suất, chính là thông báo "Too many requests". Thường sẽ hồi phục sau một lúc',
   retry500Label: 'Lỗi máy chủ nội bộ',
@@ -44,7 +44,7 @@ export default {
   retry409Label: 'Xung đột tài nguyên',
   retry409Desc: 'Xung đột đồng thời hoặc trạng thái không khớp, thử lại có hiệu quả trong một số ít trường hợp',
 
-  // ============ backupSchedule ============
+  // backupSchedule
   backupCycleDay: 'Hằng ngày',
   backupCycleNDays: 'Mỗi N ngày',
   backupCycleHour: 'Hằng giờ',
@@ -70,7 +70,7 @@ export default {
   backupCycleDescMonthLastDay:
     'Chạy lúc {time} ngày {day} hằng tháng (tháng nào không có ngày này thì chạy vào ngày cuối tháng)',
 
-  // ============ portalLocale ============
+  // portalLocale
   portalLocaleZhCN: 'Trung Quốc đại lục (zh-CN)',
   portalLocaleZhHK: 'Đặc khu hành chính Hồng Kông, Trung Quốc (zh-HK)',
   portalLocaleZhTW: 'Đài Loan, Trung Quốc (zh-TW)',

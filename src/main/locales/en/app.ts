@@ -1,7 +1,7 @@
 // English · app：主进程的应用外壳：macOS 菜单栏、托盘、主窗口、在线登录回调页、内置浏览器、应用内更新
 import type { MainNamespace } from '../types'
 export default {
-  // ============ macOS menu bar & About dialog ============
+  // macOS menu bar & About dialog
   dialogOk: 'OK',
   aboutCopy: 'Copy',
   aboutVersion: 'Version: {version}',
@@ -40,7 +40,7 @@ export default {
   menuCloseWindow: 'Close Window',
   menuBringAllToFront: 'Bring All to Front',
 
-  // ============ Tray ============
+  // Tray
   traySignedIn: 'Signed in: {email}',
   traySignedOut: 'Not signed in to Kiro IDE',
   trayCurrentAccount: 'Current account',
@@ -56,7 +56,7 @@ export default {
   trayQuit: 'Quit',
   trayTooltipSignedOut: 'Kiro Manager Lite · Not signed in',
 
-  // ============ Close window dialog ============
+  // Close window dialog
   closeMinimize: 'Minimize to tray',
   closeQuit: 'Quit the app',
   closeCancel: 'Cancel',
@@ -64,7 +64,7 @@ export default {
   closeMessage: 'What should happen when the window is closed?',
   closeDetail: 'You can fix this behavior in "Settings - System tray" to stop being asked every time.',
 
-  // ============ Online sign-in ============
+  // Online sign-in
   loginOrgNotEnabled:
     'Authorization failed: this organization may not have Amazon Q Developer access enabled. Contact your IAM Identity Center administrator',
   loginIdcNotFound:
@@ -92,7 +92,7 @@ export default {
   loginTokenFailed: 'Failed to get the Token',
   loginTokenFailedDetail: 'Failed to get the Token: {detail}',
 
-  // ============ Authorization callback page ============
+  // Authorization callback page
   callbackSuccessTitle: 'Authorization successful',
   callbackSuccessHint: 'Getting the token. You can close this page and return to Kiro Manager Lite.',
   callbackFailedHint: 'You can close this page and go back to the app for details.',
@@ -101,7 +101,7 @@ export default {
   callbackOpenApp: 'Open Kiro Manager Lite',
   callbackAppOpened: 'Kiro Manager Lite is open. You can close this tab now.',
 
-  // ============ Built-in browser ============
+  // Built-in browser
   browserWindowTitle: 'Kiro website',
   browserAccountWindowTitle: 'Kiro website - {email}',
   browserRetrying: "Can't connect, retrying ({attempt}/{total})…",
@@ -132,11 +132,11 @@ export default {
   browserHttpOnly: 'Only http(s) links are supported',
   openUrlHttpOnly: 'Only http/https links are supported',
 
-  // ============ Network ============
+  // Network
   cloudUnavailable: 'Could not reach Kiro through {origin}. Test the connection or change the cloud URL in Settings.',
   connectTimeout: 'Connection timed out',
 
-  // ============ Update check ============
+  // Update check
   updateConnectTimeout: 'Connecting to GitHub timed out. Check your network or proxy settings and try again',
   updateConnectFailed: "Can't connect to GitHub. Check your network or proxy settings",
   updateConnectFailedCode: "Can't connect to GitHub. Check your network or proxy settings ({code})",
@@ -151,7 +151,7 @@ export default {
   updateAlreadyLatest: "You're on the latest version",
   updateNoAsset: 'This version has no installer for your system. Please download it manually from GitHub',
 
-  // ============ Download & install update ============
+  // Download & install update
   updateBadFileName: 'Invalid installer file name',
   updateBadVersion: 'Invalid version number',
   updateInstalling: 'An update is being installed',

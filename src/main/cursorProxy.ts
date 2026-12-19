@@ -1,11 +1,5 @@
-// Cursor 反代：内置 Cursor++（CCursor）的安装器，用 Electron 自带 Node 在子进程中运行，
-// 不再依赖 npx 联网下载。产物在 resources/ccursor/（AGPL-3.0，见其 LICENSE）：
-//   dist/cli.cjs            —— 自包含安装器（给 Cursor 打 workbench 补丁 + 装 cursor2plus 扩展）
-//   dist/models-catalog.json、vsix/cursor2plus-*.vsix —— cli 运行时按相对路径读取
-//
-// 打补丁后，Cursor 的对话请求由 cursor2plus 扩展按 ~/.ccursor/providers.json 里的
-// provider 转发到本机网关；routes.json 的 byokMode=1 表示启用该 provider、0 表示直通官方。
-// 我们只认领固定 id 的那一个 provider（PROVIDER_ID），用户在 Cursor++ 面板里自己加的 provider 不动。
+// 使用 Electron 内置的 Node 运行 Cursor++ 离线安装器及 VSIX。
+// 资源与 AGPL-3.0 许可证见 resources/ccursor。仅管理 PROVIDER_ID 对应的配置。
 import { app } from 'electron'
 import * as fs from 'fs/promises'
 import { existsSync, realpathSync } from 'fs'
@@ -42,7 +36,7 @@ export interface CursorProvider {
   }[]
 }
 
-// ============ 路径 ============
+// 路径
 
 const ccursorDir = (): string => path.join(os.homedir(), '.ccursor')
 export const cursorProxyPath = (): string => path.join(ccursorDir(), 'providers.json')
@@ -83,7 +77,7 @@ function ccursorCli(): string {
   return path.join(root, 'resources', 'ccursor', 'dist', 'cli.cjs')
 }
 
-// ============ 运行内置 cli ============
+// 运行内置 cli
 
 /**
  * 用 Electron 自带 node（ELECTRON_RUN_AS_NODE）跑内置 cli.cjs，逐行回调输出。
@@ -129,7 +123,7 @@ export async function installCursorProxy(installPath: string, onProgress?: (line
   if (!isPatched(appRoot)) throw new Error(t('proxy.cursorInstallFailed'))
 }
 
-// ============ routes.json：BYOK 开关 ============
+// routes.json：BYOK 开关
 
 async function readJsonObject(file: string): Promise<Record<string, unknown> | null> {
   const text = await readTextIfExists(file)
@@ -164,7 +158,7 @@ async function byokOn(): Promise<boolean> {
   return !!routes && mode !== 0 && mode !== false && mode !== 'off'
 }
 
-// ============ providers.json：我们的 provider ============
+// providers.json：我们的 provider
 
 /** claude 点号 → 短横，auto → kiro-auto（对齐 Cursor++ 内置目录的命名，避免撞 Cursor 自带 Auto） */
 export function cursorModelId(id: string): string {
@@ -190,7 +184,7 @@ async function ensureProvider(provider: CursorProvider): Promise<void> {
   await writeFileAtomic(cursorProxyPath(), JSON.stringify(next, null, 2) + '\n', 0o600)
 }
 
-// ============ Cursor settings.json：关闭 HTTP/2 ============
+// Cursor settings.json：关闭 HTTP/2
 
 function jsoncObject(text: string): Record<string, unknown> {
   const value = parseJsonc(text, [], { allowTrailingComma: true })
@@ -216,7 +210,7 @@ async function disableHttp2(): Promise<void> {
   log('info', '[Proxy] 已为 Cursor 关闭 HTTP/2')
 }
 
-/** 还原 settings.json 的 HTTP/2 开关：回到写入前的值，原本没有这个键就删掉 */
+/** 恢复 HTTP/2 配置。写入时缺失的键在还原时删除。 */
 async function restoreHttp2(files: ProxyClientBackupFile[]): Promise<void> {
   const file = cursorSettingsPath()
   const backup = files.find(f => f.path === file)
@@ -230,7 +224,7 @@ async function restoreHttp2(files: ProxyClientBackupFile[]): Promise<void> {
   else await writeFileAtomic(file, restored)
 }
 
-// ============ 对外：写入 / 校验 / 还原 ============
+// 对外：写入 / 校验 / 还原
 
 export async function writeCursorProxy(provider: CursorProvider): Promise<void> {
   await setByokMode(1)

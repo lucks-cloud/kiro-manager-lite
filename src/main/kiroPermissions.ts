@@ -1,36 +1,5 @@
-// Kiro Agent 命令审批配置读写：「自动同意所有 Shell 命令」
-//
-// Kiro 在不同版本用了两套机制，两套都要写，才能同时覆盖 0.x 与 1.0+：
-//
-// ── 机制 A：IDE settings.json 的 kiroAgent.trustedCommands（0.x 的真正入口）
-// kiro-agent 扩展把 settings 里的 trustedCommands / autoApproveAgentCommands 合成一张
-// 白名单交给 agent，匹配函数（@kiro/agent 内 command-approval 相关模块）等价于：
-//
-//   denylist.some((d) => command.includes(d)) ? false
-//     : trusted.includes('*') ? true
-//     : trusted.some((s) => s.endsWith(' *')
-//         ? command.startsWith(s.slice(0, -2) + ' ') || command === s.slice(0, -2)
-//         : command === s)
-//
-// 三个结论直接决定了本文件的实现：
-//   1. 列表里出现字面 "*" 即无条件放行，这就是开启要写的值；
-//   2. commandDenylist 优先级最高，且是**子串包含**匹配，只要非空就可能把命令拦下，
-//      所以开启时必须一并清空（原值备份，关闭时还原）；
-//   3. getTrustedCommands 每次都重新 vscode.workspace.getConfiguration('kiroAgent')，
-//      settings.json 改完即时生效，**不需要重启 Kiro**。
-//
-// ── 机制 B：~/.kiro/settings/permissions.yaml（1.0+ 的权限规则表）
-// 规则是 capability + effect(allow/ask/deny) + 可选 match 前缀列表，优先级 deny > ask > allow。
-// 对每个 capability 都做一次「无条件放行」判定：只要存在一条**不带 match** 的 allow
-// （没有 resource 条件），就直接 allow 并跳过后续逐条匹配。带 match 的规则会转成 resource
-// 条件，只能逐个比前缀，没命中就弹窗 —— 所以 match 里写 "*" 无效。
-// 「自动同意」不止放行 shell：还包括 fs_read / fs_write（文件读写）与 web_fetch / web_search
-// （网络请求与搜索），见 MANAGED_CAPABILITIES。这些文件与网络类能力只能靠机制 B 覆盖，
-// 机制 A 的 trustedCommands 只对 shell 命令生效。
-// PolicySession.startWatching() 监听该文件，外部修改触发 rebuild，同样不需要重启。
-//
-// 两边都采用「最小侵入 + 可精确还原」：YAML 用带标记的注释块追加，settings.json 只动
-// 那两个键，开启前的原值存进 electron-store，关闭时原样写回（原本没有的键则删除）。
+// 设置快照保存在 electron-store，关闭时还原已有键并移除新增键。
+import { errorMessage } from '../shared/errors'
 import * as fs from 'fs/promises'
 import { existsSync } from 'fs'
 import * as os from 'os'
@@ -97,9 +66,9 @@ async function readTextIfExists(file: string): Promise<string | null> {
   }
 }
 
-// ============================================
+// =
 // 机制 A：settings.json 的 kiroAgent.trustedCommands
-// ============================================
+// =
 
 function asStringList(value: unknown): string[] {
   if (!Array.isArray(value)) return []
@@ -168,7 +137,7 @@ async function applyTrustedWildcard(): Promise<ShellApproveSettingsBackup> {
   }
 
   const existing = asStringList(obj[TRUSTED_KEY]).map((v) => v.trim()).filter(Boolean)
-  // 保留用户原有条目，只补一个 "*"，这样即使还原逻辑失效也不会丢配置
+  // 保留用户条目，只补充通配符。
   obj[TRUSTED_KEY] = existing.includes(WILDCARD) ? existing : [WILDCARD, ...existing]
   obj[DENYLIST_KEY] = []
   await writeKiroSettingsObject(obj, file)
@@ -204,9 +173,9 @@ async function restoreTrusted(backup?: ShellApproveSettingsBackup): Promise<void
   await writeKiroSettingsObject(obj, file)
 }
 
-// ============================================
+// =
 // 机制 B：permissions.yaml
-// ============================================
+// =
 
 /** 去掉本应用写入的标记块，返回剩余文本 */
 function stripManagedBlock(text: string): string {
@@ -241,14 +210,14 @@ function scanRuleBlocks(text: string): RuleBlock[] {
 
   const valueOf = (line: string, key: string): string | null => {
     const m = line.match(new RegExp(`^\\s*${key}\\s*:\\s*(.*)$`))
-    if (!m) return null
+    if (m?.[1] === undefined) return null
     return m[1].trim().replace(/^["']|["']$/g, '')
   }
 
   for (const line of lines) {
     if (!line.trim() || line.trim().startsWith('#')) continue
     const itemMatch = line.match(/^(\s*)-\s+capability\s*:\s*(.+)$/)
-    if (itemMatch) {
+    if (itemMatch?.[1] !== undefined && itemMatch[2]) {
       if (current) blocks.push(current)
       itemIndent = itemMatch[1].length
       current = {
@@ -385,7 +354,7 @@ async function restoreYaml(backup?: ShellApproveYamlBackup): Promise<void> {
     if (backup.existed) {
       await writeAtomic(file, backup.content)
     } else {
-      // 原本没有这个文件：删掉我们创建的那一份，让 Kiro 回到默认行为
+      // 删除本应用创建的配置文件，恢复默认行为。
       await fs.unlink(file).catch(() => undefined)
     }
     return
@@ -403,9 +372,9 @@ async function restoreYaml(backup?: ShellApproveYamlBackup): Promise<void> {
   }
 }
 
-// ============================================
+// =
 // 对外接口
-// ============================================
+// =
 
 function buildStatus(trusted: TrustedState, yaml: YamlState): ShellAutoApproveStatus {
   const targets = [trustedTarget(trusted), yamlTarget(yaml)]
@@ -470,7 +439,7 @@ export async function enableShellAutoApprove(): Promise<ShellAutoApproveStatus> 
         nextSettings = settingsBackup ?? fresh
         wrote = true
       } catch (e) {
-        failures.push(t('kiro.permissionsWriteSettingsFailed', { error: (e as Error).message }))
+        failures.push(t('kiro.permissionsWriteSettingsFailed', { error: errorMessage(e) }))
       }
     }
   } else {
@@ -484,7 +453,7 @@ export async function enableShellAutoApprove(): Promise<ShellAutoApproveStatus> 
         nextYaml = yamlBackup ?? fresh
         wrote = true
       } catch (e) {
-        failures.push(t('kiro.permissionsWriteYamlFailed', { error: (e as Error).message }))
+        failures.push(t('kiro.permissionsWriteYamlFailed', { error: errorMessage(e) }))
       }
     }
   } else {

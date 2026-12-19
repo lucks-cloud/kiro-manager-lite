@@ -1,7 +1,7 @@
 // 繁體中文 · accountTasks：账号的刷新任务日志、积分历史、测活、切号结果、批量获取模型、筛选面板
 import type { Namespace } from '../types'
 export default {
-  // ============ 多个组件共用 ============
+  // 多个组件共用
   refreshKeyFailed: '重新整理金鑰失敗：{error}',
   refreshUsageFailed: '重新整理用量失敗：{error}',
   failureSeparator: '；',
@@ -16,7 +16,7 @@ export default {
   nounAccount: '帳號',
   clickToCopy: '點擊複製',
 
-  // ============ refreshTaskMeta ============
+  // refreshTaskMeta
   kindKey: '重新整理金鑰',
   kindUsage: '重新整理用量與點數',
   kindBoth: '重新整理金鑰與用量點數',
@@ -25,7 +25,7 @@ export default {
   statusDone: '已完成',
   statusAborted: '已中止',
 
-  // ============ RefreshTaskLogModal ============
+  // RefreshTaskLogModal
   taskLogTitle: '任務管理',
   taskScopeAccount: '帳號重新整理任務',
   taskScopeApiKey: 'API Key 重新整理任務',
@@ -49,7 +49,7 @@ export default {
   durationMinutes: '{minutes} 分 {seconds} 秒',
   durationHours: '{hours} 小時 {minutes} 分',
 
-  // ============ RefreshTaskDetailModal ============
+  // RefreshTaskDetailModal
   refreshResultTitle: '重新整理結果',
   colEmailOrApiKey: '電子郵件 / API Key',
   searchEmail: '搜尋電子郵件',
@@ -60,7 +60,7 @@ export default {
   usageStepFailReason: '用量點數重新整理失敗原因',
   exportedResults: '已匯出 {count} 筆結果',
 
-  // ============ UsageHistoryModal ============
+  // UsageHistoryModal
   usageHistoryTitle: '點數變化',
   nounSubject: '項目',
   clearFailed: '清除失敗',
@@ -86,7 +86,7 @@ export default {
   tooltipUsed: '已用 {current} / {limit}',
   tooltipDelta: '變化 {value}',
 
-  // ============ AccountTestModal ============
+  // AccountTestModal
   testTitle: '帳號健康檢查',
   testOkLabel: '帳號可用',
   testCurrentAccount: '目前帳號：{account}',
@@ -104,7 +104,7 @@ export default {
   testOutputHint: '點擊「開始測試」後，這裡會即時顯示串流回覆',
   testStart: '開始測試',
 
-  // ============ SwitchResultModal ============
+  // SwitchResultModal
   openDirFailed: '開啟資料夾失敗',
   switchOk: '切換成功',
   switchVerifyFailed: '已寫入，但驗證未通過',
@@ -125,7 +125,7 @@ export default {
   switchRestartLater: '稍後手動重新啟動',
   switchRestartIde: '重新啟動 Kiro IDE',
 
-  // ============ BatchModelsModal ============
+  // BatchModelsModal
   modelsAlert:
     '依列表順序逐一向 Kiro 官方查詢每個帳號可用的模型，單一失敗不影響後續帳號。不同訂閱方案可用的模型可能不同。',
   modelsEmpty: '這一檔沒有帳號',
@@ -134,7 +134,7 @@ export default {
   clickToCopyEmail: '點擊複製電子郵件',
   emailCopied: '已複製電子郵件',
 
-  // ============ AccountFilterPanel ============
+  // AccountFilterPanel
   filterMatched: '符合 {count} 個帳號',
   filterSignInMethod: '登入方式',
   filterTokenState: 'Token 狀態'

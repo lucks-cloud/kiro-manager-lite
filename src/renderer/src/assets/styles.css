@@ -158,7 +158,7 @@ body {
   border-top: 1px solid var(--kal-border);
 }
 
-/* 展开态左对齐，折叠态在下面的 .collapsed 规则里改为居中 */
+/* 展开时左对齐，折叠时居中。 */
 .sidebar-footer .footer-btn {
   display: flex;
   align-items: center;
@@ -387,8 +387,8 @@ body {
 }
 
 /*
- * 订阅档位小标签。a-tag 自带 margin-inline-end 和 12px 字号，
- * 叠上 .ant-tag 让优先级与原先组件内 scoped 写法（类 + 属性）相同，稳定压过 antd。
+ * 订阅档位小标签。Tag 自带 margin-inline-end 和 12px 字号，
+ * 组合 .ant-tag 提高选择器优先级，覆盖 Ant Design 的默认样式。
  */
 .ant-tag.kal-batch-tier-tag {
   flex: 0 0 auto;
@@ -591,3 +591,28 @@ body {
 }
 .card-selection input:focus-visible { outline: 2px solid var(--kal-primary); outline-offset: 2px; }
 @media (forced-colors: active) { .card-selection input { appearance: auto; } }
+
+/* 弹窗内的长表格。表头和分页按内容占位，只有表体滚动。 */
+.scroll-table {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.scroll-table :is(.ant-table-wrapper, .ant-table-wrapper > .ant-spin,
+  .ant-spin-container, .ant-table, .ant-table-container) {
+  display: flex;
+  flex: 1 1 0;
+  min-height: 0;
+  flex-direction: column;
+}
+.scroll-table :is(.ant-table-header, .ant-table-pagination) {
+  flex: 0 0 auto;
+}
+.scroll-table .ant-table-body {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto !important;
+}
+.scroll-table .ant-table-wrapper .ant-table-pagination {
+  margin: 8px 0 0;
+}

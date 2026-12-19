@@ -49,6 +49,5 @@ if (process.contextIsolated) {
     console.error(error)
   }
 } else {
-  // @ts-ignore contextIsolation 关闭时的回退
-  window.api = api
+  Object.assign(globalThis, { api })
 }

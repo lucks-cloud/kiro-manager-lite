@@ -1,7 +1,7 @@
 // 日本語 · proxy：本地反代：proxyServer / proxyUpstream / proxyClients / proxyClientInstall / proxyKeys / proxyConvert 等
 import type { MainNamespace } from '../types'
 export default {
-  // ---- proxyServer.ts ----
+  // proxyServer.ts
   requestBodyTooLarge: 'リクエストボディが大きすぎます',
   noAvailableAccount: '利用できるアカウントがありません',
   modelUnspecified: '(未指定)',
@@ -22,7 +22,7 @@ export default {
   requestTimeout: 'リクエストがタイムアウトしました（{seconds} 秒）',
   portInUse: 'ポート {port} は既に使用されています。別のポートで再試行してください',
 
-  // ---- proxyUpstream.ts ----
+  // proxyUpstream.ts
   poolPickAccountGroup: '先に「グループ指定」でアカウントグループを選択してください',
   poolPickKeyGroup: '先に「グループ指定」で API Key グループを選択してください',
   poolPickAccounts: '先に「アカウント指定」でアカウントを選択してください',
@@ -46,7 +46,7 @@ export default {
   retryRound: '{email}：{reason}。再試行 {round}/{total} 回目',
   retryExhausted: '{email}：{count} 回再試行しても失敗したため、次のアカウントに切り替えます',
 
-  // ---- proxyKeys.ts ----
+  // proxyKeys.ts
   defaultKeyName: 'デフォルト',
   demotedKeyName: '元のデフォルト Key',
   defaultKeyCannotDisable: '使用中の Key は無効にできません。先に別の Key に切り替えてください',
@@ -58,17 +58,17 @@ export default {
   keyDisabled: 'API Key「{name}」は無効になっています',
   keyQuotaExhausted: 'API Key「{name}」の上限に達しました（{used} / {limit}）',
 
-  // ---- localPorts.ts ----
+  // localPorts.ts
   portNotOccupied: 'ポート {port} を使用している他のプロセスはありません',
   portReleased: 'ポート {port} を解放しました（元のプロセス PID {pids}）',
   portStillOccupied:
     'ポート {port} はまだ PID {pids} に使用されています。該当するプログラムを手動で終了する必要があるかもしれません',
   listSeparator: '、',
 
-  // ---- proxyLogStore.ts ----
+  // proxyLogStore.ts
   requestUnfinishedOnExit: 'アプリ終了時にリクエストが完了していませんでした',
 
-  // ---- proxyClientInstall.ts ----
+  // proxyClientInstall.ts
   installLabelCommand: '{binary} コマンド',
   pickExecutableTitle: '{binary} の実行ファイルを選択',
   executableFilter: '実行ファイル',
@@ -81,7 +81,7 @@ export default {
   wrongAppPicked: '選択したものは {name} ではありません（bundle id は {id}）',
   exeNotFoundInDir: '選択したフォルダに {exe} が見つかりません',
 
-  // ---- proxyClients.ts ----
+  // proxyClients.ts
   appNotFound: '{name} が見つかりません',
   invalidJsonFile: '{file} は有効な JSON ではありません。先に手動で確認してください',
   restartUnsupported:

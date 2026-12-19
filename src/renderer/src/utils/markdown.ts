@@ -13,7 +13,7 @@ function loadRenderer(): Promise<Renderer> {
 }
 
 /**
- * 把 Markdown 转成可安全 v-html 的 HTML。
+ * 将 Markdown 渲染并清理为可嵌入正文的 HTML。
  * 内容来自 GitHub 接口，属于外部输入，必须过一遍 DOMPurify，
  * 否则 Release 正文里的 <script>、onerror、javascript: 都会在渲染进程里生效。
  */
@@ -24,10 +24,10 @@ export async function renderMarkdown(source: string, { breaks = true } = {}): Pr
 }
 
 /**
- * v-html 渲染出来的链接如果直接点会把整个应用窗口导航走，
+ * 正文里渲染出来的链接如果直接点会把整个应用窗口导航走，
  * 容器上挂这个处理器，拦下 http(s) 链接改用系统浏览器打开。
  */
-export function handleMarkdownClick(event: MouseEvent, baseUrl?: string): void {
+export function handleMarkdownClick(event: Pick<MouseEvent, "target" | "preventDefault">, baseUrl?: string): void {
   const anchor = (event.target as HTMLElement | null)?.closest('a')
   if (!anchor) return
   event.preventDefault()

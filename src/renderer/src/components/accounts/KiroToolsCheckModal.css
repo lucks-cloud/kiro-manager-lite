@@ -1,0 +1,118 @@
+@scope (.kiro-tools-check-modal) {
+  .modal-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .modal-body {
+    display: flex;
+    flex-direction: column;
+    min-height: 320px;
+    font-size: 13px;
+    line-height: 1.8;
+  }
+
+  .stage {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+  }
+
+  .stage-text {
+    font-size: 13px;
+  }
+
+  .stage .ant-result {
+    padding: 0;
+  }
+
+  .stage .ant-result-subtitle {
+    max-width: 480px;
+    margin: 0 auto;
+    word-break: break-word;
+  }
+
+  .tip {
+    margin: 0 0 10px;
+  }
+
+  /* ---- 结果页，样式取自 SwitchResultModal ---- */
+  .lead {
+    margin: 0 0 12px;
+  }
+
+  .result-alert {
+    margin-bottom: 12px;
+  }
+
+  .detail {
+    margin-bottom: 4px;
+  }
+
+  .result-tip {
+    margin: 0 0 14px;
+    font-size: 12px;
+  }
+
+  .status-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-bottom: 6px;
+  }
+
+  .status-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .status-name {
+    flex: 0 0 auto;
+  }
+
+  /* 路径可能很长，单行省略：只是佐证「找到了」 */
+  .status-path {
+    overflow: hidden;
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .guide {
+    margin-top: 12px;
+  }
+
+  .guide-title {
+    font-weight: 600;
+  }
+
+  .guide-command {
+    display: block;
+    margin: 4px 0;
+    padding: 6px 10px;
+    border-radius: 6px;
+    background: rgba(127, 127, 127, 0.12);
+    font-family: Consolas, Menlo, monospace;
+    font-size: 12px;
+    word-break: break-all;
+    user-select: text;
+  }
+
+  /* type=link 的按钮自带左右内边距，第一颗往左收齐文字 */
+  .guide-links {
+    margin-left: -7px;
+  }
+
+  .footer {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: auto;
+    padding-top: 16px;
+  }
+}

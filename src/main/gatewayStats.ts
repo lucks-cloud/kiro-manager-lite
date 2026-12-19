@@ -1,19 +1,5 @@
-// 网关调用统计：按 Key 汇总真实请求数、成功率、RPM 与积分消耗
-//
-// 数据来源分两类：
-//  1. 转发层计数——请求数、状态码，零解析成本
-//  2. 响应流解析——积分消耗，来自 generateAssistantResponse 的 event-stream：
-//       MeteringEvent → usage / unit / unitPlural（Kiro 的计费口径，服务端权威值）
-//     Kiro 1.x 的 /v1/responses 是 SSE，积分在 response.completed 的
-//       response.usage["kiro:credits"] → value / unit / unit_plural
-//
-// 不统计 token：实测 CodeWhisperer 的响应流里只有 meteringEvent，
-// 没有携带 tokenUsage 的 metadataEvent，token 恒为 0 拿不到有效数据。
-// 而 Kiro 本身就是按积分计费的，积分才是有意义的口径。
-//
-// 累计值与时间序列都持久化（见 gatewayHistory）：这些数字是用户关心的长期用量，
-// 不能因为重启应用或重开网关就归零。RPM 是个例外——它只有"最近一分钟"的含义，
-// 留在内存里即可，重启后自然为 0。
+// 网关按 Key 汇总请求、成功率和积分。转发层记录状态，响应事件提供用量。
+// RPM 是进程内的滚动窗口，不写入持久化统计。
 import { StringDecoder } from 'string_decoder'
 import { jsonOf, takeFrames, type EventFrame } from './eventStream'
 import { log } from './logger'

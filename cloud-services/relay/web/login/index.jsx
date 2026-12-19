@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Button, Input } from 'antd'
 import { ArrowRight, Eye, EyeOff, KeyRound } from 'lucide-react'
-import { CloudMark, mount, ThemeButton } from '../shared/Theme'
+import { CloudMark, GithubMark, mount, ThemeButton } from '../shared/Theme'
 import Particles from './Particles'
 import './login.css'
 
@@ -64,9 +64,7 @@ function Login() {
       </div>
     </form>
     <footer>
-      <svg width="17" height="17" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M12 .5a12 12 0 0 0-3.79 23.39c.6.11.82-.26.82-.58v-2.24c-3.34.73-4.04-1.42-4.04-1.42-.55-1.39-1.34-1.76-1.34-1.76-1.09-.75.08-.73.08-.73 1.21.09 1.84 1.25 1.84 1.25 1.07 1.84 2.81 1.31 3.5 1 .11-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.12-.31-.54-1.53.12-3.18 0 0 1.01-.32 3.3 1.23A11.5 11.5 0 0 1 12 6.3a11.5 11.5 0 0 1 3 .4c2.29-1.55 3.3-1.23 3.3-1.23.66 1.65.24 2.87.12 3.18a4.65 4.65 0 0 1 1.24 3.22c0 4.61-2.81 5.62-5.49 5.92.43.37.82 1.1.82 2.23v3.29c0 .32.22.7.83.58A12 12 0 0 0 12 .5Z"/>
-      </svg>
+      <GithubMark size={17}/>
       <span>Powered by <a href="https://github.com/lucks-cloud/kiro-manager-lite" target="_blank" rel="noopener noreferrer">Kiro Manager Lite</a></span>
     </footer>
   </main>

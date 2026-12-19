@@ -33,14 +33,15 @@ function parseHeaders(buf: Buffer): Record<string, string> {
   const out: Record<string, string> = {}
   let i = 0
   while (i < buf.length) {
-    const nameLen = buf[i]
-    i += 1
+    const nameLen = buf.readUInt8(i++)
+    if (i + nameLen >= buf.length) break
     const name = buf.toString('utf8', i, i + nameLen)
     i += nameLen
-    const type = buf[i]
-    i += 1
+    const type = buf.readUInt8(i++)
+    if ((type === 6 || type === 7) && i + 2 > buf.length) break
     const size = headerValueSize(buf, i, type)
-    // 只有字符串类型对我们有意义（:event-type / :exception-type 等）
+    if (i + size > buf.length) break
+    // 仅读取字符串头（:event-type / :exception-type 等）。
     if (type === 7) out[name] = buf.toString('utf8', i + 2, i + size)
     i += size
   }

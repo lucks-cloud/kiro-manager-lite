@@ -2,7 +2,7 @@
 import type { Namespace } from '../types'
 
 export default {
-  // ============ Shared ============
+  // Shared
   refreshKeyFailed: 'Token refresh failed: {error}',
   refreshUsageFailed: 'Usage refresh failed: {error}',
   failureSeparator: '; ',
@@ -17,7 +17,7 @@ export default {
   nounAccount: 'account',
   clickToCopy: 'Click to copy',
 
-  // ============ refreshTaskMeta ============
+  // refreshTaskMeta
   kindKey: 'Refresh tokens',
   kindUsage: 'Refresh usage & credits',
   kindBoth: 'Refresh tokens, usage & credits',
@@ -26,7 +26,7 @@ export default {
   statusDone: 'Completed',
   statusAborted: 'Aborted',
 
-  // ============ RefreshTaskLogModal ============
+  // RefreshTaskLogModal
   taskLogTitle: 'Tasks',
   taskScopeAccount: 'account refresh tasks',
   taskScopeApiKey: 'API Key refresh tasks',
@@ -50,7 +50,7 @@ export default {
   durationMinutes: '{minutes}m {seconds}s',
   durationHours: '{hours}h {minutes}m',
 
-  // ============ RefreshTaskDetailModal ============
+  // RefreshTaskDetailModal
   refreshResultTitle: 'Refresh results',
   colEmailOrApiKey: 'Email / API Key',
   searchEmail: 'Search email',
@@ -61,7 +61,7 @@ export default {
   usageStepFailReason: 'Usage & credits refresh error',
   exportedResults: 'Exported {count} result(s)',
 
-  // ============ UsageHistoryModal ============
+  // UsageHistoryModal
   usageHistoryTitle: 'Credit history',
   nounSubject: 'item',
   clearFailed: 'Clear failed',
@@ -87,7 +87,7 @@ export default {
   tooltipUsed: 'Used {current} / {limit}',
   tooltipDelta: 'Change {value}',
 
-  // ============ AccountTestModal ============
+  // AccountTestModal
   testTitle: 'Account health check',
   testOkLabel: 'Account works',
   testCurrentAccount: 'Current account: {account}',
@@ -105,7 +105,7 @@ export default {
   testOutputHint: 'Click "Start test" and the streamed reply will appear here',
   testStart: 'Start test',
 
-  // ============ SwitchResultModal ============
+  // SwitchResultModal
   openDirFailed: 'Failed to open the folder',
   switchOk: 'Switched',
   switchVerifyFailed: 'Written, but verification failed',
@@ -127,7 +127,7 @@ export default {
   switchRestartLater: 'Restart manually later',
   switchRestartIde: 'Restart Kiro IDE',
 
-  // ============ BatchModelsModal ============
+  // BatchModelsModal
   modelsAlert:
     'Queries Kiro for the models available to each account one by one in list order. A single failure does not affect the rest. Different subscription tiers may have different models.',
   modelsEmpty: 'No accounts in this group',
@@ -136,7 +136,7 @@ export default {
   clickToCopyEmail: 'Click to copy the email',
   emailCopied: 'Email copied',
 
-  // ============ AccountFilterPanel ============
+  // AccountFilterPanel
   filterMatched: '{count} account(s) matched',
   filterSignInMethod: 'Sign-in method',
   filterTokenState: 'Token status'

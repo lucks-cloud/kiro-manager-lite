@@ -15,7 +15,7 @@ export function registerDesktopIpc(getWindow: () => BrowserWindow | null): void 
     return ok()
   })
 
-  // ============ 文件导入导出 ============
+  // 文件导入导出
   /** 保存对话框的类型筛选：与文件名扩展名一致的那一项排在最前 */
   function exportFilters(filename: string): { name: string; extensions: string[] }[] {
     const known = [
@@ -94,10 +94,7 @@ export function registerDesktopIpc(getWindow: () => BrowserWindow | null): void 
     return ok({ saved: true, path: saved })
   })
 
-  /*
-   * 剪贴板写入只能在主进程做：Electron 44 起 clipboard 模块不再暴露给渲染进程。
-   * 写入本身是异步的（44 起 writeText 返回 Promise），要 await 后再回结果。
-   */
+  /* 在主进程等待剪贴板写入完成，再向渲染进程返回结果。 */
   handle('clipboard:write', async (_e, text: string) => {
     await clipboard.writeText(typeof text === 'string' ? text : String(text ?? ''))
     return ok()

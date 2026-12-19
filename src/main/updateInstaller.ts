@@ -1,19 +1,4 @@
-// 应用内更新：下载安装包、校验 sha256，再交给一个独立的小脚本在本应用退出后安装
-//
-// 为什么不用 electron-updater：它在 macOS 上走 Squirrel.Mac，装新版前要校验新旧两版的代码签名
-// 属于同一开发者，本应用没有 Developer ID 签名，这一步必然失败。三端统一用这一套自己实现的流程：
-//
-//   1. 下载：走 net.ts（跟随设置里的代理），边下边算 sha256，进度节流后推给界面；可随时取消
-//   2. 校验：大小与 GitHub 给附件算好的 sha256 都对上才算完成，否则删掉重来
-//   3. 安装：写一个助手脚本并独立拉起，然后本应用走正常退出流程（will-quit 里还原 Kiro IDE 端点、
-//      停反代、刷盘），助手等本进程真正退出后再动安装包：
-//        macOS   打开 pkg，用系统「安装器」的界面安装；安装器关掉后重新打开应用
-//        Windows 运行 NSIS 安装向导；向导最后一页自带「运行 Kiro Manager Lite」
-//        Linux   用新 AppImage 替换正在用的那个文件，再启动它
-//
-// 不在应用运行时直接安装：安装器会原地替换 .app / 程序目录里的文件，进程已加载的旧代码
-// 与磁盘上的新文件混在一起，读资源时可能出错。也不直接强杀：会跳过 will-quit 的收尾，
-// 网关接管过的 Kiro IDE settings.json 留在指向已停止端口的状态。
+// 校验更新包 SHA-256 后交给独立脚本安装。应用需正常退出以还原 IDE 端点并完成写盘。
 import { app } from 'electron'
 import { spawn } from 'child_process'
 import { createHash } from 'crypto'
@@ -338,7 +323,7 @@ async function streamToFile(asset: UpdateAsset, file: string, signal: AbortSigna
   let received = start
   update({ received })
   let lastEmit = 0
-  // 速度取最近一个窗口的平均值，避免一开始的突发把数字顶得很高
+  // 以滑动窗口内的平均速度平滑突发流量。
   let windowStart = Date.now()
   let windowBytes = 0
 
@@ -397,7 +382,7 @@ export async function cancelUpdate(): Promise<UpdateProgress> {
   return state
 }
 
-// ============ 安装 ============
+// 安装
 
 /** 单引号包裹的 POSIX shell 字面量 */
 function shQuote(value: string): string {

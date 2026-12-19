@@ -8,26 +8,19 @@ import { packageName, reviewPackages } from './package-references.mjs'
 
 const roots = ['src']
 const files = new Set(roots.flatMap(root => readdirSync(root, { recursive: true })
-  .filter(file => /\.(vue|ts)$/.test(file))
+  .filter(file => /\.tsx?$/.test(file))
   .map(file => join(root, file))))
 const queue = [
-  'src/main/index.ts', 'src/preload/index.ts', 'src/preload/portalBar.ts', 'src/renderer/src/main.ts',
+  'src/main/index.ts', 'src/preload/index.ts', 'src/preload/portalBar.ts', 'src/renderer/src/main.tsx',
   ...[...files].filter(file => file.endsWith('.d.ts') || /[/\\]locales[/\\][^/\\]+[/\\]index.ts$/.test(file))
 ].map(file => normalize(file))
-function scriptOf(source) {
-  let code = readFileSync(source, 'utf8')
-  if (source.endsWith('.vue')) {
-    code = [...code.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map(match => match[1]).join('\n')
-  }
-  return code
-}
 function localPath(source, fileName) {
   return fileName.startsWith('.') ? join(dirname(source), fileName)
     : normalize(fileName.replace(/^@\//, 'src/renderer/src/').replace(/^@shared\//, 'src/shared/'))
 }
 function moduleTarget(source, fileName) {
   const file = localPath(source, fileName)
-  return [file, file + '.ts', file + '.vue', join(file, 'index.ts')].find(path => files.has(path))
+  return [file, file + '.ts', file + '.tsx', join(file, 'index.ts'), join(file, 'index.tsx')].find(path => files.has(path))
 }
 // Follow raw icon imports and relative URLs in reachable stylesheets.
 // Template-only and computed paths may need human review, so unmatched
@@ -46,7 +39,8 @@ function recordStyle(source, text) {
 function recordAsset(source, reference, css = false) {
   const [name] = reference.split(/[?#]/)
   const path = css && !name.startsWith('@/') ? join(dirname(source), name) : localPath(source, name)
-  if (!assets.has(path) || usedAssets.has(path)) return
+  if (usedAssets.has(path)) return
+  if (!assets.has(path) && !(path.endsWith('.css') && existsSync(path))) return
   usedAssets.add(path)
   if (path.endsWith('.css')) recordStyle(path, readFileSync(path, 'utf8'))
 }
@@ -60,7 +54,7 @@ const seen = new Set()
 for (const source of queue) {
   if (seen.has(source)) continue
   seen.add(source)
-  const code = scriptOf(source)
+  const code = readFileSync(source, 'utf8')
   for (const { fileName } of ts.preProcessFile(code, true, true).importedFiles) {
     const target = moduleTarget(source, fileName)
     if (target) queue.push(target)
@@ -68,10 +62,6 @@ for (const source of queue) {
       recordAsset(source, fileName)
       recordPackage(fileName)
     }
-  }
-  if (source.endsWith('.vue')) {
-    const text = readFileSync(source, 'utf8')
-    for (const style of text.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/g)) recordStyle(source, style[1])
   }
 }
 const unused = [...files].filter(path => !seen.has(path))
@@ -86,7 +76,7 @@ console.log(`Checked ${assets.size} renderer assets. No static import or CSS ref
 if (unmatchedAssets.length) console.warn(unmatchedAssets.join('\n'))
 
 // A conservative second pass finds names that occur only at their declaration.
-// Declaration files, Vue script blocks and the test harness all count as users.
+// Declaration files, TSX components and the test harness all count as users.
 // Matching names in unrelated modules may hide candidates. Dynamic consumers
 // can use string lookups, so report candidates for review without deleting them.
 const identifiers = new Map()
@@ -152,14 +142,13 @@ const harness = harnessDirs.flatMap(dir => readdirSync(dir, { withFileTypes: tru
   .filter(entry => entry.isFile() && /\.[cm]?js$/.test(entry.name))
   .map(entry => join(dir, entry.name)))
 const configured = new Set()
-const vite = 'electron.vite.config.ts'
-harness.push(vite)
+harness.push('electron.vite.config.ts')
 for (const path of [...seen, ...harness]) {
-  const source = scriptOf(path)
+  const source = readFileSync(path, 'utf8')
   if (!seen.has(path)) {
     for (const {fileName} of ts.preProcessFile(source, true, true).importedFiles) recordPackage(fileName)
   }
-  const ast = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, false, ts.ScriptKind.TS)
+  const ast = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, false)
   if (path === normalize('src/preload/api.ts')) {
     for (const item of apiMethods(ast)) {
       methods.add(item.name)
@@ -169,8 +158,6 @@ for (const path of [...seen, ...harness]) {
   const main = path.startsWith(normalize('src/main/'))
   const renderer = path.startsWith(normalize('src/renderer/')) && !path.endsWith('.d.ts')
   function count(node) {
-    if (path === vite && ts.isPropertyAssignment(node) && node.name.text === 'minify' &&
-        ts.isStringLiteralLike(node.initializer)) configured.add(node.initializer.text)
     recordImports(path, node)
     if (renderer) recordBridgeAccess(node)
     if (main && ts.isCallExpression(node)) {
@@ -234,7 +221,7 @@ console.log(`Matched ${channels.size} preload requests to Electron handlers.`)
 function json(file) { return JSON.parse(readFileSync(file, 'utf8')) }
 for (const config of ['tsconfig.node.json','tsconfig.web.json']) {
   for (const type of json(config).compilerOptions.types ?? []) {
-    if (type === 'node') configured.add('@types/node')
+    if (['node', 'react', 'react-dom'].includes(type)) configured.add('@types/' + type)
     else recordPackage(type)
   }
 }

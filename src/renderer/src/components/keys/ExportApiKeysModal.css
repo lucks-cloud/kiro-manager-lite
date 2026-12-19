@@ -1,0 +1,6 @@
+@scope (.export-api-keys-modal) {
+  .kal-export-format.selected {
+    border-color: var(--kal-primary);
+    background: var(--kal-block-bg);
+  }
+}

@@ -1,0 +1,100 @@
+@scope (.accounts-page) {
+  /* 整页占满内容区，让顶栏固定、卡片区独立滚动 */
+  :scope.accounts-page {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+  }
+
+  /* 固定顶栏：搜索筛选 + 全选统计 */
+  .accounts-header {
+    flex: 0 0 auto;
+    background: var(--kal-body-bg);
+  }
+
+  /* 加载中 / 空状态占位：占满剩余高度并居中 */
+  .grid-placeholder {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: grid;
+    place-items: center;
+  }
+
+  .no-match {
+    flex: 0 0 auto;
+    padding: 6px 0 2px;
+    text-align: center;
+    font-size: 13px;
+  }
+
+  .toolbar {
+    margin-bottom: 10px;
+  }
+
+  /* 统计与工具图标行 */
+  .meta-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 12px;
+    font-size: 13px;
+  }
+
+  .meta-bar .count-text {
+    color: var(--kal-muted);
+    white-space: nowrap;
+  }
+
+  /* 末尾的「添加账号」卡片：虚线框，高度跟着单元格走 */
+  .add-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 20px;
+    cursor: pointer;
+    border: 1px dashed var(--kal-border);
+    border-radius: 16px;
+    /* 和账号卡片同一个底色，只用虚线边框区分 */
+    background: var(--kal-card-bg);
+    color: inherit;
+    transition: border-color 0.16s ease;
+  }
+
+  .add-card:hover {
+    border-color: var(--kal-primary);
+  }
+
+  /* 列表模式下它是一条通栏，图标与文字横排，高度与账号行看齐 */
+  .add-card-row {
+    flex-direction: row;
+    gap: 8px;
+    padding: 10px;
+    border-radius: 12px;
+  }
+
+  .add-card-row .add-card-icon {
+    font-size: 18px;
+  }
+
+  .add-card-row .add-card-title {
+    font-size: 13.5px;
+  }
+
+  .add-card-icon {
+    font-size: 26px;
+    color: var(--kal-primary);
+  }
+
+  .add-card-title {
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  .add-card-sub {
+    font-size: 12px;
+  }
+}

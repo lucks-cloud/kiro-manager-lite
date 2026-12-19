@@ -1,20 +1,4 @@
-// Kiro IDE 机器码：读取、重置、备份与恢复
-//
-// Kiro 是 VS Code 的 fork，设备标识散落在好几处，只改一处 IDE 下次启动会从别处读回来：
-//   1. <数据目录>/User/globalStorage/storage.json
-//        telemetry.machineId   64 位 hex，即 vscode.env.machineId，用于遥测与会话标识。
-//        注意：官方请求 UA `KiroIDE-<版本>-<机器码>` 里的机器码**不是**它，而是
-//        node-machine-id 对系统设备标识（IOPlatformUUID / MachineGuid）做的 sha256，
-//        只在取不到系统标识时才回落到它；所以重置这里的值不会改变 UA，见 kiroEndpoints
-//        telemetry.devDeviceId UUID，只是下面第 4 项的缓存
-//        telemetry.sqmId       仅 Windows 有值
-//   2. <数据目录>/machineid                      UUID
-//   3. <数据目录>/User/globalStorage/state.vscdb  ItemTable 里的 storage.serviceMachineId
-//   4. Microsoft DeveloperTools 共享 deviceid    IDE 每次启动都从这里读 devDeviceId，
-//      只改 storage.json 的缓存是无效的。它与 VS Code 等工具共用。
-//
-// IDE 运行时会在退出前把内存里的值写回 storage.json，并且独占 state.vscdb，
-// 所以写入前必须先关掉 IDE，写完再按需拉起。
+// IDE 的设备标识分布在多个存储位置。备份和还原时统一处理，写入前需关闭 IDE，防止退出时覆盖 state.vscdb。
 import { execFile } from 'child_process'
 import * as crypto from 'crypto'
 import { existsSync } from 'fs'
@@ -57,7 +41,7 @@ const FIELDS: MachineIdField[] = [
   'sharedDeviceId'
 ]
 
-// ============ 路径 ============
+// 路径
 
 function globalStorageDir(): string {
   return path.join(kiroUserDataDir(), 'User', 'globalStorage')
@@ -106,7 +90,7 @@ function locations(): MachineIdLocation[] {
   ]
 }
 
-// ============ 通用读写 ============
+// 通用读写
 
 /** 值为 undefined 时删除文件，对应「备份时该文件本来就不存在」 */
 async function writeOrRemove(file: string, value: string | undefined): Promise<void> {
@@ -129,7 +113,7 @@ function run(cmd: string, args: string[]): Promise<{ ok: boolean; stdout: string
   })
 }
 
-// ============ storage.json ============
+// storage.json
 
 async function readStorageJson(): Promise<Record<string, unknown> | undefined> {
   const text = await readTextIfExists(storageJsonPath())
@@ -154,7 +138,7 @@ async function writeStorageIds(ids: MachineIdSnapshot): Promise<void> {
   await writeFileAtomic(storageJsonPath(), JSON.stringify(data, null, 4))
 }
 
-// ============ state.vscdb ============
+// state.vscdb
 
 type SqliteModule = { DatabaseSync: typeof DatabaseSync }
 
@@ -214,7 +198,7 @@ function writeServiceMachineId(value: string | undefined): void {
   }
 }
 
-// ============ 共享 deviceid ============
+// 共享 deviceid
 
 async function readSharedDeviceId(): Promise<string | undefined> {
   const file = sharedDeviceIdFile()
@@ -241,7 +225,7 @@ async function writeSharedDeviceId(value: string | undefined): Promise<void> {
   }
 }
 
-// ============ 快照 ============
+// 快照
 
 async function readSnapshot(): Promise<MachineIdSnapshot> {
   const storage = await readStorageJson().catch(() => undefined)
@@ -279,7 +263,7 @@ function generateSnapshot(current: MachineIdSnapshot): MachineIdSnapshot {
   }
 }
 
-// ============ 对外接口 ============
+// 对外接口
 
 export async function getMachineIdStatus(): Promise<MachineIdStatus> {
   const current = await readSnapshot()
@@ -317,7 +301,7 @@ async function writeSnapshot(ids: MachineIdSnapshot): Promise<string[]> {
   return warnings
 }
 
-/** 关 IDE → 写入 → 原本在运行则重新拉起 */
+/** 关闭 IDE 后写入机器码，按启动状态恢复 IDE。 */
 async function withIdeClosed(
   write: () => Promise<string[]>
 ): Promise<Omit<MachineIdActionResult, 'status'>> {

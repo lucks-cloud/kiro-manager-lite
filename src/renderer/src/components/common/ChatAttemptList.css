@@ -1,0 +1,40 @@
+@scope (.attempts) {
+  :scope.attempts {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .attempt {
+    display: block;
+    width: 100%;
+    padding: 6px 10px;
+    border: 1px solid #ffccc7;
+    border-radius: 8px;
+    background: #fff2f0;
+    color: inherit;
+    text-align: left;
+    font: inherit;
+    cursor: pointer;
+    transition: border-color 0.2s;
+  }
+  .attempt:hover {
+    border-color: #ff7875;
+  }
+  /* 成功 / 中止的那一次不用红底 */
+  .attempt.ok {
+    border-color: var(--kal-border);
+    background: var(--kal-block-bg);
+  }
+  .attempt-error {
+    margin-top: 4px;
+    font-size: 12px;
+    line-height: 1.6;
+    color: #cf1322;
+    word-break: break-all;
+    /* 只给两行，完整内容点进去看 */
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+}

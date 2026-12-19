@@ -2,7 +2,7 @@
 import type { MainNamespace } from '../types'
 
 export default {
-  // ---- relayProviders.ts ----
+  // relayProviders.ts
   nameRequired: '請填寫供應商名稱',
   apiKeyRequired: '請填寫 API Key',
   apiKeyInvalid: 'API Key 不能包含換行、定位字元等控制字元',
@@ -11,17 +11,17 @@ export default {
   websiteUrlInvalid: '官網連結必須以 http:// 或 https:// 開頭',
   defaultModelNotInList: '預設模型 {model} 不在模型清單裡',
   providerNotFound: '找不到這個供應商，可能已被刪除',
-  // ---- 一鍵寫入 ----
+  // 一鍵寫入
   noCurrentProvider: '還沒有選取供應商，請先在供應商清單裡選一個',
   noModels: '供應商「{name}」還沒有模型，請先取得或填寫模型清單',
   protocolUnsupported: '供應商「{name}」不支援 {client} 需要的協定（{protocols}），無法寫入',
-  // ---- 取得模型清單 ----
+  // 取得模型清單
   fetchModelsHttp: '取得模型清單失敗：HTTP {status} {body}',
   fetchModelsNotFound: '供應商沒有提供模型清單介面（已嘗試 {urls}），請手動填寫模型',
   fetchModelsBadJson: '供應商回傳的模型清單不是有效的 JSON',
   fetchModelsFailed: '取得模型清單失敗：{error}',
   requestTimeout: '請求逾時（{seconds} 秒）',
-  // ---- relayServer.ts：本机转发服务 ----
+  // relayServer.ts：本机转发服务
   forwardBadKey: 'API 反向代理：本機 Key 不正確。請在「API 反向代理」頁面重新寫入這個用戶端',
   forwardProviderChanged: '{client} 已切換供應商，請重新整理模型清單後再試。',
   forwardNotConnected: 'API 反向代理：用戶端 {client} 沒有接入 API 反向代理。請在「API 反向代理」頁面重新寫入',

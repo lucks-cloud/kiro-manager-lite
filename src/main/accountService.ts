@@ -198,7 +198,7 @@ async function refreshWithRetry(
   })
 }
 
-// ============ 校验凭证（添加账号用）============
+// 校验凭证（添加账号用）
 
 export function verifyCredentials(input: VerifyCredentialsInput): Promise<AccountSnapshot> {
   return withCloudImport(() => verifyImport(input))
@@ -245,7 +245,7 @@ async function verifyImport(input: VerifyCredentialsInput): Promise<AccountSnaps
   }
 }
 
-// ============ 刷新状态 / 积分 ============
+// 刷新状态 / 积分
 
 /**
  * 查询账号最新的订阅、用量与积分。
@@ -321,13 +321,8 @@ export async function checkAccountStatus(account: Account): Promise<AccountSnaps
   }
 }
 
-// ============ 刷新 Token ============
+// 刷新 Token
 
-/**
- * 刷新账号 accessToken。
- * 仅当该账号确实是 Kiro IDE 当前激活账号时才回写磁盘 token 文件，
- * 否则会把 IDE 正在用的账号覆盖掉。
- */
 /**
  * 轮换出新凭证后，若该账号确实是 IDE 当前激活账号，就把新凭证写进 IDE 的 token 文件。
  *
@@ -475,22 +470,9 @@ export function refreshAccountToken(account: Account): Promise<RefreshTokenResul
   return task
 }
 
-// ============ 切号 ============
+// 切号
 
-/**
- * 把账号写入 Kiro IDE 的凭证文件。
- *
- * 关键点：
- *  1. 写盘前强制 refresh：OIDC 的 refreshToken 是轮换式的，只更新 accessToken 的话
- *     IDE 一小时后会拿作废的旧 refreshToken 去刷新并被强制登出。refresh 失败直接中止。
- *  2. profileArn 逐个试：写错 ARN 是 IDE 报 “Unable to fetch account usage data:
- *     Invalid token / User is not authorized” 的主因。Enterprise 要用自己 profile 的
- *     真实 ARN，BuilderId 则不该带 ARN。这里先实测再落盘。
- *  3. 清理陈旧客户端注册文件：上一个账号留下的 {hash}.json 会让 IDE 用错
- *     clientId/secret 去刷新，失败后同样把用户登出。
- *  4. 写完再用同一个 accessToken 实测一次用量接口，把结论回传界面，
- *     而不是「写完就算成功」。
- */
+/** 切换 IDE 账号时同步写入轮换后的完整凭证，校验 profile 并回读验证。失败原因返回界面。 */
 export async function switchAccount(input: SwitchAccountInput): Promise<SwitchAccountResult> {
   const {
     refreshToken,
@@ -618,7 +600,7 @@ export async function switchAccount(input: SwitchAccountInput): Promise<SwitchAc
   }
 }
 
-// ============ 写入 Kiro CLI ============
+// 写入 Kiro CLI
 
 /**
  * 把账号写入本机 kiro-cli 的凭证库（KiroCrew 读的是同一套）。

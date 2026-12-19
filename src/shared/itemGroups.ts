@@ -26,6 +26,15 @@ export function groupIdsOf(item: Groupable): string[] {
   if (Array.isArray(list)) {
     if (list.length === 0) return NO_GROUPS as string[]
     if (list.length === 1) return typeof list[0] === 'string' && list[0] ? list : (NO_GROUPS as string[])
+    // 少量有效分组直接复用只读数组，异常数据和长列表统一去重。
+    if (list.length <= 8) {
+      let i = 0
+      for (; i < list.length; i++) {
+        const id = list[i]
+        if (!id || typeof id !== 'string' || list.indexOf(id) !== i) break
+      }
+      if (i === list.length) return list
+    }
     return [...new Set(list.filter((id): id is string => typeof id === 'string' && !!id))]
   }
   return item.groupId ? [item.groupId] : (NO_GROUPS as string[])
@@ -36,17 +45,31 @@ export function groupIdsOf(item: Groupable): string[] {
  * 空数组表示未分组：两个字段都不存，避免把 undefined / [] 写进存档。
  */
 export function withGroupIds<T extends Groupable>(item: T, ids: readonly string[]): T {
-  const unique = [...new Set(ids.filter(Boolean))]
+  const unique = ids.length === 1 && ids[0] ? [ids[0]] : [...new Set(ids.filter(Boolean))]
   const { groupId: _legacy, groupIds: _list, ...rest } = item
   if (!unique.length) return rest as T
   return { ...rest, groupIds: unique, groupId: unique[0] } as T
 }
 
 /** 两组分组 id 是否相同（与顺序无关） */
-export function sameGroupIds(a: readonly string[], b: readonly string[]): boolean {
+function sameGroupIds(a: readonly string[], b: readonly string[]): boolean {
   if (a.length !== b.length) return false
+  if (a.length <= 1) return a[0] === b[0]
   const set = new Set(a)
   return b.every((id) => set.has(id))
+}
+
+/** 批量设置时固定同一份分组索引，单分组比较无需创建临时集合。 */
+export function groupAssignment(ids: readonly string[], groups: ReadonlyMap<string, unknown>) {
+  const exists = (id: string): boolean => groups.has(id)
+  const wanted = ids.filter(exists)
+  function changes(item: Groupable): boolean {
+    const current = groupIdsOf(item)
+    if (!current.length) return wanted.length !== 0
+    if (current.length === 1 && exists(current[0]!)) return !sameGroupIds(current, wanted)
+    return !sameGroupIds(current.filter(exists), wanted)
+  }
+  return { wanted, changes }
 }
 
 /** 只保留仍然存在的分组；分组被删除后残留的 id 一律忽略 */

@@ -1,6 +1,4 @@
-// API反代供应商的模型列表：思考等级的取值、存储前的清洗（含旧版数据的转换）、档位的简写
-//
-// 主进程（保存、读取、写入客户端）与界面（编辑表单）共用这一份，两边对「一行模型合不合法」的判断才一致。
+// 主进程和界面共用供应商模型清洗、思考档位及缩写规则。
 import type { RelayModel, RelayProtocol } from './types'
 
 /** 全部协议，按固定顺序；没勾选任何协议时默认三种都支持（多数中转站三种都给） */
@@ -105,12 +103,7 @@ export function cleanEffortLevels(value: unknown): string[] {
   return RELAY_EFFORT_LEVELS.filter((level) => picked.includes(level))
 }
 
-/**
- * 清洗模型列表，保持填写顺序（第一个是没设默认模型时的默认）。
- *  - 旧版本存的是纯 id 字符串，原样转成 { id }；
- *  - id 为空的行丢掉，id 重复的只留第一行；
- *  - 显示名与 id 相同就不存（写入时本来就回落到 id），上下文窗口与输出上限只收正整数。
- */
+/** 保持输入顺序，兼容字符串 ID。丢弃空 ID，重复项保留首条。显示名等于 ID 时省略，窗口与输出上限仅接受正整数。 */
 export function cleanRelayModels(value: unknown): RelayModel[] {
   const out: RelayModel[] = []
   const seen = new Set<string>()
@@ -144,17 +137,20 @@ export function cleanRelayModels(value: unknown): RelayModel[] {
  */
 export function formatEffortLevels(levels: readonly string[]): string {
   const canonical = RELAY_EFFORT_LEVELS as readonly string[]
-  const positions = levels.map((level) => canonical.indexOf(level))
-  const ordered = positions.every((p, i) => p >= 0 && (i === 0 || p > positions[i - 1]))
-  if (!ordered) return levels.join(', ')
   const parts: string[] = []
+  let previous = -1
   let start = 0
-  for (let i = 1; i <= levels.length; i++) {
-    if (i < levels.length && positions[i] === positions[i - 1] + 1) continue
-    const run = levels.slice(start, i)
-    if (run.length >= 3) parts.push(`${run[0]} → ${run[run.length - 1]}`)
-    else parts.push(...run)
-    start = i
+  function append(end: number): void {
+    if (end - start >= 3) parts.push(`${levels[start]} → ${levels[end - 1]}`)
+    else parts.push(...levels.slice(start, end))
+    start = end
   }
+  for (const [index, level] of levels.entries()) {
+    const rank = canonical.indexOf(level)
+    if (rank <= previous) return levels.join(', ')
+    if (index && rank !== previous + 1) append(index)
+    previous = rank
+  }
+  append(levels.length)
   return parts.join(', ')
 }

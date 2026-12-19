@@ -1,0 +1,47 @@
+@scope (.relay-provider-modal) {
+  /*
+   * 只滚动表单：标题与底部按钮留在原处。左右用负外边距贴到弹窗内边距的边上，
+   * 滚动条落在弹窗右边缘，内容区仍与标题对齐。高度扣掉标题、底部按钮与上下留白。
+   */
+  .provider-scroll {
+    max-height: calc(100vh - 200px);
+    margin: 0 -24px;
+    padding: 0 24px;
+    overflow-y: auto;
+  }
+  .provider-form {
+    margin-top: 8px;
+  }
+  .last-item {
+    margin-bottom: 4px;
+  }
+  /* 输入框占满剩余宽度，右侧按钮按文字宽度 */
+  .inline-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .inline-row > :first-child {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .inline-row > .ant-btn {
+    flex: 0 0 auto;
+  }
+  .latency {
+    font-variant-numeric: tabular-nums;
+    word-break: break-all;
+  }
+  .latency.good {
+    color: #52c41a;
+  }
+  .latency.slow {
+    color: #d48806;
+  }
+  .latency.bad {
+    color: #ff4d4f;
+  }
+  .muted {
+    color: var(--kal-muted);
+  }
+}

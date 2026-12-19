@@ -1,8 +1,8 @@
-// 日本語 · accounts：账户管理页 views/AccountsView.vue、stores/accounts.ts、components/accounts/AccountCard.vue
+// 日本語 · accounts：账户管理页 views/AccountsView.tsx、stores/accounts.ts、components/accounts/AccountCard.tsx
 import type { Namespace } from '../types'
 
 export default {
-  // ============ stores/accounts.ts ============
+  // stores/accounts.ts
   tokenValid: '有効',
   tokenExpired: '期限切れ',
   verifyFailed: '検証に失敗しました',
@@ -22,7 +22,7 @@ export default {
   taskFullRefresh: 'トークンとクレジットを一括更新',
   restartIdeFailed: 'Kiro IDE の再起動に失敗しました',
 
-  // ============ ツールバーの更新ボタン ============
+  // ツールバーの更新ボタン
   refreshingFull: 'トークンとクレジットを更新中...',
   refreshingKeyAndUsage: 'トークン、使用量/クレジットを更新中...',
   refreshingKey: 'トークンを更新中...',
@@ -33,7 +33,7 @@ export default {
   refreshUsageMenu: '使用量とクレジットを更新{suffix}',
   refreshBothMenu: 'トークンと使用量・クレジットを更新{suffix}',
 
-  // ============ 検索範囲 ============
+  // 検索範囲
   searchSmart: 'スマート検索',
   searchAllPlaceholder: 'メールアドレス / ニックネーム / メモを検索',
   searchEmailPlaceholder: 'メールアドレスのみ検索',
@@ -41,7 +41,7 @@ export default {
   searchNicknamePlaceholder: 'ニックネームのみ検索',
   searchNotePlaceholder: 'メモのみ検索',
 
-  // ============ ツールバーと集計バー ============
+  // ツールバーと集計バー
   batchQuery: '一括検索',
   addAccount: 'アカウントを追加',
   importFromFile: 'ファイルからインポート',
@@ -67,7 +67,7 @@ export default {
   removeCount: '削除（{count} 件）',
   selectedCount: '{count} 件選択中',
 
-  // ============ 空の状態 ============
+  // 空の状態
   emptyHint: 'アカウントがまだありません。まずは追加またはインポートしてください',
   trashNoMatch: 'ゴミ箱に条件に一致するアカウントはありません',
   trashEmpty: 'ゴミ箱は空です',
@@ -75,11 +75,11 @@ export default {
   addCardSub: 'オンラインでログイン、または認証情報を貼り付け',
   noMatch: 'フィルター条件に一致するアカウントはありません',
 
-  // ============ 一括検索ダイアログ ============
+  // 一括検索ダイアログ
   batchQueryFields: 'メールアドレス、ニックネーム、メモ',
   batchQueryPlaceholder: 'a@gmail.com\n@outlook.com\nメモ内のキーワード',
 
-  // ============ メモ・アカウント単位の操作 ============
+  // メモ・アカウント単位の操作
   noteSet: '{count} 件のアカウントにメモを設定しました',
   noteCleared: '{count} 件のアカウントのメモを消去しました',
   keyRefreshedSynced: 'トークンを更新し、Kiro IDE に同期しました',
@@ -93,7 +93,7 @@ export default {
   switchFailed: '切り替えに失敗しました：{error}',
   accountLabelWithNickname: '{nickname}（{email}）',
 
-  // ============ Kiro CLI にログイン / すべてにログイン ============
+  // Kiro CLI にログイン / すべてにログイン
   noAccountToLogin: 'ログインするアカウントがありません',
   cliLoginFailed: 'Kiro CLI へのログインに失敗しました',
   cliLoginFailedLead:
@@ -119,7 +119,7 @@ export default {
     '認証情報は書き込み済みです。ターミナルで kiro-cli whoami を実行して確認できます。うまくいかない場合は、このアカウントを更新してから再試行してください。',
   cliEffectiveTip: '実行中の kiro-cli / KiroCrew には、次に認証情報を読み込んだときに反映されます。',
 
-  // ============ ゴミ箱と削除 ============
+  // ゴミ箱と削除
   movedToTrash: '{count} 件のアカウントをゴミ箱に移動しました',
   restoredFromTrash: '{count} 件のアカウントをゴミ箱から復元しました',
   accountGone: 'アカウントはすでに存在しません',
@@ -137,7 +137,7 @@ export default {
   deleteManyContent:
     '削除後は元に戻せません。先にバックアップをエクスポートすることをおすすめします。ゴミ箱へ移動しておくこともできます。',
 
-  // ============ 右クリックメニュー ============
+  // 右クリックメニュー
   menuSetNote: 'メモを設定',
   menuSetGroup: 'グループを設定',
   menuCreateApiKey: 'API Key を生成',
@@ -152,7 +152,7 @@ export default {
   menuRemoveSelected: '選択したアカウントを削除（{count} 件）',
   menuWithCount: '{label}（{count} 件）',
 
-  // ============ 一括更新 ============
+  // 一括更新
   batchKeyDone: 'トークンの更新が完了しました',
   batchKeyAborted: 'トークンの更新を中止しました',
   batchUsageDone: '使用量の更新が完了しました',
@@ -170,7 +170,7 @@ export default {
   batchResultWithFailed: '{title}：成功 {success}、失敗 {failed}{skipped}',
   batchResult: '{title}：成功 {success}{skipped}',
 
-  // ============ ログアウト ============
+  // ログアウト
   logoutIdeTitle: '{email} をログアウト',
   logoutIdeContent:
     '~/.aws/sso/cache 内のすべてのファイルの削除を試みます。このフォルダーを共有する他のアプリからもログアウトする場合があります。IDE で再ログインするか、アカウントを切り替えてください。',
@@ -181,7 +181,7 @@ export default {
     'このマシンの kiro-cli の認証情報（キーチェーンと data.sqlite3）を消去します。Kiro CLI / KiroCrew で再ログインが必要になります。',
   logoutCliDone: 'Kiro CLI からログアウトしました',
 
-  // ============ components/accounts/AccountCard.vue ============
+  // components/accounts/AccountCard.tsx
   cardUpdatedTitle: '使用量とクレジットの更新日時：{time}',
   cardQuotaBase: '基本',
   cardQuotaTrial: 'トライアル',

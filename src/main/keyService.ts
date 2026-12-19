@@ -246,7 +246,7 @@ export function loadKeys(maintainHistory = true): Readonly<KeyGatewayData> {
   const data = viewKeyData()
   if (!maintainHistory) return data
   const keyIds = data.keys.map((entry) => entry.id)
-  // 启动时顺手裁掉旧版本或异常退出遗留的孤儿记录。
+  // 启动时清理无关联对象的记录。
   pruneKeyUsageHistory(keyIds)
   pruneGatewayHistory(keyIds)
   // 升级兼容：已有额度但尚无历史的旧 Key 会在首次加载时补一条基线。
@@ -372,8 +372,7 @@ export function editKeyFields(action: KeyEdit, mode?: string): Promise<KeyEditRe
   const wanted = [...groupIds]
   const now = Date.now()
   let matched = false
-  for (let index = 0; index < data.keys.length; index++) {
-    const entry = data.keys[index]
+  for (const [index, entry] of data.keys.entries()) {
     if (action.kind === 'update') {
       if (entry.id !== action.id) continue
       matched = true
@@ -474,7 +473,7 @@ export function deleteKeys(ids: string | string[], mode?: string): KeyGatewayDat
     wanted.add(ids)
   }
 
-  // 与删除共用一次扫描。需要修正旧字段时仍交回整表。
+  // 在删除扫描中检查字段，修正记录时返回整表。
   let compact = mode === 'removalFields' && hasKeyHeader(current)
   if (!wanted.size && !compact) return { data: current, deletedIds: [] }
   let activeFound = active === null
@@ -607,6 +606,7 @@ async function performKeySync(source: KeyEntry, importing: boolean): Promise<voi
       current.lastError = errorMessage(error)
       // 失败也算检查过，避免自动刷新每轮都卡在同一条记录。
       current.lastCheckedAt = Date.now()
+      return true
     })
     throw error
   }
@@ -628,6 +628,7 @@ async function performKeySync(source: KeyEntry, importing: boolean): Promise<voi
     if (info.userId) current.userId = info.userId
     current.lastCheckedAt = Date.now()
     current.lastError = undefined
+    return true
   })
   if (!entry) throw new Error(t('service.apiKeyReplaced'))
   recordKeyUsage(entry)
@@ -661,10 +662,7 @@ export async function inspectGatewayConflict(): Promise<KeyGatewayConflict | nul
   return endpointConflict(data.ports.krs, data.ports.cps, region())
 }
 
-/**
- * 强制接管：停掉仍在监听旧端点的其它本地网关进程。
- * 端点改写由后续 applyEndpointOverride 完成，这里只负责让旧网关不再工作。
- */
+/** 强制接管时停止占用端点的网关进程，端点由 applyEndpointOverride 写入。 */
 async function releaseConflictingGateways(conflict: KeyGatewayConflict): Promise<string> {
   log('warn', `[KeyGateway] 强制接管：原接管端点 ${conflict.endpoints.join('、')}`)
   const results = conflict.ports.length ? await releasePorts(conflict.ports) : []
@@ -692,7 +690,7 @@ async function enableGatewayNow(
   const selected = data.keys.find((entry) => entry.id === selectedId)
   if (!selected) throw new Error(t('service.selectKeyBeforeEnable'))
   if (!isKiroInstalled()) throw new Error(t('service.kiroIdeNotInstalled'))
-  // 旧版 Kiro 不读端点覆盖，写进去只会得到一个「配置写对了但请求照旧」的假成功
+  // 仅在 Kiro 支持端点覆盖时写入配置。
   await assertKeyGatewaySupported()
 
   assertIdeFree()

@@ -15,10 +15,11 @@ export function mergeGatewayStats(
 ): Record<string, Stats> {
   let result: Record<string, Stats> | undefined
   for (const id in incoming) {
+    const next = incoming[id]
     const old = previous[id]
-    if (old && unchanged(old, incoming[id])) continue
+    if (!next || next === old || (old && unchanged(old, next))) continue
     result ??= { ...previous }
-    result[id] = incoming[id]
+    result[id] = next
   }
   // Omitted rows in an incremental reply are unchanged, not deleted.
   if (partial) return result ?? previous

@@ -107,11 +107,12 @@ export function convertIdeRequest(
 
 // Each AWS frame has two independent CRCs. Header strings have type code 7.
 export function ideFrame(event: string, data: object, exception = false): Buffer {
-  const headers = Buffer.concat([
+  const fields: [string, string][] = [
     [exception ? ':exception-type' : ':event-type', event],
     [':content-type', event === 'initial-response' ? 'application/x-amz-json-1.0' : 'application/json'],
     [':message-type', exception ? 'exception' : 'event']
-  ].map(([key, value]) => Buffer.concat([
+  ]
+  const headers = Buffer.concat(fields.map(([key, value]) => Buffer.concat([
     Buffer.from([key.length]), Buffer.from(key), Buffer.from([7, 0, value.length]), Buffer.from(value)
   ])))
   const payload = Buffer.from(JSON.stringify(data))

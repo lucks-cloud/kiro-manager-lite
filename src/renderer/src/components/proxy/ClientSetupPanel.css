@@ -1,0 +1,387 @@
+@scope (.client-setup-panel, .client-setup-panel-dialog) {
+  /* 无边框 Card 默认带一层阴影，这里去掉，只保留描边 */
+  :scope.tool-card {
+    border: 1px solid var(--kal-border);
+    box-shadow: none;
+  }
+  .tool-hint {
+    margin-top: 10px;
+    color: var(--kal-muted);
+    font-size: 12px;
+    line-height: 1.7;
+  }
+  .mini-tag {
+    margin: 0;
+    font-size: 11px;
+    line-height: 17px;
+  }
+  .current-tag {
+    margin: 0;
+  }
+
+  /*
+   * 未安装提示里的「点击此处设置」：在警告色的文字里要能认出是可点的。
+   * 没有 href 的 <a> 浏览器不给手型，得自己补；悬停时铺一层浅主题色底，确认是可点的。
+   */
+  .pick-link {
+    margin: 0 2px;
+    padding: 0 2px;
+    border-radius: 3px;
+    color: var(--kal-primary);
+    font-weight: 500;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    cursor: pointer;
+    transition:
+      background-color 0.15s,
+      color 0.15s;
+  }
+  .pick-link:hover,
+  .pick-link:focus-visible {
+    color: var(--kal-primary);
+    background: color-mix(in srgb, var(--kal-primary) 12%, transparent);
+    outline: none;
+  }
+  .cd-title .mini-tag {
+    margin-left: 6px;
+  }
+
+  .client-group + .client-group {
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px solid var(--kal-border);
+  }
+  .client-group-head {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .client-group-title {
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .client-group-hint {
+    font-size: 12px;
+  }
+
+  /* 客户端卡片：左图标右文字，圆角包裹，整块可点 */
+  .client-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(305px, 1fr));
+    gap: 10px;
+  }
+  .client-tile {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border: 1px solid var(--kal-border);
+    border-radius: 12px;
+    background: var(--kal-block-bg);
+    cursor: pointer;
+    transition: border-color 0.15s;
+  }
+  .client-tile.applied {
+    border-color: color-mix(in srgb, #52c41a 45%, transparent);
+  }
+  .client-tile:hover,
+  .client-tile:focus-visible {
+    border-color: var(--kal-primary);
+    outline: none;
+  }
+  .client-tile:is(:hover, :focus-visible) .tile-name {
+    color: var(--kal-primary);
+  }
+  .client-tile.off {
+    opacity: 0.68;
+  }
+  .tile-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 56px;
+    height: 56px;
+    border-radius: 14px;
+    background: var(--kal-card-bg, rgba(255, 255, 255, 0.55));
+  }
+  /*
+   * 右边这一栏占满卡片剩余宽度（flex: 1），标题和链接都按整宽排、超出省略。
+   * 角标只压在第一行的右上角，所以只给标题那一行留出角标的宽度；
+   * 不要给整张卡片右侧留白，否则链接那一行也会被白白吃掉一截。
+   */
+  .tile-main {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+  .tile-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    padding-right: 44px;
+  }
+  .tile-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 14px;
+  }
+  /*
+   * 状态角标贴死在卡片右上角，不留间距。
+   * 定位参照的是卡片的内边距盒（在 1px 边框里面），所以 0/0 正好落在边框内侧；
+   * 右上圆角取 11px = 卡片 12px 圆角减去 1px 边框，和卡片的弧线严丝合缝，
+   * 左下给一个小圆角，看起来像从角上长出来的标签。
+   */
+  .tile-badge {
+    position: absolute;
+    top: 0;
+    right: 0;
+    margin: 0;
+    padding: 0 8px;
+    border-radius: 0 11px 0 8px;
+    font-size: 11px;
+    line-height: 20px;
+  }
+  /* 必须是 block：text-overflow 在 inline-flex 上不生效，长链接会被硬切、没有省略号 */
+  .tile-site,
+  .tile-line {
+    display: block;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--kal-muted);
+    font-size: 12px;
+  }
+  /* 补充说明跟角标同色：蓝色是「接在另一边」，橙色是「当前供应商不支持」 */
+  /* processing 角标用的是 antd 的 info 色（蓝），不是应用主题色，这里取同一个色 */
+  .tile-line.processing {
+    color: var(--ant-color-info, #1677ff);
+  }
+  .tile-line.warning {
+    color: #d48806;
+  }
+
+  /* 客户端详情弹窗 */
+  .client-detail {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .cd-top {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .cd-top .ant-tag {
+    margin: 0;
+  }
+  /* 官网 tag：外观交给 Tag，这里只补可点击的手势、悬停色和长网址省略 */
+  .cd-site {
+    cursor: pointer;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    transition: color 0.2s;
+  }
+  .cd-site:hover {
+    color: var(--kal-primary);
+  }
+  .cd-sect {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .cd-title {
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .cd-provider {
+    color: var(--kal-text, inherit);
+    font-weight: 600;
+  }
+  .cd-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 4px;
+    padding-top: 12px;
+    border-top: 1px solid var(--kal-border);
+  }
+  /* 重新检测放最左边，和右侧的写入 / 还原 / 打开分开：它只是查一遍，不改任何东西 */
+  .cd-actions .cd-recheck {
+    margin-right: auto;
+  }
+  /* ===== 写入 / 还原弹窗：尺寸与「订阅管理」保持一致 ===== */
+  .modal-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  /* 固定高度：三个阶段（进行中 / 失败 / 成功）切换时弹窗不会先小后大跳一下 */
+  .modal-body {
+    display: flex;
+    flex-direction: column;
+    min-height: 420px;
+  }
+  /* 步骤条固定在内容区顶部，不参与下方 stage 的居中 */
+  .prompt-steps {
+    flex: 0 0 auto;
+    max-width: 560px;
+    margin: 4px auto 18px;
+  }
+  .confirm-list {
+    max-width: 620px;
+    margin: 0;
+    padding-left: 18px;
+    font-size: 13px;
+    line-height: 1.9;
+    text-align: left;
+    color: var(--kal-text, inherit);
+  }
+  /* 会动到的文件：等宽小字，长路径允许断行 */
+  .confirm-paths {
+    width: 100%;
+    max-width: 620px;
+    padding: 8px 10px;
+    border-radius: 6px;
+    background: var(--kal-code-bg, rgba(5, 5, 5, 0.04));
+    font-size: 11px;
+    line-height: 1.8;
+    text-align: left;
+    color: var(--kal-muted);
+    word-break: break-all;
+  }
+
+  .stage {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+  }
+  .stage-text {
+    font-size: 13px;
+    text-align: center;
+  }
+  /* 安装日志：等宽、限高，只作为「还在动」的证据，不要求用户细读 */
+  .stage-log {
+    width: 100%;
+    max-width: 620px;
+    max-height: 150px;
+    overflow: hidden;
+    padding: 8px 10px;
+    border-radius: 6px;
+    background: var(--kal-code-bg, rgba(5, 5, 5, 0.04));
+    font-size: 11px;
+    line-height: 1.7;
+    color: var(--kal-muted);
+  }
+  .stage-log .mono {
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  /* 失败时的日志是排查依据：左对齐、可滚动、长行换行，不截断 */
+  .stage-log.fail-log {
+    margin: 0 auto 16px;
+    overflow-y: auto;
+    text-align: left;
+  }
+  .stage-log.fail-log .mono {
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+  .stage .ant-result {
+    padding: 0;
+  }
+  /* 报错原文可能很长，限宽换行，别把弹窗顶宽 */
+  .stage .ant-result-subtitle {
+    max-width: 620px;
+    margin: 0 auto;
+    word-break: break-word;
+  }
+  .stage .ant-result-extra {
+    margin-top: 28px;
+  }
+  /* 成功态里可能叠着启动命令、警告、按钮，竖排居中 */
+  .result-extra {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+  .result-extra .restart-cmd {
+    margin: 0;
+  }
+  .result-extra .ant-alert {
+    max-width: 620px;
+    text-align: left;
+  }
+  /* 命令前的说明文字：用正文字体和次要色，和等宽的命令本身区分开 */
+  .restart-cmd .cmd-label {
+    flex: 0 0 auto;
+    color: var(--kal-muted);
+  }
+  /* 结果页底部按钮和上面的重启说明 / 启动命令拉开距离，一眼看出这是最后一步的操作 */
+  .result-actions {
+    margin-top: 28px;
+  }
+
+  .client-path {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 2px 6px;
+    margin-top: 2px;
+    font-size: 12px;
+    color: var(--kal-muted);
+  }
+  .client-path .mono {
+    word-break: break-all;
+  }
+  .client-path .ant-btn-link {
+    padding: 0 4px;
+    height: 20px;
+    font-size: 12px;
+  }
+
+  /* 重启引导里的启动命令 */
+  .restart-cmd {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 6px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: var(--kal-code-bg);
+    font-size: 13px;
+  }
+  .restart-cmd .mono {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-weight: 600;
+    word-break: break-all;
+  }
+
+  .mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  .muted {
+    color: var(--kal-muted);
+  }
+}

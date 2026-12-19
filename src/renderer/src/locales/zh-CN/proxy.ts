@@ -1,6 +1,6 @@
-// 简体中文（源语言） · proxy：本地反代页 views/ProxyView.vue
+// 简体中文（源语言） · proxy：本地反代页 views/ProxyView.tsx
 export default {
-  // ---- 通用 ----
+  // 通用
   /**
    * 当前账号来源的叫法，拼进下面带 {noun} / {nouns} 的文案。
    * noun 是单数形式，nouns 是复数形式（中文两者相同，给区分单复数的语言用）
@@ -21,7 +21,7 @@ export default {
   streaming: '流式',
   nonStreaming: '非流式',
 
-  // ---- 风险提示 ----
+  // 风险提示
   riskTitle: '反代有风险，使用需谨慎',
   collapse: '收起',
   expand: '展开',
@@ -46,7 +46,7 @@ export default {
   riskConfig:
     '{title}：一键接入会改写客户端的本地配置文件。本应用会先完整备份、支持一键还原， 但仍建议你自己也留一份。',
 
-  // ---- 状态与开关 ----
+  // 状态与开关
   proxyTitle: '本地反代',
   statusRunning: '运行中',
   statusStopped: '未启动',
@@ -68,7 +68,7 @@ export default {
   copyFullKeyTip: '点击复制完整 API Key',
   keyNotSet: '未设置，点右上角「重新生成」生成一个',
 
-  // ---- 监听地址与端口 ----
+  // 监听地址与端口
   portRequired: '请填写端口',
   savedRestarted: '已保存，服务已按新地址重启',
   listenAddress: '监听地址',
@@ -78,7 +78,7 @@ export default {
   lanNoKeyWarn: '局域网可访问但没开 API Key 校验，同网络的任何设备都能直接用你的额度',
   portChangedWarn: '改端口后，已一键写入的客户端里还是旧地址，需要对它们重新写入',
 
-  // ---- API Key ----
+  // API Key
   generateFailed: '生成失败',
   keyRegenerated: 'API Key 已重新生成',
   regenerateConfirmTitle: '重新生成 API Key？',
@@ -86,13 +86,13 @@ export default {
   regenerateConfirmApplied: '旧 Key 会立即失效。{clients} 里写的是旧 Key，生成后需要对它们重新「一键写入」。',
   regenerateConfirmContent: '旧 Key 会立即失效，用它连接的客户端需要换成新 Key。',
 
-  // ---- 启动前的风险确认 ----
+  // 启动前的风险确认
   startRiskAccount: '属于非官方用法，异常流量可能触发风控，账号有被限流甚至封禁的可能。',
   startRiskCredits: '调用消耗的是你自己账号的积分，agent 自动多轮调用时消耗很快。',
   startRiskData: '客户端发出的内容（源码、密钥等）会原样转发给上游，请保持 API Key 校验开启。',
   startConfirm: '我已知晓，确认启用',
 
-  // ---- 参数 ----
+  // 参数
   paramsTitle: '参数',
   accountSource: '账号来源',
   sourceAccount: '账户',
@@ -222,7 +222,7 @@ export default {
   requireApiKey: '强制校验 API Key',
   requireApiKeyWarn: '关掉校验等于本机任何程序都能白用你的账号额度',
 
-  // ---- 客户端接入：卡片 ----
+  // 客户端接入：卡片
   clientsTitle: '一键接入桌面 agent',
   groupCli: '命令行 Agent',
   groupCliHint: '终端运行',
@@ -237,7 +237,7 @@ export default {
   clientsHint:
     '点卡片查看配置文件位置与写入 / 还原操作。其它 OpenAI 兼容客户端（Cherry Studio、Cline、Continue 等） 手动填上面的 {url} 与 API Key 即可。',
 
-  // ---- 客户端详情弹窗 ----
+  // 客户端详情弹窗
   pointedHere: '已指向本反代',
   /** link 是 clickToSet 链接（插槽） */
   installedPickHint: '如您已安装，请{link}',
@@ -272,7 +272,7 @@ export default {
   autoDetectRestored: '已恢复自动检测',
   revealFailed: '打开目录失败',
 
-  // ---- 写入 / 还原弹窗 ----
+  // 写入 / 还原弹窗
   // 以下 name 都是客户端名
   promptTitleApplyConfirm: '写入 {name} 配置',
   promptTitleRestoreConfirm: '还原 {name} 配置',
@@ -348,7 +348,7 @@ export default {
     'ZCode 会自动重新加载，在模型选择器的「Kiro Manager Lite」供应商下选模型即可；没出现就重启一下。',
   restartHintKimi: '配置只在启动时读取，重启 Kimi Code 后在模型选择器里选带 Kiro 前缀的模型即可。',
 
-  // ---- 请求日志 ----
+  // 请求日志
   logTitle: '请求日志',
   /** count 是日志条数 */
   logCount: '（{count} 条，实时更新）',
@@ -402,7 +402,7 @@ export default {
   /** size 是带单位的大小，如 12KB */
   streamRequestBody: '请求体 {size}',
 
-  // ---- 按账号消耗 ----
+  // 按账号消耗
   usageByAccount: '按账号消耗',
   /** count 是请求数 */
   usageRequests: '{count} 次请求',
@@ -411,7 +411,7 @@ export default {
   /** credits 是已格式化的积分 */
   usageCredits: '{credits} 积分',
 
-  // ---- 单条日志详情 ----
+  // 单条日志详情
   logDetailTitle: '请求详情',
   colClient: '客户端',
   clientUnknown: '未识别',

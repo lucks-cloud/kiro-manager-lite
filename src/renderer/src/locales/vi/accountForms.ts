@@ -2,7 +2,7 @@
 import type { Namespace } from '../types'
 
 export default {
-  // ============ 多个组件共用 ============
+  // 多个组件共用
   region: 'Khu vực',
   nickname: 'Biệt danh',
   registerPassword: 'Mật khẩu đăng ký',
@@ -17,7 +17,7 @@ export default {
   openInSystemBrowser: 'Mở bằng trình duyệt mặc định',
   subscriptionLink: 'Liên kết đăng ký',
 
-  // ============ AddAccountModal ============
+  // AddAccountModal
   addMethodOnline: 'Đăng nhập trực tuyến',
   addMethodOnlineDesc: 'Ủy quyền trong trình duyệt, tự động lấy thông tin xác thực',
   addMethodOidc: 'Thông tin xác thực OIDC',
@@ -87,7 +87,7 @@ export default {
   addPasswordPlaceholder: 'Nhập mật khẩu đăng ký, chỉ lưu cục bộ để tra cứu',
   addVerifyAndAdd: 'Kiểm tra và thêm',
 
-  // ============ AccountDetailDrawer ============
+  // AccountDetailDrawer
   detailTokenExpired: 'đã hết hạn lúc {time}',
   detailTokenExpiresIn: '{time} (khoảng {minutes} phút nữa)',
   detailOpenPortalFailed: 'Không mở được trang chủ Kiro',
@@ -126,7 +126,7 @@ export default {
     'Dùng thông tin xác thực của tài khoản này để đăng nhập trang quản lý Kiro trong cửa sổ riêng tư',
   detailOpenPortal: 'Đến trang chủ Kiro',
 
-  // ============ BatchSubscriptionModal ============
+  // BatchSubscriptionModal
   batchSubGenerateFailed: 'Tạo liên kết đăng ký thất bại',
   batchSubCopyTip: 'Chọn các trường cần sao chép, sắp xếp theo thứ tự {fields}.',
   batchSubCopied: 'Đã sao chép {count} liên kết đăng ký vào bộ nhớ tạm',
@@ -146,8 +146,6 @@ export default {
     'Tạo liên kết đăng ký Stripe của gói đã chọn cho từng tài khoản, lần lượt theo thứ tự danh sách; một tài khoản thất bại không ảnh hưởng các tài khoản sau. Tài khoản đã có gói đăng ký sẽ bị tính là thất bại. Cần mở liên kết trong trình duyệt để hoàn tất thanh toán.',
   batchSubPlanType: 'Loại gói đăng ký',
   batchSubTotal: 'Tổng {count} tài khoản',
-  batchSubStatOk: 'Thành công {count}',
-  batchSubStatFail: 'Thất bại {count}',
   batchSubStatPending: 'Chưa tạo {count}',
   batchSubProgress: 'Đang tạo {current}/{total}',
   batchSubCopyLink: 'Sao chép liên kết',
@@ -164,7 +162,7 @@ export default {
   batchSubStart: 'Bắt đầu tạo',
   batchSubCopyPickerTitle: 'Sao chép vào bộ nhớ tạm ({count} tài khoản)',
 
-  // ============ CreateApiKeyModal ============
+  // CreateApiKeyModal
   apiKeyPrefixColumn: 'API Key (chỉ tiền tố)',
   apiKeyActions: 'Thao tác',
   apiKeyListFailed: 'Không lấy được danh sách API Key',
@@ -188,7 +186,7 @@ export default {
   apiKeyAddToManager: 'Thêm vào Quản lý API Key',
   apiKeyCopy: 'Sao chép API Key',
 
-  // ============ SubscriptionModal ============
+  // SubscriptionModal
   subQueryFailed: 'Truy vấn thông tin gói đăng ký thất bại',
   subManageWindowTitle: 'Quản lý gói đăng ký - {email}',
   subOpenBillingFailed: 'Không mở được trang hóa đơn',
@@ -208,7 +206,7 @@ export default {
   subCheckout: 'Đăng ký và thanh toán',
   subCopyOnlyTip: 'Chỉ tạo và sao chép liên kết thanh toán, không mở trình duyệt',
 
-  // ============ EditAccountModal ============
+  // EditAccountModal
   editTitle: 'Chỉnh sửa tài khoản',
   editRefreshTokenRequired: 'Refresh Token không được để trống',
   editSaved: 'Đã lưu'

@@ -6,7 +6,8 @@
  * 宽度按界面语言取：日文、越南文、英文的标签明显更长。个别特别长的标签（如日文的「上游端点」）在格子里换行。
  * Record 的键要求每种已支持语言都登记，新增语言漏了这里会报类型错误。
  */
-import { computed, type ComputedRef } from 'vue'
+import { useDerived } from '@/state/hooks'
+import type { Selector } from '@/state/cell'
 import { locale } from '@/i18n'
 import type { LanguageCode } from '@shared/i18n'
 
@@ -33,11 +34,11 @@ const LOG_DRAWER_LABEL_WIDTH: Record<LanguageCode, number> = {
 }
 
 /** 窄窗口下退回视口的 92%，抽屉不宽过窗口本身 */
-export function useLogDrawerWidth(): ComputedRef<number> {
-  return computed(() => Math.min(LOG_DRAWER_WIDTH[locale.value], Math.round(window.innerWidth * 0.92)))
+export function useLogDrawerWidth(): Selector<number> {
+  return useDerived(() => Math.min(LOG_DRAWER_WIDTH[locale.value], Math.round(window.innerWidth * 0.92)))
 }
 
 /** 分组表格的标签列样式：定宽，配合样式里的 table-layout: fixed 让各分组的列线对齐 */
-export function useLogDrawerLabelStyle(): ComputedRef<{ width: string }> {
-  return computed(() => ({ width: `${LOG_DRAWER_LABEL_WIDTH[locale.value]}px` }))
+export function useLogDrawerLabelStyle(): Selector<{ width: string }> {
+  return useDerived(() => ({ width: `${LOG_DRAWER_LABEL_WIDTH[locale.value]}px` }))
 }

@@ -2,7 +2,7 @@
 import type { Namespace } from '../types'
 
 export default {
-  // ---- stores/proxy.ts ----
+  // stores/proxy.ts
   fetchModelsFailed: '모델을 가져오지 못했습니다',
   fetchModelsDone: '모델 {count}개를 가져왔습니다',
   saveFailed: '저장하지 못했습니다',
@@ -16,7 +16,7 @@ export default {
   applyClientFailed: '설정을 쓰지 못했습니다',
   restoreClientFailed: '복원하지 못했습니다',
 
-  // ---- ProxyEndpointsModal ----
+  // ProxyEndpointsModal
   apiEndpoints: 'API 엔드포인트',
   adminApi: '관리 API (API Key 필요)',
   samplePrompt: '한 문장으로 자기소개를 해 주세요',
@@ -47,7 +47,7 @@ export default {
   notSent: '아직 보내지 않았습니다',
   responseTruncated: '응답이 너무 길어 처음 100만 자만 표시합니다. 오른쪽 위의 복사 버튼은 전체 내용을 복사합니다.',
 
-  // ---- ProxyKeysModal ----
+  // ProxyKeysModal
   keysTitle: 'API Key 관리',
   loadKeysFailed: 'API Key를 불러오지 못했습니다',
   addFailed: '추가하지 못했습니다',

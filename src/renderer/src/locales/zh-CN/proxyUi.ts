@@ -1,6 +1,6 @@
 // 简体中文（源语言） · proxyUi：本地反代的弹窗与 store：components/proxy/*、stores/proxy.ts
 export default {
-  // ---- stores/proxy.ts ----
+  // stores/proxy.ts
   fetchModelsFailed: '拉取模型失败',
   /** count 是拉到的模型数 */
   fetchModelsDone: '已拉取 {count} 个模型',
@@ -18,7 +18,7 @@ export default {
   /** 还原客户端配置失败的兜底文案 */
   restoreClientFailed: '还原失败',
 
-  // ---- ProxyEndpointsModal ----
+  // ProxyEndpointsModal
   apiEndpoints: 'API 端点',
   adminApi: '管理 API（需要 API Key）',
   /** 示例请求体里发给模型的一句话 */
@@ -51,7 +51,7 @@ export default {
   notSent: '还没有发送',
   responseTruncated: '响应太长，只显示了前 100 万字符；右上角复制的是完整内容。',
 
-  // ---- ProxyKeysModal ----
+  // ProxyKeysModal
   keysTitle: 'API Key 管理',
   loadKeysFailed: '读取 API Key 失败',
   addFailed: '添加失败',
@@ -66,7 +66,6 @@ export default {
   operationFailed: '操作失败',
   /** name 是 Key 的名称 */
   useKeyConfirmTitle: '使用「{name}」？',
-  /** 「原默认 Key」是主进程给降级的旧默认 Key 起的名字（src/main/proxyKeys.ts） */
   useKeyConfirmContent:
     '它会成为当前使用的 Key（页面上显示、一键写入客户端的就是它）；原来的 Key 转为自定义 Key「原默认 Key」，仍然可用。名称、额度与用量统计都跟着各自的密钥走。已一键写入过的客户端需要重新写入一次。',
   useThisKey: '使用该 Key',

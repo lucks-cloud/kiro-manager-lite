@@ -1,7 +1,7 @@
 // English · keysUi：API Key 相关组件 components/keys/*
 import type { Namespace } from '../types'
 export default {
-  // ============ Shared ============
+  // Shared
   region: 'Region',
   currentInUse: 'In use',
   switchToKey: 'Switch to this key',
@@ -15,19 +15,19 @@ export default {
   requestCount: 'Requests',
   creditsConsumed: 'Credits used',
 
-  // ============ AddApiKeyModal ============
+  // AddApiKeyModal
   addTitle: 'Add Kiro API Key',
   addRegionHint: 'Keys can belong to different regions. Choosing the wrong one makes quota queries and requests fail',
   addNotePlaceholder: 'e.g. Main key',
   addSuccess: 'API Key added and verified',
   addVerifyFailed: 'Key saved, but remote verification failed: {error}',
 
-  // ============ ImportApiKeysModal ============
+  // ImportApiKeysModal
   importTitle: 'Bulk import API Keys',
   importRegionHint: 'All keys in this batch use this region. You can change each one on its card after importing',
   importPlaceholder: 'One API Key starting with ksk_ per line. Blank lines and duplicates are ignored',
 
-  // ============ ExportApiKeysModal ============
+  // ExportApiKeysModal
   exportTitle: 'Export API Keys',
   exportScopeSelected: '{count} selected',
   exportScopeAll: 'All {count}',
@@ -43,7 +43,7 @@ export default {
   exportCopied: 'Copied {count} API Key(s) to the clipboard',
   exportDone: 'Exported {count} API Key(s)',
 
-  // ============ BatchKeyModelsModal ============
+  // BatchKeyModelsModal
   modelsAlert:
     'Queries the models available to each API Key one by one in list order. A single failure does not affect the rest. Different subscription tiers may have different models.',
   modelsEmpty: 'No API Keys in this group',
@@ -51,7 +51,7 @@ export default {
   copyFullKeyTip: 'Click to copy the full API Key',
   keyCopied: 'API Key copied',
 
-  // ============ ApiKeyTestModal ============
+  // ApiKeyTestModal
   testTitle: 'API Key health check',
   testCurrentKey: 'Current API Key: {key}',
   testOkLabel: 'API Key works',
@@ -66,14 +66,13 @@ export default {
   testStart: 'Start test',
   testFailed: 'Test failed',
 
-  // ============ ApiKeyBatchTestModal ============
+  // ApiKeyBatchTestModal
   batchTestTitle: 'API Key bulk health check',
   batchTestWarning: 'A bulk health check sends one real chat request per key and may use quota',
   batchTestWarningDesc:
     'Only working keys use quota (one request each, with the shortest possible prompt). Expired or banned keys are rejected upstream and use nothing. To avoid being flagged as unusual activity, keys are tested one at a time in list order.',
   batchTestTotal: '{count} total',
   batchTestOkCount: 'OK {count}',
-  batchTestFailCount: 'Failed {count}',
   batchTestPendingCount: 'Untested {count}',
   batchTestProgress: 'Checking {done}/{total}',
   batchTestFinished: 'Done',
@@ -85,7 +84,7 @@ export default {
   batchTestStart: 'Start check',
   batchTestRestart: 'Check again',
 
-  // ============ GatewayRetryModal ============
+  // GatewayRetryModal
   retryTitle: 'Gateway auto-retry',
   retryDesc:
     "When on, the API Key gateway waits and resends when Kiro rate-limits a request, so the chat isn't interrupted and you don't have to click Continue.",
@@ -104,7 +103,7 @@ export default {
   retryDisabled: 'Off: errors are passed straight through to Kiro IDE',
   retryResetDone: 'Restored the recommended status codes',
 
-  // ============ KiroCliConnectModal ============
+  // KiroCliConnectModal
   cliTitle: 'Connect Kiro CLI with an API Key',
   cliLead:
     'Kiro CLI signs in by reading the {env} environment variable. No browser needed, which suits CI/CD and automation scripts.',
@@ -146,7 +145,7 @@ export default {
   cliRemoved: 'Removed KIRO_API_KEY',
   cliCommandCopied: 'Command copied (includes the full API Key)',
 
-  // ============ KeyCard ============
+  // KeyCard
   cardUpdatedAt: 'Usage and credits updated at {time}',
   cardNotSynced: 'Not synced yet',
   cardNoGatewayRequests: 'This key has not sent any requests through the local gateway yet',
@@ -173,7 +172,7 @@ export default {
   cardCopyTip: 'Copy full API Key',
   cardCliTip: 'Connect Kiro CLI with this API Key',
 
-  // ============ GatewayHistoryModal ============
+  // GatewayHistoryModal
   historyTitle: 'Gateway call history',
   historyTitleWithLabel: 'Gateway call history · {label}',
   historyColTime: 'Time (per minute)',
@@ -193,7 +192,7 @@ export default {
     'This also clears the accumulated request count, success rate, credit usage and all history charts. This cannot be undone.',
   historyResetDone: "Cleared this key's gateway stats",
 
-  // ============ ApiKeyDetailDrawer ============
+  // ApiKeyDetailDrawer
   detailTitle: 'API Key details',
   detailRefreshUsage: 'Refresh usage',
   detailTest: 'Health check',
@@ -226,6 +225,6 @@ export default {
   detailEmailCopied: 'Email copied',
   detailExported: 'Exported',
 
-  // ============ ApiKeyFilterPanel ============
+  // ApiKeyFilterPanel
   filterMatched: '{count} API Key(s) matched'
 } satisfies Namespace<'keysUi'>

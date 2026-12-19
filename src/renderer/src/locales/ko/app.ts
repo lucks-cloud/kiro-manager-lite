@@ -1,7 +1,7 @@
-// 한국어 · app：应用外壳与杂项：导航、标题栏、路由标题、主页、关于页、App.vue、utils/、composables/、stores/update 与 refreshLog
+// 한국어 · app：应用外壳与杂项：导航、标题栏、路由标题、主页、关于页、App.tsx、utils/、hooks/、stores/update 与 refreshLog
 import type { Namespace } from '../types'
 export default {
-  // ============ 내비게이션 및 라우트 제목 ============
+  // 내비게이션 및 라우트 제목
   navHome: '홈',
   navAccounts: '계정 관리',
   navAccountsCount: '계정 관리 ({count}개)',
@@ -21,7 +21,7 @@ export default {
   sidebarExpand: '사이드바 펼치기',
   sidebarCollapse: '사이드바 접기',
 
-  // ============ 제목 표시줄: 백그라운드 작업 ============
+  // 제목 표시줄: 백그라운드 작업
   taskImportValidation: '일괄 가져오기 검증 중',
   taskKeyRefresh: '계정 토큰 갱신 중',
   taskUsageRefresh: '계정 사용량 및 크레딧 새로 고침 중',
@@ -37,7 +37,7 @@ export default {
   abortKeyRefreshContent:
     '{done}/{total} 완료. 중지하면 남은 API Key는 이번에 새로 고치지 않으며, 이미 새로 고친 결과는 유지됩니다.',
 
-  // ============ 제목 표시줄: 현재 계정 / API Key ============
+  // 제목 표시줄: 현재 계정 / API Key
   viewAccountDetail: '클릭하여 계정 상세 정보 보기',
   ideAccount: 'IDE: {account}',
   ideNoMatch: 'IDE와 일치하는 계정 없음',
@@ -52,12 +52,12 @@ export default {
   gatewayNotTakenOver: 'API Key 게이트웨이가 켜져 있지만 IDE 엔드포인트가 인계되지 않았습니다',
   gatewayOff: 'API Key 게이트웨이가 꺼져 있습니다',
 
-  // ============ App.vue: 종료 확인 ============
+  // App.tsx: 종료 확인
   quitTitle: 'Kiro Manager Lite 종료',
   quitContent: '종료하면 자동 새로 고침과 IDE 자동 연장이 모두 중지되고 트레이 아이콘도 함께 닫힙니다.',
   quitOk: '종료',
 
-  // ============ utils/format ============
+  // utils/format
   never: '없음',
   statusNormal: '정상',
   statusExpired: '만료됨',
@@ -65,7 +65,7 @@ export default {
   statusBanned: '정지됨',
   statusUnchecked: '미확인',
 
-  // ============ utils/ui ============
+  // utils/ui
   labelValue: '{label}: {value}',
   confirmDeleteOk: '삭제',
   moveToTrash: '휴지통으로 이동',
@@ -73,7 +73,7 @@ export default {
   useApiKeyContent: '{label}을(를) 사용하고 현재 API Key로 설정할까요?',
   useApiKeyOk: '현재 키로 설정',
 
-  // ============ utils/tray ============
+  // utils/tray
   tokenMinutesLeft: '{count}분 남음',
   tokenHoursLeft: '{count}시간 남음',
   trayNoActive: '로그인된 계정이 없습니다',
@@ -84,7 +84,7 @@ export default {
   traySwitched: '{email}(으)로 전환했습니다. Kiro IDE를 다시 시작하면 적용됩니다',
   switchFailed: '전환 실패',
 
-  // ============ utils/groups, batchRun, batchQuery, freshAccount ============
+  // utils/groups, batchRun, batchQuery, freshAccount
   groupNameEmpty: '그룹 이름을 입력하세요',
   groupNameExists: '그룹 "{name}"이(가) 이미 있습니다',
   batchAborted: '중지됨',
@@ -93,11 +93,11 @@ export default {
   batchQueryResultMissing: '키워드 {count}개 일괄 조회: {hits}개 결과 있음, {missing}개 찾을 수 없음',
   refreshTokenFailed: '토큰 갱신 실패: {error}',
 
-  // ============ utils/appInfo ============
+  // utils/appInfo
   appTagline:
     'Kiro 다중 계정 / API Key 관리 · Kiro IDE / CLI / Crew 빠른 로그인 · 로컬 프록시 및 클라이언트 연동 · 로컬 게이트웨이 및 호출 통계 · 토큰/크레딧 자동 새로 고침 · 도구 · 내장 비공개 브라우저 · 트레이 상주',
 
-  // ============ utils/listSort ============
+  // utils/listSort
   sortCreatedAt: '추가 시간',
   sortEmail: '이메일 알파벳순',
   sortUsage: '사용률',
@@ -112,7 +112,7 @@ export default {
   sortAsc: '오름차순',
   sortLabel: '{field} · {dir}',
 
-  // ============ composables/useChatTest ============
+  // hooks/useChatTest
   chatTestDefaultPrompt: '당신의 정확한 모델 이름과 현재 정확한 시간을 출력해 주세요!',
   chatTestInputRequired: '보낼 내용을 입력하세요',
   chatTestModelRequired: '모델을 선택하세요',
@@ -121,10 +121,10 @@ export default {
   chatTestChars: '총 {count}자',
   chatTestThinkingChars: '사고 {count}자',
 
-  // ============ composables/useListSelection ============
+  // hooks/useListSelection
   batchScopeSuffix: ' ({count}개)',
 
-  // ============ 홈 ============
+  // 홈
   homeWelcome: '{greeting}, Kiro Manager Lite에 오신 것을 환영합니다',
   greetNight: '밤이 깊었네요',
   greetMorning: '좋은 아침입니다',
@@ -172,7 +172,7 @@ export default {
     '{noun} {count}개의 사용 크레딧이 현재 한도를 초과했습니다(합계 {excess}). 대부분 요금제 하향 때문이며, 사용 가능 한도는 0으로 계산합니다',
   quotaEmpty: '한도가 있는 {noun}이(가) 아직 없습니다',
 
-  // ============ 정보 ============
+  // 정보
   aboutVersion: '버전 {version}',
   aboutCheckUpdate: '업데이트 확인',
   aboutChangelog: '변경 로그',
@@ -184,8 +184,12 @@ export default {
   aboutPlatform: '플랫폼',
   aboutTechStack: '기술 스택',
   aboutIntroTitle: '이 앱에 대하여',
+  aboutSummary:
+    'Kiro Manager Lite로 여러 Kiro 계정과 API 키를 한곳에서 관리할 수 있습니다. Kiro IDE, CLI, Crew에서 계정을 빠르게 전환하고 크레딧 사용량과 모델 호출 기록을 확인하세요.',
   aboutIntroText:
-    '이 앱은 Electron + Vue 3 + TypeScript로 개발되었으며 Windows, macOS, Linux를 지원합니다. 모든 계정 데이터는 암호화되어 이 기기에 저장되며 어떤 서버에도 업로드되지 않습니다.',
+    'Electron 기반의 데스크톱 앱으로 Windows, macOS, Linux를 지원합니다. 사용자 인터페이스는 React, TypeScript, Ant Design으로 개발했습니다.',
+  aboutDataPrivacy:
+    '계정 인증 정보와 API 키는 이 기기에 암호화하여 저장합니다. 클라우드 전달을 켜도 요청은 모두 암호화되어 전송됩니다. 중계는 이중 TLS를, 직접 연결은 서버 공개 키로 협상한 AES-256-GCM 세션 키를 사용합니다.',
   aboutFeatures: '주요 기능',
   colon: ':',
   featureAccountsName: '다중 계정 관리',

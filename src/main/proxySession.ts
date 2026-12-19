@@ -1,21 +1,4 @@
-/**
- * 本地反代的会话识别与会话粘连。
- *
- * 为什么要做：Kiro 上游对相同的提示前缀有服务端缓存，命中部分按未缓存价格的约 10% 计费
- * （kiro.rs #203 的实测）。要命中，同一段对话的连续请求必须满足两点：
- *  1. 发给上游的前缀逐字节不变。Claude Code 每个请求的系统提示第一行都是
- *     `x-anthropic-billing-header: …; cch=<每次不同的校验值>;`，原样转发会让前缀从第一个字就不同，
- *     缓存永远命中不了。这一行只对 Anthropic 官方计费有意义，转给 Kiro 前去掉（见 dropBillingHeader）。
- *  2. 落在同一个账号上。缓存按账号（准确说是按 profile）隔离，按请求轮询会把同一段对话打散到
- *     不同账号上。这里维护「会话 → 账号」绑定表，同一会话一小时内优先用上次成功的账号。
- *
- * 会话键的来源（与 kiro.rs #204、Kiro-Go #128 同思路）：
- *  - 客户端自带的会话标识：Claude Code 的 metadata.user_id 里的 session UUID、
- *    Codex 等 OpenAI 客户端的 prompt_cache_key；
- *  - 请求头：session_id / x-session-id / x-session-affinity / conversation_id（Codex CLI 会带）；
- *  - 都没有时按「系统提示 + 第一条 user 消息」的指纹兜底：同一段对话这两样不变，不同对话几乎必不同。
- * 会话键只在本地选号和派生 conversationId，不会转发给上游。
- */
+/** 会话指纹用于选择粘连账号和派生 conversationId。客户端标识只在本地使用。 */
 import { createHash } from 'crypto'
 import type { IncomingHttpHeaders } from 'http'
 import type { ProxySessionSource, ProxyStickyOutcome } from '../shared/types'
@@ -58,7 +41,7 @@ export function anthropicSessionHint(metadata: unknown): string | undefined {
     }
   }
   const match = SESSION_UUID_RE.exec(raw)
-  return match ? match[1].toLowerCase() : undefined
+  return match?.[1]?.toLowerCase()
 }
 
 /** OpenAI Chat / Responses：Codex 等客户端用 prompt_cache_key 标识一段对话 */
@@ -100,8 +83,8 @@ interface ProxySession {
 /** 任意字符串 → 形如 UUID 的 36 位 id（取 SHA-256 前 16 字节，按 v4 / RFC 4122 置位） */
 function uuidFrom(seed: string): string {
   const digest = createHash('sha256').update(seed).digest()
-  digest[6] = (digest[6] & 0x0f) | 0x40
-  digest[8] = (digest[8] & 0x3f) | 0x80
+  digest[6] = (digest.readUInt8(6) & 0x0f) | 0x40
+  digest[8] = (digest.readUInt8(8) & 0x3f) | 0x80
   const hex = digest.subarray(0, 16).toString('hex')
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
 }
@@ -141,7 +124,7 @@ export function resolveSession(hint: string | undefined, headers: IncomingHttpHe
   return { key, source, conversationId, agentContinuationId: uuidFrom(`agent-continuation:${conversationId}`) }
 }
 
-// ============ 会话粘连 ============
+// 会话粘连
 
 /** 与 kiro.rs 默认值一致：一小时内的对话固定在同一账号 */
 const AFFINITY_TTL_MS = 60 * 60 * 1000

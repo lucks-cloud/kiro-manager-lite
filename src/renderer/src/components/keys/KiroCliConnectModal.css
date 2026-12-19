@@ -1,0 +1,94 @@
+@scope (.kiro-cli-connect-modal) {
+  .lead {
+    margin: 0 0 12px;
+    line-height: 1.7;
+  }
+  code {
+    padding: 0 4px;
+    border-radius: 4px;
+    background: var(--kal-block-bg);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+  }
+  .block {
+    margin-bottom: 14px;
+    padding: 12px 14px;
+    border: 1px solid var(--kal-border, rgba(0, 0, 0, 0.08));
+    border-radius: 10px;
+  }
+  .block-head {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    margin-bottom: 10px;
+    font-size: 12px;
+  }
+  .block-title {
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .env-state {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+  }
+  .env-state .ok {
+    color: #52c41a;
+  }
+  .env-state .warn {
+    color: #d48806;
+  }
+  .locations {
+    margin-top: 6px;
+    font-size: 12px;
+    line-height: 1.7;
+    word-break: break-all;
+  }
+  .block-actions {
+    margin-top: 10px;
+  }
+  .hint {
+    margin-top: 8px;
+    font-size: 12px;
+    line-height: 1.7;
+  }
+  .cmd-box {
+    position: relative;
+    margin-top: 10px;
+    padding: 12px 84px 12px 12px;
+    border-radius: 8px;
+    background: var(--kal-block-bg);
+  }
+  .cmd-box pre {
+    margin: 0;
+    white-space: pre-wrap;
+    word-break: break-all;
+    font-size: 12.5px;
+    line-height: 1.7;
+  }
+  .cmd-copy {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+  }
+  .mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  .notes {
+    margin: 0;
+    padding-left: 18px;
+    font-size: 12px;
+    line-height: 1.8;
+  }
+  .footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 14px;
+  }
+  .doc-link {
+    padding: 0;
+  }
+}

@@ -1,5 +1,4 @@
-import { acceptHMRUpdate, defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { cell, derive, singleton } from '@/state/cell'
 import type { UpdateCheckResult, UpdateProgress } from '@shared/types'
 import { t } from '@/i18n'
 
@@ -36,11 +35,7 @@ function readCache(currentVersion: string): UpdateCache | null {
   }
 }
 
-/**
- * 用户关掉过「发现新版本」弹窗的版本号。
- * 启动时只对没关过的新版本自动弹一次；关掉后同一版本不再自动弹，
- * 想再看可以点侧栏 / 顶栏的「新版本」角标，或在关于页手动检查更新。出了更新的版本会重新弹。
- */
+/** 每个未关闭的版本自动提示一次。关闭后可从版本角标或关于页主动打开。 */
 const DISMISSED_KEY = 'kal:update-dismissed:v1'
 
 function readDismissed(): string {
@@ -68,15 +63,15 @@ function writeCache(result: UpdateCheckResult): void {
 }
 
 
-export const useUpdateStore = defineStore('update', () => {
-  const result = ref<UpdateCheckResult | null>(null)
-  const checking = ref(false)
-  const modalOpen = ref(false)
+export const getUpdateStore = singleton(() => {
+  const result = cell<UpdateCheckResult | null>(null)
+  const checking = cell(false)
+  const modalOpen = cell(false)
   /** 本次运行是否已做过启动检查；只在内部判断，不必是响应式状态 */
   let initialized = false
   let request: Promise<{ data?: UpdateCheckResult; error?: string }> | null = null
 
-  const hasUpdate = computed(() => result.value?.hasUpdate === true)
+  const hasUpdate = derive(() => result.value?.hasUpdate === true)
 
   async function fetchLatest(): Promise<{ data?: UpdateCheckResult; error?: string }> {
     if (request) return request
@@ -136,19 +131,19 @@ export const useUpdateStore = defineStore('update', () => {
     // 下载或安装进行中不允许关掉，避免进度蒙层没了、下载还在后台跑
     if (busy.value) return
     modalOpen.value = false
-    // 关过就记下这个版本，之后启动不再自动弹；手动检查、点角标仍能打开
+    // 记下已关闭的版本，仅抑制自动提示。
     if (result.value?.hasUpdate) writeDismissed(result.value.latest)
   }
 
-  // ============ 应用内更新 ============
-  const progress = ref<UpdateProgress | null>(null)
+  // 应用内更新
+  const progress = cell<UpdateProgress | null>(null)
   /** 蒙层是否显示：点了「开始更新」到下载结束（成功等安装 / 失败等重试）都显示，取消后收起 */
-  const overlayOpen = ref(false)
+  const overlayOpen = cell(false)
   let unsubscribe: (() => void) | null = null
 
-  const phase = computed(() => progress.value?.phase ?? 'idle')
+  const phase = derive(() => progress.value?.phase ?? 'idle')
   /** 下载、校验、安装中：这时弹窗与蒙层都不能被关掉 */
-  const busy = computed(() =>
+  const busy = derive(() =>
     phase.value === 'downloading' || phase.value === 'verifying' || phase.value === 'installing'
   )
 
@@ -211,25 +206,21 @@ export const useUpdateStore = defineStore('update', () => {
   }
 
   return {
-    result,
-    checking,
-    modalOpen,
-    hasUpdate,
+    get result() { return result.value },
+    get checking() { return checking.value },
+    get modalOpen() { return modalOpen.value },
+    get hasUpdate() { return hasUpdate.value },
     initialize,
     checkNow,
     showModal,
     closeModal,
-    progress,
-    phase,
-    busy,
-    overlayOpen,
+    get progress() { return progress.value },
+    get phase() { return phase.value },
+    get busy() { return busy.value },
+    get overlayOpen() { return overlayOpen.value },
     startUpdate,
     cancelUpdate,
     installUpdate,
     dismissOverlay
   }
 })
-
-if (import.meta.hot) {
-  import.meta.hot.accept(acceptHMRUpdate(useUpdateStore, import.meta.hot))
-}

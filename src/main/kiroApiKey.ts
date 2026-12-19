@@ -154,7 +154,7 @@ function asString(value: unknown): string | undefined {
 function toMillis(value: unknown): number {
   const seconds = typeof value === 'number' ? value : Number(value)
   if (!Number.isFinite(seconds) || seconds <= 0) return 0
-  // 已经是毫秒的值不再乘，避免上游改单位后时间跑到几万年后
+  // 毫秒时间戳可直接使用。
   return seconds > 1e12 ? Math.round(seconds) : Math.round(seconds * 1000)
 }
 

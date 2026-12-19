@@ -1,99 +1,88 @@
-import { createRouter, createWebHashHistory, type RouteRecordRaw } from 'vue-router'
-import { TOOLS, toolRouteName } from '@/components/tools/registry'
-import type { MessageKey } from '@/i18n'
+import { errorMessage } from '@shared/errors'
+import { createHashRouter, replace, type LoaderFunctionArgs, type RouteObject } from 'react-router'
+import { message } from 'antd'
+import App from '@/App'
+import { getAccountsStore } from '@/stores/accounts'
+import { getKeysStore } from '@/stores/keys'
+import { pages, type Page } from './pages'
 
-declare module 'vue-router' {
-  interface RouteMeta {
-    /** 页面标题的文案 key，标题栏显示时再 t()，切换语言后跟着变 */
-    titleKey?: MessageKey
-    /** 二级页面所属的一级菜单，侧栏 / 顶栏据此高亮（见 useAppNav） */
-    navKey?: string
-    /** 常用工具二级页面对应的工具 id，标题取 findTool(toolId).title */
-    toolId?: string
+/** 路由模块与明细请求并行。切页时由路由器取消已过时的加载。 */
+export function createAppRouter() {
+  let activePath = '/home'
+  let releaseProxy: (() => void) | undefined
+
+  async function prepare(name: string, { request }: LoaderFunctionArgs) {
+    const { signal } = request
+    try {
+      if (name === 'accounts') await getAccountsStore().ensureRows()
+      if (name === 'keys') await getKeysStore().ensureRows()
+      if (name === 'proxy' && !releaseProxy) {
+        const { getProxyStore } = await import('@/stores/proxy')
+        if (signal.aborted) return null
+        // 必须先监听再读取快照，以免漏掉进入期间的网关状态推送。
+        const store = getProxyStore()
+        const release = store.subscribe()
+        releaseProxy = () => {
+          if (releaseProxy !== cleanup) return
+          signal.removeEventListener('abort', cleanup)
+          releaseProxy = undefined
+          release()
+        }
+        const cleanup = releaseProxy
+        signal.addEventListener('abort', cleanup, { once: true })
+        await store.load({ scanClients: false, entering: true })
+      }
+      return null
+    } catch (error) {
+      if (signal.aborted) return null
+      if (name === 'proxy') releaseProxy?.()
+      message.error(errorMessage(error))
+      return replace(activePath)
+    }
+  }
+
+  function pageRoute(page: Page): RouteObject {
+    return {
+      path: page.path,
+      id: page.name,
+      lazy: async () => ({ Component: (await page.load()).default }),
+      loader: (args) => prepare(page.name, args)
+    }
+  }
+
+  const router = createHashRouter([
+    {
+      path: '/',
+      Component: App,
+      HydrateFallback: () => null,
+      children: [
+        { index: true, loader: () => replace('/home') },
+        {
+          path: 'proxy',
+          loader: ({ request }) =>
+            replace(new URL(request.url).searchParams.get('tab') === 'relay' ? '/proxy/relay' : '/proxy/local')
+        },
+        ...pages.filter((page) => !page.toolId).map(pageRoute),
+        {
+          // 并行加载面包屑和所选工具，正文就绪后再切换页面。
+          lazy: async () => ({ Component: (await import('@/views/ToolDetailView')).default }),
+          children: pages.filter((page) => page.toolId).map(pageRoute)
+        },
+        { path: '*', loader: () => replace('/home') }
+      ]
+    }
+  ])
+  const unsubscribe = router.subscribe((state) => {
+    if (state.navigation.state !== 'idle' || !state.initialized) return
+    activePath = state.location.pathname
+    if (!state.matches.some((match) => match.route.id === 'proxy')) releaseProxy?.()
+  })
+  return {
+    router,
+    dispose() {
+      unsubscribe()
+      releaseProxy?.()
+      router.dispose()
+    }
   }
 }
-
-/**
- * 常用工具的二级页面：每个工具一条 /tools/<id>，共用 ToolDetailView。
- * navKey 让侧栏 / 顶栏在二级页面上仍高亮「常用工具」（见 useAppNav）。
- */
-const toolRoutes: RouteRecordRaw[] = TOOLS.map((tool) => ({
-  path: `/tools/${tool.id}`,
-  name: toolRouteName(tool.id),
-  component: () => import('@/views/ToolDetailView.vue'),
-  meta: { navKey: 'tools', toolId: tool.id }
-}))
-
-const router = createRouter({
-  history: createWebHashHistory(),
-  routes: [
-    { path: '/', redirect: '/home' },
-    {
-      path: '/home',
-      name: 'home',
-      component: () => import('@/views/HomeView.vue'),
-      meta: { titleKey: 'app.navHome' }
-    },
-    {
-      path: '/accounts',
-      name: 'accounts',
-      component: () => import('@/views/AccountsView.vue'),
-      meta: { titleKey: 'app.navAccounts' }
-    },
-    {
-      path: '/keys',
-      name: 'keys',
-      component: () => import('@/views/KeysView.vue'),
-      meta: { titleKey: 'app.navKeys' }
-    },
-    /*
-     * 大模型网关：导航里是一个二级菜单，下面分本地反代与 API反代两页。
-     * 本地反代的路由名沿用 proxy（各处按名字跳转的不用改）；
-     * 旧地址 /proxy（含 ?tab=relay）跳到对应的子页。
-     */
-    {
-      path: '/proxy',
-      // 返回对象并清空 query：只给路径的话旧的 ?tab= 会被原样带到新地址上
-      redirect: (to) => ({ path: to.query.tab === 'relay' ? '/proxy/relay' : '/proxy/local', query: {} })
-    },
-    {
-      path: '/proxy/local',
-      name: 'proxy',
-      component: () => import('@/views/ProxyView.vue'),
-      meta: { titleKey: 'app.navProxyLocal' }
-    },
-    {
-      path: '/proxy/relay',
-      name: 'relay',
-      component: () => import('@/views/RelayView.vue'),
-      meta: { titleKey: 'app.navProxyRelay' }
-    },
-    {
-      path: '/tools',
-      name: 'tools',
-      component: () => import('@/views/ToolsView.vue'),
-      meta: { titleKey: 'app.navTools' }
-    },
-    ...toolRoutes,
-    {
-      path: '/logs',
-      name: 'logs',
-      component: () => import('@/views/LogsView.vue'),
-      meta: { titleKey: 'app.navLogs' }
-    },
-    {
-      path: '/settings',
-      name: 'settings',
-      component: () => import('@/views/SettingsView.vue'),
-      meta: { titleKey: 'app.navSettings' }
-    },
-    {
-      path: '/about',
-      name: 'about',
-      component: () => import('@/views/AboutView.vue'),
-      meta: { titleKey: 'app.navAbout' }
-    }
-  ]
-})
-
-export default router

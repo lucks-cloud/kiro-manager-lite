@@ -1,27 +1,12 @@
 #!/usr/bin/env bash
-# 下载 Kiro IDE 各版本 dmg，提取其中打包的 AWS SDK 版本，生成「IDE 版本 → SDK 版本」对照表 JSON
-#
-# UA 里的 aws-sdk-js/<版本> 取自 kiro-agent 扩展打包的 @aws/codewhisperer-streaming-client，
-# 新版还会额外打包 @amzn/kiro-runtime-service-typescript-client 等，这里一并列出。
-#
-# 用法：
-#   scripts/kiro-sdk-versions.sh                   # 增量：只处理输出文件里还没有（或上次失败）的版本
-#   scripts/kiro-sdk-versions.sh 1.7.54 1.7.43     # 只处理指定版本，结果合并进输出文件
-#   FORCE=1 scripts/kiro-sdk-versions.sh           # 已成功提取过的版本也重新处理
-#   MERGE=0 scripts/kiro-sdk-versions.sh 1.7.54    # 旧行为：覆盖输出文件，只剩本次处理的版本
-#
-# 新版本发布后：把版本号加进下面的 VERSIONS 重跑即可，已有条目不会重复下载。
-# 版本列表可对照官网 https://kiro.dev/downloads/ide/ 的更新日志（changelog）。
-# 生成的 JSON 直接被 src/shared/kiroVersion.ts 读取，「常用工具 → 请求头版本号」的级联下拉随之更新，无需改代码。
-# 注意：下载页的下载按钮有时停在旧版本（2026-11-26 按钮是 1.4.154，自动更新已推 1.5.49），以更新日志为准。
-#
-# 环境变量：
-#   DMG_DIR   dmg 存放目录，默认 ~/Downloads/kiro-dmgs（~/Downloads 下已有同名 dmg 会直接复用，不重复下载）
-#   OUT       输出 JSON 路径，默认 src/shared/data/kiro-sdk-versions.json（与脚本所在位置相对，在哪个目录执行都一样）
-#   KEEP_DMG  1=保留下载的 dmg（默认），0=提取完即删除，节省磁盘（不会删 ~/Downloads 里原有的文件）
-#   MERGE     1=合并进已有输出文件（默认），0=覆盖
-#   FORCE     1=已成功的版本也重新处理，默认 0
-#   https_proxy / all_proxy   curl 会自动走代理，例如 https_proxy=http://127.0.0.1:7897
+# 从 Kiro IDE 的 DMG 提取 AWS SDK 版本，供请求头版本选择器使用。
+# 版本列表参考 https://kiro.dev/downloads/ide/ 的更新日志，常用版本可加入 VERSIONS。
+# scripts/kiro-sdk-versions.sh                 增量处理缺失或失败的版本
+# scripts/kiro-sdk-versions.sh 1.7.54 1.7.43   仅处理指定版本
+# FORCE=1 重新提取已成功的版本。MERGE=0 仅输出本次结果。
+# DMG_DIR 默认为 ~/Downloads/kiro-dmgs，可复用 ~/Downloads 中的同名文件。
+# KEEP_DMG=0 仅清理本次下载的 DMG，默认保留。
+# OUT 默认为 src/shared/data/kiro-sdk-versions.json。curl 支持 https_proxy / all_proxy。
 set -u
 
 VERSIONS=(
@@ -164,7 +149,7 @@ for ver in "${VERSIONS[@]}"; do
   fi
 
   hdiutil detach "$MNT" -force >/dev/null 2>&1
-  # 只删本次下载的文件，用户原有的 dmg 保留
+  # 仅删除本次下载的 DMG。
   [ "$KEEP_DMG" = 0 ] && [ "$downloaded" = 1 ] && rm -f "$dmg"
 done
 

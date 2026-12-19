@@ -1,0 +1,14 @@
+@scope (.client-icon) {
+  :scope.client-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+  }
+  /* 让内联 SVG 填满容器。 */
+  :scope.client-icon svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+}

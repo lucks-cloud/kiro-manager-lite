@@ -1,0 +1,195 @@
+@scope (.credits-tool, .kiro-credits-card-dialog) {
+  :scope.credits-tool {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  /* 无边框 Card 默认带一层阴影，这里去掉，只保留描边 */
+  .tool-card {
+    border: 1px solid var(--kal-border);
+    box-shadow: none;
+  }
+  /* 标题区（.kal-tool-title / -desc）与其它工具卡共用，在 assets/styles.css */
+  .title-icon {
+    color: var(--kal-primary);
+  }
+
+  /* 概览卡右上角一团主题色光晕，纯装饰 */
+  .overview {
+    position: relative;
+    overflow: hidden;
+  }
+  .overview-glow {
+    position: absolute;
+    top: -40px;
+    right: -40px;
+    width: 160px;
+    height: 160px;
+    border-radius: 50%;
+    background: var(--kal-primary);
+    opacity: 0.12;
+    filter: blur(32px);
+    pointer-events: none;
+  }
+  .overview-body {
+    position: relative;
+  }
+
+  .time-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-top: 16px;
+  }
+  .zone-select {
+    width: 196px;
+  }
+  .date-input {
+    width: 150px;
+  }
+  .time-input {
+    width: 128px;
+  }
+
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px 12px;
+    margin-top: 20px;
+    padding-top: 18px;
+    border-top: 1px solid var(--kal-border);
+  }
+  .stat {
+    min-width: 0;
+  }
+  .stat-label {
+    color: var(--kal-muted);
+    font-size: 13px;
+  }
+  .stat-value {
+    margin-top: 4px;
+    font-size: 22px;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .table-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .table-head-main {
+    min-width: 0;
+  }
+  .head-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .drop-arrow {
+    margin-left: 2px;
+    font-size: 11px;
+  }
+
+  .rate-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 8px;
+  }
+  .rate-label {
+    flex: 0 0 auto;
+  }
+  .rate-input {
+    flex: 1 1 auto;
+  }
+  .rate-tip {
+    margin: 12px 0 0;
+    font-size: 12px;
+    line-height: 1.7;
+  }
+  /* 说明末尾的「填充默认」：主题色高亮，悬停加下划线 */
+  .fill-default {
+    margin-left: 4px;
+    color: var(--kal-primary);
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .fill-default:hover {
+    text-decoration: underline;
+  }
+  .status {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 6px;
+    font-size: 12px;
+  }
+  .status-dot {
+    flex: 0 0 auto;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #52c41a;
+  }
+  .status-dot.custom {
+    background: var(--kal-primary);
+  }
+
+  .upgrade-note {
+    margin: 14px 0;
+    padding: 10px 14px;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--kal-primary) 8%, var(--kal-card-bg));
+    font-size: 13px;
+    line-height: 1.7;
+  }
+  .upgrade-note strong {
+    font-weight: 500;
+  }
+
+  /* 数字列不折行，宽度不够时横向滚动（套餐列固定在左侧） */
+  .credits-table .ant-table-thead > tr > th,
+  .credits-table .ant-table-tbody > tr > td {
+    white-space: nowrap;
+  }
+
+  .rules {
+    margin: 12px 0 0;
+    padding-left: 20px;
+    font-size: 13px;
+    line-height: 1.9;
+  }
+  .rules li::marker {
+    color: var(--kal-primary);
+  }
+  .sources {
+    margin-top: 14px;
+    font-size: 12px;
+  }
+  .sources a {
+    color: var(--kal-primary);
+  }
+  .sources a:hover {
+    text-decoration: underline;
+  }
+
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+  .primary {
+    color: var(--kal-primary);
+  }
+  .success {
+    color: #52c41a;
+  }
+  .muted {
+    color: var(--kal-muted);
+  }
+}

@@ -21,7 +21,7 @@ interface Totals {
 
 export interface AccountOverview extends Totals {
   kind: 'accountOverview'
-  /** 包含回收站。旧版概览只对至少 128 条的表返回。 */
+  /** 包含回收站。部分概览仅对至少 128 条的列表返回该字段。 */
   size?: number
   /** 预览不能作为保存基线。 */
   activeRows?: Account[]
@@ -75,12 +75,36 @@ export function accountOverview(rows: readonly Account[]): Totals {
   return result
 }
 
-// With no current account the title bar needs no details. Keep full rows
-// for legacy flags so the existing startup sync can normalize them.
+/** 首页只需 IDE、CLI 的当前账号。标记不确定时由整表同步核对本机会话。 */
 export function initialAccounts(data: AccountStoreData): AccountOverview | AccountStoreData {
-  if (data.accounts.length < 128 || data.activeAccountId != null ||
-      data.accounts.some(row => row.isActive !== false || !!row.isActiveCli)) return data
-  return { kind: 'accountOverview', size: data.accounts.length, ...accountOverview(data.accounts) }
+  const { accounts, groups = [] } = data
+  if (accounts.length < 128 || !Array.isArray(groups)) return data
+  const activeRows: Account[] = []
+  let ide: Account | undefined
+  let cli: Account | undefined
+  for (const row of accounts) {
+    if (typeof row?.isActive !== 'boolean' ||
+        (row.isActiveCli !== undefined && typeof row.isActiveCli !== 'boolean')) return data
+    if (!row.isActive && !row.isActiveCli) continue
+    if ((row.isActive && ide) || (row.isActiveCli && cli) || isTrashed(row) ||
+        typeof row.id !== 'string' || !row.id.trim() || !row.subscription ||
+        typeof row.credentials?.refreshToken !== 'string' || !row.credentials.refreshToken.trim() ||
+        typeof row.credentials.accessToken !== 'string' || !row.credentials.accessToken) return data
+    if (row.isActive) ide = row
+    if (row.isActiveCli) cli = row
+    activeRows.push(row)
+  }
+  if ((ide?.id ?? null) !== (data.activeAccountId ?? null)) return data
+
+  // 会话按令牌匹配、标记按 ID 写入，两种歧义都需要整表处理。
+  for (const active of activeRows) {
+    if (accounts.some(row => row !== active && (row.id === active.id ||
+        row.credentials?.refreshToken === active.credentials.refreshToken))) return data
+  }
+  return {
+    kind: 'accountOverview', size: accounts.length, ...accountOverview(accounts),
+    ...(activeRows.length ? { activeRows, groups } : {})
+  }
 }
 
 export function keyOverview(data: Readonly<KeyGatewayData>): KeyOverview {
@@ -100,7 +124,7 @@ export function keyOverview(data: Readonly<KeyGatewayData>): KeyOverview {
   return { kind: 'keyOverview', region: data.region, ...result }
 }
 
-/** 首页只用选中行和分组。遇到异常的旧数据时沿用整表路径。 */
+/** 首页只用选中行和分组。数据异常时返回整表。 */
 export function initialKeys(data: Readonly<KeyGatewayData>): KeyOverview | Readonly<KeyGatewayData> {
   if (data.keys.length < 128) return data
   if (data.enabled === false) return keyOverview(data)

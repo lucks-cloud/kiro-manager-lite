@@ -1,0 +1,195 @@
+@scope (.home) {
+  :scope.home {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  /* 横幅 */
+  .hero {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 20px 24px;
+    border: 1px solid var(--kal-border);
+    border-radius: 12px;
+    background: var(--kal-card-bg);
+  }
+
+  .hero-blob {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(36px);
+    background: radial-gradient(circle, var(--kal-primary), transparent 70%);
+    opacity: 0.18;
+    pointer-events: none;
+  }
+
+  .hero-blob-a {
+    top: -40px;
+    right: -20px;
+    width: 140px;
+    height: 140px;
+  }
+
+  .hero-blob-b {
+    bottom: -50px;
+    left: -10px;
+    width: 120px;
+    height: 120px;
+  }
+
+  .hero-main {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    min-width: 0;
+  }
+
+  .hero-logo {
+    height: 48px;
+    width: 48px;
+    flex: 0 0 auto;
+    border-radius: 12px;
+    object-fit: cover;
+  }
+
+  .hero-title {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--kal-primary);
+  }
+
+  .hero-sub {
+    margin: 3px 0 0;
+    line-height: 1.7;
+    font-size: 13px;
+  }
+
+  /* 统计卡 */
+  .stat-card {
+    cursor: pointer;
+    transition:
+      background 0.16s ease,
+      border-color 0.16s ease;
+  }
+
+  /*
+   * hoverable 默认阴影偏重，压淡一档，改用一层很浅的主题色底做可点击反馈。
+   * color-mix 让底色随主题色变化，不写死某个具体颜色。
+   */
+  /* 合计类的卡片不跳转，不给可点的手势和悬停反馈 */
+  .stat-card.is-static {
+    cursor: default;
+  }
+
+  .stat-card:not(.is-static):hover {
+    box-shadow: var(--kal-hover-shadow);
+    border-color: color-mix(in srgb, var(--kal-primary) 32%, var(--kal-border));
+    background: color-mix(in srgb, var(--kal-primary) 8%, var(--kal-card-bg));
+  }
+
+  .stat-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .icon-box {
+    flex: 0 0 auto;
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    display: grid;
+    place-items: center;
+    font-size: 18px;
+  }
+
+  .icon-box.sm {
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    font-size: 14px;
+  }
+
+  .stat-value {
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* 标题在上、数字在下：标题字号放大一档，数字仍是视觉重点 */
+  .stat-label {
+    font-size: 14px;
+    line-height: 1.4;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .stat-text {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  /* 一排五张：首页统计卡固定五列，窗口窄时再退 */
+  :scope.home .stat-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  @media (max-width: 900px) {
+    :scope.home .stat-grid {
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    }
+  }
+
+  /* 卡片标题 */
+  .card-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 600;
+  }
+
+  /* 额度统计 / 当前使用账号：small 卡片的标题栏默认只有 38px 高、上下几乎贴边，这里放松一点 */
+  .section-card .ant-card-head {
+    min-height: 52px;
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+  .section-card .ant-card-body {
+    padding-top: 16px;
+  }
+
+  /* 额度统计：左右两张等宽，窗口窄时上下排列 */
+  .quota-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+  @media (max-width: 900px) {
+    .quota-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  /* 当前使用：一排固定三张，窗口很窄时才退成一列 */
+  .active-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+  @media (max-width: 760px) {
+    .active-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+}

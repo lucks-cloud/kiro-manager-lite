@@ -1,4 +1,4 @@
-name: kiro-cloud-direct-services
+name: kiro-cloud-services-direct
 services:
   direct:
     build: .

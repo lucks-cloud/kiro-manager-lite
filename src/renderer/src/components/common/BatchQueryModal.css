@@ -1,0 +1,28 @@
+@scope (.batch-query-modal) {
+  .tip {
+    margin: 0 0 12px;
+    line-height: 1.7;
+  }
+
+  .query-input textarea {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  .count {
+    margin: 10px 0 0;
+  }
+
+  .overflow {
+    color: var(--ant-color-warning, #faad14);
+  }
+
+  .query-footer {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .spacer {
+    flex: 1;
+  }
+}

@@ -15,6 +15,10 @@ export function maskKey(key: string): string {
   return `${key.slice(0, 8)}${'*'.repeat(Math.min(16, key.length - 16))}${key.slice(-8)}`
 }
 
+export function compactKey(key: string, privacy: boolean): string {
+  return privacy && key ? `${key.slice(0, 8)}…${key.slice(-6)}` : key
+}
+
 export function displayKey(key: string, privacy: boolean): string {
   return privacy ? maskKey(key) : key
 }
@@ -61,7 +65,7 @@ export function displayNote(note: string | undefined, privacy: boolean): string 
  */
 export function displayName(account: NamedAccount, privacy: boolean): string {
   if (privacy) return maskNickname(account.email)
-  return account.nickname || account.email.split('@')[0]
+  return account.nickname || account.email.split('@', 1)[0] || ''
 }
 
 /**

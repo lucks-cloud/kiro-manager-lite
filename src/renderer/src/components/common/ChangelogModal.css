@@ -1,0 +1,96 @@
+@scope (.changelog-modal) {
+  .changelog-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    /* 和弹窗右上角的关闭按钮保持同一中心线。 */
+    margin: -8px 36px 0 0;
+    min-height: 32px;
+  }
+  .version-jump {
+    width: 224px;
+    max-width: 55%;
+    margin-left: auto;
+    font-weight: 400;
+  }
+  .version-jump .ant-select-selection-placeholder {
+    color: var(--kal-muted);
+  }
+  .stage,
+  .changelog {
+    height: min(680px, 70vh);
+    margin-top: 16px;
+  }
+  .stage {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+  }
+  .changelog {
+    position: relative;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding-right: 14px;
+    line-height: 1.8;
+    overflow-wrap: anywhere;
+    user-select: text;
+  }
+  .changelog:focus-visible {
+    outline: 2px solid var(--kal-primary);
+    outline-offset: 3px;
+  }
+  .changelog h2 {
+    margin: 24px 0 12px;
+    padding-top: 16px;
+    border-top: 1px solid var(--kal-border);
+    font-size: 18px;
+    font-variant-numeric: tabular-nums;
+  }
+  .changelog h2:first-of-type {
+    margin-top: 14px;
+  }
+  .changelog h3 {
+    margin: 20px 0 8px;
+    font-size: 16px;
+  }
+  .changelog h4 {
+    margin: 14px 0 6px;
+    font-size: 14px;
+  }
+  .changelog p {
+    margin: 0 0 8px;
+  }
+  .changelog > p:first-child {
+    color: var(--kal-muted);
+    font-size: 13px;
+  }
+  .changelog ul,
+  .changelog ol {
+    margin: 0 0 8px;
+    padding-left: 22px;
+  }
+  .changelog li {
+    margin: 5px 0;
+  }
+  .changelog li::marker,
+  .changelog a {
+    color: var(--kal-primary);
+  }
+  .changelog a:hover {
+    text-decoration: underline;
+  }
+  .changelog code {
+    padding: 2px 5px;
+    border-radius: 4px;
+    background: var(--kal-code-bg);
+  }
+  .changelog pre {
+    overflow: auto;
+  }
+  .changelog blockquote {
+    margin: 12px 0;
+    padding-left: 12px;
+    border-left: 3px solid var(--kal-border);
+  }
+}

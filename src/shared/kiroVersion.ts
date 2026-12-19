@@ -7,10 +7,7 @@ import scanned from './data/kiro-sdk-versions.json'
 export const DEFAULT_KIRO_IDE_VERSION = '1.4.0'
 export const DEFAULT_AWS_SDK_VERSION = '1.0.44'
 
-/**
- * 1.0.47 及之前的默认组合。存值恰好是它时视为用户没改过，读取设置时迁移到新默认；
- * 用户自己选过的组合不受影响。
- */
+/** 仅将匹配内置基准的组合迁移到当前默认值，保留用户自选组合。 */
 export const LEGACY_DEFAULT_KIRO_IDE_VERSION = '0.12.333'
 export const LEGACY_DEFAULT_AWS_SDK_VERSION = '1.0.39'
 
@@ -61,7 +58,6 @@ function versionPairs(): KiroVersionPair[] {
 // 版本下拉框才需要完整对照表。只用默认值和校验函数的进程可剔除扫描数据及排序。
 export const KIRO_VERSION_PAIRS = /* @__PURE__ */ versionPairs()
 
-/** 某个组合是否出现在对照表里 */
 export function isKnownPair(ide: string, sdk: string): boolean {
   return KIRO_VERSION_PAIRS.some((p) => p.ide === ide && p.sdks.includes(sdk))
 }

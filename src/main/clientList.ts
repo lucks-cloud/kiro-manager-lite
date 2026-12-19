@@ -16,7 +16,7 @@ export const CLIENT_SPECS = {
   qoder: { exe: ['Qoder CN.exe', 'QoderCN.exe'], app: 'Qoder CN.app', bundleId: 'com.qodercn.app' },
   zcode: { exe: ['ZCode.exe'], app: 'ZCode.app', bundleId: 'dev.zcode.app' },
   kimi: { exe: ['Kimi Code.exe'], app: 'Kimi Code.app', bundleId: 'com.kimi.code.desktop' }
-} satisfies Record<ProxyClientTarget, { binary: string } | { app: string; bundleId?: string; exe:string[] }>
+} satisfies Record<ProxyClientTarget, { binary: string } | { app: string; bundleId?: string; exe: [string, ...string[]] }>
 
 export const CLIENT_ORDER = Object.keys(CLIENT_SPECS) as ProxyClientTarget[]
 

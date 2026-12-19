@@ -4,6 +4,11 @@ import * as fs from 'fs/promises'
 import { mkdirSync, renameSync, unlinkSync, writeFileSync } from 'fs'
 import * as path from 'path'
 
+export function requestPath(url: string): string {
+  const query = url.indexOf('?')
+  return query < 0 ? url : url.slice(0, query)
+}
+
 /** 原子写的临时文件后缀，各处共用，残留时一眼能认出是本应用留下的 */
 const ATOMIC_TMP_SUFFIX = '.kiro-manager.tmp'
 

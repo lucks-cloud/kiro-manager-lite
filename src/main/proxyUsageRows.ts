@@ -14,8 +14,8 @@ export interface AccountDelta {
 export type UsageLookup = (id: string) =>
   Pick<ProxyAccountUsage, 'lastUsedAt' | 'requests' | 'failed' | 'credits'> | undefined
 
-type UsageEvent =
-  | { op: 'record'; id: string; day: string; record: ProxyKeyUsageRecord }
+type UsageEvent<T> =
+  | { op: 'record'; usage: T; day: string; record: ProxyKeyUsageRecord }
   | { op: 'reset'; id: string }
   | { op: 'promote'; id: string; demotedId: string | null }
 
@@ -47,14 +47,14 @@ export function keyUsageRows<T extends KeyTotals>(
   data: () => { keys: Record<string, T> },
   create: (id: string) => T,
   rename: (entry: T, id: string) => T,
-  changed: (event: UsageEvent) => void
+  changed: (event: UsageEvent<T>) => void
 ) {
   function recordKeyUsage(id: string, record: ProxyKeyUsageRecord): void {
     const { keys } = data()
     const usage = keys[id] ??= create(id)
     addStats(usage.total, record)
     usage.lastUsedAt = record.at
-    changed({ op: 'record', id, day: dayKey(record.at), record })
+    changed({ op: 'record', usage, day: dayKey(record.at), record })
   }
 
   function resetProxyKeyUsage(id: string): void {

@@ -2,7 +2,7 @@
 import type { Namespace } from '../types'
 
 export default {
-  // ============ Shared by both import dialogs ============
+  // Shared by both import dialogs
   kindFullBackup: 'Full backup',
   kindCredentialItems: 'Credential entries',
   noValidCredentials: 'No valid credentials found. Check the format',
@@ -20,7 +20,7 @@ export default {
   noEmail: 'No email provided',
   startImport: 'Start import',
 
-  // ============ ImportAccountsFileModal ============
+  // ImportAccountsFileModal
   importFileTitle: 'Import accounts from files',
   kindUnparsable: 'Unreadable',
   fileAlreadyAdded: '{name} is already in the list',
@@ -38,7 +38,7 @@ export default {
     'Credential entries are verified online and their usage is fetched during import. Concurrency {concurrency} (adjustable in Settings)',
   startImportFiles: 'Start import ({count} file(s))',
 
-  // ============ ImportAccountsTextModal ============
+  // ImportAccountsTextModal
   importTextTitle: 'Import accounts from text',
   textPlaceholder:
     'Any of the following formats is supported:\n\n' +
@@ -52,7 +52,7 @@ export default {
   textCredentialHint:
     '· Entries are verified online and their usage is fetched during import. Concurrency {concurrency} (adjustable in Settings)',
 
-  // ============ ExportAccountsModal ============
+  // ExportAccountsModal
   exportTitle: 'Export accounts',
   scopeSelected: '{count} selected',
   scopeAll: 'All {count}',
@@ -80,14 +80,14 @@ export default {
   exportAsZip: 'Export as archive',
   splitExport: 'Export one file per account',
 
-  // ============ ExportFieldPicker ============
+  // ExportFieldPicker
   fieldsTitle: 'Export fields',
   fieldsHint: '{count} selected · Click to toggle, long-press and drag to reorder',
   restoreDefault: 'Restore defaults',
   fieldViewOnlyTip: 'For viewing only; ignored on import',
   fieldViewOnly: 'View only',
 
-  // ============ KiroToolsCheckModal / utils/kiroToolsCheck ============
+  // KiroToolsCheckModal / utils/kiroToolsCheck
   shellTerminal: 'Terminal',
   cliWinNote:
     'The curl … | bash command on the Kiro website homepage is for macOS / Linux. On Windows, use the command above.',
@@ -128,7 +128,7 @@ export default {
   continueLoginAll: 'Continue signing in to all',
   continueLoginCli: 'Continue signing in to Kiro CLI',
 
-  // ============ BatchCreateApiKeyModal ============
+  // BatchCreateApiKeyModal
   batchApiKeyTitle: 'Bulk create API Keys',
   batchApiKeyAlert:
     'Creates one API Key for each account in list order; a failure on one account does not affect the rest. The full key is shown only once, so copy it or add it to API Keys after it is created.',
@@ -141,8 +141,6 @@ export default {
     'Full API Keys cannot be retrieved again after closing. You can copy them all first, or add them to API Keys.',
   closeAnyway: 'Close anyway',
   totalAccounts: '{count} account(s)',
-  statOk: 'Succeeded {count}',
-  statFail: 'Failed {count}',
   statPending: 'Not created {count}',
   generatingProgress: 'Creating {current}/{total}',
   rowPending: 'Waiting',

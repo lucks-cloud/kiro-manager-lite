@@ -137,7 +137,7 @@ export function listOutboundEvents(host?: string): OutboundRequestEvent[] {
   // 从最新一条往回走：第 i 条（按时间顺序）在 (eventStart + i) % length
   for (let i = events.length - 1; i >= 0; i--) {
     const event = events[(eventStart + i) % events.length]
-    if (!host || event.host === host) out.push(event)
+    if (event && (!host || event.host === host)) out.push(event)
   }
   return out
 }

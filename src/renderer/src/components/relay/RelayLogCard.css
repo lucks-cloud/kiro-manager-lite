@@ -1,0 +1,46 @@
+@scope (.relay-log-card, .relay-request-drawer) {
+  /* 与本地反代的日志卡片同一套样式（ProxyView），两个页面 切换时看着是同一种卡片 */
+  :scope.tool-card {
+    border: 1px solid var(--kal-border);
+    box-shadow: none;
+  }
+  .tool-hint {
+    margin-top: 10px;
+    color: var(--kal-muted);
+    font-size: 12px;
+    line-height: 1.7;
+  }
+  .card-title {
+    font-size: 15px;
+  }
+  .card-title .muted {
+    font-size: 12px;
+    font-weight: 400;
+  }
+
+  .stat-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  /* 窄窗口下排成两排，一排七个会把数字挤到换行 */
+  @media (max-width: 1100px) {
+    .stat-grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+  .bad {
+    color: #ff4d4f;
+  }
+
+  .mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  .muted {
+    color: var(--kal-muted);
+  }
+}

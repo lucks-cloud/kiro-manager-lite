@@ -255,7 +255,7 @@ export interface Api {
     (accountId: string): Promise<IpcResult<UsageHistoryEntry[]>>
     (accountId: string, mode: 'columns'): Promise<IpcResult<UsageHistoryColumns | UsageHistoryEntry[]>>
   }
-  /** 最近半小时 / 一小时 / 一天实际消耗的积分；API Key 的 id 要带 key: 前缀 */
+  /** 提交 ID 获取各时间窗口的积分消耗，null 携版本号续读，空数组携版本号释放查询。 */
   getRecentUsage: (
     subjectIds: string[] | null,
     revision?: number
@@ -370,7 +370,7 @@ export interface Api {
   /** 清空出站域名统计 */
   clearOutboundDomains: () => Promise<IpcResult>
 
-  // ============ 本地反代 ============
+  // 本地反代
   getProxyUsage: () => Promise<IpcResult<ProxyAccountUsage[]>>
   getProxyState: {
     (request: ProxyActivityRequest): Promise<IpcResult<ProxyActivity>>
@@ -455,7 +455,7 @@ export interface Api {
   getKiroCliEnv: () => Promise<IpcResult<KiroCliEnvStatus>>
   writeKiroCliEnv: (key: string) => Promise<IpcResult<KiroCliEnvStatus>>
   removeKiroCliEnv: () => Promise<IpcResult<KiroCliEnvStatus>>
-  // ============ API反代（第三方模型供应商，经本机转发服务） ============
+  // API反代（第三方模型供应商，经本机转发服务）
   getRelayState: () => Promise<IpcResult<RelayState>>
   /** 新建或编辑（带 id）供应商；返回更新后的整份状态 */
   saveRelayProvider: (input: RelayProviderInput) => Promise<IpcResult<RelayState>>

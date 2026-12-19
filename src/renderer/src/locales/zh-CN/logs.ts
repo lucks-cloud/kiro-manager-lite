@@ -1,4 +1,4 @@
-// 简体中文（源语言） · logs：系统日志页 views/LogsView.vue
+// 简体中文（源语言） · logs：系统日志页 views/LogsView.tsx
 export default {
   // 时间范围下拉
   rangeAll: '全部时间',

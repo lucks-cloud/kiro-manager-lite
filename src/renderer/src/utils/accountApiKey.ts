@@ -1,7 +1,7 @@
 /**
  * 账号生成 API Key 时单个弹窗与批量弹窗共用的两件事：默认密钥名、凭证回写。
  */
-import { useAccountsStore } from '@/stores/accounts'
+import { getAccountsStore } from '@/stores/accounts'
 import { renewCredentials } from '@/utils/credentials'
 import type { Account, CreateApiKeyResult } from '@shared/types'
 
@@ -20,7 +20,7 @@ export function applyControlResult(
   source: Account,
   { refreshed, profileArn }: Pick<CreateApiKeyResult, 'refreshed' | 'profileArn'>
 ): void {
-  const store = useAccountsStore()
+  const store = getAccountsStore()
   const latest = store.get(source.id)
   if (!latest || latest.idp !== source.idp || latest.credentials.region !== source.credentials.region ||
       latest.credentials.accessToken !== source.credentials.accessToken) return

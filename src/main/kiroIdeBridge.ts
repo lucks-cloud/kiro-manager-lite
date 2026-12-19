@@ -1,3 +1,4 @@
+import { requestPath } from './utils'
 import * as http from 'node:http'
 import * as https from 'node:https'
 import { randomUUID } from 'node:crypto'
@@ -159,7 +160,7 @@ export function handleIdeRequest(
   control: 'local' | 'relay' | undefined, catalog: ReadCatalog,
   resolve: (model: string) => IdeDestination | undefined
 ): void {
-  const url = (req.url || '').split('?')[0].replace(/\/+$/, '')
+  const url = requestPath(req.url || '').replace(/\/+$/, '')
   const operation = String(req.headers['x-amz-target'] || '')
   if (!['us-east-1', 'eu-central-1'].includes(region) ||
       req.socket.remoteAddress !== '127.0.0.1' || req.headers.origin ||

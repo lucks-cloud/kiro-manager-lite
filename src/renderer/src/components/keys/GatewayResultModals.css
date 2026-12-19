@@ -1,0 +1,29 @@
+@scope (.gateway-result-modals-dialog) {
+  .restart-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .restart-lead {
+    margin: 0 0 12px;
+  }
+  .restart-tip {
+    margin: 0 0 14px;
+    font-size: 12px;
+  }
+  .conflict-endpoints {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 14px;
+  }
+  .conflict-endpoint {
+    padding: 3px 8px;
+    border-radius: 6px;
+    background: var(--kal-block-bg);
+    font-size: 12px;
+  }
+  .mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+}

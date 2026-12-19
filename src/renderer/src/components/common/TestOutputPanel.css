@@ -1,0 +1,107 @@
+@scope (.test-output-panel, .test-output-panel-dialog) {
+  /* 灰底整块是一个面板：顶部一行标题 + 右侧按钮，下面才是滚动的回复正文 */
+  :scope.panel {
+    border-radius: 10px;
+    background: var(--kal-block-bg);
+    font-size: 13px;
+  }
+  .panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 34px;
+    padding: 4px 8px 0 12px;
+  }
+  .panel-title {
+    font-weight: 600;
+  }
+  .panel-action {
+    padding: 0 4px;
+  }
+  .panel-body {
+    min-height: 92px;
+    max-height: 230px;
+    overflow: auto;
+    padding: 4px 12px 10px;
+    line-height: 1.8;
+  }
+  .output-text {
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .muted {
+    color: var(--kal-muted);
+  }
+
+  /* 流式进行中的光标 */
+  .cursor {
+    display: inline-block;
+    width: 7px;
+    height: 14px;
+    vertical-align: text-bottom;
+    background: var(--kal-primary);
+    animation: blink 1s steps(2, start) infinite;
+  }
+
+  .mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  .raw {
+    max-height: 64vh;
+    overflow: auto;
+    padding-right: 4px;
+  }
+  .raw-top {
+    margin-bottom: 10px;
+    font-size: 13px;
+  }
+  .raw-meta {
+    font-size: 12px;
+    word-break: break-all;
+    color: var(--kal-muted);
+  }
+  .raw-error {
+    margin-top: 8px;
+  }
+  .raw-section {
+    margin: 12px 0 6px;
+    font-weight: 600;
+  }
+  .raw-pre {
+    margin: 0;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: var(--kal-block-bg);
+    font-size: 12px;
+    line-height: 1.7;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+  /* 请求头逐行；凭证值可点击切换明文 / 打码，悬停高亮 */
+  .hdr-row {
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+  .auth-value {
+    cursor: pointer;
+    border-radius: 4px;
+    padding: 0 2px;
+    transition:
+      background-color 0.2s,
+      color 0.2s;
+  }
+  .auth-value:hover {
+    color: var(--kal-primary);
+    background: color-mix(in srgb, var(--kal-primary) 12%, transparent);
+  }
+  .raw-note {
+    margin-top: 8px;
+    font-size: 12px;
+  }
+}
+
+@keyframes blink {
+  to {
+    visibility: hidden;
+  }
+}

@@ -1,8 +1,8 @@
-// English · accounts：账户管理页 views/AccountsView.vue、stores/accounts.ts、components/accounts/AccountCard.vue
+// English · accounts：账户管理页 views/AccountsView.tsx、stores/accounts.ts、components/accounts/AccountCard.tsx
 import type { Namespace } from '../types'
 
 export default {
-  // ============ stores/accounts.ts ============
+  // stores/accounts.ts
   tokenValid: 'Valid',
   tokenExpired: 'Expired',
   verifyFailed: 'Verification failed',
@@ -22,7 +22,7 @@ export default {
   taskFullRefresh: 'Bulk token & credits refresh',
   restartIdeFailed: 'Failed to restart Kiro IDE',
 
-  // ============ Toolbar refresh button ============
+  // Toolbar refresh button
   refreshingFull: 'Refreshing tokens & credits...',
   refreshingKeyAndUsage: 'Refreshing tokens, usage/credits...',
   refreshingKey: 'Refreshing tokens...',
@@ -33,7 +33,7 @@ export default {
   refreshUsageMenu: 'Refresh usage & credits{suffix}',
   refreshBothMenu: 'Refresh tokens, usage & credits{suffix}',
 
-  // ============ Search scope ============
+  // Search scope
   searchSmart: 'Smart search',
   searchAllPlaceholder: 'Search email / nickname / note',
   searchEmailPlaceholder: 'Search email only',
@@ -41,7 +41,7 @@ export default {
   searchNicknamePlaceholder: 'Search nickname only',
   searchNotePlaceholder: 'Search note only',
 
-  // ============ Toolbar & stats bar ============
+  // Toolbar & stats bar
   batchQuery: 'Bulk lookup',
   addAccount: 'Add account',
   importFromFile: 'Import from file',
@@ -67,7 +67,7 @@ export default {
   removeCount: 'Delete ({count})',
   selectedCount: '{count} selected',
 
-  // ============ Empty states ============
+  // Empty states
   emptyHint: 'No accounts yet. Add or import some first',
   trashNoMatch: 'No matching accounts in Trash',
   trashEmpty: 'Trash is empty',
@@ -75,11 +75,11 @@ export default {
   addCardSub: 'Sign in online or paste credentials',
   noMatch: 'No accounts match the filters',
 
-  // ============ Bulk lookup dialog ============
+  // Bulk lookup dialog
   batchQueryFields: 'email, nickname, note',
   batchQueryPlaceholder: 'a@gmail.com\n@outlook.com\nkeyword in note',
 
-  // ============ Notes & single-account actions ============
+  // Notes & single-account actions
   noteSet: 'Set note for {count} account(s)',
   noteCleared: 'Cleared note for {count} account(s)',
   keyRefreshedSynced: 'Token refreshed and synced to Kiro IDE',
@@ -93,7 +93,7 @@ export default {
   switchFailed: 'Switch failed: {error}',
   accountLabelWithNickname: '{nickname} ({email})',
 
-  // ============ Sign in to Kiro CLI / Sign in to all ============
+  // Sign in to Kiro CLI / Sign in to all
   noAccountToLogin: 'No account to sign in',
   cliLoginFailed: 'Failed to sign in to Kiro CLI',
   cliLoginFailedLead: 'Account {account} was not written to kiro-cli. The existing credentials are unchanged.',
@@ -116,7 +116,7 @@ export default {
     'The credentials have been written. Run kiro-cli whoami in a terminal to check; if it fails, refresh this account and try again.',
   cliEffectiveTip: 'A running kiro-cli / KiroCrew picks up the credentials the next time it reads them.',
 
-  // ============ Trash & delete ============
+  // Trash & delete
   movedToTrash: 'Moved {count} account(s) to Trash',
   restoredFromTrash: 'Restored {count} account(s) from Trash',
   accountGone: 'The account no longer exists',
@@ -133,7 +133,7 @@ export default {
   deleteManyContent:
     'This cannot be undone. Exporting a backup first is recommended. You can also move them to Trash first.',
 
-  // ============ Context menu ============
+  // Context menu
   menuSetNote: 'Set note',
   menuSetGroup: 'Set group',
   menuCreateApiKey: 'Create API Key',
@@ -148,7 +148,7 @@ export default {
   menuRemoveSelected: 'Delete selected accounts ({count})',
   menuWithCount: '{label} ({count})',
 
-  // ============ Bulk refresh ============
+  // Bulk refresh
   batchKeyDone: 'Token refresh complete',
   batchKeyAborted: 'Token refresh stopped',
   batchUsageDone: 'Usage refresh complete',
@@ -166,7 +166,7 @@ export default {
   batchResultWithFailed: '{title}: {success} succeeded, {failed} failed{skipped}',
   batchResult: '{title}: {success} succeeded{skipped}',
 
-  // ============ Sign out ============
+  // Sign out
   logoutIdeTitle: 'Sign out {email}',
   logoutIdeContent:
     'This will try to remove all files in ~/.aws/sso/cache. Other apps that share this folder may sign you out. Sign in again or switch accounts in the IDE afterward.',
@@ -177,7 +177,7 @@ export default {
     'This clears the local kiro-cli credentials (keychain and data.sqlite3). Kiro CLI / KiroCrew will need to sign in again.',
   logoutCliDone: 'Signed out of Kiro CLI',
 
-  // ============ components/accounts/AccountCard.vue ============
+  // components/accounts/AccountCard.tsx
   cardUpdatedTitle: 'Usage & credits updated at {time}',
   cardQuotaBase: 'Base',
   cardQuotaTrial: 'Trial',

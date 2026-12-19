@@ -1,7 +1,7 @@
 // 日本語 · keysUi：API Key 相关组件 components/keys/*
 import type { Namespace } from '../types'
 export default {
-  // ============ 共通 ============
+  // 共通
   region: 'リージョン',
   currentInUse: '使用中',
   switchToKey: 'この Key に切り替え',
@@ -15,19 +15,19 @@ export default {
   requestCount: 'リクエスト数',
   creditsConsumed: 'クレジット消費',
 
-  // ============ AddApiKeyModal ============
+  // AddApiKeyModal
   addTitle: 'Kiro API Key を追加',
   addRegionHint: 'Key ごとにリージョンが異なる場合があります。誤ったリージョンを選ぶと上限の照会やリクエストが失敗します',
   addNotePlaceholder: '例：メイン Key',
   addSuccess: 'API Key を追加し、検証に成功しました',
   addVerifyFailed: 'Key は保存しましたが、リモート検証に失敗しました：{error}',
 
-  // ============ ImportApiKeysModal ============
+  // ImportApiKeysModal
   importTitle: 'API Key を一括インポート',
   importRegionHint: 'このバッチの Key はすべてこのリージョンを使います。インポート後にカードで個別に変更できます',
   importPlaceholder: 'ksk_ で始まる API Key を 1 行に 1 つ入力してください。空行と重複は自動で無視されます',
 
-  // ============ ExportApiKeysModal ============
+  // ExportApiKeysModal
   exportTitle: 'API Key をエクスポート',
   exportScopeSelected: '選択中 {count} 件',
   exportScopeAll: 'すべて {count} 件',
@@ -43,7 +43,7 @@ export default {
   exportCopied: '{count} 件の API Key をクリップボードにコピーしました',
   exportDone: '{count} 件の API Key をエクスポートしました',
 
-  // ============ BatchKeyModelsModal ============
+  // BatchKeyModelsModal
   modelsAlert:
     'リストの順に、各 API Key で使えるモデルを 1 件ずつ照会します。1 件失敗しても後続には影響しません。サブスクリプションのプランによって使えるモデルが異なる場合があります。',
   modelsEmpty: 'この区分には API Key がありません',
@@ -51,7 +51,7 @@ export default {
   copyFullKeyTip: 'クリックして完全な API Key をコピー',
   keyCopied: 'API Key をコピーしました',
 
-  // ============ ApiKeyTestModal ============
+  // ApiKeyTestModal
   testTitle: 'API Key オンライン疎通テスト',
   testCurrentKey: '現在の API Key：{key}',
   testOkLabel: 'API Key 利用可能',
@@ -66,14 +66,13 @@ export default {
   testStart: 'テスト開始',
   testFailed: 'テストに失敗しました',
 
-  // ============ ApiKeyBatchTestModal ============
+  // ApiKeyBatchTestModal
   batchTestTitle: 'API Key 一括疎通テスト',
   batchTestWarning: '一括疎通テストでは Key ごとに実際の会話を 1 回送信するため、上限を消費する場合があります',
   batchTestWarningDesc:
     '上限を消費するのは実際に使える Key だけです（1 件につき 1 リクエスト、プロンプトは最短にしています）。失効した Key や停止された Key は上流で即座に拒否され、消費は発生しません。異常なアクティビティと判定されないよう、リストの順に 1 件ずつテストします。',
   batchTestTotal: '全 {count} 件',
   batchTestOkCount: '利用可能 {count}',
-  batchTestFailCount: '失敗 {count}',
   batchTestPendingCount: '未テスト {count}',
   batchTestProgress: 'テスト中 {done}/{total}',
   batchTestFinished: '完了',
@@ -85,7 +84,7 @@ export default {
   batchTestStart: '疎通テストを開始',
   batchTestRestart: '再テスト',
 
-  // ============ GatewayRetryModal ============
+  // GatewayRetryModal
   retryTitle: 'ゲートウェイのエラー自動リトライ',
   retryDesc:
     '有効にすると、API Key ゲートウェイは Kiro のレート制限を受けたときに自動で待機して再送します。会話は中断されず、手動で「続行」を押す必要もありません。',
@@ -104,7 +103,7 @@ export default {
   retryDisabled: '無効にしました：エラーはそのまま Kiro IDE に返されます',
   retryResetDone: '推奨のステータスコードに戻しました',
 
-  // ============ KiroCliConnectModal ============
+  // KiroCliConnectModal
   cliTitle: 'API Key で Kiro CLI に接続',
   cliLead:
     'Kiro CLI は環境変数 {env} を読み取ってログインします。ブラウザは不要で、CI/CD や自動化スクリプトに適しています。',
@@ -145,7 +144,7 @@ export default {
   cliRemoved: 'KIRO_API_KEY を削除しました',
   cliCommandCopied: 'コマンドをコピーしました（完全な API Key を含みます）',
 
-  // ============ KeyCard ============
+  // KeyCard
   cardUpdatedAt: '使用量とクレジットの更新日時：{time}',
   cardNotSynced: '未同期',
   cardNoGatewayRequests: 'この Key はまだローカルゲートウェイ経由でリクエストを送信していません',
@@ -171,7 +170,7 @@ export default {
   cardCopyTip: '完全な API Key をコピー',
   cardCliTip: 'この API Key で Kiro CLI に接続',
 
-  // ============ GatewayHistoryModal ============
+  // GatewayHistoryModal
   historyTitle: 'ゲートウェイ呼び出し履歴',
   historyTitleWithLabel: 'ゲートウェイ呼び出し履歴 · {label}',
   historyColTime: '時刻（分単位）',
@@ -191,7 +190,7 @@ export default {
     '累計のリクエスト数、成功率、クレジット消費と、すべての履歴グラフが同時に消去されます。この操作は元に戻せません。',
   historyResetDone: 'この Key のゲートウェイ統計をクリアしました',
 
-  // ============ ApiKeyDetailDrawer ============
+  // ApiKeyDetailDrawer
   detailTitle: 'API Key の詳細',
   detailRefreshUsage: '使用量を更新',
   detailTest: 'オンライン疎通テスト',
@@ -224,6 +223,6 @@ export default {
   detailEmailCopied: 'メールアドレスをコピーしました',
   detailExported: 'エクスポートしました',
 
-  // ============ ApiKeyFilterPanel ============
+  // ApiKeyFilterPanel
   filterMatched: '{count} 件の API Key が一致'
 } satisfies Namespace<'keysUi'>

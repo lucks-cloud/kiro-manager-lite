@@ -2,7 +2,7 @@
 import type { Namespace } from '../types'
 
 export default {
-  // ============ Shared ============
+  // Shared
   download: 'Download',
   downloadFailed: 'Download failed',
   listSeparator: ', ',
@@ -17,14 +17,14 @@ export default {
   refetch: 'Fetch again',
   credits: 'credits',
 
-  // ============ Test attempts (TestOutputPanel / ChatAttemptList) ============
+  // Test attempts (TestOutputPanel / ChatAttemptList)
   attemptNo: 'Attempt {n}',
   attemptViewTip: 'View the full response of attempt {n}',
   attemptCancelled: 'Aborted',
   attemptNoResponse: 'No response',
   attemptNoProfileArn: 'Without profileArn',
 
-  // ============ New version (UpdateAvailableModal / stores/update) ============
+  // New version (UpdateAvailableModal / stores/update)
   updateTitle: 'New version available',
   updateAvailable: 'A new version is available',
   updatePublishedAt: 'Released {date}',
@@ -66,7 +66,7 @@ export default {
   updateCheckFailed: 'Failed to check for updates. Please try again later.',
   updateInstallFailed: 'Failed to start the installer',
 
-  // ============ Bulk fetch models (BatchModelsModalBase) ============
+  // Bulk fetch models (BatchModelsModalBase)
   batchModelsTitle: 'Bulk fetch models',
   batchConcurrency: 'Concurrency',
   noModelsReturned: 'Kiro returned no available models',
@@ -82,8 +82,8 @@ export default {
   batchModelsExported: 'Exported the model lists of {count} {noun}(s)',
   batchModelsFilename: '{prefix}{count}-{stamp}.{ext}',
   batchModelsTotal: '{count} {noun}(s) in total',
-  batchModelsOk: 'Succeeded {count}',
-  batchModelsFail: 'Failed {count}',
+  batchOk: 'Succeeded {count}',
+  batchFail: 'Failed {count}',
   batchModelsPending: 'Not fetched {count}',
   batchModelsProgress: 'Fetching {current}/{total}',
   batchModelsFilterLabel: 'By model count',
@@ -100,7 +100,7 @@ export default {
   batchModelsAborting: 'Aborting',
   batchModelsAbort: 'Abort',
 
-  // ============ Test response (TestOutputPanel) ============
+  // Test response (TestOutputPanel)
   testViewBrief: 'Brief (first 3 text frames only)',
   testViewAll: 'All event frames',
   testOmittedFrames: '{count} more {type} frames omitted (fields seen in text frames: {fields})',
@@ -126,7 +126,7 @@ export default {
   testTruncatedNote: 'Too many events, so only the first part was kept. This does not affect the reply text above.',
   testCopyJson: 'Copy full JSON',
 
-  // ============ Groups (GroupGrid / GroupManageModal / GroupPickerModal / GroupPanel) ============
+  // Groups (GroupGrid / GroupManageModal / GroupPickerModal / GroupPanel)
   groupDelete: 'Delete group',
   groupDeleteConfirm: 'Delete group "{name}"?',
   groupRename: 'Rename group',
@@ -166,14 +166,14 @@ export default {
   groupMatched: '{count} {entity}(s) matched',
   groupClearFilter: 'Clear group filter',
 
-  // ============ Bulk notes (BatchNoteModal) ============
+  // Bulk notes (BatchNoteModal)
   noteSet: 'Set note',
   noteBatchSet: 'Bulk set notes',
   noteSingleTip: 'Leave empty to clear the note of this {entity}.',
   noteBatchTip: 'This overwrites the notes of the {count} selected {entity}(s). Leave empty to clear their notes.',
   notePlaceholder: 'e.g. Main / Watching / Some channel',
 
-  // ============ Bulk search (BatchQueryModal / BatchQueryTag) ============
+  // Bulk search (BatchQueryModal / BatchQueryTag)
   batchQueryTitle: 'Bulk search',
   batchQueryReadClipboardFailed: 'Failed to read the clipboard',
   batchQueryClipboardEmpty: 'The clipboard is empty',
@@ -190,14 +190,14 @@ export default {
   batchQueryMissingCopied: 'Copied {count} not found',
   batchQueryCopyMissing: 'Copy not found ({count})',
 
-  // ============ Close window (CloseConfirmModal) ============
+  // Close window (CloseConfirmModal)
   closeTitle: 'Close window',
   closeQuestion: 'What should happen when the window is closed?',
   closeHint: 'You can fix this behavior in "Settings - System tray" to stop being asked every time.',
   closeQuit: 'Quit the app',
   closeMinimize: 'Minimize to tray',
 
-  // ============ Filters (ItemFilterPanel / DateRangeFilter) ============
+  // Filters (ItemFilterPanel / DateRangeFilter)
   filterSubscription: 'Plan',
   filterUsage: 'Usage (%)',
   filterCredit: 'Total credits',
@@ -211,12 +211,12 @@ export default {
   dateStart: 'Start time',
   dateEnd: 'End time',
 
-  // ============ Display mode (DisplayModeSelect) ============
+  // Display mode (DisplayModeSelect)
   displayCard: 'Cards',
   displayCompact: 'Compact cards',
   displayList: 'List',
 
-  // ============ Models (ModelListModal / ModelCascader) ============
+  // Models (ModelListModal / ModelCascader)
   modelListTitle: 'Available models',
   modelListCount: '{count}',
   modelListLoading: 'Querying Kiro for available models…',
@@ -231,24 +231,24 @@ export default {
   modelEffortDefaultLevel: '{level} (default)',
   modelSelectPlaceholder: 'Select a model',
 
-  // ============ Path menu (PathMenu) ============
+  // Path menu (PathMenu)
   pathCopied: 'Path copied',
   pathCopy: 'Copy path',
   pathReveal: 'Open containing folder',
 
-  // ============ Privacy mask (PrivacyToggleButton) ============
+  // Privacy mask (PrivacyToggleButton)
   privacyOn: 'Privacy mask on',
   privacyOff: 'Privacy mask',
   privacyFields: 'Masked fields',
   privacyRestoreDefault: 'Restore defaults',
   privacySettings: 'Choose masked fields',
 
-  // ============ Region (RegionSelect) ============
+  // Region (RegionSelect)
   regionCustom: 'Custom',
   regionCustomOption: '-- Custom --',
   regionCustomPlaceholder: 'Custom region, e.g. cn-north-1',
 
-  // ============ Trash (TrashToggle) ============
+  // Trash (TrashToggle)
   trashBack: 'Back to list',
   trash: 'Trash',
   trashAria: 'Trash, {count} item(s)',

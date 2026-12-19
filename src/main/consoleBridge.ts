@@ -1,6 +1,6 @@
 import type { LogLevel } from '../shared/types'
 
-// ============ 接管 console ============
+// 接管 console
 
 type ConsoleMethod = 'debug' | 'log' | 'info' | 'warn' | 'error'
 

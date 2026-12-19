@@ -1,7 +1,7 @@
 // Tiếng Việt · accountTasks：账号的刷新任务日志、积分历史、测活、切号结果、批量获取模型、筛选面板
 import type { Namespace } from '../types'
 export default {
-  // ============ 多个组件共用 ============
+  // 多个组件共用
   refreshKeyFailed: 'Làm mới token thất bại: {error}',
   refreshUsageFailed: 'Làm mới mức sử dụng thất bại: {error}',
   failureSeparator: '; ',
@@ -16,7 +16,7 @@ export default {
   nounAccount: 'tài khoản',
   clickToCopy: 'Nhấp để sao chép',
 
-  // ============ refreshTaskMeta ============
+  // refreshTaskMeta
   kindKey: 'Làm mới token',
   kindUsage: 'Làm mới mức sử dụng và credits',
   kindBoth: 'Làm mới token, mức sử dụng và credits',
@@ -25,7 +25,7 @@ export default {
   statusDone: 'Hoàn tất',
   statusAborted: 'Đã dừng',
 
-  // ============ RefreshTaskLogModal ============
+  // RefreshTaskLogModal
   taskLogTitle: 'Quản lý tác vụ',
   taskScopeAccount: 'tác vụ làm mới tài khoản',
   taskScopeApiKey: 'tác vụ làm mới API Key',
@@ -49,7 +49,7 @@ export default {
   durationMinutes: '{minutes} phút {seconds} giây',
   durationHours: '{hours} giờ {minutes} phút',
 
-  // ============ RefreshTaskDetailModal ============
+  // RefreshTaskDetailModal
   refreshResultTitle: 'Kết quả làm mới',
   colEmailOrApiKey: 'Email / API Key',
   searchEmail: 'Tìm email',
@@ -60,7 +60,7 @@ export default {
   usageStepFailReason: 'Lý do làm mới mức sử dụng & credits thất bại',
   exportedResults: 'Đã xuất {count} kết quả',
 
-  // ============ UsageHistoryModal ============
+  // UsageHistoryModal
   usageHistoryTitle: 'Biến động credits',
   nounSubject: 'mục',
   clearFailed: 'Xóa thất bại',
@@ -86,7 +86,7 @@ export default {
   tooltipUsed: 'Đã dùng {current} / {limit}',
   tooltipDelta: 'Thay đổi {value}',
 
-  // ============ AccountTestModal ============
+  // AccountTestModal
   testTitle: 'Kiểm tra hoạt động tài khoản',
   testOkLabel: 'Tài khoản dùng được',
   testCurrentAccount: 'Tài khoản hiện tại: {account}',
@@ -104,7 +104,7 @@ export default {
   testOutputHint: 'Sau khi nhấp “Bắt đầu kiểm tra”, phản hồi dạng luồng sẽ hiển thị tại đây theo thời gian thực',
   testStart: 'Bắt đầu kiểm tra',
 
-  // ============ SwitchResultModal ============
+  // SwitchResultModal
   openDirFailed: 'Không mở được thư mục',
   switchOk: 'Chuyển thành công',
   switchVerifyFailed: 'Đã ghi, nhưng xác minh không đạt',
@@ -126,7 +126,7 @@ export default {
   switchRestartLater: 'Khởi động lại thủ công sau',
   switchRestartIde: 'Khởi động lại Kiro IDE',
 
-  // ============ BatchModelsModal ============
+  // BatchModelsModal
   modelsAlert:
     'Lần lượt truy vấn Kiro các mô hình khả dụng của từng tài khoản theo thứ tự danh sách, một tài khoản lỗi không ảnh hưởng các tài khoản sau. Các gói đăng ký khác nhau có thể dùng được các mô hình khác nhau.',
   modelsEmpty: 'Không có tài khoản nào trong nhóm này',
@@ -135,7 +135,7 @@ export default {
   clickToCopyEmail: 'Nhấp để sao chép email',
   emailCopied: 'Đã sao chép email',
 
-  // ============ AccountFilterPanel ============
+  // AccountFilterPanel
   filterMatched: 'Khớp {count} tài khoản',
   filterSignInMethod: 'Phương thức đăng nhập',
   filterTokenState: 'Trạng thái Token'

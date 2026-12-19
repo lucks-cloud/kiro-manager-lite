@@ -2,7 +2,7 @@
 //
 // 主进程、渲染进程、shared 三处各有一套文案表，但共用这里的语言清单与翻译逻辑：
 //  - 主进程：src/main/locales/<语言>/，经 src/main/i18n.ts 的 t()
-//  - 渲染进程：src/renderer/src/locales/<语言>/，经 @/i18n 的 t() / 模板里的 $t()
+//  - 渲染进程：src/renderer/src/locales/<语言>/，经 @/i18n 的 t() 与 <I18nT>
 //  - shared：src/shared/locales/<语言>/，经 src/shared/i18n 的 t()，两端都会打包进去
 //
 // 文案以简体中文（zh-CN）为源：其他语言的文案类型由 zh-CN 推导，少一个 key、多一个 key 都过不了类型检查。
@@ -92,7 +92,7 @@ export function fallbackChain(lang: LanguageCode): LanguageCode[] {
   return [...new Set(chain)]
 }
 
-// ============ 文案类型 ============
+// 文案类型
 
 /** 插值参数：文案里的 {name} 换成 params.name */
 export type TranslateParams = Record<string, string | number | boolean | null | undefined>
@@ -111,7 +111,7 @@ export type NamespaceOf<S, N extends keyof S> = { [K in keyof S[N]]: string }
 /** 由源语言文案推导出的整套文案的形状，其他语言的 index.ts 按它声明 */
 export type TranslationOf<S> = { [N in keyof S]: NamespaceOf<S, N> }
 
-// ============ 插值与翻译 ============
+// 插值与翻译
 
 /**
  * 把 {name} 换成参数值。只换 params 里有的名字，其余原样保留：
@@ -127,7 +127,7 @@ function formatMessage(template: string, params?: TranslateParams): string {
 }
 
 export interface TranslatorOptions {
-  /** 当前语言；渲染进程传入读 ref 的函数，模板与 computed 里调用 t() 时就能跟着语言切换重算 */
+  /** 读取当前语言，让观察到文案的组件随语言切换更新 */
   getLanguage: () => LanguageCode
   /** 取某种语言已加载的文案，尚未加载返回 undefined */
   getMessages: (lang: LanguageCode) => MessageDict | undefined

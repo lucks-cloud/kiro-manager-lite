@@ -32,12 +32,12 @@ function parsePids(text: string): number[] {
 /** Windows 上从 netstat 输出里挑出监听指定端口的 PID */
 function parseWindowsPids(stdout: string, port: number): number[] {
   const pids = new Set<number>()
+  const portPattern = new RegExp(`[:.]${port}$`)
   for (const line of String(stdout || '').split(/\r?\n/)) {
     const parts = line.trim().split(/\s+/)
     if (parts.length < 5) continue
     const [, local, , state, pidText] = parts
-    if (!/^LISTENING$/i.test(state)) continue
-    if (!new RegExp(`[:.]${port}$`).test(local)) continue
+    if (!state || !local || !/^LISTENING$/i.test(state) || !portPattern.test(local)) continue
     const pid = Number(pidText)
     if (Number.isInteger(pid) && pid > 1 && pid !== process.pid) pids.add(pid)
   }

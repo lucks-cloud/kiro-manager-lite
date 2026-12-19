@@ -1,4 +1,5 @@
-import { ref, watch, type Ref } from 'vue'
+import { useCell, useChange } from '@/state/hooks'
+import type { Cell } from '@/state/cell'
 import { t } from '@/i18n'
 
 /**
@@ -59,8 +60,14 @@ export function parseSortKey(key: SortKey): [SortField, SortDir] {
 /** 按钮上显示的文字，如「用量占比降序」 */
 export function sortLabelOf(fields: SortFieldOption[], key: SortKey): string {
   const [field, dir] = parseSortKey(key)
-  const label = fields.find((f) => f.field === field)?.label ?? fields[0].label
+  const label = fields.find((f) => f.field === field)?.label ?? fields[0]?.label ?? field
   return t('app.sortLabel', { field: label, dir: DIR_LABELS[dir] })
+}
+
+/** 每个列表独立保存排序后的源行号，不持有记录或排序字段。 */
+export interface ListOrder {
+  key?: SortKey
+  indices?: number[]
 }
 
 type SortValue = number | string | undefined
@@ -87,36 +94,52 @@ export function sortList<T>(
   key: SortKey,
   get: (item: T, field: SortField) => SortValue,
   createdAt: (item: T) => number,
-  pinRank: (item: T) => number
-): T[] {
+  pinRank: (item: T) => number,
+  order?: ListOrder
+): readonly T[] {
   const [field, dir] = parseSortKey(key)
   const sign = dir === 'asc' ? 1 : -1
   // 默认按时间排，避免为整表分配临时对象。两条路径都不能原地改动筛选结果。
   if (field === 'createdAt') {
-    return items.slice().sort((a, b) =>
+    if (order) delete order.indices
+    const compare = (a: T, b: T): number =>
       pinRank(b) - pinRank(a) || compareValues(createdAt(a), createdAt(b), sign)
-    )
+    for (let i = 1; i < items.length; i++) {
+      if (compare(items[i - 1]!, items[i]!) > 0) return items.slice().sort(compare)
+    }
+    return items
   }
-  const rows = items.map(item => ({ item, rank: pinRank(item), value: get(item, field) }))
-  rows.sort((a, b) =>
-    b.rank - a.rank || compareValues(a.value, b.value, sign) || createdAt(b.item) - createdAt(a.item)
+  // 增量刷新时从接近有序的行号开始排序。所有比较值都来自当前快照，
+  // 排序键完全相同时按当前输入顺序打破平局，筛选、置顶或换行不影响稳定性。
+  const indices = order?.key === key && order.indices?.length === items.length
+    ? order.indices
+    : items.map((_, index) => index)
+  const ranks = items.map(item => pinRank(item))
+  const values = items.map(item => get(item, field))
+  indices.sort((a, b) =>
+    ranks[b]! - ranks[a]! || compareValues(values[a], values[b], sign) ||
+    createdAt(items[b]!) - createdAt(items[a]!) || a - b
   )
-  return rows.map(row => row.item)
+  if (order) {
+    order.key = key
+    order.indices = indices
+  }
+  return indices.map(index => items[index]!)
 }
 
 /**
  * 记在 localStorage 里的排序项：切换页面、重启应用后仍沿用。
  * 读到不在 fields 里的字段（存档损坏、字段已移除）时回到默认排序。
  */
-export function persistentSortKey(storageKey: string, fields: SortFieldOption[]): Ref<SortKey> {
+export function useSortKey(storageKey: string, fields: SortFieldOption[]): Cell<SortKey> {
   const valid = (key: string | null): key is SortKey => {
     if (!key) return false
     const [field, dir] = key.split(':')
     return fields.some((f) => f.field === field) && (dir === 'asc' || dir === 'desc')
   }
   const stored = localStorage.getItem(storageKey)
-  const sortKey = ref<SortKey>(valid(stored) ? stored : DEFAULT_SORT)
-  watch(sortKey, (key) => {
+  const sortKey = useCell<SortKey>(valid(stored) ? stored : DEFAULT_SORT)
+  useChange(sortKey.value, (key) => {
     try {
       localStorage.setItem(storageKey, key)
     } catch {

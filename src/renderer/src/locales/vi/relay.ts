@@ -5,7 +5,7 @@ export default {
   closeConfirm: 'Khôi phục cấu hình CLI và ứng dụng máy tính của mọi nhà cung cấp dùng proxy API. Một số ứng dụng có thể đóng. Giữ nguyên nhà cung cấp và proxy cục bộ.',
   closed: 'Đã tắt proxy API và khôi phục {count} ứng dụng.',
   closeFailed: 'Một số ứng dụng chưa được khôi phục. Dịch vụ vẫn chạy. Hãy kiểm tra rồi thử lại.',
-  // ---- RelayView: danh sách nhà cung cấp ----
+  // RelayView: danh sách nhà cung cấp
   title: 'Proxy API',
   intro:
     'Client nhận địa chỉ chuyển tiếp cục bộ và Key do ứng dụng này tạo; yêu cầu được ứng dụng chuyển nguyên vẹn tới nhà cung cấp, không chuyển đổi giao thức. Key thật của nhà cung cấp không ghi vào client, và mọi yêu cầu đều được ghi log.',
@@ -34,7 +34,7 @@ export default {
     'Chỉ xóa thông tin nhà cung cấp lưu trong ứng dụng này. Cấu hình đã ghi vào client sẽ không tự hoàn tác, nhưng các yêu cầu từ client đang nối với nhà cung cấp này sẽ thất bại; nếu cần, hãy "Khôi phục" client tương ứng ở bên dưới hoặc nối sang nhà cung cấp khác.',
   providerDeleted: 'Đã xóa "{name}"',
 
-  // ---- RelayProviderModal ----
+  // RelayProviderModal
   addProviderTitle: 'Thêm nhà cung cấp',
   editProviderTitle: 'Sửa "{name}"',
   fieldName: 'Tên',
@@ -116,13 +116,13 @@ export default {
   providerAdded: 'Đã thêm "{name}"',
   providerSaved: 'Đã lưu "{name}"',
 
-  // ---- stores/relay.ts ----
+  // stores/relay.ts
   loadFailed: 'Đọc nhà cung cấp thất bại',
   saveFailed: 'Lưu thất bại',
   deleteFailed: 'Xóa thất bại',
   setCurrentFailed: 'Thiết lập thất bại',
 
-  // ---- ClientSetupPanel ----
+  // ClientSetupPanel
   clientsHint:
     'Nhấp vào thẻ để xem vị trí tệp cấu hình và thao tác ghi / khôi phục. Nội dung ghi là địa chỉ chuyển tiếp cục bộ, Key cục bộ riêng cho client này và các mô hình của nhà cung cấp hiện tại. Mỗi client chỉ kết nối một bên tại một thời điểm (Proxy cục bộ hoặc một nhà cung cấp); lần ghi sau sẽ thay lần ghi trước, "Khôi phục" đưa về cấu hình gốc ban đầu.',
   currentProvider: 'Nhà cung cấp hiện tại',
@@ -173,7 +173,7 @@ export default {
   restartHintKimi:
     'Cấu hình chỉ được đọc khi khởi động, khởi động lại Kimi Code rồi chọn một mô hình của nhà cung cấp hiện tại trong bộ chọn mô hình là xong.',
 
-  // ---- RelayLogCard ----
+  // RelayLogCard
   logCount: '({count} mục)',
   logsHint:
     'Mọi client kết nối Proxy API đều đi qua chuyển tiếp cục bộ, mỗi yêu cầu một dòng: mã trạng thái, thời gian, token đầu vào / đầu ra / đọc và ghi cache. Đầu vào tính theo cách của Anthropic, chỉ phần không trúng cache (tổng đầu vào kiểu OpenAI đã trừ phần cache); khi phản hồi của nhà cung cấp không có lượng dùng thì token để trống. Cập nhật trực tiếp, giữ tối đa 1000 dòng.',
@@ -189,7 +189,7 @@ export default {
   logsClearFailed: 'Xóa thất bại',
   logsCleared: 'Đã xóa',
 
-  // ---- 本机转发服务（RelayView）与请求日志详情（RelayLogCard） ----
+  // 本机转发服务（RelayView）与请求日志详情（RelayLogCard）
   serverLabel: 'Chuyển tiếp cục bộ',
   serverRunning: 'Đang chạy',
   serverStopped: 'Chưa chạy',

@@ -32,7 +32,7 @@ function lookupProfile(
   region: string | undefined,
   operation: ProfileOperation
 ): Promise<string[]> {
-  // 本地控制面与日常用量刷新不能等待云端操作。
+  // 反代对话、本地控制面与日常用量刷新不能等待云端操作。
   const route = operation === 'models' || operation === 'chat' ? 'models-chat' : profileRoute(operation) ?? 'local'
   const pendingKey = [route, key].join('|')
   const running = pendingProfiles.get(pendingKey)
@@ -44,7 +44,7 @@ function lookupProfile(
       for (const [id, entry] of profileArnCache) {
         if (entry.expires <= now) profileArnCache.delete(id)
       }
-      if (arns.length) profileArnCache.set(key, { arn: arns[0], expires: now + PROFILE_ARN_TTL })
+      if (arns[0]) profileArnCache.set(key, { arn: arns[0], expires: now + PROFILE_ARN_TTL })
       return [...new Set(arns)]
     })
     .finally(() => pendingProfiles.delete(pendingKey))
@@ -85,7 +85,7 @@ export async function* profileCandidates(
     if (!saved && !known && identity.idp === 'Enterprise') throw error
     return []
   })
-  // API Key 管理接口沿用原来的多 profile 支持，跳过这次已经被拒的值。
+  // 查询其他 profile，跳过本次已被拒绝的 ARN。
   const candidates = operation === 'control' ? resolved : resolved.slice(0, 1)
   for (const arn of candidates) {
     if (arn === saved || arn === known) continue

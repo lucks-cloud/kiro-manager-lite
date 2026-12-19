@@ -6,10 +6,10 @@
 
 | 项目 | 值 |
 | --- | --- |
-| 源码目录 | `/opt/kiro-cloud-direct-services` |
-| Compose 项目 / 服务 | `kiro-cloud-direct-services` / `direct` |
+| 源码目录 | `/opt/kiro-cloud-services-direct` |
+| Compose 项目 / 服务 | `kiro-cloud-services-direct` / `direct` |
 | 容器 / 镜像 | `kiro-cloud-services-direct` |
-| 数据卷 | `kiro-cloud-direct-services_direct-data`（挂载在 `/app/data`） |
+| 数据卷 | `kiro-cloud-services-direct_direct-data`（挂载在 `/app/data`） |
 | 本机端口 | `127.0.0.1:18474` |
 | 证书与状态目录 | `/var/lib/kiro-cloud-direct` |
 | Nginx 站点文件 | `kiro-cloud-direct-<域名>.conf`、`00-kiro-cloud-direct-zones.conf` |
@@ -37,8 +37,8 @@ scp /tmp/kiro-direct.tar.gz root@<服务器>:/tmp/
 在服务器上解压：
 
 ```bash
-mkdir -p /opt/kiro-cloud-direct-services
-tar -xzf /tmp/kiro-direct.tar.gz -C /opt/kiro-cloud-direct-services
+mkdir -p /opt/kiro-cloud-services-direct
+tar -xzf /tmp/kiro-direct.tar.gz -C /opt/kiro-cloud-services-direct
 ```
 
 隐藏文件 `.dockerignore` 必须一起上传。
@@ -48,7 +48,7 @@ tar -xzf /tmp/kiro-direct.tar.gz -C /opt/kiro-cloud-direct-services
 写入 `.env`，只填域名，多个域名用英文逗号分隔，不带协议、端口或路径：
 
 ```bash
-cd /opt/kiro-cloud-direct-services
+cd /opt/kiro-cloud-services-direct
 printf 'DIRECT_HOSTS=direct.example.org\n' > .env
 chmod 600 .env
 docker compose config --quiet
@@ -64,7 +64,7 @@ curl -fsS http://127.0.0.1:18474/healthz
 域名要与 `DIRECT_HOSTS` 一致。脚本用固定版本的 Certbot 容器签发证书，执行 `issue` 时会接受 Let's Encrypt 服务条款；要登记邮箱，先 `export ACME_EMAIL=...`。
 
 ```bash
-cd /opt/kiro-cloud-direct-services
+cd /opt/kiro-cloud-services-direct
 export VHOST_DIR=/etc/nginx/conf.d
 for d in direct.example.org; do
   bash deploy/nginx.sh prepare "$d" || break
@@ -81,12 +81,12 @@ done
 ## 5. 证书自动续期
 
 ```bash
-cd /opt/kiro-cloud-direct-services
+cd /opt/kiro-cloud-services-direct
 bash deploy/nginx.sh check-renewal
 cat > /etc/cron.d/kiro-cloud-direct <<'CRON'
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 VHOST_DIR=/etc/nginx/conf.d
-37 3,15 * * * root /bin/bash /opt/kiro-cloud-direct-services/deploy/nginx.sh renew >>/var/lib/kiro-cloud-direct/logs/renew.log 2>&1
+37 3,15 * * * root /bin/bash /opt/kiro-cloud-services-direct/deploy/nginx.sh renew >>/var/lib/kiro-cloud-direct/logs/renew.log 2>&1
 CRON
 chmod 644 /etc/cron.d/kiro-cloud-direct
 ```
@@ -122,7 +122,7 @@ docker exec kiro-cloud-services-direct cat /app/data/admin.key
 
 ```bash
 docker exec kiro-cloud-services-direct node -e 'const c=require("node:crypto"),f=require("node:fs"),a="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";f.writeFileSync("/app/data/admin.key",Array.from({length:32},()=>a[c.randomInt(a.length)]).join("")+"\n",{mode:0o600})'
-cd /opt/kiro-cloud-direct-services && docker compose restart direct
+cd /opt/kiro-cloud-services-direct && docker compose restart direct
 ```
 
 `direct.key` 丢失或更换后，服务会生成新的握手密钥。桌面端缓存公钥最长 1 小时，这段时间内直连请求会失败，重启桌面端即可立即恢复。
@@ -131,10 +131,20 @@ cd /opt/kiro-cloud-direct-services && docker compose restart direct
 
 重建容器会中断正在进行的连接，请在空闲时操作。数据卷保持不变，管理密钥、握手密钥、记录和代理配置都会保留。
 
-1. 按第 2 节上传并覆盖 `/opt/kiro-cloud-direct-services` 的源码，保留 `.env`。
+1. 按第 2 节上传并覆盖 `/opt/kiro-cloud-services-direct` 的源码，保留 `.env`。
 2. 在该目录执行 `docker compose up -d --build --wait`。
 3. 如果 `deploy/nginx.sh` 的模板有变化，按原来的 `VHOST_DIR` 对每个域名重新执行 `prepare`。
-4. 按第 6 节验证。
+4. 按第 6 节验证，然后登录后台打开「关于」页，确认版本号和构建时间已更新。平时可以在同一页点「检查更新」，看 GitHub 上是否有新版本。
+
+从 1.2.0 之前的版本升级时，服务代码已从根目录移到 `src/`，测试移到 `test/`。解压覆盖后根目录会留下旧的 `*.mjs`，它们不会进入镜像，可以删除：
+
+```bash
+cd /opt/kiro-cloud-services-direct
+rm -f admin-ui.mjs admin.mjs direct.mjs directChannel.mjs logger.mjs outbound.mjs server.mjs storage.mjs \
+  admin.test.mjs direct.test.mjs nginx.test.mjs server.test.mjs
+```
+
+发布新版本时，同时修改 `package.json` 的 `version` 和 `CHANGELOG.md`，后台在构建时读取这两处显示版本和更新日志。
 
 更新前可以先给当前镜像打一个标签留作回滚：`docker tag kiro-cloud-services-direct:latest kiro-cloud-services-direct:prev`。
 
@@ -158,7 +168,7 @@ done
 [ -s /var/lib/kiro-cloud/access.conf ] && cp -a /var/lib/kiro-cloud/access.conf /var/lib/kiro-cloud-direct/
 
 # 2. 上传新源码（第 2 节），保留 .env 里的 DIRECT_HOSTS，然后重建容器
-cd /opt/kiro-cloud-direct-services
+cd /opt/kiro-cloud-services-direct
 docker compose build
 docker compose down --remove-orphans      # 不加 -v，数据卷保留
 docker compose up -d --wait
@@ -190,7 +200,7 @@ done
 ## 9. 日常维护
 
 ```bash
-cd /opt/kiro-cloud-direct-services
+cd /opt/kiro-cloud-services-direct
 docker compose ps
 docker compose logs --tail=50 direct
 nginx -t
@@ -199,5 +209,7 @@ tail /var/lib/kiro-cloud-direct/logs/renew.log
 
 - **备份**：在维护窗口停止容器，完整备份数据卷，包括 `relay.sqlite`、可能存在的 WAL 文件、`admin.key`、`config.key` 和 `direct.key`。备份要另行加密保存，不要随部署包分发。
 - **不要执行** `docker compose down -v`，它会删除数据卷。
-- **停止**：先让桌面端切换到其他可用地址或关闭云端功能，再执行 `docker compose down`。永久下线时同时停用站点文件和 `/etc/cron.d/kiro-cloud-direct`。
+- **临时停用**：在后台「关于」页点「停止服务」。云端请求会被拒绝，管理后台照常可用，容器和数据不受影响，随时可以在同一位置重新启动。
+- **停止容器**：先让桌面端切换到其他可用地址或关闭云端功能，再执行 `docker compose down`。永久下线时同时停用站点文件和 `/etc/cron.d/kiro-cloud-direct`。
 - 业务服务不记录请求正文和凭据，站点默认关闭 Nginx 访问日志。
+- 容器日志（`docker compose logs`，以及宝塔等面板的「编排日志」）只记录启动、退出、服务启停、出站切换、代理测试、清空记录和错误，不记录逐条连接、来源 IP、凭据或对话。逐条连接和管理操作在后台查看。

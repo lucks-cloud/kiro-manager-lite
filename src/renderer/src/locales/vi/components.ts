@@ -2,7 +2,7 @@
 import type { Namespace } from '../types'
 
 export default {
-  // ============ Dùng chung ============
+  // Dùng chung
   download: 'Tải xuống',
   downloadFailed: 'Tải xuống thất bại',
   listSeparator: ', ',
@@ -17,14 +17,14 @@ export default {
   refetch: 'Lấy lại',
   credits: 'Credits',
 
-  // ============ Lịch sử yêu cầu kiểm tra (TestOutputPanel / ChatAttemptList) ============
+  // Lịch sử yêu cầu kiểm tra (TestOutputPanel / ChatAttemptList)
   attemptNo: 'Lần {n}',
   attemptViewTip: 'Xem phản hồi đầy đủ của yêu cầu lần {n}',
   attemptCancelled: 'Đã dừng',
   attemptNoResponse: 'Không có phản hồi',
   attemptNoProfileArn: 'Không kèm profileArn',
 
-  // ============ Phiên bản mới (UpdateAvailableModal / stores/update) ============
+  // Phiên bản mới (UpdateAvailableModal / stores/update)
   updateTitle: 'Có phiên bản mới',
   updateAvailable: 'Có phiên bản mới để cập nhật',
   updatePublishedAt: 'Phát hành {date}',
@@ -66,7 +66,7 @@ export default {
   updateCheckFailed: 'Kiểm tra cập nhật thất bại, vui lòng thử lại sau',
   updateInstallFailed: 'Không khởi động được trình cài đặt',
 
-  // ============ Lấy mô hình hàng loạt (BatchModelsModalBase) ============
+  // Lấy mô hình hàng loạt (BatchModelsModalBase)
   batchModelsTitle: 'Lấy mô hình hàng loạt',
   batchConcurrency: 'Số luồng',
   noModelsReturned: 'Kiro không trả về mô hình khả dụng nào',
@@ -82,8 +82,8 @@ export default {
   batchModelsExported: 'Đã xuất danh sách mô hình của {count} {noun}',
   batchModelsFilename: '{prefix}{count}-{stamp}.{ext}',
   batchModelsTotal: 'Tổng {count} {noun}',
-  batchModelsOk: 'Thành công {count}',
-  batchModelsFail: 'Thất bại {count}',
+  batchOk: 'Thành công {count}',
+  batchFail: 'Thất bại {count}',
   batchModelsPending: 'Chưa lấy {count}',
   batchModelsProgress: 'Đang lấy {current}/{total}',
   batchModelsFilterLabel: 'Theo số mô hình',
@@ -100,7 +100,7 @@ export default {
   batchModelsAborting: 'Đang dừng',
   batchModelsAbort: 'Dừng',
 
-  // ============ Phản hồi kiểm tra (TestOutputPanel) ============
+  // Phản hồi kiểm tra (TestOutputPanel)
   testViewBrief: 'Rút gọn (chỉ giữ 3 khung văn bản đầu)',
   testViewAll: 'Tất cả khung sự kiện',
   testOmittedFrames: 'Đã lược bỏ {count} khung {type} còn lại (các trường từng xuất hiện trong khung văn bản: {fields})',
@@ -126,7 +126,7 @@ export default {
   testTruncatedNote: 'Quá nhiều sự kiện nên chỉ giữ lại phần đầu; điều này không ảnh hưởng đến văn bản trả lời ở trên.',
   testCopyJson: 'Sao chép toàn bộ JSON',
 
-  // ============ Nhóm (GroupGrid / GroupManageModal / GroupPickerModal / GroupPanel) ============
+  // Nhóm (GroupGrid / GroupManageModal / GroupPickerModal / GroupPanel)
   groupDelete: 'Xóa nhóm',
   groupDeleteConfirm: 'Xóa nhóm "{name}"?',
   groupRename: 'Đổi tên nhóm',
@@ -165,14 +165,14 @@ export default {
   groupMatched: 'Khớp {count} {entity}',
   groupClearFilter: 'Xóa bộ lọc nhóm',
 
-  // ============ Ghi chú hàng loạt (BatchNoteModal) ============
+  // Ghi chú hàng loạt (BatchNoteModal)
   noteSet: 'Đặt ghi chú',
   noteBatchSet: 'Đặt ghi chú hàng loạt',
   noteSingleTip: 'Để trống sẽ xóa ghi chú của {entity} này.',
   noteBatchTip: 'Sẽ ghi đè ghi chú của {count} {entity} đã chọn; để trống sẽ xóa ghi chú của các {entity} này.',
   notePlaceholder: 'Ví dụ: Chính / Đang theo dõi / Kênh nào đó',
 
-  // ============ Tìm kiếm hàng loạt (BatchQueryModal / BatchQueryTag) ============
+  // Tìm kiếm hàng loạt (BatchQueryModal / BatchQueryTag)
   batchQueryTitle: 'Tìm kiếm hàng loạt',
   batchQueryReadClipboardFailed: 'Không đọc được bộ nhớ tạm',
   batchQueryClipboardEmpty: 'Bộ nhớ tạm đang trống',
@@ -189,14 +189,14 @@ export default {
   batchQueryMissingCopied: 'Đã sao chép {count} từ khóa không tìm thấy',
   batchQueryCopyMissing: 'Sao chép mục không tìm thấy ({count})',
 
-  // ============ Đóng cửa sổ (CloseConfirmModal) ============
+  // Đóng cửa sổ (CloseConfirmModal)
   closeTitle: 'Đóng cửa sổ',
   closeQuestion: 'Bạn muốn làm gì khi đóng cửa sổ?',
   closeHint: 'Có thể cố định hành vi này trong "Cài đặt - Khay hệ thống" để không bị hỏi mỗi lần.',
   closeQuit: 'Thoát ứng dụng',
   closeMinimize: 'Thu nhỏ xuống khay',
 
-  // ============ Bộ lọc (ItemFilterPanel / DateRangeFilter) ============
+  // Bộ lọc (ItemFilterPanel / DateRangeFilter)
   filterSubscription: 'Gói',
   filterUsage: 'Mức sử dụng (%)',
   filterCredit: 'Tổng Credits',
@@ -209,12 +209,12 @@ export default {
   dateStart: 'Thời gian bắt đầu',
   dateEnd: 'Thời gian kết thúc',
 
-  // ============ Kiểu hiển thị (DisplayModeSelect) ============
+  // Kiểu hiển thị (DisplayModeSelect)
   displayCard: 'Dạng thẻ',
   displayCompact: 'Dạng thẻ thu gọn',
   displayList: 'Dạng danh sách',
 
-  // ============ Mô hình (ModelListModal / ModelCascader) ============
+  // Mô hình (ModelListModal / ModelCascader)
   modelListTitle: 'Mô hình khả dụng',
   modelListCount: '{count}',
   modelListLoading: 'Đang truy vấn Kiro về các mô hình khả dụng…',
@@ -229,24 +229,24 @@ export default {
   modelEffortDefaultLevel: '{level} (mặc định)',
   modelSelectPlaceholder: 'Chọn mô hình',
 
-  // ============ Menu đường dẫn (PathMenu) ============
+  // Menu đường dẫn (PathMenu)
   pathCopied: 'Đã sao chép đường dẫn',
   pathCopy: 'Sao chép đường dẫn',
   pathReveal: 'Mở thư mục chứa',
 
-  // ============ Che thông tin riêng tư (PrivacyToggleButton) ============
+  // Che thông tin riêng tư (PrivacyToggleButton)
   privacyOn: 'Đang che thông tin',
   privacyOff: 'Che thông tin riêng tư',
   privacyFields: 'Nội dung cần che',
   privacyRestoreDefault: 'Khôi phục mặc định',
   privacySettings: 'Đặt nội dung cần che',
 
-  // ============ Khu vực (RegionSelect) ============
+  // Khu vực (RegionSelect)
   regionCustom: 'Tùy chỉnh',
   regionCustomOption: '-- Tùy chỉnh --',
   regionCustomPlaceholder: 'Khu vực tùy chỉnh, ví dụ cn-north-1',
 
-  // ============ Thùng rác (TrashToggle) ============
+  // Thùng rác (TrashToggle)
   trashBack: 'Quay lại danh sách',
   trash: 'Thùng rác',
   trashAria: 'Thùng rác, {count} mục',

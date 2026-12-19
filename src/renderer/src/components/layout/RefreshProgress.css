@@ -1,0 +1,77 @@
+@scope (.refresh-progress) {
+  /*
+   * 进度条、文字、倒计时、终止统一按中线对齐：子项都用 flex 居中、行高 1，
+   * 避免 Progress 自带的行高和行内元素的基线把它们错开。
+   */
+  :scope.task {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    line-height: 1;
+  }
+  .task-main {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    padding: 4px 6px;
+    margin: -4px -6px;
+    border-radius: 6px;
+    line-height: 1;
+  }
+  .task-main.clickable {
+    cursor: pointer;
+    transition: background-color 0.2s;
+  }
+  .task-main.clickable:hover {
+    background: var(--kal-block-bg, rgba(0, 0, 0, 0.04));
+  }
+  .task-bar {
+    display: flex;
+    align-items: center;
+    width: 90px;
+    margin: 0;
+    line-height: 1;
+  }
+  .task-bar .ant-progress-outer {
+    display: flex;
+    align-items: center;
+  }
+  .task-text {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .throttle {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: 4px;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .throttle .anticon {
+    display: inline-flex;
+    font-size: 12px;
+  }
+  .stop-link {
+    display: inline-flex;
+    align-items: center;
+    font-size: 12px;
+    line-height: 1;
+    white-space: nowrap;
+    color: #ff4d4f;
+    cursor: pointer;
+  }
+  .stop-link:hover {
+    color: #ff7875;
+  }
+  /* 频率限制的等待是预期内的，用警示色而不是红色 */
+  .freeze {
+    color: #faad14;
+  }
+}

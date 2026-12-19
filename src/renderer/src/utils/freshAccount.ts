@@ -6,8 +6,8 @@
  * 非 IDE 当前登录的账号缓存里那份基本都过期了（IDE 只续自己在用的那个），所以按需续一次；
  * 留 1 分钟余量，避免请求发出途中过期。onRefreshing 在真正续期的前后各调一次，用于切换加载文案。
  */
-import { useAccountsStore } from '@/stores/accounts'
-import { useSettingsStore } from '@/stores/settings'
+import { getAccountsStore } from '@/stores/accounts'
+import { getSettingsStore } from '@/stores/settings'
 import { t } from '@/i18n'
 import { activeCloudMode } from '@shared/cloud'
 import type { Account } from '@shared/types'
@@ -17,7 +17,7 @@ import type { Account } from '@shared/types'
  * 本机不必（也可能无法）先行刷新。门户、订阅、生成 API Key 等其他用途不适用。
  */
 export function serverRenewsTokens(): boolean {
-  const { cloudEnabled, cloudUrl, cloudCustomModes } = useSettingsStore().settings
+  const { cloudEnabled, cloudUrl, cloudCustomModes } = getSettingsStore().settings
   return cloudEnabled && activeCloudMode(cloudUrl, cloudCustomModes) === 'direct'
 }
 
@@ -26,7 +26,7 @@ export async function freshAccount(
   onRefreshing?: (refreshing: boolean) => void,
   options: { upstream?: boolean } = {}
 ): Promise<Account> {
-  const store = useAccountsStore()
+  const store = getAccountsStore()
   const current = store.get(account.id) ?? account
   if (current.credentials.accessToken && (current.credentials.expiresAt ?? 0) - Date.now() > 60_000) {
     return current

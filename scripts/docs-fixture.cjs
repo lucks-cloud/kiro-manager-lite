@@ -78,9 +78,13 @@ module.exports = function fixture(language, count = 28, mode = 'card') {
     message: ['POST /v1/messages  200  ' + (4925 + i * 65) + 'ms', 'ListAvailableModels  200  ' + (329 + i) + 'ms',
       'Usage  ' + accounts[i % 3].usage.current + ' / ' + accounts[i % 3].usage.limit][i % 3]
   }))
+  const { version } = require('../package.json')
   const data = {
-    'app:info': { ...process.versions, version: require('../package.json').version, systemLanguage: language,
+    'app:info': { ...process.versions, version, systemLanguage: language,
       platform: process.platform, storePath: '~/Kiro Manager Lite/config.json', dataDir: '~/Kiro Manager Lite', backupDir: '~/Backups' },
+    'app:check-update': { current: version, latest: version, hasUpdate: false, releaseUrl: '', name: version, notes: '', publishedAt: '' },
+    'backup:status': { lastAt: null, lastError: null, nextAt: null, count: 0 },
+    'tray:sync': undefined, 'app:open-external': undefined, 'usage:record': { recorded: true },
     'settings:get': settings, 'settings:save': settings,
     'accounts:load': { version: 1, accounts, activeAccountId: 'a0' },
     'kiro:get-active-token': accounts[0].credentials, 'kiro:cli-active': accounts[1].credentials,
@@ -114,5 +118,5 @@ module.exports = function fixture(language, count = 28, mode = 'card') {
   return data
 }
 
-module.exports.keyOverview = shared('./overview').keyOverview
+module.exports.initialKeys = shared('./overview').initialKeys
 module.exports.initialAccounts = shared('./overview').initialAccounts

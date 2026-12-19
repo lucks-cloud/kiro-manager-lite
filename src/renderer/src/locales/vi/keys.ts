@@ -1,8 +1,8 @@
-// Tiếng Việt · keys：API Key 管理页 views/KeysView.vue 与 stores/keys.ts
+// Tiếng Việt · keys：API Key 管理页 views/KeysView.tsx 与 stores/keys.ts
 import type { Namespace } from '../types'
 
 export default {
-  // ============ stores/keys.ts ============
+  // stores/keys.ts
   trashFailed: 'Không thể chuyển vào thùng rác',
   restoreFailed: 'Không thể khôi phục từ thùng rác',
   addFailed: 'Thêm thất bại',
@@ -22,7 +22,7 @@ export default {
   saveConfigFailed: 'Không thể lưu cấu hình',
   detectFailed: 'Phát hiện thất bại',
 
-  // ============ Thẻ gateway ============
+  // Thẻ gateway
   takeoverTitle: 'Tiếp quản bằng API Key',
   statusRunning: 'Đang chạy',
   statusStarting: 'Đang khởi động',
@@ -42,7 +42,7 @@ export default {
   autoRetryOn: 'Tự động tiếp tục khi gateway lỗi (đã bật)',
   autoRetryOff: 'Tự động tiếp tục khi gateway lỗi (chưa bật)',
 
-  // ============ Phiên bản không hỗ trợ gateway cục bộ ============
+  // Phiên bản không hỗ trợ gateway cục bộ
   unsupportedTitle: 'Phiên bản Kiro hiện tại không hỗ trợ gateway cục bộ',
   unsupportedDetected: 'Phát hiện Kiro {version}, phiên bản này không hỗ trợ gateway cục bộ.',
   unsupportedUpgrade: 'Vui lòng nâng cấp Kiro lên 0.12.xxx trở lên rồi sử dụng.',
@@ -53,14 +53,14 @@ export default {
   goDownloadOfficial: 'Tải phiên bản mới nhất từ Trang chủ Kiro →',
   gotIt: 'Đã hiểu',
 
-  // ============ Phạm vi tìm kiếm ============
+  // Phạm vi tìm kiếm
   scopeAll: 'Tìm kiếm thông minh',
   scopeAllPlaceholder: 'Tìm API Key / email / ghi chú',
   scopeKeyPlaceholder: 'Chỉ tìm API Key',
   scopeEmailPlaceholder: 'Chỉ tìm email',
   scopeNotePlaceholder: 'Chỉ tìm ghi chú',
 
-  // ============ Thanh công cụ và thống kê ============
+  // Thanh công cụ và thống kê
   batchQuery: 'Tra cứu hàng loạt',
   addApiKey: 'Thêm API Key',
   totalCount: 'Tổng {count} API Key',
@@ -83,14 +83,14 @@ export default {
   removeCount: 'Xóa ({count})',
   selectedCount: 'Đã chọn {count}',
 
-  // ============ Trạng thái trống ============
+  // Trạng thái trống
   trashNoMatch: 'Không có Key nào phù hợp trong thùng rác',
   trashEmpty: 'Thùng rác trống',
   backToList: 'Quay lại danh sách API Key',
   noMatch: 'Không có Key phù hợp',
   noKeys: 'Chưa có API Key, vui lòng thêm trước',
 
-  // ============ Thùng rác, ghi chú, xóa ============
+  // Thùng rác, ghi chú, xóa
   movedToTrash: 'Đã chuyển {count} API Key vào thùng rác',
   movedOutOfTrash: 'Đã khôi phục {count} API Key từ thùng rác',
   batchNoteSet: 'Đã đặt ghi chú cho {count} Key',
@@ -115,7 +115,7 @@ export default {
   fullKeyCopied: 'Đã sao chép toàn bộ API Key',
   addKeyFirst: 'Vui lòng thêm API Key trước',
 
-  // ============ Menu chuột phải ============
+  // Menu chuột phải
   menuSetNote: 'Đặt ghi chú',
   menuSetGroup: 'Đặt nhóm',
   menuListModels: 'Xem mô hình khả dụng',
@@ -128,7 +128,7 @@ export default {
   menuWithCount: '{label} ({count})',
   listModelsQueryFailed: 'Không truy vấn được mô hình khả dụng',
 
-  // ============ Bật/tắt gateway, chuyển Key ============
+  // Bật/tắt gateway, chuyển Key
   keyWithNote: '{note} ({key})',
   enableGatewayFailed: 'Bật gateway thất bại: {error}',
   gatewayNotEnabledTitle: 'Gateway API Key chưa bật',
@@ -142,7 +142,7 @@ export default {
     'Sau khi tắt, sẽ ngừng tiếp quản yêu cầu AI của Kiro IDE và khôi phục endpoint chính thức.',
   enableAndUseKey: 'Bật gateway và dùng API Key này',
 
-  // ============ Nhắc khởi động lại ============
+  // Nhắc khởi động lại
   takeoverEnabledTitle: 'Đã bật tiếp quản bằng API Key',
   takeoverDisabledTitle: 'Đã tắt tiếp quản bằng API Key',
   keySwitchedTitle: 'Đã chuyển API Key hiện tại',
@@ -166,7 +166,7 @@ export default {
   restartNow: 'Khởi động lại Kiro IDE ngay',
   restartIdeFailed: 'Khởi động lại Kiro IDE thất bại',
 
-  // ============ Xung đột với gateway cục bộ khác ============
+  // Xung đột với gateway cục bộ khác
   conflictTitle: 'Kiro IDE đã bị gateway cục bộ khác tiếp quản',
   conflictLead:
     'Endpoint yêu cầu AI của Kiro IDE hiện trỏ tới các địa chỉ cục bộ bên dưới, nghĩa là có gateway hoặc công cụ tương tự khác đang tiếp quản:',
@@ -182,7 +182,7 @@ export default {
   forceTakeoverFailed: 'Tiếp quản cưỡng bức thất bại: {error}',
   forceTakeoverDone: 'Đã tiếp quản cưỡng bức endpoint yêu cầu AI của Kiro IDE',
 
-  // ============ Làm mới mức sử dụng ============
+  // Làm mới mức sử dụng
   syncDone: 'Đã đồng bộ gói đăng ký và hạn mức',
   skipInvalidCount: '{count} API Key có thông tin xác thực đã mất hiệu lực',
   skipExhaustedCount: '{count} API Key đã hết hạn mức',
@@ -193,7 +193,7 @@ export default {
   refreshDone: 'Làm mới mức sử dụng hoàn tất: thành công {success}, thất bại {failed}{skipped}',
   refreshAborted: 'Đã dừng làm mới mức sử dụng: thành công {success}, thất bại {failed}{skipped}',
 
-  // ============ Hộp thoại: đổi khu vực, tra cứu hàng loạt, cấu hình gateway ============
+  // Hộp thoại: đổi khu vực, tra cứu hàng loạt, cấu hình gateway
   regionTitle: 'Đổi khu vực',
   region: 'Khu vực',
   regionChangeWarning:

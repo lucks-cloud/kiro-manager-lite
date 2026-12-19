@@ -1,6 +1,6 @@
 // 简体中文（源语言） · shared：src/shared 下各模块的展示文案（导出字段、重试状态码、备份周期、隐私字段、门户地区、区域等）
 export default {
-  // ============ exportFields：账号导出的字段名 ============
+  // exportFields：账号导出的字段名
   exportFieldEmail: '邮箱',
   exportFieldPassword: '密码',
   exportFieldRefreshTokenNote: '有 ID / Secret 的账号自动跟在后面',
@@ -12,17 +12,17 @@ export default {
   exportFieldTotalCredits: '总积分',
   exportFieldStatus: '状态',
 
-  // ============ privacyFields：隐私打码的字段 ============
+  // privacyFields：隐私打码的字段
   privacyEmail: '邮箱',
   privacyNickname: '昵称',
   privacyNote: '备注',
   privacyGroup: '分组标签',
 
-  // ============ regions：区域 ============
+  // regions：区域
   /** region 是不在列表里的区域代码 */
   regionCustom: '{region}（自定义）',
 
-  // ============ retryPolicy：网关自动重试的状态码 ============
+  // retryPolicy：网关自动重试的状态码
   retry429Label: '请求过于频繁',
   retry429Desc: 'Kiro 风控限流，就是「Too many requests」那个提示。等一会通常能恢复',
   retry500Label: '服务端内部错误',
@@ -42,7 +42,7 @@ export default {
   retry409Label: '资源冲突',
   retry409Desc: '并发冲突或状态不匹配，少数情况下重试有效',
 
-  // ============ backupSchedule：备份周期 ============
+  // backupSchedule：备份周期
   backupCycleDay: '每天',
   backupCycleNDays: 'N天',
   backupCycleHour: '每小时',
@@ -76,7 +76,7 @@ export default {
   /** day 是每月几号（29-31，有的月份没有这一天），time 是 HH:mm */
   backupCycleDescMonthLastDay: '每月 {day} 号 {time} 执行一次（当月没有这一天时取最后一天）',
 
-  // ============ portalLocale：内置浏览器的地区预设，括号里是语言标签 ============
+  // portalLocale：内置浏览器的地区预设，括号里是语言标签
   portalLocaleZhCN: '中国大陆（zh-CN）',
   portalLocaleZhHK: '中国香港特别行政区（zh-HK）',
   portalLocaleZhTW: '中国台湾地区（zh-TW）',

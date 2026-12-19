@@ -1,17 +1,11 @@
 // 模型选择相关的公用形状与逻辑：账号测活与 API Key 测活共用
 import { formatRate } from '@/utils/format'
-import type { ModelEffort } from '@shared/modelSchema'
+import type { KeyModelInfo, KiroModelInfo } from '@shared/types'
 
-/**
- * 两侧模型结构归一后的形状。
- * 账号侧是 KiroModelInfo（modelId/modelName），Key 侧是 KeyModelInfo（id/name），
- * 调用方各自映射成这个形状再交给选择器。
- */
-export interface CascaderModel {
-  id: string
-  name?: string
-  rate?: number
-  effort?: ModelEffort
+export type CascaderModel = KeyModelInfo
+
+export function toCascaderModel({ modelId, modelName, rate, effort }: KiroModelInfo): CascaderModel {
+  return { id: modelId, name: modelName, rate, effort }
 }
 
 /** 选择器里一个模型显示成什么：名称（id）+ 倍率，倍率也参与搜索匹配 */
@@ -29,7 +23,8 @@ export function modelLabel(model: CascaderModel): string {
  * schema 没给默认值时保持不选，不擅自替上游决定。
  */
 export function withDefaultEffort(models: CascaderModel[], path: string[]): string[] {
-  if (path.length !== 1) return path
-  const fallback = models.find((m) => m.id === path[0])?.effort?.default
-  return fallback ? [path[0], fallback] : path
+  const [model] = path
+  if (model === undefined || path.length !== 1) return path
+  const fallback = models.find((m) => m.id === model)?.effort?.default
+  return fallback ? [model, fallback] : path
 }

@@ -28,15 +28,7 @@ function keepAliveOptions(): {
     // 上限至少 10 分钟，且不小于用户设的值，否则 undici 会把服务端提示夹到更短
     keepAliveTimeout: keepAliveMs,
     keepAliveMaxTimeout: Math.max(10 * 60_000, keepAliveMs),
-    /*
-     * 固定走 HTTP/1.1。
-     *
-     * undici 8 起 allowH2 默认为 true，ALPN 会带上 h2，服务端支持就自动升到 HTTP/2。
-     * 上游（Kiro / AWS 的流式接口）和用户本地的各种代理在 h2 下的行为都没验证过，
-     * 走代理时更是 h2-over-CONNECT，部分本地代理会处理不当，
-     * 表现为莫名的 fetch failed 或流式回复卡住。
-     * 这里显式关掉，保持与升级前完全一致的协议行为；要上 h2 应该单独改、单独测。
-     */
+    /* 固定使用 HTTP/1.1，避免部分本地代理无法处理 CONNECT 隧道内的 HTTP/2 流。 */
     allowH2: false
   }
 }
@@ -100,7 +92,7 @@ function normalizeProxyUrl(url: string): string {
 
 /** 是否已经应用过一次代理配置；首次调用不论取值都照常生效 */
 let proxyConfigApplied = false
-/** 网络设置改变后，新的查询不再复用旧链路的请求和结果。 */
+/** 网络设置变化时隔离各链路的在途请求与缓存。 */
 export let networkRevision = 0
 
 export function setProxyConfig(enabled: boolean, url: string): void {
@@ -181,7 +173,7 @@ export function setCloudConfig(enabled: boolean, url: string, mode?: CloudMode):
 const infoCache = new Map<string, { info: CloudInfo; at: number }>()
 const INFO_TTL = 3_600_000
 
-/** 向 /v1/mode 查询模式；直连额外解析用于协商会话密钥的公钥。旧版中继没有该端点（404）按中继处理。 */
+/** 通过 /v1/mode 查询模式。直连读取会话协商公钥，接口返回 404 时按中继处理。 */
 async function fetchMode(origin: string): Promise<CloudInfo> {
   const res = await undici().fetch(origin + '/v1/mode', {
     dispatcher: currentAgent(), method: 'GET', redirect: 'error', signal: AbortSignal.timeout(12_000)
@@ -195,7 +187,7 @@ async function fetchMode(origin: string): Promise<CloudInfo> {
 }
 
 /** 显式探测（新增 / 测试连接时）。网络不可达或公钥非法会抛出，交由调用方转成失败提示。 */
-export async function probeCloudMode(origin: string): Promise<CloudInfo> {
+async function probeCloudMode(origin: string): Promise<CloudInfo> {
   const cached = infoCache.get(origin)
   if (cached && Date.now() - cached.at < INFO_TTL) return cached.info
   const info = await fetchMode(origin)
@@ -216,7 +208,7 @@ function hintedMode(origin: string): CloudMode | undefined {
   return origin === cloudUrl ? cloudModeHint : undefined
 }
 
-/** 当前云端是否为直连：此时模型、对话请求的令牌失效由服务端代为刷新。 */
+/** 直连云端可为模型查询和应用内测活代为刷新令牌。 */
 export function directRenewalActive(): boolean {
   return !!cloudUrl && hintedMode(cloudUrl) === 'direct'
 }
@@ -248,10 +240,10 @@ export async function testCloud(url: string): Promise<number> {
   })
 }
 
-/** API Key 网关使用 Node 原生 https.request，关闭云端时保留原有直连行为。 */
-export function gatewayConnection(hostname: string, operation?: 'chat' | 'models'): ClientRequestArgs['createConnection'] {
+/** API Key 网关仅为模型查询建立云端连接，其余请求使用本机 HTTPS。 */
+export function gatewayConnection(hostname: string, operation?: 'models'): ClientRequestArgs['createConnection'] {
   const origin = cloudUrl
-  if (!origin || (operation !== 'chat' && operation !== 'models')) return undefined
+  if (!origin || operation !== 'models') return undefined
   return (_options, done) => {
     resolveCloudInfo(origin)
       .then(info => cloudConnector(origin, currentAgent(), operation, info)(
@@ -277,7 +269,7 @@ const cloudDownUntil = new Map<string, number>()
 function cloudCandidates(origin: string): string[] {
   const index = CLOUD_PRESETS.indexOf(origin)
   if (index < 0) return [origin]
-  const ordered = CLOUD_PRESETS.map((_, offset) => CLOUD_PRESETS[(index + offset) % CLOUD_PRESETS.length])
+  const ordered = CLOUD_PRESETS.slice(index).concat(CLOUD_PRESETS.slice(0, index))
   // 冷却期内的故障地址排到最后，其他地址也都连不上时仍会最后试它一次。
   const now = Date.now()
   const down = (url: string): number => Number((cloudDownUntil.get(url) ?? 0) > now)
@@ -315,8 +307,7 @@ async function sendRequest(
 
   const candidates = cloudCandidates(cloudUrl)
   let lastError: unknown
-  for (let attempt = 0; attempt < candidates.length; attempt++) {
-    const origin = candidates[attempt]
+  for (const origin of candidates) {
     // 公钥获取或模式解析失败同样视为「连不上」，统一走容灾切换。
     let info: CloudInfo
     try {
@@ -366,7 +357,7 @@ export interface HttpHeaders {
   getSetCookie: () => string[]
 }
 
-/** 服务端回传的新令牌只给落盘处理使用，不交给调用方，避免出现在测活原始返回等界面里。 */
+/** 服务端返回的令牌仅用于持久化，避免在原始响应视图中展示。 */
 function visibleHeaders(headers: Awaited<ReturnType<typeof undiciFetch>>['headers']): HttpHeaders {
   if (!headers.has(DIRECT_RENEWED_HEADER)) return headers
   const { Headers } = undici()

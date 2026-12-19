@@ -7,7 +7,7 @@ import { applyEdits, modify, parse, type ParseError } from 'jsonc-parser'
 import { t } from './i18n'
 import { log } from './logger'
 import { kiroSettingsPath } from './kiroSettings'
-import { writeFileAtomicSync } from './utils'
+import { requestPath, writeFileAtomicSync } from './utils'
 import { handleIdeRequest, type IdeDestination } from './kiroIdeBridge'
 import { cachedCatalog, ideProtocols, relayCatalog } from './kiroIdeModels'
 import { clientProxyKey } from './proxyKeys'
@@ -154,7 +154,7 @@ export async function ideApplied(info: { gateway: Mode; baseUrl: string }): Prom
   if (!record?.snapshot.control) return false
   const current = settings(record.file.path).obj
   const matches = (key: string, pair: Override) =>
-    pair.applied[0].endpoint.startsWith(info.baseUrl + prefix) && same(current[key], pair.applied)
+    pair.applied[0]?.endpoint.startsWith(info.baseUrl + prefix) === true && same(current[key], pair.applied)
   return matches(krs, record.snapshot) && matches(cps, record.snapshot.control)
 }
 
@@ -221,7 +221,7 @@ export function routeIde(mode: Mode, req: http.IncomingMessage, res: http.Server
   if (!req.url?.startsWith(prefix)) return false
   try {
     const base = 'http://127.0.0.1:' + ports.get(mode)
-    const route = req.url.split('?')[0].split('/').slice(0, 3).join('/')
+    const route = requestPath(req.url).split('/').slice(0, 3).join('/')
     const control = !!saved()?.snapshot.control?.applied.some(entry => entry.endpoint === base + route)
     const active = (): Entry | undefined => {
       const snapshot = saved()?.snapshot

@@ -1,0 +1,31 @@
+/* 关于：版本信息（Descriptions、检查更新、启停服务）、更新日志（Timeline）和新版本弹窗 */
+.about {display:grid;grid-template-columns:minmax(0,1fr);gap:20px}
+.about-actions {display:flex;align-items:center;justify-content:flex-end;gap:8px}
+.about-actions .lucide {width:15px;height:15px}
+.update-releases {max-height:min(52vh,460px);overflow:auto;margin-top:14px;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--hover)}
+.update-releases .release + .release {margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+.about-fields .ant-descriptions-item-label {font-size:12px}
+.about-fields .ant-descriptions-item-content {font-weight:560;color:var(--ink);overflow-wrap:anywhere}
+.changelog {margin-top:6px}
+.changelog .ant-timeline-item:last-child {padding-bottom:0}
+.release header {display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px}
+.release header .ant-tag {margin:0;border-radius:999px;font-weight:600}
+.release h3 {font-size:17px;font-weight:650;letter-spacing:-.01em;line-height:1.3}
+.release time {margin-left:auto;font-size:13px;color:var(--muted)}
+.release .intro {color:var(--copy);margin-bottom:8px}
+.release-group + .release-group {margin-top:10px}
+.release h4 {font-size:13px;font-weight:620;color:var(--muted);margin:0 0 4px}
+.release ul {margin:0;padding-left:20px;color:var(--copy)}
+.release ul ul {margin-top:4px}
+.release li + li {margin-top:4px}
+.release strong {color:var(--ink);font-weight:620}
+.release code {padding:1px 5px;border-radius:5px;background:var(--subtle);font:12.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace}
+.release a {color:var(--brand)}
+.release a:hover {text-decoration:underline}
+@media(max-width:760px) {
+  .release time {margin-left:0;width:100%}
+}
+/* 窄屏卡片标题放不下两个带文字的按钮，只留图标（按钮有 title 提示） */
+@media(max-width:480px) {
+  .about-actions .label {display:none}
+}

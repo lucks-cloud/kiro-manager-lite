@@ -1,13 +1,12 @@
+import { cell, derive, snapshot, singleton } from '@/state/cell'
 // 本地反代的界面状态
 //
 // 服务本身跑在主进程，这里只持有它的配置、状态、请求日志与按账号用量，
 // 并订阅主进程的推送。日志是高频更新，所以按 id 就地替换，不整表重建。
-import { acceptHMRUpdate, defineStore } from 'pinia'
-import { computed, ref, shallowRef } from 'vue'
-import { message } from 'ant-design-vue'
+import { message } from 'antd'
 import { t } from '@/i18n'
-import { useAccountsStore } from './accounts'
-import { useKeysStore } from './keys'
+import { getAccountsStore } from './accounts'
+import { getKeysStore } from './keys'
 import { visibleSubscription } from '@/utils/visibleInterval'
 import { liveLog } from '@/utils/liveLog'
 import { toPlain } from '@/utils/ipc'
@@ -25,9 +24,9 @@ import {
 /** 界面上最多保留的日志条数，与主进程的容量一致 */
 const LOG_LIMIT = 300
 
-export const useProxyStore = defineStore('proxy', () => {
-  const config = ref<ProxyConfig>({ ...DEFAULT_PROXY_CONFIG })
-  const status = ref<ProxyStatus>({
+export const getProxyStore = singleton(() => {
+  const config = cell<ProxyConfig>({ ...DEFAULT_PROXY_CONFIG })
+  const status = cell<ProxyStatus>({
     running: false,
     port: DEFAULT_PROXY_CONFIG.port,
     baseUrl: `http://127.0.0.1:${DEFAULT_PROXY_CONFIG.port}`,
@@ -40,12 +39,12 @@ export const useProxyStore = defineStore('proxy', () => {
     cacheReadTokens: 0,
     cacheCreationTokens: 0
   })
-  // 流式期间每 150ms 整组替换一次，从不就地修改，用 shallowRef 省掉逐条建代理
-  const logs = shallowRef<ProxyLogEntry[]>([])
+  // 流式期间每 150ms 整组替换一次，从不就地修改，用 snapshot 省掉逐条建代理
+  const logs = snapshot<ProxyLogEntry[]>([])
   const feed = liveLog<ProxyLogEntry>(LOG_LIMIT, rows => { logs.value = rows })
   let loadVersion = 0
   // 只整体替换，用浅层响应式
-  const usage = shallowRef<ProxyAccountUsage[]>([])
+  const usage = snapshot<ProxyAccountUsage[]>([])
   // Do not load the entire account history until its section is reached.
   // A later reset, refresh or navigation always wins over an in-flight read.
   let usageRequested = false
@@ -57,24 +56,24 @@ export const useProxyStore = defineStore('proxy', () => {
     if (version === usageVersion && res.success && res.data) usage.value = res.data
   }
 
-  const extraKeyCount = ref(0)
-  const clients = shallowRef<ProxyClientState[]>([])
+  const extraKeyCount = cell(0)
+  const clients = snapshot<ProxyClientState[]>([])
   /** 从账号拉回的模型列表；null 表示还没拉过 */
-  const models = ref<ProxyModelCache | null>(null)
-  const modelsChangedOnEntry = ref(false)
-  const modelsLoading = ref(false)
-  const loading = ref(false)
-  const busy = ref('')
+  const models = snapshot<ProxyModelCache | null>(null)
+  const modelsChangedOnEntry = cell(false)
+  const modelsLoading = cell(false)
+  const loading = cell(false)
+  const busy = cell('')
 
   let unsubscribe: (() => void)[] = []
 
-  const running = computed(() => status.value.running)
+  const running = derive(() => status.value.running)
   /** Anthropic 客户端（Claude Code）填的就是这个根地址 */
-  const baseUrl = computed(() => `http://127.0.0.1:${config.value.port}`)
+  const baseUrl = derive(() => `http://127.0.0.1:${config.value.port}`)
   /** OpenAI 系客户端（Codex 等）要带 /v1 */
-  const openAiBaseUrl = computed(() => `${baseUrl.value}/v1`)
+  const openAiBaseUrl = derive(() => `${baseUrl.value}/v1`)
 
-  const successRate = computed(() => {
+  const successRate = derive(() => {
     const total = status.value.succeeded + status.value.failed
     return total ? (status.value.succeeded / total) * 100 : 0
   })
@@ -99,7 +98,7 @@ export const useProxyStore = defineStore('proxy', () => {
   }
 
   function ensureSource(source: ProxyConfig['accountSource']): Promise<void> {
-    return source === 'apiKey' ? useKeysStore().ensureRows() : useAccountsStore().ensureRows()
+    return source === 'apiKey' ? getKeysStore().ensureRows() : getAccountsStore().ensureRows()
   }
 
   async function load({ scanClients = true, entering = false } = {}): Promise<void> {
@@ -118,7 +117,7 @@ export const useProxyStore = defineStore('proxy', () => {
         // 配置和对应明细一起生效，避免暂时的空表触发选择清理。
         await Promise.all([
           ensureSource(source),
-          entering && source === 'apiKey' && !res.data.models && useAccountsStore().ensureSummary()
+          entering && source === 'apiKey' && !res.data.models && getAccountsStore().ensureSummary()
         ])
         if (version !== loadVersion || (!entering && config.value !== before)) return
         if (entering) modelsChangedOnEntry.value = models.value?.fetchedAt !== res.data.models?.fetchedAt
@@ -344,21 +343,24 @@ export const useProxyStore = defineStore('proxy', () => {
   }
 
   return {
-    config,
-    status,
-    logs,
-    usage,
-    extraKeyCount,
-    clients,
-    models,
-    modelsChangedOnEntry,
-    modelsLoading,
-    loading,
-    busy,
-    running,
-    baseUrl,
-    openAiBaseUrl,
-    successRate,
+    get config() { return config.value },
+    set config(value: typeof config.value) { config.value = value },
+    get status() { return status.value },
+    set status(value: typeof status.value) { status.value = value },
+    get logs() { return logs.value },
+    get usage() { return usage.value },
+    get extraKeyCount() { return extraKeyCount.value },
+    set extraKeyCount(value: typeof extraKeyCount.value) { extraKeyCount.value = value },
+    get clients() { return clients.value },
+    get models() { return models.value },
+    get modelsChangedOnEntry() { return modelsChangedOnEntry.value },
+    get modelsLoading() { return modelsLoading.value },
+    get loading() { return loading.value },
+    get busy() { return busy.value },
+    get running() { return running.value },
+    get baseUrl() { return baseUrl.value },
+    get openAiBaseUrl() { return openAiBaseUrl.value },
+    get successRate() { return successRate.value },
     load,
     ensureSource,
     loadUsage,
@@ -377,7 +379,3 @@ export const useProxyStore = defineStore('proxy', () => {
     restoreClient
   }
 })
-
-if (import.meta.hot) {
-  import.meta.hot.accept(acceptHMRUpdate(useProxyStore, import.meta.hot))
-}

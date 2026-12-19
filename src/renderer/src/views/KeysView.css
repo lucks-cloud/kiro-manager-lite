@@ -1,0 +1,83 @@
+@scope (.keys-page, .keys-view-dialog) {
+  /* 整页占满内容区：头部固定，Key 卡片区独立虚拟滚动。 */
+  :scope.keys-page {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    height: 100%;
+    min-height: 0;
+  }
+  .gateway-card {
+    flex: 0 0 auto;
+    border: 1px solid color-mix(in srgb, var(--kal-primary) 35%, var(--kal-border));
+    background: color-mix(in srgb, var(--kal-primary) 5%, transparent);
+  }
+  .gateway-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .gateway-main {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .gateway-title {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 17px;
+  }
+  .gateway-desc {
+    margin-top: 7px;
+    font-size: 13px;
+  }
+  .gateway-hint {
+    margin-top: 4px;
+    color: var(--kal-muted);
+    font-size: 12px;
+  }
+  .gateway-unsupported {
+    margin-top: 14px;
+  }
+  .keys-header {
+    flex: 0 0 auto;
+  }
+  /* .toolbar 的 flex 排布沿用全局 styles.css，这里只改下边距 */
+  .toolbar {
+    margin-bottom: 10px;
+  }
+  .meta-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    min-height: 32px;
+  }
+  .count-text {
+    color: var(--kal-muted);
+    font-size: 12px;
+  }
+  .key-grid {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .empty {
+    margin: 70px 0;
+  }
+  .restart-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  /* 隐私打码关闭时 Key 是一长串不带空格的字符，允许在任意处折行，免得撑出弹窗 */
+  .gateway-confirm-text {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  @media (max-width: 900px) {
+    .gateway-row {
+      align-items: flex-start;
+      flex-wrap: wrap;
+    }
+  }
+}

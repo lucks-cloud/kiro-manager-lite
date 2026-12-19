@@ -1,7 +1,7 @@
 // 繁體中文 · shared：src/shared 下各模块的展示文案（导出字段、重试状态码、备份周期、隐私字段、门户地区、区域等）
 import type { SharedNamespace } from '../types'
 export default {
-  // ============ exportFields ============
+  // exportFields
   exportFieldEmail: '電子郵件',
   exportFieldPassword: '密碼',
   exportFieldRefreshTokenNote: '有 ID / Secret 的帳號會自動接在後面',
@@ -13,16 +13,16 @@ export default {
   exportFieldTotalCredits: '總點數',
   exportFieldStatus: '狀態',
 
-  // ============ privacyFields ============
+  // privacyFields
   privacyEmail: '電子郵件',
   privacyNickname: '暱稱',
   privacyNote: '備註',
   privacyGroup: '群組標籤',
 
-  // ============ regions ============
+  // regions
   regionCustom: '{region}（自訂）',
 
-  // ============ retryPolicy ============
+  // retryPolicy
   retry429Label: '請求過於頻繁',
   retry429Desc: 'Kiro 風控限流，就是「Too many requests」那個提示。稍等一下通常就能恢復',
   retry500Label: '伺服器內部錯誤',
@@ -42,7 +42,7 @@ export default {
   retry409Label: '資源衝突',
   retry409Desc: '並行衝突或狀態不符，少數情況下重試有效',
 
-  // ============ backupSchedule ============
+  // backupSchedule
   backupCycleDay: '每天',
   backupCycleNDays: 'N天',
   backupCycleHour: '每小時',
@@ -67,7 +67,7 @@ export default {
   backupCycleDescMonth: '每月 {day} 日 {time} 執行一次',
   backupCycleDescMonthLastDay: '每月 {day} 日 {time} 執行一次（當月沒有這一天時取最後一天）',
 
-  // ============ portalLocale ============
+  // portalLocale
   portalLocaleZhCN: '中國大陸（zh-CN）',
   portalLocaleZhHK: '中國香港特別行政區（zh-HK）',
   portalLocaleZhTW: '中國台灣地區（zh-TW）',

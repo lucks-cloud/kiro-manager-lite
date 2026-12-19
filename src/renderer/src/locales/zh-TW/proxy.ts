@@ -1,8 +1,8 @@
-// 繁體中文 · proxy：本地反代页 views/ProxyView.vue
+// 繁體中文 · proxy：本地反代页 views/ProxyView.tsx
 import type { Namespace } from '../types'
 
 export default {
-  // ---- 通用 ----
+  // 通用
   nounAccount: '帳號',
   nounApiKey: 'API Key',
   nounAccounts: '帳號',
@@ -17,7 +17,7 @@ export default {
   streaming: '串流',
   nonStreaming: '非串流',
 
-  // ---- 风险提示 ----
+  // 风险提示
   riskTitle: '反向代理有風險，使用需謹慎',
   collapse: '收合',
   expand: '展開',
@@ -37,7 +37,7 @@ export default {
   riskConfig:
     '{title}：一鍵接入會改寫用戶端的本機設定檔。本應用程式會先完整備份、支援一鍵還原，但仍建議你自己也留一份。',
 
-  // ---- 状态与开关 ----
+  // 状态与开关
   proxyTitle: '本機反向代理',
   statusRunning: '執行中',
   statusStopped: '未啟動',
@@ -58,7 +58,7 @@ export default {
   copyFullKeyTip: '點擊複製完整 API Key',
   keyNotSet: '尚未設定，點右上角「重新產生」產生一個',
 
-  // ---- 监听地址与端口 ----
+  // 监听地址与端口
   portRequired: '請填寫連接埠',
   savedRestarted: '已儲存，服務已依新位址重新啟動',
   listenAddress: '監聽位址',
@@ -68,20 +68,20 @@ export default {
   lanNoKeyWarn: '區域網路可存取，但沒有開啟 API Key 驗證，同一網路中的任何裝置都能直接使用你的額度',
   portChangedWarn: '修改連接埠後，已一鍵寫入的用戶端裡仍是舊位址，需要重新寫入',
 
-  // ---- API Key ----
+  // API Key
   generateFailed: '產生失敗',
   keyRegenerated: '已重新產生 API Key',
   regenerateConfirmTitle: '重新產生 API Key？',
   regenerateConfirmApplied: '舊 Key 會立即失效。{clients} 裡寫的是舊 Key，產生後需要對它們重新「一鍵寫入」。',
   regenerateConfirmContent: '舊 Key 會立即失效，使用它連線的用戶端需要換成新 Key。',
 
-  // ---- 启动前的风险确认 ----
+  // 启动前的风险确认
   startRiskAccount: '屬於非官方用法，異常流量可能觸發風險控管，帳號有被限流甚至停權的可能。',
   startRiskCredits: '呼叫消耗的是你自己帳號的點數，agent 自動多輪呼叫時消耗很快。',
   startRiskData: '用戶端送出的內容（原始碼、金鑰等）會原樣轉送給上游，請保持 API Key 驗證開啟。',
   startConfirm: '我已了解，確認啟用',
 
-  // ---- 参数 ----
+  // 参数
   paramsTitle: '參數',
   accountSource: '帳號來源',
   sourceAccount: '帳號',
@@ -180,7 +180,7 @@ export default {
   requireApiKey: '強制驗證 API Key',
   requireApiKeyWarn: '關閉驗證等於本機任何程式都能白用你的帳號額度',
 
-  // ---- 客户端接入：卡片 ----
+  // 客户端接入：卡片
   clientsTitle: '一鍵接入桌面 agent',
   groupCli: '命令列 Agent',
   groupCliHint: '在終端機執行',
@@ -193,7 +193,7 @@ export default {
   clientsHint:
     '點卡片可檢視設定檔位置與寫入 / 還原操作。其他相容 OpenAI 的用戶端（Cherry Studio、Cline、Continue 等）手動填入上方的 {url} 與 API Key 即可。',
 
-  // ---- 客户端详情弹窗 ----
+  // 客户端详情弹窗
   pointedHere: '已指向本反向代理',
   installedPickHint: '如果已安裝，請{link}',
   clickToSet: '點擊此處設定',
@@ -220,7 +220,7 @@ export default {
   autoDetectRestored: '已恢復自動偵測',
   revealFailed: '開啟資料夾失敗',
 
-  // ---- 写入 / 还原弹窗 ----
+  // 写入 / 还原弹窗
   promptTitleApplyConfirm: '寫入 {name} 設定',
   promptTitleRestoreConfirm: '還原 {name} 設定',
   promptTitleApplyRunning: '正在寫入 {name} 設定',
@@ -290,7 +290,7 @@ export default {
     'ZCode 會自動重新載入，在模型選擇器的「Kiro Manager Lite」供應商下選擇模型即可；沒有出現就重新啟動一下。',
   restartHintKimi: '設定只在啟動時讀取，重新啟動 Kimi Code 後在模型選擇器中選擇帶 Kiro 前綴的模型即可。',
 
-  // ---- 请求日志 ----
+  // 请求日志
   logTitle: '請求日誌',
   logCount: '（{count} 筆，即時更新）',
   clearLogs: '清除日誌',
@@ -334,13 +334,13 @@ export default {
   streamSearchCalls: '代管搜尋 {count}',
   streamRequestBody: '請求主體 {size}',
 
-  // ---- 按账号消耗 ----
+  // 按账号消耗
   usageByAccount: '依帳號消耗',
   usageRequests: '{count} 次請求',
   usageFailed: '{count} 次失敗',
   usageCredits: '{credits} 點數',
 
-  // ---- 单条日志详情 ----
+  // 单条日志详情
   logDetailTitle: '請求詳情',
   colClient: '用戶端',
   clientUnknown: '未識別',

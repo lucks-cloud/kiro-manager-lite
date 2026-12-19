@@ -1,0 +1,97 @@
+@scope (.field-picker) {
+  :scope.field-picker {
+    margin-top: 12px;
+    padding: 12px 14px;
+    border: 1px solid var(--kal-border);
+    border-radius: 10px;
+    background: var(--kal-block-bg);
+  }
+  .field-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 10px;
+    font-size: 12px;
+  }
+  .field-title {
+    font-weight: 600;
+    font-size: 13px;
+  }
+  .field-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  /* 与左侧说明文字同一字号、同一行高 */
+  .reset-link {
+    padding: 0;
+    height: auto;
+    font-size: 12px;
+    line-height: inherit;
+  }
+  /* 分割线占满整行，布局高度为 1px 加一行间距。 */
+  .field-divider {
+    flex: 0 0 100%;
+    height: 1px;
+    margin: 0;
+    background: var(--kal-border);
+  }
+  .muted {
+    color: var(--kal-muted);
+  }
+  .field-chips {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    user-select: none;
+  }
+  .field-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px 4px 6px;
+    border: 1px solid var(--kal-border);
+    border-radius: 8px;
+    background: var(--kal-card-bg);
+    color: inherit;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+    transition:
+      transform 0.18s ease,
+      border-color 0.2s,
+      background-color 0.2s;
+  }
+  .field-chip:hover {
+    border-color: var(--kal-primary);
+  }
+  .field-chip.on {
+    border-color: var(--kal-primary);
+    background: color-mix(in srgb, var(--kal-primary) 8%, transparent);
+  }
+  .field-chip.lifted {
+    z-index: 2;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.15);
+    cursor: grabbing;
+  }
+  .field-chips.no-anim .field-chip {
+    transition: none;
+  }
+  .chip-handle {
+    font-size: 12px;
+    color: var(--kal-muted);
+    cursor: grab;
+  }
+  .chip-check {
+    pointer-events: none;
+  }
+  .chip-check .ant-checkbox + span {
+    display: none;
+  }
+  .chip-note {
+    font-size: 11px;
+    color: var(--kal-muted);
+  }
+}

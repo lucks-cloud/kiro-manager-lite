@@ -16,11 +16,7 @@ import Store from 'electron-store'
 /** 自动备份的文件名前缀；清理旧备份时只认这个前缀，用户自己放进目录的文件不碰 */
 const AUTO_PREFIX = 'auto-'
 
-/*
- * 上次执行时间单独存一份小文件，不放进设置：
- * 设置会被导出进备份、导入时整体替换，把「上次备份时间」也带过去会让新机器以为刚备份过。
- * 清除全部数据时这份文件在 userData 里，随 wipeLocalData 一起清掉（见 clearBackupState）。
- */
+/* 上次执行时间单独保存在 userData，避免导入备份影响本机调度。清除数据时一并删除。 */
 type ScheduleState = { lastAt: number | null; lastError: string | null; anchor: number | null }
 let store: Store<ScheduleState> | undefined
 function stateStore(): Store<ScheduleState> {
@@ -123,11 +119,7 @@ function schedule(): void {
   timer = setTimeout(() => (Date.now() >= next ? void runBackupNow() : schedule()), Math.min(wait, MAX_WAIT_MS))
 }
 
-/**
- * 设置里备份相关的项变了：重新排程。
- * 开启计划、改周期都从「现在」重新起算——否则改成 N 分钟时会拿很久以前的上次时间去算，
- * 一保存就立刻跑一次，用户只是在调设置。
- */
+/** 开启计划或调整周期时重新计时，防止保存设置立即触发备份。 */
 export function onBackupSettingsChanged(): void {
   stateStore().set('anchor', Date.now())
   schedule()

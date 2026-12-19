@@ -1,11 +1,12 @@
-import { acceptHMRUpdate, defineStore } from 'pinia'
-import { computed, ref, shallowRef, toRaw } from 'vue'
+import { action, observable } from 'mobx'
+import { cell, derive, snapshot, singleton } from '@/state/cell'
 import {
   REFRESH_TASK_LOG_LIMIT,
   refreshTaskScopeOf,
   type RefreshDetailQuery,
   type RefreshStepResult,
   type RefreshTaskDetail,
+  type RefreshTaskItem,
   type RefreshTaskKind,
   type RefreshTaskLog,
   type RefreshTaskScope,
@@ -41,7 +42,7 @@ interface TaskWrite {
 
 /** 仅复制这次要发的明细。旧主进程全量写成功但不回报长度，后续仍发全量。 */
 async function send(entry: RefreshTaskLog, offset: number): Promise<'saved' | 'legacy' | null> {
-  const raw = toRaw(entry)
+  const raw = entry
   const count = raw.items.length
   try {
     const result = offset
@@ -79,10 +80,10 @@ function validPage(entry: RefreshTaskDetail, requested: number): boolean {
   const actual = Math.min(requested, Math.max(1, Math.ceil(matched / DETAIL_PAGE_SIZE)))
   return page.page === actual && entry.items.length === indices.length
     && indices.length === Math.min(DETAIL_PAGE_SIZE, matched - (actual - 1) * DETAIL_PAGE_SIZE)
-    && indices.every((n, i) => Number.isSafeInteger(n) && n >= 0 && n < (i ? indices[i - 1] : total))
+    && indices.every((n, i) => Number.isSafeInteger(n) && n >= 0 && n < (i ? indices[i - 1] ?? 0 : total))
 }
 
-/** 旧版可能忽略参数返回整表，也可能拒绝额外参数。仅在用户主动读历史时兼容它。 */
+/** 仅在用户读取历史时兼容返回整表或拒绝分页参数的主进程。 */
 async function readHistory(
   current: () => boolean,
   id?: string,
@@ -114,14 +115,14 @@ async function readHistory(
   return null
 }
 
-export const useRefreshLogStore = defineStore('refreshLog', () => {
+export const getRefreshLogStore = singleton(() => {
   // 只有本页创建的记录可以写回。旧记录只缓存摘要，逐条结果随详情弹窗释放。
-  const local = ref<RefreshTaskLog[]>([])
-  const summaries = shallowRef<RefreshTaskLog[]>([])
+  const local = snapshot<RefreshTaskLog[]>([])
+  const summaries = snapshot<RefreshTaskLog[]>([])
   const released = new WeakSet<RefreshTaskLog>()
   const writes = new Map<RefreshTaskLog, TaskWrite>()
   const clearing = { account: 0, apikey: 0 }
-  const logs = computed(() => {
+  const logs = derive(() => {
     const own = new Set(local.value.map((log) => log.id))
     const merged = [...local.value, ...summaries.value.filter((log) => !own.has(log.id))]
     return trimPerScope(merged.sort((a, b) => b.startedAt - a.startedAt))
@@ -130,10 +131,10 @@ export const useRefreshLogStore = defineStore('refreshLog', () => {
   const clearedAt = { account: 0, apikey: 0 }
 
   /** 正在查看「刷新结果」的任务 id；任何地方（任务管理、标题栏进度）都可以设置它来打开详情 */
-  const detailId = ref<string | null>(null)
-  const detail = shallowRef<RefreshTaskDetail | null>(null)
-  const detailError = ref(false)
-  const detailLoading = ref(false)
+  const detailId = cell<string | null>(null)
+  const detail = snapshot<RefreshTaskDetail | null>(null)
+  const detailError = cell(false)
+  const detailLoading = cell(false)
   let detailRequest = 0
 
   /** 某一类的日志（最新在前） */
@@ -142,7 +143,7 @@ export const useRefreshLogStore = defineStore('refreshLog', () => {
   }
 
   /** API Key 刷新当前进行中的那条（同一时间只有一轮在跑）；账号刷新的日志 id 由 accounts store 按通道记录 */
-  const runningApiKeyLog = computed(
+  const runningApiKeyLog = derive(
     () => local.value.find((log) => log.status === 'running' && log.kind === 'apikey') ?? null
   )
 
@@ -193,7 +194,7 @@ export const useRefreshLogStore = defineStore('refreshLog', () => {
     }
   }
 
-  // 页面重载后先中止上个页面残留的任务。启动不读取历史，也不把旧版返回的整表留在 Promise 里。
+  // 页面重新加载时中止未完成任务，避免启动时加载或持有历史明细。
   let cleaned = cleanup()
   let loaded: Promise<boolean> | null = null
   function load(force = false): Promise<boolean> {
@@ -249,7 +250,7 @@ export const useRefreshLogStore = defineStore('refreshLog', () => {
   }
 
   function begin(kind: RefreshTaskKind, trigger: RefreshTaskTrigger, total: number): RefreshTaskRecorder {
-    local.value.unshift({
+    const entry = observable<RefreshTaskLog>({
       id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
       kind,
       trigger,
@@ -260,20 +261,20 @@ export const useRefreshLogStore = defineStore('refreshLog', () => {
       keyCount: { ok: 0, fail: 0 },
       usageCount: { ok: 0, fail: 0 },
       status: 'running',
-      items: []
+      // 明细只追加，观察数组和汇总计数即可，避免为每一步结果创建深层代理。
+      items: observable.array<RefreshTaskItem>([], { deep: false })
     })
-    local.value = trimPerScope(local.value)
-    // 取回响应式代理，后续修改才会刷新界面
-    const entry = local.value[0]
+    local.value = trimPerScope([entry, ...local.value])
     writes.set(entry, { offset: 0, pending: false })
     save(entry)
 
     let lastSave = Date.now()
     return {
       id: entry.id,
-      record(accountId, email, steps) {
+      record: action((accountId: string, email: string, steps: RefreshSteps) => {
         if (entry.status !== 'running') return
         const { key, usage } = steps
+        const at = Date.now()
         const failures: string[] = []
         if (key && !key.ok) {
           failures.push(t('accountTasks.refreshKeyFailed', { error: key.error || t('accountTasks.unknownError') }))
@@ -289,17 +290,17 @@ export const useRefreshLogStore = defineStore('refreshLog', () => {
           error: ok ? undefined : failures.join(t('accountTasks.failureSeparator')),
           key,
           usage,
-          at: Date.now()
+          at
         })
         if (ok) entry.success++
         else entry.failed++
         if (key) key.ok ? entry.keyCount.ok++ : entry.keyCount.fail++
         if (usage) usage.ok ? entry.usageCount.ok++ : entry.usageCount.fail++
-        if (Date.now() - lastSave >= RUNNING_SAVE_MS) {
-          lastSave = Date.now()
+        if (at - lastSave >= RUNNING_SAVE_MS) {
+          lastSave = at
           save(entry)
         }
-      },
+      }),
       finish(status) {
         if (entry.status !== 'running') return
         entry.status = status
@@ -349,9 +350,7 @@ export const useRefreshLogStore = defineStore('refreshLog', () => {
   }
 
   return {
-    logs, logsOf, runningApiKeyLog, detailId, detail, detailError, detailLoading,
+    get logs() { return logs.value }, logsOf, get runningApiKeyLog() { return runningApiKeyLog.value }, get detailId() { return detailId.value }, get detail() { return detail.value }, get detailError() { return detailError.value }, get detailLoading() { return detailLoading.value },
     openDetail, loadDetailPage, closeDetail, load, begin, clear
   }
 })
-
-if (import.meta.hot) import.meta.hot.accept(acceptHMRUpdate(useRefreshLogStore, import.meta.hot))

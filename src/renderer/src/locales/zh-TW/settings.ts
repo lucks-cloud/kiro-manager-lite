@@ -1,4 +1,4 @@
-// 繁體中文 · settings：設定頁 views/SettingsView.vue
+// 繁體中文 · settings：設定頁 views/SettingsView.tsx
 import type { Namespace } from '../types'
 export default {
   appearanceTitle: '介面與顯示',
@@ -6,7 +6,7 @@ export default {
   languageSystem: '跟隨系統（{name}）',
   languageHint: '切換後立即生效；「跟隨系統」依作業系統的偏好語言選擇，系統語言不在清單中時使用 English',
 
-  // ============ 介面與顯示 ============
+  // 介面與顯示
   themeMode: '主題風格',
   themeAuto: '自動',
   themeLight: '淺色',
@@ -32,14 +32,14 @@ export default {
   privacyModeHint: '在清單與詳細資料中隱藏電子郵件、暱稱、API Key 等隱私資訊',
   usagePrecision: '點數兩位小數',
 
-  // ============ 自動重新整理的下次執行時間 ============
+  // 自動重新整理的下次執行時間
   nextRefreshOff: '未開啟，不會自動執行',
   nextRefreshRunning: '本輪正在執行…',
   countdownMinutes: '{minutes} 分 {seconds} 秒後',
   countdownSeconds: '{seconds} 秒後',
   nextRefreshAt: '下次重新整理 {time}（{countdown}）',
 
-  // ============ 帳號重新整理與 API Key 重新整理共用 ============
+  // 帳號重新整理與 API Key 重新整理共用
   taskManager: '任務管理',
   autoRefreshUsage: '自動重新整理用量',
   skipExhausted: '用完不再重新整理',
@@ -56,7 +56,7 @@ export default {
   throttleHint: '等待填 0 表示不限制',
   confirmBeforeDelete: '刪除前確認',
 
-  // ============ 帳號重新整理 ============
+  // 帳號重新整理
   accountRefreshTitle: '帳號重新整理',
   autoRefreshKey: '自動重新整理金鑰',
   autoRefreshKeyHint: '只重新整理 30 分鐘內即將過期的帳號，避免無謂輪換 Refresh Token',
@@ -88,7 +88,7 @@ export default {
   accountTipProactiveRenewal:
     '主動續期只對 IDE 目前啟用中的那一個帳號維護計時器，續期成功後寫回磁碟並重新整理介面；該帳號一旦不再是 IDE 目前帳號就自動停止，交給 IDE 自行處理。',
 
-  // ============ API Key 重新整理 ============
+  // API Key 重新整理
   apiKeyRefreshTitle: 'API Key 重新整理',
   apiKeyAutoRefreshUsageHint: '定期同步全部 API Key 的訂閱類型與點數用量，預設開啟',
   apiKeySkipExhaustedHint: '點數已用完的 API Key 不再重新整理用量，到額度重設時間自動恢復',
@@ -107,7 +107,7 @@ export default {
   apiKeyTipMissedRounds: '視窗最小化到系統匣、電腦從睡眠喚醒後，錯過的輪次會自動補跑。',
   apiKeyTipFailure: '同步失敗會保留上次成功的訂閱與額度，僅更新錯誤狀態。',
 
-  // ============ 網路代理 ============
+  // 網路代理
   proxyTitle: '網路代理',
   proxyEnabled: '啟用代理',
   proxyUrl: '代理位址',
@@ -116,7 +116,7 @@ export default {
     '支援 http / https / socks5 / socks5h，可帶帳號密碼，如 socks5h://使用者名稱:密碼@主機:連接埠；不寫協定按 http 處理，如 127.0.0.1:7890。',
   proxyTipProxied:
     '走代理的請求：帳號的金鑰重新整理、點數用量與訂閱查詢、線上登入、帳號與 API Key 的健康檢查對話、API Key 的用量同步、申請 API Key、本機反向代理轉送到上游、聯網搜尋、網路檢測，以及檢查與下載應用程式更新。',
-  proxyTipDirect: '關閉雲端功能時，API Key 閘道直連上游。內建瀏覽器使用系統代理。',
+  proxyTipDirect: 'API Key 閘道的對話直接連線上游，模型清單依雲端開關設定取得。內建瀏覽器使用系統代理。',
   proxyTipFallback: '關閉開關或位址留空時，改用系統環境變數 HTTPS_PROXY / HTTP_PROXY，都沒有則直連。',
   proxyTipSocks:
     'socks5 與 socks5h 效果相同：目標網域都交給代理解析，本機不做 DNS 查詢。帳號密碼裡有 @ : / 等特殊字元時，需要先做 URL 編碼（如 @ 寫成 %40）。',
@@ -126,7 +126,7 @@ export default {
   cloudEnabled: '啟用雲端功能',
   cloudConfirmTitle: '溫馨提示',
   cloudAcknowledge: '確認啟用',
-  cloudScope: '線上登入、新增或匯入帳號和 API Key、取得模型及對話將透過以下網址進行。',
+  cloudScope: '線上登入、新增或匯入帳號和 API Key、取得模型及應用程式內的健康檢查對話將透過以下網址進行。外部用戶端的對話一律使用本機網路。',
   cloudReconfirm: '編輯或刪除目前網址會關閉雲端功能。重新啟用時請核對網址和模式。',
   cloudToggleFailed: '無法變更雲端設定，請檢查目前的網址後再試一次。',
   cloudUrl: '雲端網址',
@@ -139,8 +139,8 @@ export default {
   cloudOfficial: '官方',
   cloudRelay: '中繼',
   cloudDirect: '直連',
-  cloudRelayHint: '中繼採用雙層 TLS。用戶端透過 HTTPS 連線至中繼，再與 Kiro 或 AWS 建立加密連線，後端無法解密權杖、API Key 或對話。',
-  cloudDirectHint: '直連由後端解密權杖、API Key 與對話，便於精準排查；傳輸經 HTTPS 與端對端加密傳輸。',
+  cloudRelayHint: '中繼採用雙層 TLS。用戶端透過 HTTPS 連線至中繼，再於隧道內與 Kiro 或 AWS 直接建立 TLS 連線，中繼只轉送加密資料。',
+  cloudDirectHint: '直連採用加密傳輸。用戶端透過 HTTPS 連線至直連服務，以伺服器公鑰協商出 AES-256-GCM 工作階段金鑰加密請求與回應，再由直連服務經 TLS 轉送至 Kiro 或 AWS。',
   cloudCustom: '自訂',
   cloudAdd: '新增雲端網址',
   cloudEdit: '編輯雲端網址',
@@ -153,10 +153,13 @@ export default {
   cloudDuplicate: '此網址已在清單中，請直接選取。',
   cloudTesting: '正在測試連線',
   cloudAddHint: '通過連線測試後僅將網址加入清單。請在清單中選取並確認啟用。',
+  cloudPurpose:
+    '如果本機連線至 Kiro 受限或延遲較高，可透過雲端登入、匯入帳號和 API Key、取得模型及在應用程式內執行健康檢查。也可以自行部署雲端服務。{guide}',
+  cloudGuide: '查看兩種模式的說明與部署指南',
   cloudHint: '選取網址並確認後，會同時儲存網址並啟用雲端功能。可點擊「自訂」旁的「新增」接入自架中繼。',
-  cloudPrivacy: '兩種模式皆採用雙層 TLS 加密。僅線上登入、新增或匯入帳號和 API Key、取得模型及對話使用雲端。平時更新權杖和查詢用量仍使用本機網路設定。',
+  cloudPrivacy: '中繼採用雙層 TLS，直連採用 HTTPS 與 AES-256-GCM 工作階段加密。啟用後，「本機反向代理 → 參數 → 重新整理模型」也會透過雲端。透過本機反向代理或 API Key 閘道連線的用戶端對話、例行權杖更新和用量查詢一律使用本機網路。',
 
-  // ============ 內建瀏覽器 ============
+  // 內建瀏覽器
   browserTitle: '內建瀏覽器',
   browserLocale: '瀏覽器地區',
   browserLocaleCustom: '自訂…',
@@ -171,7 +174,7 @@ export default {
     'Accept-Language 儲存後立即生效；頁面內 navigator.language 由 Chromium 啟動參數決定，需重新啟動應用程式。',
   browserTipIndependent: '不改變本應用程式自身的介面語言，也不影響帳號所屬的 AWS 區域。',
 
-  // ============ 批次匯入 ============
+  // 批次匯入
   importTitle: '批次匯入',
   importConcurrency: '並行數',
   importConcurrencyHint: '同時驗證的帳號數量，過大可能導致 API 限流',
@@ -179,7 +182,7 @@ export default {
   importTipBatches: '匯入幾千筆時會依這個並行數分批驗證，不會一次發出全部請求。',
   importTipIndependent: '與「帳號重新整理」裡的批次並行數相互獨立，互不影響。',
 
-  // ============ 系統匣 ============
+  // 系統匣
   trayTitle: '系統匣',
   trayEnabled: '啟用系統匣',
   trayEnabledHint: '在系統匣顯示圖示',
@@ -192,7 +195,7 @@ export default {
   trayTipRightClick: '在系統匣圖示上按右鍵可以顯示選單',
   trayTipMenu: '系統匣選單可以查看目前帳號資訊和用量',
 
-  // ============ 資料管理 ============
+  // 資料管理
   dataTitle: '資料管理',
   dataDir: '資料目錄',
   importExport: '匯入匯出',
@@ -229,7 +232,7 @@ export default {
   resetOk: '確認初始化',
   resetFailed: '初始化失敗',
 
-  // ============ 備份計畫 ============
+  // 備份計畫
   backupTitle: '備份計畫',
   backupEnabledHint: '開啟後依下方的週期靜默備份，內容與「匯出資料」完全一致',
   backupCycle: '執行週期',

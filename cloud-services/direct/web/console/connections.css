@@ -1,3 +1,4 @@
+/* 连接表格（原生 table）、类型与状态徽标、连接详情（Descriptions） */
 .logs {overflow:hidden}
 .table-wrap {overflow:auto}
 .logs table {width:100%;text-align:left;font-size:13px;border-spacing:0;color:var(--copy);white-space:nowrap}
@@ -9,6 +10,7 @@
 .logs tbody tr {cursor:pointer}
 .logs tbody tr:is(:hover,:focus-within) {background:var(--hover)}
 .logs tbody tr:hover button {color:var(--brand)}
+.logs .table-empty {margin:0;padding:32px 0;border-top:1px solid var(--line)}
 .domain {max-width:165px;text-overflow:ellipsis;overflow:hidden}
 .dest small {display:block;font-size:12px;color:var(--muted)}
 .traffic span {color:var(--muted);padding:0 2px}
@@ -25,12 +27,10 @@
 .badge:is(.timeout,.failed) {color:var(--danger);background:var(--danger-bg)}
 .detail-head {display:flex;align-items:center;justify-content:space-between;margin-bottom:22px}
 .detail-head .operation {font-weight:600;font-size:16px}
-.fields {border-top:1px solid var(--line);padding:19px 0}
-.fields dl {display:grid;grid-template-columns:auto 1fr;gap:13px;margin:15px 0 0;font-size:13px}
-.fields dt {color:var(--muted)}
-.fields dd {margin:0;text-align:right;overflow-wrap:anywhere}
+.fields {border-top:1px solid var(--line);padding:19px 0 7px}
+.fields .ant-descriptions-title {font-size:14px}
+.fields .ant-descriptions-item-content {justify-content:flex-end;text-align:right;overflow-wrap:anywhere}
 .fields .request-id {font:13px/1.55 ui-monospace,Menlo,Consolas,monospace;user-select:all}
-.fields h3 {font-size:14px}
 @media(max-width:1160px) {
   .logs .traffic,.date {display:none}
 }

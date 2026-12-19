@@ -1,22 +1,19 @@
 import { lazy, Suspense, useState } from 'react'
+import { Empty } from 'antd'
 import { ChevronRight, Boxes, Import, LogIn, MessageSquare, Network, Activity } from 'lucide-react'
 import { bytes, duration, elapsed, operations, services, statuses, time } from './api'
 import './connections.css'
-
 const Detail = lazy(() => import('./Detail'))
 const icons = { models: Boxes, chat: MessageSquare, import: Import, login: LogIn, gateway: Network }
-
 export function Status({ row }) {
   return <span className={'badge ' + row.status}>{statuses[row.status]}</span>
 }
-
 export function Operation({ row }) {
   const Icon = icons[row.operation] || Activity
   return <span className={'operation ' + row.operation}><Icon/>{operations[row.operation] || operations.unknown}</span>
 }
-
 export const routeLabel = row => row.route === 'proxy' ? '住宅代理' : '直连'
-
+// 连接表格保留原生 table：antd Table 挂载时会插入不带 nonce 的滚动条测量样式，被后台 CSP 拦截。
 export default function Connections({ data, limit, refresh }) {
   const [selected, select] = useState(null)
   const items = data.rows.slice(0, limit)
@@ -45,7 +42,7 @@ export default function Connections({ data, limit, refresh }) {
         })}
       </tbody>
     </table></div>
-    {!items.length && <div className="empty">暂无匹配的连接记录</div>}
+    {!items.length && <Empty className="table-empty" image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无匹配的连接记录"/>}
     {selected && <Suspense><Detail initial={selected} close={() => { select(null); refresh() }}/></Suspense>}
   </>
 }

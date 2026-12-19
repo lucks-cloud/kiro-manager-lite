@@ -1,0 +1,91 @@
+@scope (.usage-history-modal) {
+  .title {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex: 0 0 auto;
+  }
+
+  .summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 14px;
+    font-size: 12.5px;
+    min-width: 0;
+  }
+
+  .chart-box {
+    position: relative;
+    flex: 0 0 auto;
+    padding: 4px 0;
+    border-radius: 12px;
+    background: var(--kal-block-bg);
+  }
+
+  .chart {
+    display: block;
+    width: 100%;
+  }
+
+  .chart-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 220px;
+    font-size: 13px;
+  }
+
+  .grid line {
+    stroke: var(--kal-border);
+    stroke-width: 1;
+  }
+
+  .grid text {
+    fill: var(--kal-muted);
+    font-size: 10.5px;
+  }
+
+  /* 悬停竖线 .kal-chart-cursor 与网关调用历史共用，在 assets/styles.css */
+
+  .tooltip {
+    position: absolute;
+    z-index: 2;
+    pointer-events: none;
+    padding: 6px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--kal-border);
+    background: var(--kal-card-bg);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+    font-size: 12px;
+    line-height: 1.6;
+    white-space: nowrap;
+  }
+
+  .tooltip-time {
+    color: var(--kal-muted);
+    font-size: 11px;
+  }
+
+  /* 列表至少保留表头和数行数据的空间；窗口不足时由 Modal 外层滚动。 */
+  .table-box {
+    flex: 1 0 260px;
+    min-height: 260px;
+  }
+
+  .up {
+    color: #ff4d4f;
+  }
+
+  .down {
+    color: #52c41a;
+  }
+}

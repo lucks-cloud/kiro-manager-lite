@@ -8,7 +8,8 @@ export type Catalog = { models: Model[]; defaultModel?: Model; nextToken?: strin
 function label(prefix: string, name: string): string {
   const text = name.trim()
   const first = text.slice(0, prefix.length)
-  return first.toLowerCase() === prefix.toLowerCase() && (!text[prefix.length] || /\s/.test(text[prefix.length]))
+  const next = text.charAt(prefix.length)
+  return first.toLowerCase() === prefix.toLowerCase() && (!next || /\s/.test(next))
     ? text : prefix + ' ' + text
 }
 
@@ -25,8 +26,9 @@ export function localCatalog(catalog: Catalog): Catalog {
 }
 
 export function cachedCatalog(models: KiroModelInfo[], preferred: string): Catalog | undefined {
-  if (!models.length) return
-  const modelId = models.find(m => m.modelId === preferred)?.modelId ?? models[0].modelId
+  const first = models[0]
+  if (!first) return
+  const modelId = models.some(m => m.modelId === preferred) ? preferred : first.modelId
   return localCatalog({
     defaultModel: { modelId },
     models: models.map(m => ({
@@ -50,7 +52,8 @@ export const ideProtocols = TARGET_PROTOCOLS.kiroIde
 
 export function relayCatalog(provider: RelayProvider): Catalog | undefined {
   const protocol = ideProtocols.find(p => provider.protocols.includes(p))
-  if (!protocol || !provider.models.length) return
+  const first = provider.models[0]
+  if (!protocol || !first) return
   const models = provider.models.map(m => ({
     modelId: m.id,
     modelName: relayDisplayName(m.id, m.name),
@@ -59,6 +62,6 @@ export function relayCatalog(provider: RelayProvider): Catalog | undefined {
     tokenLimits: { maxInputTokens: m.contextWindow || 200000, maxOutputTokens: m.maxOutputTokens || 64000 },
     additionalModelRequestFieldsSchema: effortSchema(protocol === 'anthropic' ? 'output_config' : 'reasoning', m.efforts)
   }))
-  const modelId = models.find(m => m.modelId === provider.defaultModel)?.modelId ?? models[0].modelId
+  const modelId = models.find(m => m.modelId === provider.defaultModel)?.modelId ?? first.id
   return { models, defaultModel: { modelId } }
 }

@@ -1,0 +1,47 @@
+@scope (.switch-result-modal) {
+  .title {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .lead {
+    margin: 0 0 12px;
+  }
+
+  .detail {
+    margin-bottom: 4px;
+  }
+
+  /* 可点击复制的值：与 PathMenu 同一套浅色虚线，悬停变主题色 */
+  .copy-value {
+    color: inherit;
+    word-break: break-all;
+    cursor: pointer;
+    border-bottom: 1px dashed var(--kal-muted);
+    transition:
+      color 0.15s,
+      border-color 0.15s;
+  }
+  .copy-value:hover,
+  .copy-value:focus-visible {
+    color: var(--kal-primary);
+    border-bottom-color: var(--kal-primary);
+    outline: none;
+  }
+
+  .notes {
+    margin: 0 0 10px;
+    padding: 8px 12px 8px 26px;
+    border-radius: 8px;
+    background: var(--kal-block-bg);
+    color: var(--kal-muted);
+    font-size: 12px;
+    line-height: 1.8;
+  }
+
+  .tip {
+    margin: 0 0 14px;
+    font-size: 12px;
+  }
+}

@@ -1,7 +1,7 @@
-// Tiếng Việt · app：应用外壳与杂项：导航、标题栏、路由标题、主页、关于页、App.vue、utils/、composables/、stores/update 与 refreshLog
+// Tiếng Việt · app：应用外壳与杂项：导航、标题栏、路由标题、主页、关于页、App.tsx、utils/、hooks/、stores/update 与 refreshLog
 import type { Namespace } from '../types'
 export default {
-  // ============ Điều hướng và tiêu đề trang ============
+  // Điều hướng và tiêu đề trang
   navHome: 'Trang chủ',
   navAccounts: 'Quản lý tài khoản',
   navAccountsCount: 'Quản lý tài khoản ({count})',
@@ -21,7 +21,7 @@ export default {
   sidebarExpand: 'Mở rộng thanh bên',
   sidebarCollapse: 'Thu gọn thanh bên',
 
-  // ============ Thanh tiêu đề: tác vụ nền ============
+  // Thanh tiêu đề: tác vụ nền
   taskImportValidation: 'Đang kiểm tra nhập hàng loạt',
   taskKeyRefresh: 'Đang làm mới token tài khoản',
   taskUsageRefresh: 'Đang làm mới mức sử dụng và credits của tài khoản',
@@ -37,7 +37,7 @@ export default {
   abortKeyRefreshContent:
     'Đã xong {done}/{total}. Sau khi dừng, các API Key còn lại sẽ không được làm mới trong lượt này; kết quả đã làm mới vẫn được giữ.',
 
-  // ============ Thanh tiêu đề: tài khoản / API Key hiện tại ============
+  // Thanh tiêu đề: tài khoản / API Key hiện tại
   viewAccountDetail: 'Nhấp để xem chi tiết tài khoản',
   ideAccount: 'IDE: {account}',
   ideNoMatch: 'IDE: không khớp tài khoản nào',
@@ -52,12 +52,12 @@ export default {
   gatewayNotTakenOver: 'Gateway API Key đã bật nhưng chưa tiếp quản endpoint của IDE',
   gatewayOff: 'Gateway API Key chưa bật',
 
-  // ============ App.vue: xác nhận thoát ============
+  // App.tsx: xác nhận thoát
   quitTitle: 'Thoát Kiro Manager Lite',
   quitContent: 'Sau khi thoát, tự động làm mới và gia hạn chủ động cho IDE đều dừng, biểu tượng khay hệ thống cũng sẽ đóng.',
   quitOk: 'Thoát',
 
-  // ============ utils/format ============
+  // utils/format
   never: 'Chưa bao giờ',
   statusNormal: 'Bình thường',
   statusExpired: 'Đã hết hạn',
@@ -65,7 +65,7 @@ export default {
   statusBanned: 'Bị khóa',
   statusUnchecked: 'Chưa kiểm tra',
 
-  // ============ utils/ui ============
+  // utils/ui
   labelValue: '{label}: {value}',
   confirmDeleteOk: 'Xác nhận xóa',
   moveToTrash: 'Chuyển vào thùng rác',
@@ -73,7 +73,7 @@ export default {
   useApiKeyContent: 'Dùng {label} và đặt làm API Key hiện tại?',
   useApiKeyOk: 'Đặt làm hiện tại',
 
-  // ============ utils/tray ============
+  // utils/tray
   tokenMinutesLeft: 'Còn {count} phút',
   tokenHoursLeft: 'Còn {count} giờ',
   trayNoActive: 'Hiện không có tài khoản nào đang đăng nhập',
@@ -84,7 +84,7 @@ export default {
   traySwitched: 'Đã chuyển sang {email}, khởi động lại Kiro IDE để áp dụng',
   switchFailed: 'Chuyển thất bại',
 
-  // ============ utils/groups, batchRun, batchQuery, freshAccount ============
+  // utils/groups, batchRun, batchQuery, freshAccount
   groupNameEmpty: 'Tên nhóm không được để trống',
   groupNameExists: 'Nhóm "{name}" đã tồn tại',
   batchAborted: 'Đã dừng',
@@ -93,11 +93,11 @@ export default {
   batchQueryResultMissing: 'Truy vấn hàng loạt {count} từ khóa: {hits} có kết quả, {missing} không tìm thấy',
   refreshTokenFailed: 'Làm mới token thất bại: {error}',
 
-  // ============ utils/appInfo ============
+  // utils/appInfo
   appTagline:
     'Quản lý nhiều tài khoản Kiro / API Key · Đăng nhập nhanh Kiro IDE / CLI / Crew · Proxy cục bộ và kết nối client · Gateway cục bộ và thống kê lượt gọi · Tự động làm mới token/credits · Công cụ · Trình duyệt riêng tư tích hợp · Chạy nền ở khay hệ thống',
 
-  // ============ utils/listSort ============
+  // utils/listSort
   sortCreatedAt: 'Thời gian thêm',
   sortEmail: 'Email theo chữ cái',
   sortUsage: 'Tỷ lệ sử dụng',
@@ -112,7 +112,7 @@ export default {
   sortAsc: 'Tăng dần',
   sortLabel: '{field} · {dir}',
 
-  // ============ composables/useChatTest ============
+  // hooks/useChatTest
   chatTestDefaultPrompt: 'Hãy in ra tên mô hình cụ thể của bạn và thời gian hiện tại chính xác!',
   chatTestInputRequired: 'Vui lòng nhập nội dung cần gửi',
   chatTestModelRequired: 'Vui lòng chọn mô hình',
@@ -121,10 +121,10 @@ export default {
   chatTestChars: 'Tổng {count} ký tự',
   chatTestThinkingChars: 'Suy nghĩ {count} ký tự',
 
-  // ============ composables/useListSelection ============
+  // hooks/useListSelection
   batchScopeSuffix: ' ({count})',
 
-  // ============ Trang chủ ============
+  // Trang chủ
   homeWelcome: '{greeting}, chào mừng bạn đến với Kiro Manager Lite',
   greetNight: 'Khuya rồi',
   greetMorning: 'Chào buổi sáng',
@@ -172,7 +172,7 @@ export default {
     '{count} {noun} có credits đã dùng vượt hạn mức hiện tại (tổng {excess}), thường do hạ cấp gói; hạn mức khả dụng của chúng được tính là 0',
   quotaEmpty: 'Chưa có {noun} nào có hạn mức',
 
-  // ============ Giới thiệu ============
+  // Giới thiệu
   aboutVersion: 'Phiên bản {version}',
   aboutCheckUpdate: 'Kiểm tra cập nhật',
   aboutChangelog: 'Nhật ký thay đổi',
@@ -182,10 +182,14 @@ export default {
   aboutVersionInfo: 'Thông tin phiên bản',
   aboutAppVersion: 'Phiên bản ứng dụng',
   aboutPlatform: 'Nền tảng',
-  aboutTechStack: 'Công nghệ sử dụng',
+  aboutTechStack: 'Công nghệ',
   aboutIntroTitle: 'Về ứng dụng này',
+  aboutSummary:
+    'Kiro Manager Lite giúp bạn quản lý nhiều tài khoản Kiro và khóa API ở cùng một nơi. Bạn có thể chuyển nhanh tài khoản trong Kiro IDE, CLI và Crew, theo dõi lượng tín dụng đã dùng và xem lịch sử gọi mô hình.',
   aboutIntroText:
-    'Ứng dụng được phát triển bằng Electron + Vue 3 + TypeScript, hỗ trợ Windows, macOS và Linux. Toàn bộ dữ liệu tài khoản được mã hóa và lưu trên máy này, không tải lên bất kỳ máy chủ nào.',
+    'Ứng dụng dành cho Windows, macOS và Linux, được xây dựng trên Electron. Giao diện sử dụng React, TypeScript và Ant Design.',
+  aboutDataPrivacy:
+    'Ứng dụng mã hóa thông tin xác thực và khóa API khi lưu trên thiết bị. Khi bật tính năng chuyển tiếp qua đám mây, yêu cầu luôn được mã hóa khi truyền: chế độ chuyển tiếp dùng hai lớp TLS, chế độ trực tiếp thỏa thuận khóa phiên AES-256-GCM bằng khóa công khai của máy chủ.',
   aboutFeatures: 'Tính năng chính',
   colon: ':',
   featureAccountsName: 'Quản lý nhiều tài khoản',

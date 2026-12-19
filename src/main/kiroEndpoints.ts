@@ -14,20 +14,8 @@ import {
 } from '../shared/kiroVersion'
 
 /**
- * 对齐 Kiro IDE 的版本号与 SDK 版本。**全项目只在这里定义**，也只在本文件里用：
- * 反代、账号测活、模型列表、用量、token 刷新、API Key 网关拼请求头时
- * 一律调用下面的 kiroUserAgent() / kiroAmzUserAgent()，不直接引用这两个常量。
- * 默认值在 shared/kiroVersion，用户可在「常用工具」里改，运行时经 setKiroVersions() 同步。
- *
- * 这不只是「像不像官方客户端」的问题，服务端会按 UA 里的版本号做准入：
- * 实测同一个 Builder ID token，UA 报 KiroIDE-0.6.18 / aws-sdk-js/1.0.18 时
- * ListAvailableModels 与 generateAssistantResponse 一律回
- * 403 "User is not authorized to make this call."；换成新版本即 200。
- * 社交账号（Github / Google）不受该门槛影响——所以该 403 只出现在 Builder ID / IdC 上。
- *
- * 默认值是 Kiro 1.4.0 与它打包的 @aws/codewhisperer-streaming-client 1.0.44，
- * 各版本的对应关系见 shared/data/kiro-sdk-versions.json（由 scripts/kiro-sdk-versions.sh 从官方 dmg 提取）。
- * 升级时两个一起核对：只改版本号、SDK 还停在旧值，就是一个官方从没发过的组合。
+ * 请求头统一使用配套的 IDE 和 SDK 版本。默认组合见 shared/kiroVersion，版本表由 scripts/kiro-sdk-versions.sh 提取。
+ * setKiroVersions 同步用户选择，所有请求通过下方的 UA 函数读取。
  */
 let KIRO_IDE_VERSION = DEFAULT_KIRO_IDE_VERSION
 let AWS_SDK_VERSION = DEFAULT_AWS_SDK_VERSION
@@ -38,20 +26,7 @@ export function setKiroVersions(ideVersion?: string, sdkVersion?: string): void 
   AWS_SDK_VERSION = normalizeVersion(sdkVersion, DEFAULT_AWS_SDK_VERSION)
 }
 
-/*
- * ============ UA 里的机器码 ============
- *
- * 官方格式是 `KiroIDE-<版本>-<机器码>`，读自 Kiro 0.12.333 的 kiro-agent 扩展：
- *   `KiroIDE-${vscode.kiroVersion}-${USER_MACHINE_ID}`，USER_MACHINE_ID = getMachineId()，
- *   getMachineId() 先用 node-machine-id 的 machineIdSync()，失败才回落 vscode.env.machineId。
- * 所以一律带上这个后缀，和官方请求头保持一致。
- *
- * 注意：machineIdSync() 取的是**操作系统**的设备标识再做 sha256
- * （macOS 的 IOPlatformUUID、Windows 的 MachineGuid、Linux 的 /etc/machine-id），
- * 不是 storage.json 里的 telemetry.machineId。也就是说「重置机器码」改的那几个值
- * 并不会改变官方 IDE 请求头里的机器码——我们照官方算法算，才和同一台机器上
- * 真实 IDE 发出去的一致；只有系统标识拿不到时，才和官方一样回落到 telemetry.machineId。
- */
+/* UA 采用 KiroIDE-<版本>-<机器码>，缺少可用机器码时回退到 telemetry.machineId。 */
 
 /** 靠子进程查系统设备标识的命令、参数与输出解析 */
 interface DeviceIdQuery {
@@ -92,7 +67,7 @@ function osDeviceId(): string | undefined {
     if (query) return query.parse(execFileSync(query.file, query.args, query.options))
     for (const file of ['/var/lib/dbus/machine-id', '/etc/machine-id']) {
       try {
-        const id = readFileSync(file, 'utf-8').split('\n')[0].replace(/\s+/g, '').toLowerCase()
+        const id = (readFileSync(file, 'utf-8').split('\n', 1)[0] ?? '').replace(/\s+/g, '').toLowerCase()
         if (id) return id
       } catch {
         // 换下一个

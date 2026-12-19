@@ -1,6 +1,6 @@
 // 简体中文（源语言） · keysUi：API Key 相关组件 components/keys/*
 export default {
-  // ============ 多个组件共用 ============
+  // 多个组件共用
   region: '区域',
   currentInUse: '当前使用',
   switchToKey: '切换到该 Key',
@@ -14,7 +14,7 @@ export default {
   requestCount: '请求数',
   creditsConsumed: '积分消耗',
 
-  // ============ AddApiKeyModal ============
+  // AddApiKeyModal
   addTitle: '添加 Kiro API Key',
   addRegionHint: '不同 Key 可能属于不同区域，选错会导致额度查询与请求失败',
   addNotePlaceholder: '例如：主力 Key',
@@ -22,12 +22,12 @@ export default {
   /** error 是远端校验的错误信息 */
   addVerifyFailed: 'Key 已保存，但远端校验失败：{error}',
 
-  // ============ ImportApiKeysModal ============
+  // ImportApiKeysModal
   importTitle: '批量导入 API Key',
   importRegionHint: '本批 Key 共用该区域，导入后可在卡片上逐个调整',
   importPlaceholder: '每行一个 ksk_ 开头的 API Key，自动忽略空行和重复项',
 
-  // ============ ExportApiKeysModal ============
+  // ExportApiKeysModal
   exportTitle: '导出 API Key',
   /** count 是要导出的 Key 数（有勾选时是勾选数） */
   exportScopeSelected: '已选 {count} 个',
@@ -48,14 +48,14 @@ export default {
   /** count 是导出的 Key 数 */
   exportDone: '已导出 {count} 个 API Key',
 
-  // ============ BatchKeyModelsModal ============
+  // BatchKeyModelsModal
   modelsAlert: '按列表顺序逐个查询每个 API Key 可用的模型，单个失败不影响后续。不同订阅档位能用的模型可能不同。',
   modelsEmpty: '这一档下没有 API Key',
   modelsGone: '这些 API Key 已不在列表里',
   copyFullKeyTip: '点击复制完整 API Key',
   keyCopied: '已复制 API Key',
 
-  // ============ ApiKeyTestModal ============
+  // ApiKeyTestModal
   testTitle: 'API Key 在线测活',
   /** key 是当前 API Key（可能已打码） */
   testCurrentKey: '当前 API Key：{key}',
@@ -73,7 +73,7 @@ export default {
   testStart: '开始测试',
   testFailed: '测试失败',
 
-  // ============ ApiKeyBatchTestModal ============
+  // ApiKeyBatchTestModal
   batchTestTitle: 'API Key 批量测活',
   batchTestWarning: '批量测活会对每个 Key 发起一次真实对话，可能消耗额度',
   /** 句间的空格是原模板换行渲染出来的，保持中文界面不变 */
@@ -83,8 +83,6 @@ export default {
   batchTestTotal: '共 {count} 个',
   /** count 是可用的 Key 数 */
   batchTestOkCount: '可用 {count}',
-  /** count 是失败的 Key 数 */
-  batchTestFailCount: '失败 {count}',
   /** count 是还没测的 Key 数 */
   batchTestPendingCount: '未测 {count}',
   /** done 是已测个数，total 是总数 */
@@ -98,7 +96,7 @@ export default {
   batchTestStart: '开始测活',
   batchTestRestart: '重新测活',
 
-  // ============ GatewayRetryModal ============
+  // GatewayRetryModal
   retryTitle: '网关错误自动续接',
   retryDesc: '开启后 API Key 网关遇到 Kiro 限流会自己等待并重发，对话不会中断，无需手动点继续。',
   /**
@@ -123,7 +121,7 @@ export default {
   retryDisabled: '已关闭：错误会直接透传给 Kiro IDE',
   retryResetDone: '已恢复为推荐的状态码',
 
-  // ============ KiroCliConnectModal ============
+  // KiroCliConnectModal
   cliTitle: '用 API Key 连接 Kiro CLI',
   /** env 是环境变量名 KIRO_API_KEY（代码样式） */
   cliLead: 'Kiro CLI 读取环境变量 {env} 登录，不用浏览器，适合 CI/CD 与自动化脚本。',
@@ -165,7 +163,7 @@ export default {
   cliRemoved: '已移除 KIRO_API_KEY',
   cliCommandCopied: '命令已复制（含完整 API Key）',
 
-  // ============ KeyCard ============
+  // KeyCard
   /** time 是用量的更新时间 */
   cardUpdatedAt: '用量与积分更新于 {time}',
   cardNotSynced: '尚未同步',
@@ -199,7 +197,7 @@ export default {
   cardCopyTip: '复制完整 API Key',
   cardCliTip: '使用此 API Key 连接 Kiro CLI',
 
-  // ============ GatewayHistoryModal ============
+  // GatewayHistoryModal
   historyTitle: '网关调用历史',
   /** label 是 Key 的备注，没有备注时是 Key 本身（都可能已打码） */
   historyTitleWithLabel: '网关调用历史 · {label}',
@@ -222,7 +220,7 @@ export default {
   historyResetContent: '会同时清掉累计的请求数、成功率与积分消耗，以及全部历史曲线。此操作不可撤销。',
   historyResetDone: '已清空该 Key 的网关统计',
 
-  // ============ ApiKeyDetailDrawer ============
+  // ApiKeyDetailDrawer
   detailTitle: 'API Key 详情',
   detailRefreshUsage: '刷新用量',
   detailTest: '在线测活',
@@ -258,7 +256,7 @@ export default {
   detailEmailCopied: '邮箱已复制',
   detailExported: '已导出',
 
-  // ============ ApiKeyFilterPanel ============
+  // ApiKeyFilterPanel
   /** count 是当前条件命中的 Key 数 */
   filterMatched: '命中 {count} 个 API Key'
 }

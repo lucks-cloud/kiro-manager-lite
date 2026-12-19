@@ -1,4 +1,4 @@
-// English · settings: views/SettingsView.vue
+// English · settings: views/SettingsView.tsx
 import type { Namespace } from '../types'
 export default {
   appearanceTitle: 'Interface & Display',
@@ -7,7 +7,7 @@ export default {
   languageHint:
     'Takes effect immediately. "Follow system" uses your OS preferred language, or English if it is not in the list',
 
-  // ============ Interface & Display ============
+  // Interface & Display
   themeMode: 'Theme',
   themeAuto: 'Auto',
   themeLight: 'Light',
@@ -34,14 +34,14 @@ export default {
   privacyModeHint: 'Hide emails, nicknames, API Keys and other private info in lists and details',
   usagePrecision: 'Credits (2 decimals)',
 
-  // ============ Next auto refresh ============
+  // Next auto refresh
   nextRefreshOff: 'Off, will not run automatically',
   nextRefreshRunning: 'Running this round…',
   countdownMinutes: 'in {minutes} min {seconds} sec',
   countdownSeconds: 'in {seconds} sec',
   nextRefreshAt: 'Next refresh {time} ({countdown})',
 
-  // ============ Shared by account and API Key refresh ============
+  // Shared by account and API Key refresh
   taskManager: 'Tasks',
   autoRefreshUsage: 'Auto refresh usage',
   skipExhausted: 'Skip when used up',
@@ -58,7 +58,7 @@ export default {
   throttleHint: 'Set the wait to 0 for no limit',
   confirmBeforeDelete: 'Confirm deletion',
 
-  // ============ Account refresh ============
+  // Account refresh
   accountRefreshTitle: 'Account refresh',
   autoRefreshKey: 'Auto refresh tokens',
   autoRefreshKeyHint:
@@ -97,7 +97,7 @@ export default {
   accountTipProactiveRenewal:
     "Early renewal keeps a timer only for the one account currently active in the IDE; after a successful renewal it writes back to disk and refreshes the interface. Once that account is no longer the IDE's current account, it stops automatically and leaves renewal to the IDE.",
 
-  // ============ API Key refresh ============
+  // API Key refresh
   apiKeyRefreshTitle: 'API Key refresh',
   apiKeyAutoRefreshUsageHint:
     'Periodically sync subscription type and credit usage for all API Keys; on by default',
@@ -122,7 +122,7 @@ export default {
   apiKeyTipFailure:
     'If a sync fails, the last successful subscription and quota are kept and only the error status is updated.',
 
-  // ============ Network proxy ============
+  // Network proxy
   proxyTitle: 'Network proxy',
   proxyEnabled: 'Enable proxy',
   proxyUrl: 'Proxy URL',
@@ -131,7 +131,7 @@ export default {
     'Supports http / https / socks5 / socks5h, optionally with a username and password, e.g. socks5h://username:password@host:port; without a protocol it is treated as http, e.g. 127.0.0.1:7890.',
   proxyTipProxied:
     'Requests that use the proxy: account token refresh, credit usage and subscription queries, online sign-in, account and API Key health check chats, API Key usage sync, API Key requests, local proxy forwarding to upstream, web search, network check, and checking for and downloading app updates.',
-  proxyTipDirect: 'The API Key gateway connects directly when the cloud relay is off. The built-in browser uses the system proxy.',
+  proxyTipDirect: 'The API Key gateway sends chats directly to the upstream service. Model queries follow the cloud setting. The built-in browser uses the system proxy.',
   proxyTipFallback:
     'When the switch is off or the URL is empty, it falls back to the HTTPS_PROXY / HTTP_PROXY environment variables, or connects directly if neither is set.',
   proxyTipSocks:
@@ -143,7 +143,7 @@ export default {
   cloudEnabled: 'Enable cloud relay',
   cloudConfirmTitle: 'Before you enable the relay',
   cloudAcknowledge: 'Confirm and enable',
-  cloudScope: 'Online sign-in, adding or importing accounts and API keys, model queries and chat will use the following relay.',
+  cloudScope: 'Online sign-in, adding or importing accounts and API keys, model queries and in-app health check chats will use the address below. Chats from external clients always use the local network.',
   cloudReconfirm: 'Editing or deleting the current URL turns off the relay. Check the URL and mode when enabling it again.',
   cloudToggleFailed: 'Could not change the relay settings. Check the current URL and try again.',
   cloudUrl: 'Cloud URL',
@@ -156,8 +156,8 @@ export default {
   cloudOfficial: 'Official',
   cloudRelay: 'Relay',
   cloudDirect: 'Direct',
-  cloudRelayHint: 'This relay uses two layers of TLS. The app connects to the relay over HTTPS and then establishes an encrypted connection to Kiro or AWS, so the backend cannot decrypt your tokens, API keys or chat.',
-  cloudDirectHint: 'A direct backend decrypts your tokens, API keys and chat so requests can be traced precisely. Traffic is transmitted over HTTPS and end-to-end encryption.',
+  cloudRelayHint: 'Relay mode uses two layers of TLS. The app connects to the relay over HTTPS, then establishes TLS with Kiro or AWS inside the tunnel, and the relay only forwards encrypted data.',
+  cloudDirectHint: 'Direct mode uses encrypted transport. The app connects to the direct service over HTTPS and uses the server\'s public key to negotiate an AES-256-GCM session key that encrypts requests and responses. The direct service then forwards them to Kiro or AWS over TLS.',
   cloudCustom: 'Custom',
   cloudAdd: 'Add cloud URL',
   cloudEdit: 'Edit cloud URL',
@@ -170,10 +170,13 @@ export default {
   cloudDuplicate: 'This URL is already in the list. Select it there.',
   cloudTesting: 'Testing connection',
   cloudAddHint: 'After a successful connection test, the URL is added to the list. Select it and confirm to enable it.',
+  cloudPurpose:
+    'If this computer has trouble reaching Kiro, use the cloud for sign-in, imports, model lists and in-app health checks. You can also host your own service. {guide}',
+  cloudGuide: 'Read about the two modes and the deployment guide',
   cloudHint: 'Select a URL and confirm to save it and enable the relay together. Click Add next to Custom to add your own relay.',
-  cloudPrivacy: 'Both modes use two layers of TLS. Only sign-in, adding or importing accounts and API keys, model queries and chat use the relay. Routine token refresh and usage checks use local network settings.',
+  cloudPrivacy: 'Relay mode uses two layers of TLS. Direct mode uses HTTPS and AES-256-GCM session encryption. Enabling the cloud also applies to Local proxy → Parameters → Refresh models. Chats from clients using the local proxy or API Key gateway, routine token refreshes and usage checks always use the local network.',
 
-  // ============ Built-in browser ============
+  // Built-in browser
   browserTitle: 'Built-in browser',
   browserLocale: 'Browser region',
   browserLocaleCustom: 'Custom…',
@@ -190,7 +193,7 @@ export default {
   browserTipIndependent:
     "Does not change this app's own interface language, nor the AWS region your accounts belong to.",
 
-  // ============ Batch import ============
+  // Batch import
   importTitle: 'Batch import',
   importConcurrency: 'Concurrency',
   importConcurrencyHint: 'Number of accounts verified at once; too high may trigger API rate limiting',
@@ -200,7 +203,7 @@ export default {
     'Thousands of entries are verified in batches at this concurrency instead of sending every request at once.',
   importTipIndependent: 'Independent of the concurrency under "Account refresh"; neither affects the other.',
 
-  // ============ System tray ============
+  // System tray
   trayTitle: 'System tray',
   trayEnabled: 'Enable tray',
   trayEnabledHint: 'Show an icon in the system tray',
@@ -213,7 +216,7 @@ export default {
   trayTipRightClick: 'Right-click the tray icon to show the menu',
   trayTipMenu: 'The tray menu shows the current account info and usage',
 
-  // ============ Data management ============
+  // Data management
   dataTitle: 'Data management',
   dataDir: 'Data folder',
   importExport: 'Import / Export',
@@ -254,7 +257,7 @@ export default {
   resetOk: 'Confirm reset',
   resetFailed: 'Reset failed',
 
-  // ============ Scheduled backup ============
+  // Scheduled backup
   backupTitle: 'Scheduled backup',
   backupEnabledHint:
     'When on, backs up silently on the schedule below; the content is identical to "Export data"',

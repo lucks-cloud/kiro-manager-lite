@@ -1,12 +1,12 @@
 // 简体中文（源语言） · relay：大模型网关下的 API反代
-//   views/RelayView.vue、components/relay/*、stores/relay.ts，
-//   以及 components/proxy/ClientSetupPanel.vue 里与 API反代有关的文案（面板其余文案沿用 proxy 命名空间）
+//   views/RelayView.tsx、components/relay/*、stores/relay.ts，
+//   以及 components/proxy/ClientSetupPanel.tsx 里与 API反代有关的文案（面板其余文案沿用 proxy 命名空间）
 export default {
   closeRelay: '关闭 API 反代',
   closeConfirm: '将还原所有通过 API 反代接入的命令行和桌面客户端，包括接入其他供应商的客户端。部分应用可能需要退出。供应商和本地反代配置会保留。',
   closed: 'API 反代已关闭，已还原 {count} 个客户端',
   closeFailed: '部分客户端还原失败，服务仍在运行。请检查后重试。',
-  // ---- RelayView：供应商列表 ----
+  // RelayView：供应商列表
   title: 'API反代',
   intro: '客户端里写的是本机转发地址和本应用生成的 Key，请求经本应用原样转给供应商：不做协议转换，供应商的真实 Key 不写进客户端，每个请求都记日志。',
   connectedClients: '已接入客户端',
@@ -43,7 +43,7 @@ export default {
   /** name 是供应商名 */
   providerDeleted: '已删除「{name}」',
 
-  // ---- RelayProviderModal：新建 / 编辑供应商 ----
+  // RelayProviderModal：新建 / 编辑供应商
   addProviderTitle: '添加供应商',
   /** name 是供应商名 */
   editProviderTitle: '编辑「{name}」',
@@ -140,13 +140,13 @@ export default {
   /** name 是供应商名 */
   providerSaved: '已保存「{name}」',
 
-  // ---- stores/relay.ts ----
+  // stores/relay.ts
   loadFailed: '读取供应商失败',
   saveFailed: '保存失败',
   deleteFailed: '删除失败',
   setCurrentFailed: '设置失败',
 
-  // ---- ClientSetupPanel：API反代页的接入面板 ----
+  // ClientSetupPanel：API反代页的接入面板
   clientsHint:
     '点卡片查看配置文件位置与写入 / 还原操作。写入的是本机转发地址、这个客户端专用的本机 Key 和当前供应商的模型；一个客户端同一时间只接一方（本地反代或某个供应商），后写入的覆盖先写入的，「还原」回到最初的原始配置。',
   currentProvider: '当前供应商',
@@ -162,7 +162,7 @@ export default {
   badgeNoProvider: '未选择供应商',
   badgeUnsupported: '当前供应商不支持',
   badgeUnsupportedShort: '不支持',
-  /** name 是客户端现在接的供应商名 */
+  /** name 为客户端当前接入的供应商名称。 */
   badgeOnOther: '已接入其他供应商：{name}',
   badgeOnOtherShort: '其他供应商',
   badgeOnLocal: '已接入本地反代',
@@ -173,7 +173,7 @@ export default {
   needsProtocol: '{name} 需要 {protocols} 协议，当前供应商「{provider}」没有勾选。如果供应商其实支持，编辑供应商勾选对应协议即可。',
   // 写入确认这一步的说明，name 是客户端名，provider 是供应商名
   confirmApply: '把本机转发地址、{name} 专用的本机 Key 和当前供应商「{provider}」的模型写进 {name} 的本地配置文件，请求经本应用转给供应商。原文会完整备份，随时可以还原。',
-  /** 本地反代页：客户端现在接的是 API反代 */
+  /** 客户端已接入 API 反代时的提示。 */
   confirmOverwriteRelay: '{name} 现在接的是 API反代「{provider}」，写入后改为本地反代。',
   confirmOverwriteLocal: '{name} 现在接的是本地反代，写入后改为当前供应商。',
   confirmOverwriteOther: '{name} 现在接的是供应商「{provider}」，写入后改为当前供应商。',
@@ -194,7 +194,7 @@ export default {
   restartHintZcode: 'ZCode 会自动重新加载，在模型选择器里选当前供应商的模型即可；没出现就重启一下。',
   restartHintKimi: '配置只在启动时读取，重启 Kimi Code 后在模型选择器里选当前供应商的模型即可。',
 
-  // ---- RelayLogCard：请求日志 ----
+  // RelayLogCard：请求日志
   /** count 是日志条数 */
   logCount: '（{count} 条）',
   logsHint:
@@ -211,7 +211,7 @@ export default {
   logsClearFailed: '清空失败',
   logsCleared: '已清空',
 
-  // ---- 本机转发服务（RelayView）与请求日志详情（RelayLogCard） ----
+  // 本机转发服务（RelayView）与请求日志详情（RelayLogCard）
   serverLabel: '本机转发',
   serverRunning: '运行中',
   serverStopped: '未启动',

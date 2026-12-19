@@ -1,12 +1,10 @@
 *
-!server.mjs
-!admin.mjs
-!admin-ui.mjs
-!storage.mjs
-!outbound.mjs
+!src/
+!src/*.mjs
 !package.json
 !package-lock.json
 !vite.config.mjs
+!CHANGELOG.md
 !web/
 !web/**/*.jsx
 !web/**/*.js

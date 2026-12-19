@@ -1,16 +1,4 @@
-// 生成 DMG 窗口背景：build/background.png（1x）与 build/background@2x.png（Retina）。
-// electron-builder 发现同名 @2x 会自动合成多分辨率 tiff，所以两张都要。
-//
-// 用法（仓库根目录）：swift scripts/dmg-background.swift
-//
-// 坐标必须和 electron-builder.yml 的 dmg.contents 对上：
-// 背景图按「内容区左上角 = (0,0)、1 像素 = 1 点」铺，图标坐标是图标中心。
-// 改了这里的坐标就同步改 yml，反之亦然。
-//
-// 踩过的坑：背景图不能和窗口外框一样大。外框里还要扣掉标题栏，用户开着 Finder 的路径栏 / 状态栏时
-// （全局设置，DMG 里关不掉）再少五十多点；可视区一旦比背景图小，Finder 就按背景图尺寸出横竖滚动条，
-// 而且图标和背景会错位。所以背景图比窗口矮一截（见 yml 的 window.height），底色用纯白，
-// 没开那两栏的用户看到下方多出的空白也和 Finder 的白底连成一片。
+// 生成 build/background.png 和 build/background@2x.png。背景图的安装位置与 electron-builder.yml 中的图标坐标对应。
 import AppKit
 
 let width: CGFloat = 560

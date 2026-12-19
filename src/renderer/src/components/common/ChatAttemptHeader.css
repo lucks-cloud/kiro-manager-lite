@@ -1,0 +1,26 @@
+@scope (.attempt-head) {
+  :scope.attempt-head {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    font-size: 13px;
+  }
+  :scope.attempt-head .ant-tag {
+    margin-inline-end: 0;
+  }
+  .attempt-no {
+    font-weight: 600;
+  }
+  .attempt-arrow {
+    margin-left: auto;
+    font-size: 11px;
+    color: var(--kal-muted);
+  }
+  .mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  .muted {
+    color: var(--kal-muted);
+  }
+}

@@ -9,15 +9,17 @@
 </p>
 
 <p align="center">
-  Kiro 多账号 / APIKey管理 · 快捷登录 Kiro IDE / CLI / Crew · 本地反代与客户端接入 · 本地网关与调用统计 · 自动刷新密钥/积分 · 常用工具 · 内置隐私浏览器 · 托盘常驻
+  Kiro Manager Lite 可集中管理多个 Kiro 账号和 API Key。你可以在 Kiro IDE、CLI 和 Crew 中快速切换账号，查看积分用量和模型调用记录。<br>
+  桌面应用基于 Electron 构建，界面使用 React、TypeScript 和 Ant Design 开发，支持 Windows、macOS 和 Linux。
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.0.53-6c5ce7" alt="version">
-  <img src="https://img.shields.io/badge/updated-2026--11--09-2f9e44" alt="updated">
+  <img src="https://img.shields.io/badge/version-1.0.54-6c5ce7" alt="version">
+  <img src="https://img.shields.io/badge/updated-2026--12--19-2f9e44" alt="updated">
   <img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="license">
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey" alt="platform">
-  <img src="https://img.shields.io/badge/Vue-3-42b883" alt="vue">
+  <img src="https://img.shields.io/badge/React-19.3.1-149ECA" alt="React 19.3.1">
+  <img src="https://img.shields.io/badge/Ant%20Design-6.7.4-1677FF" alt="Ant Design 6.7.4">
   <img src="https://img.shields.io/badge/Electron-44-47848f" alt="electron">
 </p>
 
@@ -190,9 +192,12 @@
   「初始化」清掉全部数据并还原改过的外部配置，和初次安装一样；备份计划默认开启，每 30 分钟静默备份一次、保留最新 3 份，周期与份数可改
 - 账号刷新可切换 REST / CBOR 用量接口；API Key 刷新可切换管理接口（默认）/ REST / CBOR，REST、CBOR 被拒时自动回退管理接口
 - **网络代理**：支持 http / https / socks5 / socks5h，可带账号密码，保存即生效；卡片内说明哪些请求走代理、哪些直连
-- **云端登录、导入、模型与对话**默认开启，使用第一个官方地址。有两种传输形态：[中继](cloud-services/relay/README.md)与[直连](cloud-services/direct/README.md)，传输均经 HTTPS 与端到端加密。「官方」地址中既有中继也有直连，地址下拉框会标出各自的模式。
+- **云端登录、导入、模型与对话**默认开启，使用第一个官方地址。有两种传输形态：[中继](cloud-services/relay/README.md)与[直连](cloud-services/direct/README.md)，都是加密传输：中继采用双层 TLS，直连用服务器公钥协商 AES-256-GCM 会话密钥，外层均经 HTTPS。「官方」地址中既有中继也有直连，地址下拉框会标出各自的模式。
+- 中继服务器只转发加密数据。直连服务器会解密请求，可以读取随请求发送的令牌、API Key 和测活对话内容。
+- 云端可转发在线登录、添加或导入账号与 API Key 时的验证、获取模型和应用内测活对话。自行部署请参阅[云端转发说明](cloud-services/README.md)。
+- **本地反代 → 参数 → 刷新模型**跟随云端开关。通过本地反代或 API Key 网关接入的 Agent、桌面应用和 Kiro IDE 始终通过本机网络发送对话。重试或切换账号也不会转到云端。
 - 新增自定义地址时会请求该地址的 `/v1/mode` 判定它是中继还是直连，并据此选择传输方案。
-- 在「网络代理」下方选择地址并保存。自建 HTTPS 地址可从「自定义 → 添加」接入，保存前会测试连接。打开「启用云端功能」，核对地址和风险，点击「我已知晓」。升级前的开启状态、更换或删除当前地址均需要重新确认。启用后仅在线登录、添加或导入账号与 API Key、获取模型和对话通过云端转发。日常令牌刷新、积分和用量查询仍使用本机网络设置。
+- 在「网络代理」下方选择云端地址。自建 HTTPS 地址可从「自定义 → 添加」接入，保存前会测试连接。启用时核对地址、模式和风险，点击「确认启用」。更换当前地址后需要重新确认。日常令牌刷新、积分和用量查询仍使用本机网络设置。
 - 网关端口，以及数据、备份和日志目录快捷打开
 
 ### 🖥️ 桌面端体验
@@ -209,14 +214,14 @@
 
 <p align="center">
   <a href="https://github.com/lucks-cloud/kiro-manager-lite/releases/latest">
-    <img src="https://img.shields.io/badge/⬇%20下载最新版-v1.0.53-6c5ce7?style=for-the-badge" alt="下载最新版">
+    <img src="https://img.shields.io/badge/⬇%20下载最新版-v1.0.54-6c5ce7?style=for-the-badge" alt="下载最新版">
   </a>
   <a href="https://github.com/lucks-cloud/kiro-manager-lite/releases">
     <img src="https://img.shields.io/badge/全部版本-Releases-24292f?style=for-the-badge&logo=github" alt="全部版本">
   </a>
 </p>
 
-**最新版本：v1.0.53**（2026-12-17） · 变更详情见 [CHANGELOG.md](CHANGELOG.md)
+**最新版本：v1.0.54**（2026-12-19） · 变更详情见 [CHANGELOG.md](CHANGELOG.md)
 
 ### 选择对应的安装包
 
@@ -224,10 +229,10 @@
 
 | 平台 | 文件 | 适用设备 | 快捷下载 |
 | --- | --- | --- | --- |
-| macOS (Apple Silicon) | `*-mac-arm64.pkg`（推荐）或 `*-mac-arm64.dmg` | Apple M 系列芯片 | [.pkg 安装包（推荐）](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.53/kiro-account-lite-1.0.53-mac-arm64.pkg) · [.dmg 镜像](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.53/kiro-account-lite-1.0.53-mac-arm64.dmg) |
-| macOS (Intel) | `*-mac-x64.pkg`（推荐）或 `*-mac-x64.dmg` | Intel 芯片 | [.pkg 安装包（推荐）](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.53/kiro-account-lite-1.0.53-mac-x64.pkg) · [.dmg 镜像](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.53/kiro-account-lite-1.0.53-mac-x64.dmg) |
-| Windows | `*-win-x64-setup.exe` | 64 位 Windows | [.exe 安装包](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.53/kiro-account-lite-1.0.53-win-x64-setup.exe) |
-| Linux | `*-linux-x86_64.AppImage` | 64 位 x86 Linux | [.AppImage](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.53/kiro-account-lite-1.0.53-linux-x86_64.AppImage) |
+| macOS (Apple Silicon) | `*-mac-arm64.pkg`（推荐）或 `*-mac-arm64.dmg` | Apple M 系列芯片 | [.pkg 安装包（推荐）](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.54/kiro-account-lite-1.0.54-mac-arm64.pkg) · [.dmg 镜像](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.54/kiro-account-lite-1.0.54-mac-arm64.dmg) |
+| macOS (Intel) | `*-mac-x64.pkg`（推荐）或 `*-mac-x64.dmg` | Intel 芯片 | [.pkg 安装包（推荐）](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.54/kiro-account-lite-1.0.54-mac-x64.pkg) · [.dmg 镜像](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.54/kiro-account-lite-1.0.54-mac-x64.dmg) |
+| Windows | `*-win-x64-setup.exe` | 64 位 Windows | [.exe 安装包](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.54/kiro-account-lite-1.0.54-win-x64-setup.exe) |
+| Linux | `*-linux-x86_64.AppImage` | 64 位 x86 Linux | [.AppImage](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.54/kiro-account-lite-1.0.54-linux-x86_64.AppImage) |
 
 不确定 Mac 是哪种芯片：**苹果菜单 → 关于本机**，看「芯片」一栏。
 
@@ -334,11 +339,12 @@ Windows 与 Linux 暂不提供 arm64 包：原生依赖 `cbor-extract` 没有对
 
 | 层 | 选型 |
 | --- | --- |
-| 前端框架 | Vue 3 + TypeScript |
-| 桌面框架 | Electron 44 |
-| 状态管理 | Pinia |
-| UI 组件 | Ant Design Vue 4 |
-| 构建工具 | Vite + electron-vite |
+| 前端框架 | React 19.3.1 + TypeScript 6.0.3 |
+| 桌面框架 | Electron 44.12.2 |
+| 状态管理 | MobX 7.1.8 + mobx-react-lite 5.1.4 |
+| 页面路由 | React Router 7.18.8 |
+| UI 组件 | Ant Design for React 6.7.4 |
+| 构建工具 | Vite 8.4.2 + electron-vite 6.0.0 |
 | 网络层 | undici（统一 fetch + 代理） |
 | 持久化 | electron-store（加密存储 + 定时 JSON 备份） |
 | 序列化 | cbor-x（Kiro 网页门户的 CBOR 接口） |
@@ -367,6 +373,8 @@ npm run build
 npm run build:mac
 ```
 
+[React 渲染进程开发与回归测试](docs/renderer.md)
+
 ---
 
 ## 📂 目录结构
@@ -384,6 +392,7 @@ npm run build:mac
 │   └── 安装指南.txt          打进 macOS DMG 的安装说明
 ├── docs/
 │   ├── i18n.md              多语言：写法规则、术语表与新增语言的步骤
+│   ├── renderer.md          React 渲染进程开发与回归测试
 │   ├── image/               各语言共用的 logo 与交流群二维码
 │   ├── zh-CN/               简体中文的 proxy-clients.md（一键接入实测）与 screenshots/（界面截图，proxy/ 下是反代客户端截图）
 │   └── en/ zh-TW/ ja/ ko/ vi/  其他语言：各自的 README.md、proxy-clients.md 与 screenshots/，结构同 zh-CN
@@ -496,13 +505,14 @@ src/
     index.d.ts           渲染进程可见的 window.api 类型
     portalBar.ts         内置浏览器工具条用，与主窗口完全隔离
   renderer/src/
-    App.vue / main.ts    根组件与启动入口（加载账号与 API Key、启动自动刷新）
-    router/              路由
-    i18n/                渲染进程翻译函数、模板里的 $t 与句中嵌组件用的 <I18nT>
+    App.tsx / main.tsx   根组件与启动入口（加载账号与 API Key、启动自动刷新）
+    router/              React Router
+    i18n/                界面翻译函数 t() 与可在文案中嵌入组件的 <I18nT>
     locales/             界面六种语言文案，简体中文随主包加载，其他语言按需加载
-    stores/              Pinia：accounts / keys / proxy / settings / update / refreshLog
+    state/               可观察状态与 React Hooks
+    stores/              MobX (accounts / keys / proxy / relay / settings / update / refreshLog)
     utils/rateGate.ts    批量刷新的频率限制（每刷新 N 个等待 M 秒）
-    views/               Home / Accounts / Keys / Proxy / Tools / Logs / Settings / About
+    views/               Home / Accounts / Keys / Proxy / Relay / Tools / Logs / Settings / About
     components/
       layout/            侧栏、顶部导航、标题栏
       home/              主页的「当前使用」卡片与额度统计卡
@@ -511,7 +521,7 @@ src/
       proxy/             反代的客户端图标、接口列表、反代 Key 管理
       tools/             常用工具卡片：机器码、Kiro UA 请求头版本号、出站域名、网络检测
       common/            两个列表页共用：筛选、分组、排序、批量查询、隐私打码、模型级联、虚拟列表等
-    composables/         隐私打码判断、列表多选、右键菜单、流式测活、近期用量、图表尺寸
+    hooks/               列表多选、右键菜单、流式测活、近期用量、图表尺寸
     utils/               格式化、打码、导入导出、Key 派生值、级联定位、图表、托盘桥接等
     assets/              全局样式与图片
 ```
@@ -520,7 +530,7 @@ src/
 
 ## 🔒 安全说明
 
-- 本机账号凭据在本地加密保存。使用本机身份时，云端转发可见来源 IP、目标服务、地区和操作类型，凭据及对话由桌面端与 Kiro 或 AWS 端到端加密传输。
+- 账号凭据和 API Key 在本机加密保存。中继模式下，通过 HTTPS 连接中继，再在隧道内与 Kiro 或 AWS 直接建立 TLS 并校验上游证书，中继原样转发加密数据。直连模式下，用服务器公钥协商一次性的 AES-256-GCM 会话密钥，请求和响应在这条通道内加密传输。
 - 渲染进程开启 contextIsolation、关闭 nodeIntegration，所有系统调用走 preload 白名单
 - 导出内容包含可直接登录的凭证，请勿放到公开位置；导出时可关闭「包含凭证」
 - Google / GitHub 在线登录期间会临时把 `kiro://` 协议注册到本应用（Kiro 授权服务只接受这个固定回调地址），登录结束或应用退出时立即注销，不会长期抢占 Kiro IDE 的协议
@@ -535,7 +545,7 @@ src/
 
 ## 🔖 更新日志
 
-各版本变更记录见 [CHANGELOG.md](CHANGELOG.md)，当前版本 v1.0.53，最后更新于 2026-12-17。
+各版本变更记录见 [CHANGELOG.md](CHANGELOG.md)，当前版本 v1.0.54，最后更新于 2026-12-19。
 
 ---
 

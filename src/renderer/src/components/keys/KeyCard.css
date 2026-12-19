@@ -1,0 +1,461 @@
+@scope (.key-card) {
+  .mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  /* 整卡可点选；连着点几十张卡时不留下一片蓝色选中文字，要复制走详情抽屉或复制按钮 */
+  :scope.key-card {
+    width: 100%;
+    border: 1px solid var(--kal-border);
+    overflow: hidden;
+    cursor: pointer;
+    user-select: none;
+    transition:
+      border-color 0.16s ease,
+      background-color 0.16s ease,
+      box-shadow 0.16s ease;
+  }
+  /*
+   * 卡片 / 紧凑形态共用一层纵向 flex，动作区用 margin-top: auto
+   * 钉在底边，富余高度（虚拟滚动的统一行高减去本卡内容）落在它上方 —— 与账号卡片一致。
+   *
+   * 块间距随之改由 row-gap 统一给：auto 外边距会把「上一块的 margin-bottom」之外的
+   * 空间全吃掉，靠各块自带的 margin-top 撑不出最小间距，而 gap 不受 auto 影响。
+   * 所以子块不要再设 margin-top，否则会和 gap 叠加。
+   */
+  :scope.key-card:not(.mode-list) .ant-card-body {
+    display: contents;
+  }
+  :scope.key-card:not(.mode-list) {
+    /* 显式保留上下留白，使默认高度与虚拟列表的 320 / 219 像素估算一致。 */
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    row-gap: 8px;
+  }
+  :scope.key-card:not(.mode-list) .key-actions {
+    margin-top: auto;
+  }
+  :scope.key-card.selected {
+    border-color: var(--kal-primary);
+    box-shadow: 0 0 0 1px var(--kal-primary) inset;
+  }
+  :scope.key-card.active {
+    border-color: #52c41a;
+    box-shadow: none;
+  }
+  /*
+   * 右键菜单作用中的卡片：浅色半透明主题色边框 + 很浅的主题色底，菜单关掉即恢复。
+   * 已勾选的卡片保留实心勾选边框，只叠加底色。
+   */
+  :scope.key-card.context-active {
+    border-color: color-mix(in srgb, var(--kal-primary) 45%, transparent);
+    background-color: color-mix(in srgb, var(--kal-primary) 3%, var(--kal-card-bg));
+  }
+  :scope.key-card.context-active.selected {
+    border-color: var(--kal-primary);
+  }
+  .key-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+    min-width: 0;
+  }
+  .key-identity {
+    flex: 1 1 auto;
+    min-width: 0;
+    line-height: 1.4;
+    cursor: pointer;
+  }
+  .key-switch-action {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    min-width: 0;
+    min-height: 24px;
+  }
+  .current-key-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: #52c41a;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .switch-key-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 24px;
+    padding: 0;
+    font-size: 12px;
+    white-space: nowrap;
+    background: transparent;
+    border: 0;
+    cursor: pointer;
+    color: var(--kal-primary);
+  }
+  .switch-key-btn:enabled:hover {
+    opacity: 0.8;
+  }
+  .switch-key-btn:disabled {
+    cursor: wait;
+    opacity: 0.65;
+  }
+  .switch-key-btn:focus-visible {
+    outline: 2px solid var(--kal-primary);
+  }
+  .key-value,
+  .key-email,
+  .key-note {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .key-value {
+    font-size: 13px;
+    font-weight: 600;
+    transition: color 0.15s ease;
+  }
+  /* 悬停 key 区域时高亮 key 值，与账户卡片悬停邮箱一致 */
+  .key-identity:hover .key-value {
+    color: var(--kal-primary);
+  }
+  .key-email,
+  .key-note {
+    margin-top: 2px;
+    font-size: 12px;
+  }
+  .status-tag {
+    flex: 0 0 auto;
+    margin: 0;
+  }
+  /*
+   * 标签排不下时自动换行：一个 Key 可以属于多个分组，挤在一行只能全部截成省略号。
+   * 每个标签保持完整宽度，放不下就整个挪到下一行（列表模式另有单行规则，见下方）。
+   */
+  .tag-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    min-height: 22px;
+    min-width: 0;
+  }
+  .tag-row .ant-tag {
+    margin: 0;
+    flex: 0 0 auto;
+  }
+  /*
+   * 分组名是用户自己填的，长度不可控：一般完整显示，
+   * 只有单个名字长过整行时才截断成省略号，全名看悬停提示。
+   */
+  .tag-row .group-tag {
+    max-width: 100%;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* 区域靠右对齐，与左侧的状态、等级标签同一行 */
+  .region-chip {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 4px;
+    margin-left: auto;
+    padding: 1px 8px;
+    border: 1px solid var(--kal-border);
+    border-radius: 10px;
+    background: transparent;
+    color: var(--kal-muted);
+    font-size: 11.5px;
+    line-height: 18px;
+    cursor: pointer;
+    transition:
+      border-color 0.15s ease,
+      color 0.15s ease;
+  }
+  .region-chip:hover {
+    border-color: var(--kal-primary);
+    color: var(--kal-primary);
+  }
+  /* 高度按内容自然撑开：各卡结构相同、高度本来就一致，写死 105px 只会多留几像素空白 */
+  .usage-block {
+    padding: 10px 12px;
+    box-sizing: border-box;
+    border-radius: 12px;
+    background: var(--kal-block-bg);
+    cursor: pointer;
+    transition: background 0.16s ease;
+  }
+  .usage-block:hover {
+    background: var(--kal-code-bg);
+  }
+  .usage-head,
+  .usage-foot {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12.5px;
+  }
+  /* 底部那行（总额 + 奖励标签 + 重置时间）统一垂直居中，三者落在同一条水平轴上 */
+  .usage-foot {
+    align-items: center;
+  }
+  .usage-title {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    min-width: 0;
+  }
+  .usage-updated {
+    max-width: 150px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 11px;
+  }
+  .usage-percent {
+    flex: 0 0 auto;
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1;
+  }
+  .usage-percent small {
+    margin-left: 1px;
+    font-size: 12px;
+  }
+  /* 卡片模式纵向排列，紧凑与列表模式横向排列。 */
+  .usage-bars {
+    height: 14px;
+    margin: 12px 0 14px;
+  }
+  .usage-number {
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    line-height: 18px;
+  }
+  /* 右侧的重置日期不允许折行，与账号卡片一致 */
+  .usage-foot span:last-child {
+    white-space: nowrap;
+  }
+  /* 网关调用统计：四个等宽圆角小块，无边框，背景与上方使用量区块统一 */
+  .stat-grid {
+    display: flex;
+    gap: 6px;
+  }
+  .stat-cell {
+    flex: 1 1 0;
+    padding: 7px 2px 6px;
+    border-radius: 10px;
+    background: var(--kal-block-bg);
+  }
+  .stat-cell.clickable {
+    cursor: pointer;
+    transition: background 0.16s ease;
+  }
+  .stat-cell.clickable:hover {
+    background: var(--kal-code-bg);
+  }
+  /* 标签和数值只有两行，保留按内容居中的宽度，避免每格再做一次 flex 布局。 */
+  .stat-label,
+  .stat-value {
+    display: block;
+    width: fit-content;
+    margin-inline: auto;
+  }
+  .stat-label {
+    color: var(--kal-muted);
+    font-size: 11px;
+    line-height: 1.2;
+  }
+  /* 成功率带两位小数后字符变长，格子窄时靠 clamp 缩字号，且禁止折行 */
+  .stat-value {
+    margin-top: 1px;
+    font-size: clamp(11px, 1.1vw, 14px);
+    line-height: 1.25;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .stat-value small {
+    margin-left: 1px;
+    font-size: 10px;
+    font-weight: 400;
+  }
+  /*
+   * 报错行。高度钉成确定值：18（行高）+ 3 + 3（上下 padding）= 24px。
+   * 加上所在形态的块间距，就是带报错的卡比同类卡高出的部分 ——
+   * 与上面 ERROR_ROW_EXTRA 的取值绑定，改这里要同步改那边。
+   */
+  .error-line {
+    padding: 3px 8px;
+    overflow: hidden;
+    color: #ff4d4f;
+    border-radius: 8px;
+    background: rgba(255, 77, 79, 0.08);
+    font-size: 11.5px;
+    line-height: 18px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: help;
+  }
+  .key-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 0 0;
+    border-top: 1px solid var(--kal-border);
+  }
+  .action-row {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 0;
+  }
+  .action-btn {
+    width: 24px;
+    min-width: 24px;
+    height: 24px;
+    padding: 0;
+  }
+  /* 按钮已经负责居中，单个静态 SVG 无需再套一层 flex 布局。 */
+  :scope.key-card.mode-card .action-btn > .anticon:not(.anticon-loading) {
+    display: block;
+  }
+  /* ============ 紧凑卡片 ============ */
+  /*
+   * 去掉网关统计那四个小格；用量块压成两行（柱状条与百分比同排，下面是总额 + 更新时间），
+   * 与账号卡片的紧凑模式同一套做法：display: contents 把 .usage-head 从布局里摘掉，
+   * 让它的两个子元素直接成为用量块的 flex 项，再用 order 排位。
+   */
+  :scope.key-card.mode-compact .usage-block,
+  :scope.key-card.mode-list .usage-block {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 8px;
+    row-gap: 8px;
+  }
+  :scope.key-card.mode-compact .usage-head,
+  :scope.key-card.mode-list .usage-head {
+    display: contents;
+  }
+  :scope.key-card.mode-compact .usage-bars,
+  :scope.key-card.mode-list .usage-bars {
+    order: 1;
+    flex: 1 1 auto;
+    min-width: 60px;
+    margin: 0;
+  }
+  :scope.key-card.mode-compact .usage-percent,
+  :scope.key-card.mode-list .usage-percent {
+    order: 2;
+    font-size: 16px;
+  }
+  :scope.key-card.mode-compact .usage-foot,
+  :scope.key-card.mode-list .usage-foot {
+    order: 3;
+    flex: 1 0 100%;
+  }
+  /* 内容压得紧，底部那条分隔线与它自身的上内边距都去掉（块间距与卡片模式同为 8px） */
+  :scope.key-card.mode-compact .key-actions {
+    border-top: none;
+    padding-top: 0;
+  }
+
+  /* ============ 列表模式 ============ */
+  /*
+   * 一条 = 四块：Key 信息 | 标签 | 用量 | 操作区，标签那块顺带吃掉全部富余宽度。
+   * 与账号列表同一套：网格 + 容器查询按「卡片实际可用宽度」分档，
+   * 窄了依次把标签、用量、操作区挪到下一行，不挤压也不横向溢出。
+   *
+   * 列表模式在 Card 的内容区排列各块。
+   */
+  :scope.key-card.mode-list .ant-card-body {
+    display: grid;
+    grid-template-columns: 400px minmax(190px, 1fr) 350px 320px;
+    align-items: center;
+    align-content: center;
+    column-gap: 18px;
+    row-gap: 8px;
+    padding: 8px 14px 16px;
+  }
+  /* 每块写死落位：报错行跨整行、自动摆放的游标不能回退，不写死会把操作区顶到下一行 */
+  :scope.key-card.mode-list .key-head {
+    grid-area: 1 / 1 / 2 / 2;
+  }
+  :scope.key-card.mode-list .tag-row {
+    grid-area: 1 / 2 / 2 / 3;
+  }
+  :scope.key-card.mode-list .usage-block {
+    grid-area: 1 / 3 / 2 / 4;
+  }
+  :scope.key-card.mode-list .key-actions {
+    grid-area: 1 / 4 / 2 / 5;
+    padding-top: 0;
+    border-top: none;
+  }
+  :scope.key-card.mode-list .error-line {
+    grid-column: 1 / -1;
+  }
+  /* 区域标签在窄列里不必再靠右顶开 */
+  :scope.key-card.mode-list .region-chip {
+    margin-left: 0;
+  }
+  :scope.key-card.mode-list .tag-row {
+    flex-wrap: nowrap;
+    min-width: 0;
+    margin-left: 6px;
+    overflow: hidden;
+  }
+  :scope.key-card.mode-list .usage-bars {
+    height: 10px;
+  }
+  /* 「切换到该 Key」在一行里太长，收成图标按钮那一排的同级元素 */
+  :scope.key-card.mode-list .key-switch-action {
+    flex: 0 0 auto;
+  }
+
+  /* 窄一档：标签掉到第二行铺满整宽 */
+  @container (max-width: 1343px) {
+    :scope.key-card.mode-list .ant-card-body {
+      grid-template-columns: 400px minmax(0, 1fr) 350px 320px;
+    }
+    :scope.key-card.mode-list .tag-row {
+      grid-area: 2 / 1 / 3 / -1;
+      margin-left: 0;
+    }
+  }
+
+  /* 再窄一档：操作区掉到用量下面，第一行只剩「Key | 富余 | 用量」 */
+  @container (max-width: 1153px) {
+    :scope.key-card.mode-list .ant-card-body {
+      grid-template-columns: minmax(0, 400px) minmax(0, 1fr) 350px;
+    }
+    :scope.key-card.mode-list .tag-row {
+      grid-area: 2 / 1 / 3 / 3;
+    }
+    :scope.key-card.mode-list .key-actions {
+      grid-area: 2 / 3 / 3 / 4;
+    }
+  }
+
+  /* 兜底档：逐块竖排，正常窗口到不了这里 */
+  @container (max-width: 745px) {
+    :scope.key-card.mode-list .ant-card-body {
+      grid-template-columns: minmax(0, 1fr);
+      padding-top: 16px;
+    }
+    :scope.key-card.mode-list .key-head,
+    :scope.key-card.mode-list .tag-row,
+    :scope.key-card.mode-list .usage-block,
+    :scope.key-card.mode-list .key-actions {
+      grid-area: auto / 1 / auto / -1;
+    }
+  }
+}

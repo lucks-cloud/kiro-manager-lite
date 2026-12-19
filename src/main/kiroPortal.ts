@@ -1,15 +1,4 @@
-// 用指定账号的凭证打开 Kiro 官网后台（带工具条的内置浏览器）
-//
-// 为什么不用系统浏览器的无痕窗口：那条路（browser.ts 的 openUrl）没法把凭证塞进去，
-// 打开只会停在登录页。这里用应用内的一次性会话分区，把账号 cookie 注入后再加载页面，
-// 于是「用该账号身份进入后台」和「不碰用户自己的浏览器身份」两件事同时成立。
-//
-// 窗口结构：
-//   BaseWindow
-//     ├─ WebContentsView  顶部工具条（本地 data: URL 页面 + portalBar preload）
-//     └─ WebContentsView  站点内容（一次性分区，无 preload 无 Node）
-// 用 BaseWindow + 两个 WebContentsView 而不是「BrowserWindow 里塞 iframe」：
-// iframe 会被站点的 X-Frame-Options / CSP 拦掉，也拿不到导航状态。
+// 使用独立浏览上下文打开指定账号的门户，工具条跟踪导航状态。
 import {
   app,
   BaseWindow,
@@ -107,19 +96,7 @@ export function setInAppLocale(locale?: string): void {
   electronSession.fromPartition(PARTITION).setUserAgent(CHROME_UA, acceptLanguage)
 }
 
-/**
- * 配置门户分区：只设 UA 与语言，**不注册任何 webRequest 监听**。
- *
- * 这一点对速度是决定性的：一旦注册 webRequest 监听（哪怕回调里什么都不做），
- * Chromium 就必须把每一个请求都经由主进程 IPC 往返一次并等待回调放行。
- * 一个页面上百个子资源就是上百次阻塞式往返，主进程稍有别的活干就全排在后面——
- * 这正是「同一台机器 Chrome 不卡、内置浏览器卡」的根源，Chrome 没有这一跳。
- *
- * 因此不要用 onBeforeSendHeaders 改写 UA / sec-ch-ua：
- * UA 靠 session.setUserAgent + app.userAgentFallback 就能去掉 Electron 字样；
- * sec-ch-ua 由 Chromium 按真实内核自动生成，本身与我们声明的主版本一致，
- * 手工改写属于锦上添花，远不值得给所有请求加一跳。
- */
+/** 门户分区直接设置 UA 与语言，避免 webRequest 监听让每个网络请求都绕行主进程。 */
 function preparePortalSession(): Electron.Session {
   applyGlobalUserAgent()
   const ses = electronSession.fromPartition(PARTITION)
@@ -160,11 +137,7 @@ function portalWindowSize(): { width: number; height: number } {
   }
 }
 
-/**
- * 工具条 webContents.id -> 它所属的窗口。
- * failedUrl 记住上一次加载失败的地址：错误页是 data: URL，直接 reload 只会
- * 重新加载错误页本身，所以点刷新时要改成重新访问这个地址。
- */
+/** 刷新错误页时重新访问目标地址，避免重复载入错误页。 */
 const bars = new Map<
   number,
   {
@@ -193,7 +166,7 @@ const bars = new Map<
   }
 >()
 
-/** 复用同一个官网主窗口：换账号只重写 cookie 再重新加载，不另开窗口 */
+/** 复用官网主窗口，切换账号时更新 Cookie 并重新加载。 */
 let portalWindow: BaseWindow | null = null
 /** 主窗口的带看门狗加载入口，换账号时用它重新进入首页 */
 let portalLoad: ((url: string) => void) | null = null
@@ -210,15 +183,8 @@ const OPENER_SENSITIVE =
   /(accounts\.google\.|appleid\.apple\.com|github\.com\/(login|sessions)|amazoncognito\.com|oauth|openid|\/signin|\/sso|saml)/i
 
 /**
- * 导航守卫：看门狗重试 + 失败兜底错误页。
- *
- * 两件事必须放在一起做，否则会互相打脸——重试期间 did-fail-load 会先把
- * 错误页顶上来，用户看到的是「报错了又自己好了」的闪烁。
- *
- * 返回的 load() 才是应该用来发起导航的入口：
- *   - dom-ready 之前卡住超过 LOAD_TIMEOUT_MS 就中止重来，最多 LOAD_ATTEMPTS 次
- *   - 次数用尽或遇到明确错误才显示错误页
- *   - 重试进度推给工具条，让用户知道是在重试而不是卡死
+ * 导航超过 LOAD_TIMEOUT_MS 仍未触发 dom-ready 时中止并重试，进度同步到工具栏。
+ * 重试期间忽略中止引起的加载失败，次数耗尽或遇到明确错误时显示错误页。
  */
 function installNavGuard(wc: Electron.WebContents, barId?: number): (url: string) => void {
   /** 正在进行的这一轮加载，用于让旧一轮的回调失效 */
@@ -352,7 +318,7 @@ function installNavGuard(wc: Electron.WebContents, barId?: number): (url: string
   wc.on('did-navigate', (_e, navUrl) => {
     if (navUrl.startsWith('data:')) return
     setFailed(undefined)
-    // 真实地址已经 commit，兜底值不再需要，留着会在后续导航里变成陈旧数据
+    // 导航提交后使用实际地址，清除临时地址。
     if (barId !== undefined) {
       const entry = bars.get(barId)
       if (entry) entry.pendingUrl = undefined
@@ -379,7 +345,7 @@ function armFirstNavigation(wc: Electron.WebContents, load: (url: string) => voi
 
     const timer = setTimeout(() => {
       if (wc.isDestroyed() || !wc.isLoadingMainFrame()) return
-      // 首屏还没就绪，改由带重试的通道重新加载
+      // 首屏未就绪时使用带重试的加载流程。
       wc.stop()
       load(url)
     }, LOAD_TIMEOUT_MS)
@@ -518,7 +484,7 @@ function bindNavKeys(win: BaseWindow, target: Electron.WebContents): void {
   })
 }
 
-// ---- 工具条的动作分发 ----
+// 工具条的动作分发
 
 let actionBound = false
 
@@ -1003,7 +969,7 @@ function createBrowserShell(title: string): { win: BaseWindow; load: (url: strin
   win.contentView.addChildView(content)
 
   const layout = (): void => {
-    const [w, h] = win.getContentSize()
+    const [w = 0, h = 0] = win.getContentSize()
     bar.setBounds({ x: 0, y: 0, width: w, height: BAR_HEIGHT })
     content.setBounds({ x: 0, y: BAR_HEIGHT, width: w, height: Math.max(0, h - BAR_HEIGHT) })
   }
@@ -1111,14 +1077,7 @@ export async function openAccountPortal(account: Account): Promise<{ url: string
   return { url: PORTAL_ORIGIN }
 }
 
-/**
- * 用内置浏览器打开任意 http(s) 链接（Stripe 账单 / 结算页走这条）。
- *
- * 每次都新开一个窗口而不复用官网主窗口：支付流程被别的操作顶掉就得从头来，
- * 而且用户往往需要一边看账号列表一边付款。
- * 共用同一个私密分区，于是站点身份与「用该账号打开的官网」保持一致，
- * 这些链接本身已把凭据编码在 URL 里，不再需要额外注入 cookie。
- */
+/** 链接自带授权信息，无需注入额外的 Cookie。 */
 export function openInAppUrl(url: string, title = 'Kiro'): { url: string } {
   if (!/^https?:\/\//i.test(url)) throw new Error(t('app.browserHttpOnly'))
   preparePortalSession()

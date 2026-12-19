@@ -1,0 +1,27 @@
+@scope (.vl-viewport) {
+  :scope.vl-viewport {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+
+  .vl-canvas {
+    position: relative;
+    width: 100%;
+  }
+
+  .vl-window {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    will-change: transform;
+  }
+
+  .vl-row {
+    display: flex;
+    align-items: flex-start;
+    white-space: normal;
+  }
+}

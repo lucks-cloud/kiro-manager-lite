@@ -1,7 +1,7 @@
-// English · app：应用外壳与杂项：导航、标题栏、路由标题、主页、关于页、App.vue、utils/、composables/、stores/update 与 refreshLog
+// English · app：应用外壳与杂项：导航、标题栏、路由标题、主页、关于页、App.tsx、utils/、hooks/、stores/update 与 refreshLog
 import type { Namespace } from '../types'
 export default {
-  // ============ Navigation & route titles ============
+  // Navigation & route titles
   navHome: 'Home',
   navAccounts: 'Accounts',
   navAccountsCount: 'Accounts ({count})',
@@ -21,7 +21,7 @@ export default {
   sidebarExpand: 'Expand sidebar',
   sidebarCollapse: 'Collapse sidebar',
 
-  // ============ Title bar: background tasks ============
+  // Title bar: background tasks
   taskImportValidation: 'Validating bulk import',
   taskKeyRefresh: 'Refreshing account tokens',
   taskUsageRefresh: 'Refreshing account usage & credits',
@@ -37,7 +37,7 @@ export default {
   abortKeyRefreshContent:
     '{done}/{total} done. The remaining API Keys will not be refreshed this round; results already refreshed are kept.',
 
-  // ============ Title bar: current account / API Key ============
+  // Title bar: current account / API Key
   viewAccountDetail: 'Click to view account details',
   ideAccount: 'IDE: {account}',
   ideNoMatch: 'IDE: no matching account',
@@ -52,12 +52,12 @@ export default {
   gatewayNotTakenOver: 'API Key gateway is on, but the IDE endpoint is not taken over',
   gatewayOff: 'API Key gateway is off',
 
-  // ============ App.vue: quit confirmation ============
+  // App.tsx: quit confirmation
   quitTitle: 'Quit Kiro Manager Lite',
   quitContent: 'Quitting stops auto refresh and proactive IDE renewal, and closes the tray icon too.',
   quitOk: 'Quit',
 
-  // ============ utils/format ============
+  // utils/format
   never: 'Never',
   statusNormal: 'Normal',
   statusExpired: 'Expired',
@@ -65,7 +65,7 @@ export default {
   statusBanned: 'Banned',
   statusUnchecked: 'Unchecked',
 
-  // ============ utils/ui ============
+  // utils/ui
   labelValue: '{label}: {value}',
   confirmDeleteOk: 'Delete',
   moveToTrash: 'Move to Trash',
@@ -73,7 +73,7 @@ export default {
   useApiKeyContent: 'Use {label} and set it as the current API Key?',
   useApiKeyOk: 'Set as current',
 
-  // ============ utils/tray ============
+  // utils/tray
   tokenMinutesLeft: '{count} min left',
   tokenHoursLeft: '{count} h left',
   trayNoActive: 'No account is signed in',
@@ -84,7 +84,7 @@ export default {
   traySwitched: 'Switched to {email}. Restart Kiro IDE to apply',
   switchFailed: 'Switch failed',
 
-  // ============ utils/groups, batchRun, batchQuery, freshAccount ============
+  // utils/groups, batchRun, batchQuery, freshAccount
   groupNameEmpty: 'Group name cannot be empty',
   groupNameExists: 'Group "{name}" already exists',
   batchAborted: 'Stopped',
@@ -93,11 +93,11 @@ export default {
   batchQueryResultMissing: 'Batch query of {count} keywords: {hits} with results, {missing} not found',
   refreshTokenFailed: 'Failed to refresh token: {error}',
 
-  // ============ utils/appInfo ============
+  // utils/appInfo
   appTagline:
     'Kiro multi-account / API Key management · Quick sign-in to Kiro IDE / CLI / Crew · Local proxy & client setup · Local gateway & call stats · Auto refresh of tokens/credits · Tools · Built-in private browser · Runs in the tray',
 
-  // ============ utils/listSort ============
+  // utils/listSort
   sortCreatedAt: 'Date added',
   sortEmail: 'Email',
   sortUsage: 'Usage %',
@@ -112,7 +112,7 @@ export default {
   sortAsc: 'Ascending',
   sortLabel: '{field} · {dir}',
 
-  // ============ composables/useChatTest ============
+  // hooks/useChatTest
   chatTestDefaultPrompt: 'Print your exact model name and the exact current time!',
   chatTestInputRequired: 'Enter the content to send',
   chatTestModelRequired: 'Select a model',
@@ -121,10 +121,10 @@ export default {
   chatTestChars: '{count} chars',
   chatTestThinkingChars: 'Thinking {count} chars',
 
-  // ============ composables/useListSelection ============
+  // hooks/useListSelection
   batchScopeSuffix: ' ({count})',
 
-  // ============ Home ============
+  // Home
   homeWelcome: '{greeting}, welcome to Kiro Manager Lite',
   greetNight: 'It’s late',
   greetMorning: 'Good morning',
@@ -172,7 +172,7 @@ export default {
     '{count} {noun} have used more credits than their current quota (total {excess}), usually because of a plan downgrade. Their available quota counts as 0',
   quotaEmpty: 'No {noun} with quota yet',
 
-  // ============ About ============
+  // About
   aboutVersion: 'Version {version}',
   aboutCheckUpdate: 'Check for updates',
   aboutChangelog: 'Changelog',
@@ -184,8 +184,12 @@ export default {
   aboutPlatform: 'Platform',
   aboutTechStack: 'Tech stack',
   aboutIntroTitle: 'About this app',
+  aboutSummary:
+    'Manage multiple Kiro accounts and API keys in one place. Switch accounts in Kiro IDE, CLI, and Crew, track credit usage, and review model requests.',
   aboutIntroText:
-    'Built with Electron + Vue 3 + TypeScript for Windows, macOS and Linux. All account data is encrypted and stored on this device, and is never uploaded to any server.',
+    'Kiro Manager Lite is an Electron desktop app for Windows, macOS, and Linux. Its interface uses React, TypeScript, and Ant Design.',
+  aboutDataPrivacy:
+    'The app encrypts account credentials and API keys on this device. With cloud forwarding enabled, requests are always encrypted in transit: the relay uses two layers of TLS, and direct mode negotiates an AES-256-GCM session key with the server\'s public key.',
   aboutFeatures: 'Key features',
   colon: ':',
   featureAccountsName: 'Multi-account management',

@@ -5,7 +5,7 @@ export default {
   closeConfirm: '모든 공급자의 API 프록시에 연결된 CLI 및 데스크톱 설정을 복원합니다. 일부 앱이 종료될 수 있습니다. 공급자와 로컬 프록시 설정은 유지됩니다.',
   closed: 'API 프록시를 끄고 클라이언트 {count}개를 복원했습니다.',
   closeFailed: '일부 클라이언트를 복원하지 못했습니다. 서비스는 계속 실행 중입니다. 확인 후 다시 시도하세요.',
-  // ---- RelayView: 제공업체 목록 ----
+  // RelayView: 제공업체 목록
   title: 'API 프록시',
   intro:
     '클라이언트에는 로컬 전달 주소와 이 앱이 만든 Key를 쓰고, 요청은 이 앱이 그대로 제공업체에 전달합니다. 프로토콜 변환은 하지 않고, 제공업체의 실제 Key는 클라이언트에 쓰지 않으며, 모든 요청을 로그로 남깁니다.',
@@ -34,7 +34,7 @@ export default {
     '이 앱에 저장된 제공업체 정보만 삭제합니다. 클라이언트에 이미 쓴 설정은 자동으로 되돌리지 않지만, 이 제공업체에 연결된 클라이언트의 요청은 이후 실패합니다. 필요하면 아래에서 해당 클라이언트를 "복원"하거나 다른 제공업체에 연결하세요.',
   providerDeleted: '"{name}"을(를) 삭제했습니다',
 
-  // ---- RelayProviderModal ----
+  // RelayProviderModal
   addProviderTitle: '제공업체 추가',
   editProviderTitle: '"{name}" 편집',
   fieldName: '이름',
@@ -115,13 +115,13 @@ export default {
   providerAdded: '"{name}"을(를) 추가했습니다',
   providerSaved: '"{name}"을(를) 저장했습니다',
 
-  // ---- stores/relay.ts ----
+  // stores/relay.ts
   loadFailed: '제공업체를 불러오지 못했습니다',
   saveFailed: '저장하지 못했습니다',
   deleteFailed: '삭제하지 못했습니다',
   setCurrentFailed: '설정하지 못했습니다',
 
-  // ---- ClientSetupPanel ----
+  // ClientSetupPanel
   clientsHint:
     '카드를 클릭하면 설정 파일 위치와 쓰기 / 복원 작업을 볼 수 있습니다. 쓰는 내용은 로컬 전달 주소, 이 클라이언트 전용 로컬 Key, 현재 제공업체의 모델입니다. 한 클라이언트는 한 번에 한쪽(로컬 프록시 또는 한 제공업체)에만 연결되며, 나중에 쓴 쪽이 우선합니다. "복원"하면 원래 설정으로 돌아갑니다.',
   currentProvider: '현재 제공업체',
@@ -166,7 +166,7 @@ export default {
     'ZCode가 자동으로 다시 불러오므로 모델 선택기에서 현재 제공업체의 모델을 선택하면 됩니다. 보이지 않으면 다시 시작하세요.',
   restartHintKimi: '설정은 시작할 때만 읽으므로 Kimi Code를 다시 시작한 뒤 모델 선택기에서 현재 제공업체의 모델을 선택하면 됩니다.',
 
-  // ---- RelayLogCard ----
+  // RelayLogCard
   logCount: '({count}건)',
   logsHint:
     'API 프록시에 연결된 모든 클라이언트는 로컬 전달을 거치며, 요청마다 한 건씩 기록합니다: 상태 코드, 소요 시간, 입력 / 출력 / 캐시 읽기·쓰기 토큰. 입력은 Anthropic 기준으로 캐시에 맞지 않은 부분만 셉니다(OpenAI 계열의 전체 입력에서는 캐시분을 뺐습니다). 제공업체 응답에 사용량이 없으면 토큰은 비워 둡니다. 실시간으로 갱신되며 최대 1000건을 보관합니다.',
@@ -182,7 +182,7 @@ export default {
   logsClearFailed: '지우지 못했습니다',
   logsCleared: '지웠습니다',
 
-  // ---- 本机转发服务（RelayView）与请求日志详情（RelayLogCard） ----
+  // 本机转发服务（RelayView）与请求日志详情（RelayLogCard）
   serverLabel: '로컬 전달',
   serverRunning: '실행 중',
   serverStopped: '실행 안 됨',

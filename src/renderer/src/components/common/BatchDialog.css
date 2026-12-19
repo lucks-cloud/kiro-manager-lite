@@ -1,0 +1,67 @@
+@scope (.kal-batch-dialog) {
+  .title {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .spacer {
+    flex: 1 1 auto;
+  }
+  .count-text {
+    color: var(--kal-muted);
+    font-size: 12px;
+  }
+  .row {
+    display: flex;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--kal-block-bg);
+    border: 1px solid transparent;
+    transition:
+      border-color 0.2s,
+      background 0.2s;
+  }
+  .row.running {
+    border-color: var(--kal-primary);
+  }
+  .row.ok {
+    border-color: #52c41a33;
+  }
+  .row.fail {
+    border-color: #ff4d4f33;
+  }
+  .row-main {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+  .row-state {
+    flex: 0 0 auto;
+    max-width: 52%;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+  }
+  .running-text {
+    color: var(--kal-primary);
+  }
+  .ok-icon,
+  .ok-text {
+    color: #52c41a;
+  }
+  .fail-icon {
+    color: #ff4d4f;
+    flex: 0 0 auto;
+  }
+  .mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  .muted {
+    color: var(--kal-muted);
+  }
+}

@@ -145,8 +145,9 @@ export function saveRelayProvider(input: RelayProviderInput): RelayState {
   const id = text(input?.id)
   if (id) {
     const index = providers.findIndex((p) => p.id === id)
-    if (index < 0) throw new Error(t('relay.providerNotFound'))
-    providers[index] = { ...cleaned, id, createdAt: providers[index].createdAt, updatedAt: now }
+    const existing = providers[index]
+    if (!existing) throw new Error(t('relay.providerNotFound'))
+    providers[index] = { ...cleaned, id, createdAt: existing.createdAt, updatedAt: now }
     setRelayProviders(providers)
     log('info', `[Relay] 已更新供应商 ${cleaned.name}（${cleaned.baseUrl}）`)
     return getRelayState()
@@ -190,7 +191,7 @@ export function setCurrentRelayProvider(id: string | null): RelayState {
   return getRelayState()
 }
 
-// ============ 获取模型列表 ============
+// 获取模型列表
 
 /**
  * 模型列表接口的候选地址，按顺序尝试，404 / 405 就换下一个：
@@ -348,7 +349,7 @@ export async function fetchRelayModels(input: RelayModelFetchInput): Promise<Rel
   throw new Error(t('relay.fetchModelsNotFound', { urls: candidates.join(', ') }))
 }
 
-// ============ 测速 ============
+// 测速
 
 /** 读完响应体（连接才能回到连接池给下一次复用），最多等 3 秒，读不完也不影响结果 */
 async function drain(res: Awaited<ReturnType<typeof httpRequest>>): Promise<void> {

@@ -1,0 +1,159 @@
+@scope (.settings-view) {
+  .throttle-fields {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  /*
+   * 主题风格 / 主题色的选项卡：图标或色块在上、名称在下。
+   * 选中项描边与文字换成主题色，右上角一个实心圆点；未选中的悬停时描边提亮。
+   */
+  .choice-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .choice-card {
+    position: relative;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 76px;
+    height: 72px;
+    padding: 0;
+    /* --kal-border 只有 8% 不透明度，做卡片轮廓太淡，按正文色调一档 */
+    border: 1.5px solid color-mix(in srgb, currentColor 16%, transparent);
+    border-radius: 10px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    transition:
+      border-color 0.15s,
+      color 0.15s;
+  }
+
+  .choice-card:hover {
+    border-color: color-mix(in srgb, var(--kal-primary) 50%, transparent);
+  }
+
+  .choice-card:focus-visible {
+    outline: 2px solid var(--kal-primary);
+    outline-offset: 2px;
+  }
+
+  .choice-card.selected {
+    border-color: var(--kal-primary);
+    color: var(--kal-primary);
+  }
+
+  .choice-card.selected::after {
+    content: '';
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--kal-primary);
+  }
+
+  .choice-label {
+    font-size: 13px;
+    line-height: 1;
+  }
+
+  .choice-card.selected .choice-label {
+    font-weight: 600;
+  }
+
+  .swatch {
+    width: 30px;
+    height: 18px;
+    border-radius: 5px;
+  }
+
+  /* 执行周期：类型下拉 + 按类型出现的几个输入框，一行排开、放不下再换行 */
+  .cycle-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .choice-hint {
+    margin-top: 8px;
+    font-size: 12px;
+    color: var(--kal-muted);
+  }
+
+  /*
+   * 控件与右侧说明文字默认按基线对齐，说明文字会偏下。
+   * 用 flex 居中，让两者垂直对齐。
+   */
+  .field-inline .ant-form-item-control-input-content {
+    display: flex;
+    align-items: center;
+  }
+
+  /* 说明文字与控件间距统一，且可换行、不挤压前面的控件 */
+  .field-inline .ant-form-item-control-input-content > .muted,
+  .field-inline .ant-form-item-control-input-content > .restart-hint {
+    min-width: 0;
+    margin-left: 10px;
+  }
+
+  /* 一个设置项里并排的几个开关：每个开关后面跟它的名字 */
+  .switch-pair {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 16px;
+  }
+  .switch-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  /* 需要重启才完全生效的设置，用红色把代价说在前面 */
+  .restart-hint {
+    color: #ff4d4f;
+    font-size: 12px;
+    line-height: 1.6;
+  }
+
+  /* 下次刷新时间单独占一行，跟在说明文字下方 */
+  .next-refresh {
+    display: block;
+    margin-top: 2px;
+    font-size: 12px;
+  }
+
+  /* 卡片底部的补充说明 */
+  .tips {
+    margin: 0;
+    padding: 10px 12px 10px 26px;
+    border-radius: 8px;
+    background: var(--kal-block-bg);
+    color: var(--kal-muted);
+    font-size: 12px;
+    line-height: 1.9;
+  }
+
+  /* 说明里的外链：在系统浏览器打开，悬停加下划线 */
+  .tips-link {
+    color: var(--kal-primary);
+  }
+  .tips-link:hover,
+  .tips-link:focus-visible {
+    text-decoration: underline;
+    outline: none;
+  }
+}

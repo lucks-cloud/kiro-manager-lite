@@ -17,7 +17,7 @@ import { profileCandidates } from './kiroProfileArn'
 import { codeWhispererEndpoint, qEndpoint } from './kiroEndpoints'
 import { KIRO_BUILDER_ID_PLACEHOLDER_ARN, KIRO_SOCIAL_PROFILE_ARN, isSocialLogin } from './kiroAuth'
 import { directRenewalActive, httpStream } from './net'
-import { accountSession, inSession, withAccountSession } from './directRenewal'
+import { withAccountSession } from './directRenewal'
 import { log } from './logger'
 import { t } from './i18n'
 import { refreshAccountToken } from './accountService'
@@ -121,7 +121,7 @@ function aborted(signal?: AbortSignal): boolean {
   return signal?.aborted === true
 }
 
-// ============ 账号池 ============
+// 账号池
 
 /**
  * 池子里的一员：账号管理里的 OAuth 账号，或 API Key 管理里的 Kiro API Key。
@@ -257,16 +257,8 @@ const REFRESH_LEAD_MS = 2 * 60 * 1000
 /** 剩余不足这个时间就当已过期：请求在路上的这几秒里可能正好过期 */
 const MIN_USABLE_MS = 15 * 1000
 
-/**
- * 确保账号的 accessToken 可用。
- * 刷新结果要落盘：refreshToken 是轮换式的，只留在内存里下次就成废票。
- */
-/** 确保账号的 token 可用（过期就刷新）；联网搜索也要用，所以导出 */
-/**
- * 发往 Kiro 的模型、对话请求前确保令牌可用。直连模式下令牌失效由服务端代为刷新，
- * 本机网络可能根本无法访问刷新端点，这里不在本机发起刷新。
- */
-export async function ensureUpstreamToken(account: Account): Promise<Account> {
+/** 仅模型查询可由直连云端代为续期。反代对话和联网搜索在本机检查并刷新令牌。 */
+export async function ensureModelToken(account: Account): Promise<Account> {
   if (directRenewalActive() && account.credentials.refreshToken) return account
   return ensureToken(account)
 }
@@ -318,14 +310,15 @@ async function doRefresh(account: Account): Promise<Account> {
     status: 'active',
     lastError: undefined
   }
-  if (index >= 0) {
-    data.accounts[index] = { ...data.accounts[index], ...updated, isActive: data.accounts[index].isActive }
+  const current = data.accounts[index]
+  if (current) {
+    data.accounts[index] = { ...current, ...updated, isActive: current.isActive }
     await setAccountData(data).catch(() => undefined)
   }
   return updated
 }
 
-// ============ 模型列表 ============
+// 模型列表
 
 /**
  * 用反代当前策略选中的账号 / Key 拉一次模型列表并缓存。
@@ -348,7 +341,7 @@ export async function fetchProxyModels(
       if (member.kind === 'apiKey') {
         models = await listApiKeyModels(member.key.key, member.key.region)
       } else {
-        const ready = await ensureUpstreamToken(member.account)
+        const ready = await ensureModelToken(member.account)
         owner = { id: ready.id, email: ready.email }
         models = await withAccountSession(ready, () => listKiroModels({
           accessToken: ready.credentials.accessToken,
@@ -385,7 +378,7 @@ export function cachedModelIds(): string[] {
   return getProxyModelIds()
 }
 
-// ============ 事件流解析 ============
+// 事件流解析
 
 /** 是不是普通对象（排除 null 与数组） */
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -620,7 +613,7 @@ async function parseStream(
   }
 }
 
-// ============ 主流程 ============
+// 主流程
 
 export interface CallOptions {
   payload: Record<string, unknown>
@@ -639,7 +632,7 @@ export interface CallOptions {
   maxRetries: number
   retryDelayMs: number
   signal?: AbortSignal
-  /** 有内容写给客户端后返回 false，届时不再重试 */
+  /** 客户端已收到内容时禁止重试。 */
   canRetry: () => boolean
   /** 每次准备用某个账号 / Key 发请求时通知调用方，用于日志展示 */
   onAttempt?: (member: PoolIdentity, attempt: number) => void
@@ -649,7 +642,7 @@ export interface CallOptions {
    *  - headers：上游返回了响应头，之后等的就是模型本身
    */
   onTiming?: (phase: 'prepared' | 'headers') => void
-  /** 本次发给上游的请求体字节数（序列化时顺手量，不再额外 stringify 一遍） */
+  /** 上游请求体字节数，在序列化时统计。 */
   onRequestBytes?: (bytes: number) => void
   /** 上游接受了请求（返回 2xx）的端点主机名，换端点 / 换号时以最后一次为准 */
   onEndpoint?: (host: string) => void
@@ -751,7 +744,7 @@ async function arnListFor(account: Account): Promise<(string | undefined)[]> {
     region: account.credentials.region,
     idp: account.idp,
     authMethod: account.credentials.authMethod
-  }, 'chat')) {
+  }, 'proxyChat')) {
     // 上一次本地候选已经被拒，优先使用此次查到的新 ARN。
     if (retry && account.idp === 'Enterprise') list.unshift(arn)
     else list.push(arn)
@@ -784,7 +777,7 @@ async function prepareMember(member: PoolMember, endpoint: ProxyEndpoint): Promi
       endpoints: [{ name: 'kiro-runtime', url: apiKeyChatEndpoint(region) }]
     }
   }
-  const ready = await ensureUpstreamToken(member.account)
+  const ready = await ensureToken(member.account)
   return {
     identity: { id: ready.id, email: ready.email },
     headers: () => authHeaders(ready.credentials.accessToken),
@@ -816,8 +809,8 @@ async function attemptOnce(
     for (const endpoint of prepared.endpoints) {
       if (aborted(options.signal)) throw new UpstreamError(t('proxy.clientDisconnected'), 499)
       try {
+        // 外部客户端的对话及重试只使用本机网络配置。
         const res = await httpStream(endpoint.url, {
-          cloud: 'chat',
           method: 'POST',
           headers: prepared.headers(),
           body,
@@ -853,19 +846,7 @@ async function attemptOnce(
 /** 一个请求最多轮到这么多个账号：池子有几百个号时，不至于一个请求把每个都试一遍 */
 const MEMBER_CAP = 20
 
-/**
- * 发起一次上游对话。
- *
- * 失败时的处理分三类：
- *  - 请求本身不合法（非 profileArn 引起的 400）：换谁都一样，直接报错。
- *  - 这个号用不了（额度耗尽 / 被封 / 凭证失效 / 授权被拒）：静默换下一个号。
- *    这是选号而不是重试，关掉自动重试时也照样跳过，否则池子里一个废号就能让请求失败。
- *  - 其余（限流、5xx、网络、空响应）是临时故障：
- *    开了自动重试 → 在同一个号上每隔 retryDelayMs 重发，最多 maxRetries 次；
- *    仍失败就静默换下一个号，同样最多重发 maxRetries 次，直到池子里的号都试过。
- *    没开 → 直接把错误报给客户端。
- * 任何时候只要已经有内容写给客户端，就不再重试（canRetry 由调用方如实反映）。
- */
+/** 请求参数错误直接返回，账号和临时故障按策略处理。客户端收到内容后禁止重试。 */
 export async function callUpstream(
   options: CallOptions,
   callbacks: UpstreamCallbacks
@@ -898,11 +879,9 @@ export async function callUpstream(
     if (aborted(options.signal)) throw new UpstreamError(t('proxy.clientDisconnected'), 499)
     const isLast = index === Math.min(members.length, MEMBER_CAP) - 1
 
-    // 同一个账号的准备与各次尝试共用一个会话：直连服务端刷新后，后续请求改用新令牌。
-    const session = member.kind === 'account' ? accountSession(member.account) : undefined
     let prepared: PreparedMember
     try {
-      prepared = await inSession(session, () => prepareMember(member, options.endpoint))
+      prepared = await prepareMember(member, options.endpoint)
     } catch (error) {
       // 凭证刷不出来属于「这个号用不了」，跳过；粘在它上面的会话一并解绑
       dropBinding(member)
@@ -917,7 +896,7 @@ export async function callUpstream(
       attempts++
       options.onAttempt?.(prepared.identity, attempts)
 
-      const result = await inSession(session, () => attemptOnce(prepared, options, callbacks, bodyFor))
+      const result = await attemptOnce(prepared, options, callbacks, bodyFor)
       if (result.ok) {
         const { outcome } = result
         // 失败轮换下来最终成功的号，才是这个会话接下来该用的

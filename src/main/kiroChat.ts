@@ -91,7 +91,7 @@ function isTerminalStatus(status: number): boolean {
   return status === 402 || status === 423
 }
 
-// ============ 模型列表 ============
+// 模型列表
 
 interface RawModel {
   modelId?: string
@@ -215,7 +215,7 @@ interface ModelResult {
   profileArn: string
 }
 
-/** 模型目录按页读取。原版与轻量查询共用认证、区域选择和翻页规则。 */
+/** 模型目录与轻量查询共用认证、区域选择和分页规则。 */
 async function* accountModelPages(input: ModelInput) {
   const { page, profileArn } = await firstModelPage(input)
   let data = page
@@ -257,7 +257,7 @@ export async function listKiroModels(input: ModelInput): Promise<KiroModelInfo[]
   return (await listKiroModelsWithProfile(input)).models
 }
 
-// ============ 对话测活 ============
+// 对话测活
 
 interface ChatStreamCallbacks {
   onDelta: (text: string) => void
@@ -269,11 +269,7 @@ const RAW_MAX_BYTES = 3 * 1024 * 1024
 /** 非 2xx 的响应体一般就是一句 JSON 报错，留 20KB 足够 */
 const RAW_MAX_BODY = 20 * 1024
 
-/**
- * 记录一次请求的原样返回（一个端点 × 一个 profileArn 算一次），测活结束后随结果或错误交给界面。
- * 只记响应，不记请求：请求头里有 token，不能下发到渲染层。
- * 尝试一开始就放进 trace，所以网络错误、超时、用户中止这些「没拿到响应」的情况也有记录。
- */
+/** 跟踪每次尝试，包含超时、网络错误和取消。过滤请求头中的敏感字段，避免令牌进入渲染层。 */
 class RawRecorder {
   readonly raw: ChatRawAttempt
   private bytes = 0
@@ -378,13 +374,7 @@ interface ChatStreamResult {
   thinkingChars?: number
 }
 
-/**
- * 拼一段和 Kiro IDE 同类的上下文。
- *
- * 后端只负责路由模型，不会告诉模型「你是谁、现在几点」——这些是 IDE 在系统提示里
- * 自己注入的。所以裸问「你是什么模型 / 现在几点」时模型只能回答不知道，
- * 这不代表请求没带 modelId。测活始终补上同样的上下文，行为才和 IDE 一致。
- */
+/** 测活时注入模型和时间上下文，与 IDE 的提示内容保持一致。 */
 function contextPrefix(modelId: string): string {
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
   const now = new Date()
@@ -424,16 +414,7 @@ function buildPayload(input: ChatTestInput, profileArn: string | undefined): Rec
       currentMessage: { userInputMessage }
     }
   }
-  /*
-   * additionalModelRequestFields 放在请求体**根级**（与 conversationState 同层）。
-   * 实测出来的：放在 userInputMessage / userInputMessageContext / conversationState 里
-   * 一律 200 但被静默忽略；只有根级会校验内容 —— 给非法档位时才回
-   * 400 "Invalid additionalModelRequestFields: does not have a value in the enumeration [...]"。
-   * 字段名也按模型校验：Claude 系只认 output_config、GPT 系只认 reasoning，
-   * 而本来没有这一层的模型（如 claude-sonnet-4.5）带上就回
-   * 400 "additionalModelRequestFields is not supported for this model"。
-   * 所以档位只能来自该模型自己的 schema，不能跨模型套用。
-   */
+  /* additionalModelRequestFields 与 conversationState 同级，推理档位按所选模型的 schema 校验。 */
   if (input.additionalModelRequestFields) {
     payload.additionalModelRequestFields = input.additionalModelRequestFields
   }
@@ -570,7 +551,7 @@ async function streamWithArn(
       if (!recorder.raw.error) recorder.finish('error', lastError)
       // 已经出过字：只能就此报错，换端点重发会让界面出现两段拼起来的回复
       if (emitted) throw e
-      // 授权类错误不再试下一个端点，直接冒泡让上层换 profileArn
+      // 授权错误交给上层切换 profileArn。
       const status = (e as { status?: number }).status
       if (status !== undefined && (isAuthStatus(status) || isTerminalStatus(status))) throw e
       // 最后一个端点也失败才向上抛
@@ -582,13 +563,8 @@ async function streamWithArn(
 }
 
 /**
- * 发起一次流式对话。
- *
- * 优先使用已知 profileArn，首次尝试被拒后才查找其他候选。
- * 已经开始出字之后不再重试，避免界面上出现两段拼在一起的回复。
- *
- * 每一次尝试（profileArn × 端点）都留下原始返回：成功时放进结果的 raw，
- * 失败时随 ChatTestError 抛出，界面两种情况都能查看。
+ * 优先使用已知 profileArn，被拒后才查找其他候选。流式输出开始后禁止重试，避免拼接多份回复。
+ * 成功和失败结果都携带各次尝试的记录。
  */
 export async function streamKiroChat(
   input: ChatTestInput,
@@ -626,7 +602,7 @@ export async function streamKiroChat(
   throw fail(lastError instanceof Error ? lastError : new Error(t('kiro.chatTestFailed')))
 }
 
-// ============ API Key（ksk_）真实对话测活 ============
+// API Key（ksk_）真实对话测活
 
 /**
  * 使用 Kiro 官方 API Key 发起一次真实流式对话。

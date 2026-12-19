@@ -1,0 +1,27 @@
+@scope (.group-manage-modal) {
+  .manage {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  /* 输入框吃掉剩余宽度，按钮按内容宽 */
+  .manage .ant-space-compact .ant-input-affix-wrapper,
+  .manage .ant-space-compact .ant-input {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 12px;
+  }
+
+  .muted {
+    color: var(--kal-muted);
+  }
+}

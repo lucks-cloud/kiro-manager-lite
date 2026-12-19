@@ -86,7 +86,7 @@ async function runningKiroExe(): Promise<string | undefined> {
 async function quitKiro(): Promise<boolean> {
   if (!(await isKiroRunning())) return false
 
-  // 进程一退就查不到路径了，必须在关之前记
+  // 关闭进程前保存可执行文件路径。
   if (process.platform === 'win32') lastKiroExe = (await runningKiroExe()) ?? lastKiroExe
 
   if (process.platform === 'darwin') {

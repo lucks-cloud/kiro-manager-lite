@@ -1,0 +1,65 @@
+@scope (.chat-frame-list) {
+  :scope.frames-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  :scope.raw-counts {
+    margin-bottom: 6px;
+  }
+  :scope.raw-frames {
+    border-radius: 8px;
+    background: var(--kal-block-bg);
+    padding: 6px 10px;
+    font-size: 12px;
+    line-height: 1.7;
+  }
+  .raw-row {
+    display: flex;
+    gap: 10px;
+    padding: 1px 0;
+  }
+  .raw-row.omitted {
+    color: var(--kal-muted);
+    font-style: italic;
+  }
+  .raw-index {
+    flex: 0 0 34px;
+    text-align: right;
+    color: var(--kal-muted);
+  }
+  .raw-type {
+    flex: 0 0 170px;
+    color: var(--kal-primary);
+    word-break: break-all;
+  }
+  .raw-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+  :scope.raw-note {
+    margin-top: 8px;
+    font-size: 12px;
+  }
+  :scope.raw-section {
+    margin: 12px 0 6px;
+    font-weight: 600;
+  }
+  :scope.raw-pre {
+    margin: 0;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: var(--kal-block-bg);
+    font-size: 12px;
+    line-height: 1.7;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+  :scope.mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+}

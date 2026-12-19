@@ -32,10 +32,12 @@ files:
   - 'out/**/*'
   - 'resources/**/*'
   - 'LICENSE'
-  # 保留 cbor-x 的运行时入口与授权，排除第三方测试、构建配置和调试映射。
-  - '!node_modules/cbor-x/dist/*.map'
-  - '!node_modules/cbor-x/dist/test.js'
-  - '!node_modules/cbor-x/{rollup.config.js,webpack.config.js,benchmark.md}'
+  # 主进程使用 CommonJS，保留运行入口、原生模块与许可证。
+  - '!node_modules/cbor-x/dist/{*.map,test.js,decode-no-eval.cjs,index*}'
+  - '!node_modules/cbor-x/{*.js,benchmark.md}'
+  - '!node_modules/jsonc-parser/lib/esm/**/*'
+  - '!node_modules/undici/{docs,scripts,types}/**/*'
+  - '!node_modules/@electron-toolkit/utils/dist/{*.mjs,*.d.cts,*.d.mts}'
 asarUnpack:
   - resources/**
 # 产物统一命名：${name}-${version}-${平台}-${arch}.${ext}，避免默认名里带空格
@@ -76,10 +78,7 @@ dmg:
   # 所有图标都放在内容区上部：路径栏 / 状态栏跟随用户的 Finder 全局设置，DMG 里关不掉，
   # 开着时可视高度会少五十点左右，图标压得太低就会出现滚动条。
   contents:
-    # 安装指南（纯文本，双击用「文本编辑」打开）：说明 macOS 首次打开被拦截的处理办法，
-    # 避免用户把安全拦截误当成安装失败。
-    # path 自 electron-builder 26 起不再按 buildResources 解析，而是原样交给 dmgbuild
-    # （相对工程根目录），所以这里要写成 build/ 开头；只写文件名会报 FileNotFoundError。
+    # 安装指南说明首次启动时的安全提示。dmgbuild 从项目根目录解析路径。
     - x: 280
       y: 60
       type: file
@@ -92,16 +91,8 @@ dmg:
       y: 180
       type: link
       path: /Applications
-    # 这里原本还给卷上的隐藏文件（.background / .Trashes / .VolumeIcon.icns / .fseventsd）
-    # 各写了一条只有 name、没有 path 的条目，用来把它们挪进窗口角落，
-    # 这样开着「显示隐藏文件」的用户打开 DMG 不会出现滚动条。
-    # electron-builder 26 起不能再这么写：缺 path 的 file 条目会被填上 .app 的路径
-    # （dmgUtil 里的 `path: c.path || appPath`），dmgbuild 于是去把整个 .app
-    # 拷成 .VolumeIcon.icns，直接构建失败。没有替代写法，只能去掉这几条。
-    # 代价是开了显示隐藏文件的用户可能看到滚动条，属于观感问题。
 pkg:
-  # 固定装到 /Applications；不允许重定位：否则机器上已有同 bundle id 的副本（比如在下载目录里双击过）时，
-  # 安装器会把新版本装到那个副本的位置，用户在「应用程序」里看到的还是旧版
+  # 固定安装到 /Applications，防止同一 bundle ID 的其他副本影响安装路径。
   installLocation: /Applications
   isRelocatable: false
   # 只允许装到本机的 /Applications：选「仅为我安装」会落到 ~/Applications，
@@ -109,7 +100,7 @@ pkg:
   allowAnywhere: false
   allowCurrentUserHome: false
   allowRootDirectory: true
-  # 允许降级覆盖：回退到旧版本排查问题时不被拦
+  # 允许降级安装。
   isVersionChecked: false
   # 安装后脚本走默认位置 build/pkg-scripts/postinstall（必须可执行）：再清一次隔离属性兜底
 win:
@@ -130,7 +121,7 @@ nsis:
   shortcutName: Kiro Manager Lite
   deleteAppDataOnUninstall: false
 linux:
-  # 同上：linux-arm64 的预编译包本机没装，交叉编译会挂，只出 x64
+  # Linux 仅打包 x64，避免跨架构编译缺失的原生依赖。
   target:
     - target: AppImage
       arch:

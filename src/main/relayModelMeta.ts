@@ -1,17 +1,5 @@
-// API反代：查模型资料（上下文窗口、输出上限、推理、思考等级、图片输入）
-//
-// 中转站的 /v1/models 只给 id（new-api 系多一个 owned_by），这些参数得另外查。做法照 cc-switch
-// （src/lib/modelMetadata.ts 的 resolveModelMetadata），逐字段按优先级取值，前面的来源没写的字段才由后面的补：
-//  1. models.dev 里按请求地址认出的那家供应商（provider.api 与请求地址是同一个接口）；
-//  2. models.dev 里的原厂条目：各家的同名条目用 canonical_model_id 指回原厂（anthropic/claude-opus-4-6），
-//     GPT 的窗口按 GPT_CONTEXT_WINDOW_CAP 封顶。比 cc-switch 宽松：同名条目按写法变体多找几种
-//     （点与短横、日期快照、版本号前的 v），指向按票数过半认定，原厂名下已经没有这一条时按各家托管条目取常见值，
-//     细节见 idVariants 与 resolveVendor。claude-sonnet-4.5、deepseek-3.2 这类 cc-switch 查不到的由此补上；
-//  3. 本机本地反代从 Kiro 账号拉到的模型列表（cc-switch 没有这一层）。不少中转站背后就是 Kiro，
-//     模型名一模一样，models.dev 实在查不到的（auto 等）从这里补。
-//
-// models.dev 的 api.json 解压后约 7MB，只留用得到的几个字段存一份到 userData，12 小时内不重复下载；
-// 下载失败时用旧的那份，一份都没有就只查 Kiro 列表，界面上提示一句。
+// 为模型 ID 补充上下文窗口、输出上限、推理与图像能力。匹配策略参考 cc-switch。
+// 下载失败可使用本地缓存，缺少缓存时回退到 Kiro 模型列表。
 import { app } from 'electron'
 import * as fs from 'fs/promises'
 import * as path from 'path'
@@ -43,7 +31,7 @@ const FRESH_MS = 12 * 60 * 60 * 1000
  */
 const PSEUDO_IDS = new Set(['auto'])
 
-// ============ models.dev 资料：精简后的形状 ============
+// models.dev 资料：精简后的形状
 
 /** 一个模型条目里用得到的字段（键名缩短，存盘小一些） */
 interface DevModel {
@@ -122,7 +110,7 @@ function compactModelsDev(raw: unknown, fetchedAt: number): DevData {
   return { fetchedAt, providers }
 }
 
-// ============ 索引与查找（照 cc-switch） ============
+// 索引与查找（照 cc-switch）
 
 const VERSION_SEGMENT = /^v\d+(?:(?:alpha|beta)\d*)?$/
 const REQUEST_SEGMENTS = new Set(['responses', 'messages'])
@@ -285,19 +273,7 @@ function findByVendorStrict(index: DevIndex, modelId: string): DevModel | undefi
   return found.size === 1 ? found.values().next().value : undefined
 }
 
-/**
- * 原厂兜底。先按 cc-switch 的严格规则查（findByVendorStrict），查得到就用它的结果；查不到时再放宽两处：
- *
- * 1. 指向投票。cc-switch 要求同名条目指向的原厂条目只有一个，有一家指错就整个放弃
- *    （minimax-m2.5 有 35 家指向 minimax/MiniMax-M2.5，greenpt 一家指向 MiniMax-M3，结果什么都查不到）。
- *    这里按 canonical_model_id 分组计票，过半的那组胜出；没有过半说明确实说不清，仍然放弃。
- *    没写指向的条目，只有原厂自己名下的才算一票（投给它自己），和 cc-switch 的「自有条目」一致。
- *
- * 2. 原厂条目缺失时取常见值。models.dev 的 anthropic 名下已经没有 claude-sonnet-4-5、deepseek 名下没有
- *    deepseek-v3.2，cc-switch 遇到这种情况查不到。但各家托管的条目还在（claude-sonnet-4.5 有二十来家），
- *    就按胜出那组的条目逐字段取最常见的值：窗口、输出持平时取小的（写小只是提前压缩，写大会被上游拒），
- *    思考等级持平时不声明（声明了模型不支持的档位，请求会失败），是否推理、能否收图要过半才算。
- */
+/** 优先按供应商严格匹配。缺少精确结果时，按同名记录保守推断能力，避免提供不可用的档位。 */
 function resolveVendor(index: DevIndex, modelId: string): { fields: MetaFields; consensusOf?: number } | undefined {
   // cc-switch 能查到的照它的结果，放宽的规则只管它查不到的：两边对同一个模型给出不同答案时以 cc-switch 为准
   const strict = findByVendorStrict(index, modelId)
@@ -396,13 +372,9 @@ function fromDev(model: DevModel): MetaFields {
   }
 }
 
-// ============ 本机 Kiro 模型列表 ============
+// 本机 Kiro 模型列表
 
-/**
- * Kiro 列表用点号写版本（claude-sonnet-4.5），中转站有的照搬、有的改成短横（claude-sonnet-4-5），
- * 有的带日期快照或 -thinking 后缀，依次换几种写法去对。不用本地反代的别名表：那张表会把 gpt-* 指到 sonnet，
- * 拿来查资料就张冠李戴了。
- */
+/** 模型名称匹配兼容点号、连字符、日期快照和推理后缀。 */
 function kiroCandidates(modelId: string): string[] {
   const base = normalizeModelId(modelId).replace(/-thinking$/, '')
   const dotted = base.replace(/^(claude-[a-z]+)-(\d+)-(\d{1,2})(?=$|[^\d])/, '$1-$2.$3')
@@ -425,7 +397,7 @@ function fromKiro(models: KiroModelInfo[], modelId: string): MetaFields | null {
   }
 }
 
-// ============ 合并 ============
+// 合并
 
 function countFields(meta: MetaFields): number {
   return Object.values(meta).filter((v) => v !== undefined).length
@@ -473,14 +445,14 @@ function resolveRelayModelMeta(
   const kiro = fromKiro(sources.kiro, id)
   if (kiro) add('kiro', kiro)
   if (!used.length) return null
-  // 去掉值为 undefined 的键，IPC 传过去干净些
+  // IPC 返回值省略未定义字段。
   const clean = Object.fromEntries(Object.entries(meta).filter(([, v]) => v !== undefined)) as MetaFields
   return { ...clean, ...(consensusOf ? { consensusOf } : {}), sources: used }
 }
 
-// ============ 下载与缓存 ============
+// 下载与缓存
 
-/** 下载失败后多久内不再重试：离线时每打开一次选择器都等满超时，体验太差 */
+/** 下载失败后的重试间隔，避免离线时重复等待。 */
 const RETRY_AFTER_FAIL_MS = 5 * 60 * 1000
 
 let memory: { data: DevData; index: DevIndex } | null = null

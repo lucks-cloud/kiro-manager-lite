@@ -1,7 +1,7 @@
 // 한국어 · keysUi：API Key 相关组件 components/keys/*
 import type { Namespace } from '../types'
 export default {
-  // ============ 공통 ============
+  // 공통
   region: '리전',
   currentInUse: '사용 중',
   switchToKey: '이 Key로 전환',
@@ -15,19 +15,19 @@ export default {
   requestCount: '요청 수',
   creditsConsumed: '크레딧 사용량',
 
-  // ============ AddApiKeyModal ============
+  // AddApiKeyModal
   addTitle: 'Kiro API Key 추가',
   addRegionHint: 'Key마다 리전이 다를 수 있습니다. 잘못 선택하면 한도 조회와 요청이 실패합니다',
   addNotePlaceholder: '예: 메인 Key',
   addSuccess: 'API Key를 추가하고 검증했습니다',
   addVerifyFailed: 'Key는 저장했지만 원격 검증에 실패했습니다: {error}',
 
-  // ============ ImportApiKeysModal ============
+  // ImportApiKeysModal
   importTitle: 'API Key 일괄 가져오기',
   importRegionHint: '이번에 가져오는 Key는 모두 이 리전을 사용합니다. 가져온 뒤 카드에서 하나씩 변경할 수 있습니다',
   importPlaceholder: 'ksk_로 시작하는 API Key를 한 줄에 하나씩 입력하세요. 빈 줄과 중복 항목은 자동으로 무시됩니다',
 
-  // ============ ExportApiKeysModal ============
+  // ExportApiKeysModal
   exportTitle: 'API Key 내보내기',
   exportScopeSelected: '선택한 {count}개',
   exportScopeAll: '전체 {count}개',
@@ -43,7 +43,7 @@ export default {
   exportCopied: 'API Key {count}개를 클립보드에 복사했습니다',
   exportDone: 'API Key {count}개를 내보냈습니다',
 
-  // ============ BatchKeyModelsModal ============
+  // BatchKeyModelsModal
   modelsAlert:
     '목록 순서대로 각 API Key에서 사용할 수 있는 모델을 하나씩 조회합니다. 하나가 실패해도 나머지에는 영향이 없습니다. 구독 등급에 따라 사용할 수 있는 모델이 다를 수 있습니다.',
   modelsEmpty: '이 구간에는 API Key가 없습니다',
@@ -51,7 +51,7 @@ export default {
   copyFullKeyTip: '클릭하여 전체 API Key 복사',
   keyCopied: 'API Key를 복사했습니다',
 
-  // ============ ApiKeyTestModal ============
+  // ApiKeyTestModal
   testTitle: 'API Key 온라인 상태 확인',
   testCurrentKey: '현재 API Key: {key}',
   testOkLabel: 'API Key 사용 가능',
@@ -66,14 +66,13 @@ export default {
   testStart: '테스트 시작',
   testFailed: '테스트 실패',
 
-  // ============ ApiKeyBatchTestModal ============
+  // ApiKeyBatchTestModal
   batchTestTitle: 'API Key 일괄 상태 확인',
   batchTestWarning: '일괄 상태 확인은 Key마다 실제 대화를 한 번씩 보내므로 한도가 소모될 수 있습니다',
   batchTestWarningDesc:
     '한도는 실제로 사용 가능한 Key에서만 소모됩니다(Key당 요청 1회, 프롬프트는 최대한 짧게 줄였습니다). 만료되었거나 차단된 Key는 업스트림에서 바로 거부되어 소모가 없습니다. 비정상 활동으로 판단되지 않도록 목록 순서대로 하나씩 테스트합니다.',
   batchTestTotal: '총 {count}개',
   batchTestOkCount: '사용 가능 {count}',
-  batchTestFailCount: '실패 {count}',
   batchTestPendingCount: '미확인 {count}',
   batchTestProgress: '확인 중 {done}/{total}',
   batchTestFinished: '완료',
@@ -85,7 +84,7 @@ export default {
   batchTestStart: '상태 확인 시작',
   batchTestRestart: '다시 확인',
 
-  // ============ GatewayRetryModal ============
+  // GatewayRetryModal
   retryTitle: '게이트웨이 오류 자동 재시도',
   retryDesc:
     '켜면 API Key 게이트웨이가 Kiro 속도 제한에 걸렸을 때 스스로 기다렸다가 다시 보냅니다. 대화가 끊기지 않으며 직접 계속을 누를 필요가 없습니다.',
@@ -104,7 +103,7 @@ export default {
   retryDisabled: '꺼짐: 오류가 Kiro IDE에 그대로 전달됩니다',
   retryResetDone: '권장 상태 코드로 복원했습니다',
 
-  // ============ KiroCliConnectModal ============
+  // KiroCliConnectModal
   cliTitle: 'API Key로 Kiro CLI 연결',
   cliLead: 'Kiro CLI는 환경 변수 {env}를 읽어 로그인합니다. 브라우저가 필요 없어 CI/CD와 자동화 스크립트에 적합합니다.',
   cliAutoTitle: '원클릭 설정',
@@ -143,7 +142,7 @@ export default {
   cliRemoved: 'KIRO_API_KEY를 제거했습니다',
   cliCommandCopied: '명령을 복사했습니다(전체 API Key 포함)',
 
-  // ============ KeyCard ============
+  // KeyCard
   cardUpdatedAt: '사용량 및 크레딧 업데이트: {time}',
   cardNotSynced: '아직 동기화되지 않음',
   cardNoGatewayRequests: '이 Key는 아직 로컬 게이트웨이를 통해 요청을 보낸 적이 없습니다',
@@ -168,7 +167,7 @@ export default {
   cardCopyTip: '전체 API Key 복사',
   cardCliTip: '이 API Key로 Kiro CLI 연결',
 
-  // ============ GatewayHistoryModal ============
+  // GatewayHistoryModal
   historyTitle: '게이트웨이 호출 기록',
   historyTitleWithLabel: '게이트웨이 호출 기록 · {label}',
   historyColTime: '시간(분 단위)',
@@ -187,7 +186,7 @@ export default {
   historyResetContent: '누적 요청 수, 성공률, 크레딧 사용량과 모든 기록 그래프가 함께 삭제됩니다. 이 작업은 되돌릴 수 없습니다.',
   historyResetDone: '이 Key의 게이트웨이 통계를 지웠습니다',
 
-  // ============ ApiKeyDetailDrawer ============
+  // ApiKeyDetailDrawer
   detailTitle: 'API Key 상세 정보',
   detailRefreshUsage: '사용량 새로 고침',
   detailTest: '온라인 상태 확인',
@@ -219,6 +218,6 @@ export default {
   detailEmailCopied: '이메일을 복사했습니다',
   detailExported: '내보냈습니다',
 
-  // ============ ApiKeyFilterPanel ============
+  // ApiKeyFilterPanel
   filterMatched: 'API Key {count}개 일치'
 } satisfies Namespace<'keysUi'>

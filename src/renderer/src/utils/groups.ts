@@ -1,5 +1,5 @@
 // 分组相关的公用小工具：账号列表与 API Key 列表共用同一套分组语义
-import { watchEffect } from 'vue'
+import { autorun } from 'mobx'
 import type { AccountGroup } from '@shared/types'
 import { groupIdsOf, isTrashed, type Groupable, type Trashable } from '@shared/itemGroups'
 import { t } from '@/i18n'
@@ -13,10 +13,10 @@ export const UNGROUPED = '__none__'
 
 /**
  * 分组名称为空时的提示，新建与改名共用。
- * 导出是活绑定，下面的 watchEffect 跟着界面语言改写它：导入方在用到时读到的就是当前语言的文案。
+ * 导出是活绑定，下面的 autorun 跟着界面语言改写它：导入方在用到时读到的就是当前语言的文案。
  */
 export let EMPTY_GROUP_NAME = ''
-watchEffect(() => {
+autorun(() => {
   EMPTY_GROUP_NAME = t('app.groupNameEmpty')
 })
 
@@ -47,12 +47,7 @@ export function sortGroups(groups: AccountGroup[] | undefined): AccountGroup[] {
   return [...(groups ?? [])].sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
 }
 
-/**
- * 统计各分组下的条目数，外加「未分组」一项，用于面板上的计数。
- * 一个条目属于多个分组时，每个分组各计一次；
- * 分组都已被删除的条目计入未分组，避免残留 id 让计数对不上。
- * 回收站里的条目不计入（它们不出现在正常列表里）。
- */
+/** 按有效分组分别计数，无有效分组的条目计为未分组。排除回收站。 */
 export function countByGroup<T extends Groupable & Trashable>(
   items: T[],
   groups: AccountGroup[]
@@ -67,7 +62,7 @@ export function countByGroup<T extends Groupable & Trashable>(
       counts[id]++
       matched = true
     }
-    if (!matched) counts[UNGROUPED]++
+    if (!matched) counts[UNGROUPED] = (counts[UNGROUPED] ?? 0) + 1
   }
   return counts
 }

@@ -1,4 +1,4 @@
-// 한국어 · settings: 설정 화면 views/SettingsView.vue
+// 한국어 · settings: 설정 화면 views/SettingsView.tsx
 import type { Namespace } from '../types'
 export default {
   appearanceTitle: '인터페이스 및 표시',
@@ -7,7 +7,7 @@ export default {
   languageHint:
     '변경 즉시 적용됩니다. "시스템 설정 따르기"는 OS의 기본 언어를 사용하며, 목록에 없으면 English로 표시합니다',
 
-  // ============ 인터페이스 및 표시 ============
+  // 인터페이스 및 표시
   themeMode: '테마',
   themeAuto: '자동',
   themeLight: '라이트',
@@ -33,14 +33,14 @@ export default {
   privacyModeHint: '목록과 상세 정보에서 이메일, 닉네임, API Key 등 개인정보를 가립니다',
   usagePrecision: '크레딧 소수 2자리',
 
-  // ============ 자동 갱신의 다음 실행 ============
+  // 자동 갱신의 다음 실행
   nextRefreshOff: '꺼짐, 자동으로 실행되지 않음',
   nextRefreshRunning: '이번 회차 실행 중…',
   countdownMinutes: '{minutes}분 {seconds}초 후',
   countdownSeconds: '{seconds}초 후',
   nextRefreshAt: '다음 갱신 {time} ({countdown})',
 
-  // ============ 계정 갱신과 API Key 갱신 공용 ============
+  // 계정 갱신과 API Key 갱신 공용
   taskManager: '작업 관리',
   autoRefreshUsage: '사용량 자동 갱신',
   skipExhausted: '소진 시 건너뛰기',
@@ -57,7 +57,7 @@ export default {
   throttleHint: '대기를 0으로 하면 제한하지 않습니다',
   confirmBeforeDelete: '삭제 전 확인',
 
-  // ============ 계정 갱신 ============
+  // 계정 갱신
   accountRefreshTitle: '계정 갱신',
   autoRefreshKey: '토큰 자동 갱신',
   autoRefreshKeyHint: '30분 안에 만료되는 계정만 갱신해 불필요한 Refresh Token 교체를 피합니다',
@@ -95,7 +95,7 @@ export default {
   accountTipProactiveRenewal:
     '사전 갱신은 IDE에서 현재 활성화된 계정 하나에만 타이머를 유지하며, 갱신에 성공하면 디스크에 다시 쓰고 화면을 새로 고칩니다. 그 계정이 더 이상 IDE 현재 계정이 아니면 자동으로 멈추고 IDE 자체에 맡깁니다.',
 
-  // ============ API Key 갱신 ============
+  // API Key 갱신
   apiKeyRefreshTitle: 'API Key 갱신',
   apiKeyAutoRefreshUsageHint: '모든 API Key의 구독 유형과 크레딧 사용량을 주기적으로 동기화합니다. 기본으로 켜져 있습니다',
   apiKeySkipExhaustedHint: '크레딧을 모두 사용한 API Key는 사용량을 갱신하지 않고, 한도 초기화 시간이 되면 자동으로 재개합니다',
@@ -114,7 +114,7 @@ export default {
   apiKeyTipMissedRounds: '창을 트레이로 최소화했거나 컴퓨터가 절전에서 깨어난 뒤 놓친 회차는 자동으로 다시 실행됩니다.',
   apiKeyTipFailure: '동기화에 실패하면 마지막으로 성공한 구독과 한도를 유지하고 오류 상태만 업데이트합니다.',
 
-  // ============ 네트워크 프록시 ============
+  // 네트워크 프록시
   proxyTitle: '네트워크 프록시',
   proxyEnabled: '프록시 사용',
   proxyUrl: '프록시 주소',
@@ -123,7 +123,7 @@ export default {
     'http / https / socks5 / socks5h를 지원하며 사용자 이름과 비밀번호를 포함할 수 있습니다(예: socks5h://사용자 이름:비밀번호@호스트:포트). 프로토콜을 생략하면 http로 처리합니다(예: 127.0.0.1:7890).',
   proxyTipProxied:
     '프록시를 거치는 요청: 계정 토큰 갱신, 크레딧 사용량과 구독 조회, 온라인 로그인, 계정과 API Key의 상태 확인 대화, API Key 사용량 동기화, API Key 신청, 로컬 프록시의 업스트림 전달, 웹 검색, 네트워크 진단, 앱 업데이트 확인 및 다운로드.',
-  proxyTipDirect: '클라우드가 꺼져 있으면 API Key 게이트웨이가 직접 연결합니다. 내장 브라우저는 시스템 프록시를 사용합니다.',
+  proxyTipDirect: 'API Key 게이트웨이는 채팅을 업스트림에 직접 전송합니다. 모델 목록 조회는 클라우드 설정을 따릅니다. 내장 브라우저는 시스템 프록시를 사용합니다.',
   proxyTipFallback:
     '스위치를 끄거나 주소를 비워 두면 시스템 환경 변수 HTTPS_PROXY / HTTP_PROXY를 사용하고, 둘 다 없으면 직접 연결합니다.',
   proxyTipSocks:
@@ -134,7 +134,7 @@ export default {
   cloudEnabled: '클라우드 사용',
   cloudConfirmTitle: '활성화 안내',
   cloudAcknowledge: '확인 후 활성화',
-  cloudScope: '온라인 로그인, 계정 및 API Key 추가·가져오기, 모델 조회 및 채팅은 다음 주소를 거칩니다.',
+  cloudScope: '온라인 로그인, 계정 및 API Key 추가·가져오기, 모델 조회와 앱 내 상태 확인용 채팅은 다음 주소를 거칩니다. 외부 클라이언트의 채팅은 항상 로컬 네트워크를 사용합니다.',
   cloudReconfirm: '현재 주소를 수정하거나 삭제하면 중계가 꺼집니다. 다시 활성화할 때 주소와 모드를 확인하세요.',
   cloudToggleFailed: '클라우드 설정을 변경하지 못했습니다. 현재 주소를 확인한 후 다시 시도하세요.',
   cloudUrl: '클라우드 주소',
@@ -147,8 +147,8 @@ export default {
   cloudOfficial: '공식',
   cloudRelay: '중계',
   cloudDirect: '직접 연결',
-  cloudRelayHint: '중계는 이중 TLS를 사용합니다. 앱은 HTTPS로 중계 서버에 연결한 다음 Kiro 또는 AWS와 암호화된 연결을 설정하므로 백엔드는 토큰, API Key, 대화를 복호화할 수 없습니다.',
-  cloudDirectHint: '직접 연결은 백엔드가 토큰, API Key, 대화를 복호화하여 정밀하게 추적할 수 있게 합니다. 전송은 HTTPS와 종단 간 암호화로 이루어집니다.',
+  cloudRelayHint: '중계는 이중 TLS를 사용합니다. 앱은 HTTPS로 중계 서버에 연결한 다음 터널 안에서 Kiro 또는 AWS와 직접 TLS 연결을 설정하며, 중계 서버는 암호화된 데이터만 전달합니다.',
+  cloudDirectHint: '직접 연결은 암호화 전송을 사용합니다. 앱은 HTTPS로 직접 연결 서버에 접속한 다음 서버 공개 키로 AES-256-GCM 세션 키를 협상해 요청과 응답을 암호화하고, 직접 연결 서버가 이를 TLS로 Kiro 또는 AWS에 전달합니다.',
   cloudCustom: '사용자 지정',
   cloudAdd: '클라우드 주소 추가',
   cloudEdit: '클라우드 주소 편집',
@@ -161,10 +161,13 @@ export default {
   cloudDuplicate: '이미 등록된 주소입니다. 목록에서 선택하세요.',
   cloudTesting: '연결 테스트 중',
   cloudAddHint: '연결 테스트에 성공하면 주소가 목록에 추가됩니다. 목록에서 선택하고 확인하여 활성화하세요.',
+  cloudPurpose:
+    '이 컴퓨터에서 Kiro에 연결하기 어렵거나 지연이 클 때 클라우드를 통해 로그인, 가져오기, 모델 조회 및 앱 내 상태 확인을 할 수 있습니다. 클라우드 서비스를 직접 배포할 수도 있습니다. {guide}',
+  cloudGuide: '두 모드 안내와 배포 가이드 보기',
   cloudHint: '주소를 선택하고 확인하면 주소가 저장되고 클라우드가 활성화됩니다. 사용자 지정 옆의 추가를 눌러 자체 중계 서버를 추가할 수 있습니다.',
-  cloudPrivacy: '두 모드 모두 이중 TLS를 사용합니다. 온라인 로그인, 계정 및 API 키 추가·가져오기, 모델 조회와 채팅에만 중계를 사용합니다. 일반 토큰 갱신과 사용량 조회에는 로컬 네트워크 설정을 사용합니다.',
+  cloudPrivacy: '중계는 이중 TLS를 사용하고 직접 연결은 HTTPS 및 AES-256-GCM 세션 암호화를 사용합니다. 활성화하면 ‘로컬 프록시 → 매개변수 → 모델 새로 고침’도 클라우드를 거칩니다. 로컬 프록시 또는 API Key 게이트웨이에 연결된 클라이언트의 채팅, 일반 토큰 갱신 및 사용량 조회에는 항상 로컬 네트워크를 사용합니다.',
 
-  // ============ 내장 브라우저 ============
+  // 내장 브라우저
   browserTitle: '내장 브라우저',
   browserLocale: '브라우저 지역',
   browserLocaleCustom: '사용자 지정…',
@@ -180,7 +183,7 @@ export default {
     'Accept-Language는 저장하면 바로 적용됩니다. 페이지 안의 navigator.language는 Chromium 시작 매개변수로 정해지므로 앱을 재시작해야 합니다.',
   browserTipIndependent: '이 앱 자체의 표시 언어는 바뀌지 않으며, 계정이 속한 AWS 리전에도 영향을 주지 않습니다.',
 
-  // ============ 일괄 가져오기 ============
+  // 일괄 가져오기
   importTitle: '일괄 가져오기',
   importConcurrency: '동시 실행 수',
   importConcurrencyHint: '동시에 검증하는 계정 수입니다. 너무 크면 API 속도 제한에 걸릴 수 있습니다',
@@ -189,7 +192,7 @@ export default {
   importTipBatches: '수천 건을 가져올 때도 이 동시 실행 수로 나누어 검증하며, 모든 요청을 한꺼번에 보내지 않습니다.',
   importTipIndependent: '"계정 갱신"의 동시 실행 수와는 별개이며 서로 영향을 주지 않습니다.',
 
-  // ============ 시스템 트레이 ============
+  // 시스템 트레이
   trayTitle: '시스템 트레이',
   trayEnabled: '트레이 사용',
   trayEnabledHint: '시스템 트레이에 아이콘을 표시합니다',
@@ -202,7 +205,7 @@ export default {
   trayTipRightClick: '트레이 아이콘을 마우스 오른쪽 버튼으로 클릭하면 메뉴가 나타납니다',
   trayTipMenu: '트레이 메뉴에서 현재 계정 정보와 사용량을 볼 수 있습니다',
 
-  // ============ 데이터 관리 ============
+  // 데이터 관리
   dataTitle: '데이터 관리',
   dataDir: '데이터 폴더',
   importExport: '가져오기/내보내기',
@@ -241,7 +244,7 @@ export default {
   resetOk: '초기화 확인',
   resetFailed: '초기화 실패',
 
-  // ============ 예약 백업 ============
+  // 예약 백업
   backupTitle: '예약 백업',
   backupEnabledHint: '켜면 아래 주기에 따라 조용히 백업하며, 내용은 "데이터 내보내기"와 완전히 같습니다',
   backupCycle: '실행 주기',

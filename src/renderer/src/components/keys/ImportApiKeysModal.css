@@ -1,0 +1,8 @@
+@scope (.import-api-keys-modal) {
+  .field-hint {
+    margin-top: 4px;
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--kal-muted);
+  }
+}

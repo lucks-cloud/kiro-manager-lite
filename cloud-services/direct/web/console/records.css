@@ -1,24 +1,20 @@
-.record-filters {flex-wrap:wrap}
-.request-search {width:300px;max-width:100%;margin-left:auto}
+/* 连接记录：请求编号搜索、筛选和分页（清空弹窗的样式在 clear.css） */
+.record-filters {display:flex;align-items:flex-start;flex-wrap:wrap;gap:12px 16px;padding:16px 24px}
+.request-search {width:300px;max-width:100%}
 .request-search input {font:13px ui-monospace,Menlo,Consolas,monospace}
 .request-search .lucide {width:16px;height:16px}
 .request-search p {margin-top:6px;font-size:12px;overflow-wrap:anywhere}
 .request-search [role=alert] {color:var(--danger)}
+.filters {margin-left:auto}
 .filters .ant-select {width:120px}
 .filters .filter-service {width:165px}
 .pager {display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:18px 24px;gap:10px;flex-wrap:wrap}
-.ranges.ant-radio-group {display:grid;margin:14px 0}
-.ranges .ant-radio-wrapper {padding:9px 12px;border-radius:9px;margin:0}
-.ranges .ant-radio-wrapper-checked {background:var(--brand-bg)}
-.ranges .ant-radio-wrapper>span:last-child {flex:1;display:flex;justify-content:space-between}
-.ranges .ant-radio-wrapper>span:last-child span {color:var(--muted)}
-.warning {color:var(--danger);margin:8px 0 16px;font-size:13px}
-.notice {pointer-events:none;position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:2;white-space:nowrap}
 @media(max-width:1100px) {
-  .filters {width:100%}
+  .filters {width:100%;margin-left:0}
   .filters .ant-select {flex:1;min-width:0}
 }
 @media(max-width:760px) {
+  .record-filters {padding:14px 16px}
   .request-search {width:100%}
   .filters {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
   .filters .ant-select {width:100%}

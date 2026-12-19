@@ -1,9 +1,6 @@
-// 内置浏览器访问 Kiro 网页端时使用的地区
-//
-// 主进程按它设置 Chromium 区域与 Accept-Language，渲染层用同一份预设渲染下拉。
-// 取值是标准 BCP 47 语言标签，用户可以直接填预设之外的任意地区，
-// 因此这里只做规范化与派生，不做白名单校验。
+// 主进程用语言标签设置 Chromium 区域和 Accept-Language。界面支持预设与自定义标签。
 import { t } from './i18n'
+import type { SharedMessageKey } from './locales/types'
 
 /** 语言标签，如 zh-CN / en-US；不限定枚举，用户可自定义 */
 export type PortalLocale = string
@@ -13,62 +10,63 @@ export const DEFAULT_PORTAL_LOCALE = 'zh-CN'
 /** 下拉里代表「自定义」的哨兵值，不会被保存到设置里 */
 export const PORTAL_LOCALE_CUSTOM = '__custom__'
 
-/**
- * 下拉预设：标签为「地区（语言标签）」，取值不限于此，用户可选自定义后手输。
- * label 写成 getter：每次读取都取当前语言的文案。
- */
+// 切换语言后，已创建的选项仍使用当前语言的标签。
+function preset(value: string, key: SharedMessageKey) {
+  return { value, get label() { return t(key) } }
+}
+
 export const PORTAL_LOCALE_PRESETS: { value: string; label: string }[] = [
-  { value: 'zh-CN', get label() { return t('shared.portalLocaleZhCN') } },
-  { value: 'zh-HK', get label() { return t('shared.portalLocaleZhHK') } },
-  { value: 'zh-TW', get label() { return t('shared.portalLocaleZhTW') } },
-  { value: 'zh-MO', get label() { return t('shared.portalLocaleZhMO') } },
-  { value: 'zh-SG', get label() { return t('shared.portalLocaleZhSG') } },
-  { value: 'en-US', get label() { return t('shared.portalLocaleEnUS') } },
-  { value: 'en-GB', get label() { return t('shared.portalLocaleEnGB') } },
-  { value: 'en-AU', get label() { return t('shared.portalLocaleEnAU') } },
-  { value: 'en-CA', get label() { return t('shared.portalLocaleEnCA') } },
-  { value: 'en-NZ', get label() { return t('shared.portalLocaleEnNZ') } },
-  { value: 'en-IN', get label() { return t('shared.portalLocaleEnIN') } },
-  { value: 'en-IE', get label() { return t('shared.portalLocaleEnIE') } },
-  { value: 'de-DE', get label() { return t('shared.portalLocaleDeDE') } },
-  { value: 'de-CH', get label() { return t('shared.portalLocaleDeCH') } },
-  { value: 'fr-FR', get label() { return t('shared.portalLocaleFrFR') } },
-  { value: 'fr-CA', get label() { return t('shared.portalLocaleFrCA') } },
-  { value: 'it-IT', get label() { return t('shared.portalLocaleItIT') } },
-  { value: 'es-ES', get label() { return t('shared.portalLocaleEsES') } },
-  { value: 'es-MX', get label() { return t('shared.portalLocaleEsMX') } },
-  { value: 'ru-RU', get label() { return t('shared.portalLocaleRuRU') } },
-  { value: 'ja-JP', get label() { return t('shared.portalLocaleJaJP') } },
-  { value: 'ko-KR', get label() { return t('shared.portalLocaleKoKR') } },
-  { value: 'pt-BR', get label() { return t('shared.portalLocalePtBR') } },
-  { value: 'pt-PT', get label() { return t('shared.portalLocalePtPT') } },
-  { value: 'nl-NL', get label() { return t('shared.portalLocaleNlNL') } },
-  { value: 'sv-SE', get label() { return t('shared.portalLocaleSvSE') } },
-  { value: 'nb-NO', get label() { return t('shared.portalLocaleNbNO') } },
-  { value: 'da-DK', get label() { return t('shared.portalLocaleDaDK') } },
-  { value: 'fi-FI', get label() { return t('shared.portalLocaleFiFI') } },
-  { value: 'pl-PL', get label() { return t('shared.portalLocalePlPL') } },
-  { value: 'cs-CZ', get label() { return t('shared.portalLocaleCsCZ') } },
-  { value: 'hu-HU', get label() { return t('shared.portalLocaleHuHU') } },
-  { value: 'ro-RO', get label() { return t('shared.portalLocaleRoRO') } },
-  { value: 'el-GR', get label() { return t('shared.portalLocaleElGR') } },
-  { value: 'tr-TR', get label() { return t('shared.portalLocaleTrTR') } },
-  { value: 'vi-VN', get label() { return t('shared.portalLocaleViVN') } },
-  { value: 'th-TH', get label() { return t('shared.portalLocaleThTH') } },
-  { value: 'id-ID', get label() { return t('shared.portalLocaleIdID') } },
-  { value: 'ms-MY', get label() { return t('shared.portalLocaleMsMY') } },
-  { value: 'ar-SA', get label() { return t('shared.portalLocaleArSA') } },
-  { value: 'ar-AE', get label() { return t('shared.portalLocaleArAE') } },
-  { value: 'bg-BG', get label() { return t('shared.portalLocaleBgBG') } },
-  { value: 'hr-HR', get label() { return t('shared.portalLocaleHrHR') } },
-  { value: 'sk-SK', get label() { return t('shared.portalLocaleSkSK') } },
-  { value: 'lt-LT', get label() { return t('shared.portalLocaleLtLT') } },
-  { value: 'lv-LV', get label() { return t('shared.portalLocaleLvLV') } },
+  preset('zh-CN', 'shared.portalLocaleZhCN'),
+  preset('zh-HK', 'shared.portalLocaleZhHK'),
+  preset('zh-TW', 'shared.portalLocaleZhTW'),
+  preset('zh-MO', 'shared.portalLocaleZhMO'),
+  preset('zh-SG', 'shared.portalLocaleZhSG'),
+  preset('en-US', 'shared.portalLocaleEnUS'),
+  preset('en-GB', 'shared.portalLocaleEnGB'),
+  preset('en-AU', 'shared.portalLocaleEnAU'),
+  preset('en-CA', 'shared.portalLocaleEnCA'),
+  preset('en-NZ', 'shared.portalLocaleEnNZ'),
+  preset('en-IN', 'shared.portalLocaleEnIN'),
+  preset('en-IE', 'shared.portalLocaleEnIE'),
+  preset('de-DE', 'shared.portalLocaleDeDE'),
+  preset('de-CH', 'shared.portalLocaleDeCH'),
+  preset('fr-FR', 'shared.portalLocaleFrFR'),
+  preset('fr-CA', 'shared.portalLocaleFrCA'),
+  preset('it-IT', 'shared.portalLocaleItIT'),
+  preset('es-ES', 'shared.portalLocaleEsES'),
+  preset('es-MX', 'shared.portalLocaleEsMX'),
+  preset('ru-RU', 'shared.portalLocaleRuRU'),
+  preset('ja-JP', 'shared.portalLocaleJaJP'),
+  preset('ko-KR', 'shared.portalLocaleKoKR'),
+  preset('pt-BR', 'shared.portalLocalePtBR'),
+  preset('pt-PT', 'shared.portalLocalePtPT'),
+  preset('nl-NL', 'shared.portalLocaleNlNL'),
+  preset('sv-SE', 'shared.portalLocaleSvSE'),
+  preset('nb-NO', 'shared.portalLocaleNbNO'),
+  preset('da-DK', 'shared.portalLocaleDaDK'),
+  preset('fi-FI', 'shared.portalLocaleFiFI'),
+  preset('pl-PL', 'shared.portalLocalePlPL'),
+  preset('cs-CZ', 'shared.portalLocaleCsCZ'),
+  preset('hu-HU', 'shared.portalLocaleHuHU'),
+  preset('ro-RO', 'shared.portalLocaleRoRO'),
+  preset('el-GR', 'shared.portalLocaleElGR'),
+  preset('tr-TR', 'shared.portalLocaleTrTR'),
+  preset('vi-VN', 'shared.portalLocaleViVN'),
+  preset('th-TH', 'shared.portalLocaleThTH'),
+  preset('id-ID', 'shared.portalLocaleIdID'),
+  preset('ms-MY', 'shared.portalLocaleMsMY'),
+  preset('ar-SA', 'shared.portalLocaleArSA'),
+  preset('ar-AE', 'shared.portalLocaleArAE'),
+  preset('bg-BG', 'shared.portalLocaleBgBG'),
+  preset('hr-HR', 'shared.portalLocaleHrHR'),
+  preset('sk-SK', 'shared.portalLocaleSkSK'),
+  preset('lt-LT', 'shared.portalLocaleLtLT'),
+  preset('lv-LV', 'shared.portalLocaleLvLV'),
   // 爱沙尼亚的地区码是 EE，ET 是埃塞俄比亚的国家码
-  { value: 'et-EE', get label() { return t('shared.portalLocaleEtEE') } },
-  { value: 'fil-PH', get label() { return t('shared.portalLocaleFilPH') } },
-  { value: 'uk-UA', get label() { return t('shared.portalLocaleUkUA') } },
-  { value: 'af-ZA', get label() { return t('shared.portalLocaleAfZA') } }
+  preset('et-EE', 'shared.portalLocaleEtEE'),
+  preset('fil-PH', 'shared.portalLocaleFilPH'),
+  preset('uk-UA', 'shared.portalLocaleUkUA'),
+  preset('af-ZA', 'shared.portalLocaleAfZA')
 ]
 
 /** 判断某个取值是否落在预设里，界面据此决定下拉显示预设项还是「自定义」 */

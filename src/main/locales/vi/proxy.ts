@@ -1,7 +1,7 @@
 // Tiếng Việt · proxy：本地反代：proxyServer / proxyUpstream / proxyClients / proxyClientInstall / proxyKeys / proxyConvert 等
 import type { MainNamespace } from '../types'
 export default {
-  // ---- proxyServer.ts ----
+  // proxyServer.ts
   requestBodyTooLarge: 'Nội dung yêu cầu quá lớn',
   noAvailableAccount: 'Không có tài khoản khả dụng',
   modelUnspecified: '(chưa chỉ định)',
@@ -22,7 +22,7 @@ export default {
   requestTimeout: 'Yêu cầu quá thời gian chờ ({seconds} giây)',
   portInUse: 'Cổng {port} đã bị chiếm, hãy thử cổng khác',
 
-  // ---- proxyUpstream.ts ----
+  // proxyUpstream.ts
   poolPickAccountGroup: 'Hãy chọn nhóm tài khoản trong "Chỉ định nhóm" trước',
   poolPickKeyGroup: 'Hãy chọn nhóm API Key trong "Chỉ định nhóm" trước',
   poolPickAccounts: 'Hãy chọn tài khoản trong "Chỉ định tài khoản" trước',
@@ -46,7 +46,7 @@ export default {
   retryRound: '{email}: {reason}, thử lại lần {round}/{total}',
   retryExhausted: '{email}: thử lại {count} lần vẫn thất bại, chuyển sang tài khoản tiếp theo',
 
-  // ---- proxyKeys.ts ----
+  // proxyKeys.ts
   defaultKeyName: 'Mặc định',
   demotedKeyName: 'Key mặc định cũ',
   defaultKeyCannotDisable: 'Không thể tắt Key đang dùng, hãy chuyển sang Key khác trước',
@@ -57,16 +57,16 @@ export default {
   keyDisabled: 'API Key "{name}" đã bị tắt',
   keyQuotaExhausted: 'API Key "{name}" đã dùng hết hạn mức ({used} / {limit})',
 
-  // ---- localPorts.ts ----
+  // localPorts.ts
   portNotOccupied: 'Cổng {port} không bị tiến trình nào khác chiếm',
   portReleased: 'Đã giải phóng cổng {port} (tiến trình cũ PID {pids})',
   portStillOccupied: 'Cổng {port} vẫn bị PID {pids} chiếm, có thể cần đóng chương trình đó thủ công',
   listSeparator: ', ',
 
-  // ---- proxyLogStore.ts ----
+  // proxyLogStore.ts
   requestUnfinishedOnExit: 'Yêu cầu chưa hoàn tất khi ứng dụng thoát',
 
-  // ---- proxyClientInstall.ts ----
+  // proxyClientInstall.ts
   installLabelCommand: 'lệnh {binary}',
   pickExecutableTitle: 'Chọn tệp thực thi {binary}',
   executableFilter: 'Tệp thực thi',
@@ -79,7 +79,7 @@ export default {
   wrongAppPicked: 'Mục đã chọn không phải {name} (bundle id là {id})',
   exeNotFoundInDir: 'Không tìm thấy {exe} trong thư mục đã chọn',
 
-  // ---- proxyClients.ts ----
+  // proxyClients.ts
   appNotFound: 'Không tìm thấy {name}',
   invalidJsonFile: '{file} không phải JSON hợp lệ, hãy kiểm tra thủ công trước',
   restartUnsupported:

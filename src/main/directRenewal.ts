@@ -35,7 +35,7 @@ export function onDirectRenewal(next: RenewalHandler): void {
   handler = next
 }
 
-export type AccountSession = Session | undefined
+type AccountSession = Session | undefined
 
 /** 为一个账号建立会话。没有刷新令牌的账号不建立，相关请求按原样发送。 */
 export function accountSession(account: Account | undefined): AccountSession {
@@ -72,7 +72,7 @@ export function directSessionHeaders(headers: Record<string, string> | undefined
   const session = scope.getStore()
   if (!session || !headers) return headers
   const name = Object.keys(headers).find((key) => key.toLowerCase() === 'authorization')
-  const token = name ? /^Bearer\s+(.*)$/i.exec(headers[name])?.[1] : undefined
+  const token = name ? /^Bearer\s+(.*)$/i.exec(headers[name] ?? '')?.[1] : undefined
   if (!name || token === undefined || (token && !session.known.has(token))) return headers
   return {
     ...headers,
@@ -90,8 +90,9 @@ function parseRenewal(value: string): DirectRenewal | undefined {
       return { accessToken, refreshToken, expiresIn }
     }
   } catch {
-    // 无法解析时忽略，原响应照常交给调用方
+    return undefined
   }
+  return undefined
 }
 
 /** 服务端回传新令牌：更新本会话，后续分页、重试使用新令牌，并交给落盘处理。 */

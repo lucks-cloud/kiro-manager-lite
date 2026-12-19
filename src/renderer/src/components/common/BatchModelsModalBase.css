@@ -1,0 +1,65 @@
+@scope (.batch-models-modal-base-dialog) {
+  .summary {
+    flex-wrap: wrap;
+    margin: 0 0 10px;
+  }
+  .summary .ant-tag {
+    margin: 0;
+  }
+
+  /* 每个条目上下两排：第一排身份信息 + 状态，第二排模型列表铺满整行 */
+  .row {
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .row-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  /* 模型列表完整显示：每个模型 ID 不在中间断开，放不下就在两个模型之间换行 */
+  .row-models {
+    color: var(--kal-muted);
+    font-size: 12px;
+    line-height: 1.7;
+  }
+  .model-id {
+    white-space: nowrap;
+  }
+
+  /* 模型数量归类：档位多时自动换行 */
+  .filter-bar {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin: 0 0 10px;
+  }
+  .filter-label {
+    flex: 0 0 auto;
+    line-height: 24px;
+    font-size: 12px;
+    color: var(--kal-muted);
+  }
+  .filter-bar .ant-radio-group {
+    display: flex;
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  .empty {
+    padding: 40px 0;
+    text-align: center;
+    font-size: 13px;
+  }
+
+  .export-tip {
+    margin: 0 0 12px;
+    font-size: 12px;
+  }
+  .export-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+}

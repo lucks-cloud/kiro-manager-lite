@@ -9,15 +9,17 @@
 </p>
 
 <p align="center">
-  Quản lý nhiều tài khoản Kiro / API Key · Đăng nhập nhanh Kiro IDE / CLI / Crew · Proxy cục bộ và kết nối client · Gateway cục bộ và thống kê lượt gọi · Tự động làm mới token/credits · Công cụ · Trình duyệt riêng tư tích hợp · Chạy nền ở khay hệ thống
+  Kiro Manager Lite giúp bạn quản lý nhiều tài khoản Kiro và khóa API ở cùng một nơi. Bạn có thể chuyển nhanh tài khoản trong Kiro IDE, CLI và Crew, theo dõi lượng tín dụng đã dùng và xem lịch sử gọi mô hình.<br>
+  Ứng dụng dành cho Windows, macOS và Linux, được xây dựng trên Electron. Giao diện sử dụng React, TypeScript và Ant Design.
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.0.53-6c5ce7" alt="version">
-  <img src="https://img.shields.io/badge/updated-2026--11--09-2f9e44" alt="updated">
+  <img src="https://img.shields.io/badge/version-1.0.54-6c5ce7" alt="version">
+  <img src="https://img.shields.io/badge/updated-2026--12--19-2f9e44" alt="updated">
   <img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="license">
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey" alt="platform">
-  <img src="https://img.shields.io/badge/Vue-3-42b883" alt="vue">
+  <img src="https://img.shields.io/badge/React-19.3.1-149ECA" alt="React 19.3.1">
+  <img src="https://img.shields.io/badge/Ant%20Design-6.7.4-1677FF" alt="Ant Design 6.7.4">
   <img src="https://img.shields.io/badge/Electron-44-47848f" alt="electron">
 </p>
 
@@ -190,7 +192,10 @@ Hiệu quả kết nối của 12 client xem tại **[Ảnh chụp thử nghiệ
   "Khởi tạo lại" xóa toàn bộ dữ liệu và khôi phục các cấu hình bên ngoài đã bị sửa, giống như mới cài đặt; kế hoạch sao lưu mặc định bật, cứ 30 phút sao lưu ngầm một lần, giữ 3 bản mới nhất, chu kỳ và số bản đều có thể đổi
 - Làm mới tài khoản có thể chuyển giữa API mức sử dụng REST / CBOR; làm mới API Key có thể chuyển giữa API quản lý (mặc định) / REST / CBOR, khi REST, CBOR bị từ chối sẽ tự động quay về API quản lý
 - **Proxy mạng**: hỗ trợ http / https / socks5 / socks5h, có thể kèm tên người dùng và mật khẩu, lưu là có hiệu lực; trong thẻ có giải thích yêu cầu nào đi qua proxy, yêu cầu nào kết nối trực tiếp
-- **Đăng nhập, nhập dữ liệu, mô hình và trò chuyện qua đám mây** mặc định được bật và dùng địa chỉ chính thức đầu tiên. Có hai hình thức truyền tải: [chuyển tiếp](../../cloud-services/relay/README.md) và [trực tiếp](../../cloud-services/direct/README.md), lưu lượng đều được bảo vệ bằng HTTPS và mã hóa đầu cuối khi truyền. Nhóm Chính thức có cả địa chỉ chuyển tiếp lẫn trực tiếp, danh sách địa chỉ hiển thị chế độ của từng địa chỉ.
+- **Đăng nhập, nhập dữ liệu, mô hình và trò chuyện qua đám mây** mặc định được bật và dùng địa chỉ chính thức đầu tiên. Có hai hình thức truyền tải: [chuyển tiếp](../../cloud-services/relay/README.md) và [trực tiếp](../../cloud-services/direct/README.md), cả hai đều mã hóa khi truyền: chế độ chuyển tiếp dùng hai lớp TLS, chế độ trực tiếp thỏa thuận khóa phiên AES-256-GCM bằng khóa công khai của máy chủ, đều qua HTTPS. Nhóm Chính thức có cả địa chỉ chuyển tiếp lẫn trực tiếp, danh sách địa chỉ hiển thị chế độ của từng địa chỉ.
+- Máy chủ chuyển tiếp chỉ chuyển dữ liệu đã mã hóa. Máy chủ kết nối trực tiếp giải mã yêu cầu và có thể đọc token, API Key và nội dung trò chuyện thử nghiệm có trong yêu cầu.
+- Đám mây có thể chuyển tiếp yêu cầu đăng nhập trực tuyến, xác minh khi thêm hoặc nhập tài khoản và API Key, lấy mô hình và gửi tin nhắn kiểm tra hoạt động trong ứng dụng. Xem [hướng dẫn chuyển tiếp qua đám mây](../../cloud-services/README.md) để tự triển khai.
+- **Proxy cục bộ → Tham số → Làm mới mô hình** tuân theo cài đặt đám mây. Các tác nhân, ứng dụng máy tính và Kiro IDE kết nối qua proxy cục bộ hoặc cổng API Key luôn gửi tin nhắn qua mạng cục bộ, kể cả khi thử lại hoặc chuyển tài khoản.
 - Khi thêm địa chỉ tùy chỉnh, ứng dụng truy vấn `/v1/mode` của địa chỉ đó để xác định là chuyển tiếp hay trực tiếp rồi chọn cách truyền tải. Bạn cần xác nhận lại khi đổi địa chỉ.
 - Cổng gateway, cùng lối tắt mở thư mục dữ liệu, sao lưu và nhật ký
 
@@ -208,14 +213,14 @@ Hiệu quả kết nối của 12 client xem tại **[Ảnh chụp thử nghiệ
 
 <p align="center">
   <a href="https://github.com/lucks-cloud/kiro-manager-lite/releases/latest">
-    <img src="https://img.shields.io/badge/⬇%20Tải%20bản%20mới%20nhất-v1.0.53-6c5ce7?style=for-the-badge" alt="Tải bản mới nhất">
+    <img src="https://img.shields.io/badge/⬇%20Tải%20bản%20mới%20nhất-v1.0.54-6c5ce7?style=for-the-badge" alt="Tải bản mới nhất">
   </a>
   <a href="https://github.com/lucks-cloud/kiro-manager-lite/releases">
     <img src="https://img.shields.io/badge/Tất%20cả%20phiên%20bản-Releases-24292f?style=for-the-badge&logo=github" alt="Tất cả phiên bản">
   </a>
 </p>
 
-**Phiên bản mới nhất: v1.0.53** (2026-12-17) · Chi tiết thay đổi xem tại [CHANGELOG.md](../../CHANGELOG.md) (tiếng Trung)
+**Phiên bản mới nhất: v1.0.54** (2026-12-19) · Chi tiết thay đổi xem tại [CHANGELOG.md](../../CHANGELOG.md) (tiếng Trung)
 
 ### Chọn gói cài đặt phù hợp
 
@@ -223,10 +228,10 @@ Hiệu quả kết nối của 12 client xem tại **[Ảnh chụp thử nghiệ
 
 | Nền tảng | Tệp | Thiết bị phù hợp | Tải nhanh |
 | --- | --- | --- | --- |
-| macOS (Apple Silicon) | `*-mac-arm64.pkg` (khuyên dùng) hoặc `*-mac-arm64.dmg` | Chip Apple dòng M | [Gói cài đặt .pkg (khuyên dùng)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.53/kiro-account-lite-1.0.53-mac-arm64.pkg) · [Ảnh đĩa .dmg](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.53/kiro-account-lite-1.0.53-mac-arm64.dmg) |
-| macOS (Intel) | `*-mac-x64.pkg` (khuyên dùng) hoặc `*-mac-x64.dmg` | Chip Intel | [Gói cài đặt .pkg (khuyên dùng)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.53/kiro-account-lite-1.0.53-mac-x64.pkg) · [Ảnh đĩa .dmg](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.53/kiro-account-lite-1.0.53-mac-x64.dmg) |
-| Windows | `*-win-x64-setup.exe` | Windows 64 bit | [Gói cài đặt .exe](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.53/kiro-account-lite-1.0.53-win-x64-setup.exe) |
-| Linux | `*-linux-x86_64.AppImage` | Linux x86 64 bit | [.AppImage](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.53/kiro-account-lite-1.0.53-linux-x86_64.AppImage) |
+| macOS (Apple Silicon) | `*-mac-arm64.pkg` (khuyên dùng) hoặc `*-mac-arm64.dmg` | Chip Apple dòng M | [Gói cài đặt .pkg (khuyên dùng)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.54/kiro-account-lite-1.0.54-mac-arm64.pkg) · [Ảnh đĩa .dmg](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.54/kiro-account-lite-1.0.54-mac-arm64.dmg) |
+| macOS (Intel) | `*-mac-x64.pkg` (khuyên dùng) hoặc `*-mac-x64.dmg` | Chip Intel | [Gói cài đặt .pkg (khuyên dùng)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.54/kiro-account-lite-1.0.54-mac-x64.pkg) · [Ảnh đĩa .dmg](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.54/kiro-account-lite-1.0.54-mac-x64.dmg) |
+| Windows | `*-win-x64-setup.exe` | Windows 64 bit | [Gói cài đặt .exe](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.54/kiro-account-lite-1.0.54-win-x64-setup.exe) |
+| Linux | `*-linux-x86_64.AppImage` | Linux x86 64 bit | [.AppImage](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.54/kiro-account-lite-1.0.54-linux-x86_64.AppImage) |
 
 Không chắc máy Mac dùng chip nào: mở **menu Apple → Giới thiệu về máy Mac này** và xem mục "Chip".
 
@@ -333,11 +338,12 @@ Gặp tình trạng bị hệ thống chặn, chọn sai kiến trúc, lỗi khi
 
 | Tầng | Lựa chọn |
 | --- | --- |
-| Framework frontend | Vue 3 + TypeScript |
-| Framework desktop | Electron 44 |
-| Quản lý trạng thái | Pinia |
-| Thành phần UI | Ant Design Vue 4 |
-| Công cụ build | Vite + electron-vite |
+| Framework frontend | React 19.3.1 + TypeScript 6.0.3 |
+| Framework desktop | Electron 44.12.2 |
+| Quản lý trạng thái | MobX 7.1.8 + mobx-react-lite 5.1.4 |
+| Định tuyến | React Router 7.18.8 |
+| Thành phần UI | Ant Design for React 6.7.4 |
+| Công cụ build | Vite 8.4.2 + electron-vite 6.0.0 |
 | Tầng mạng | undici (fetch thống nhất + proxy) |
 | Lưu trữ lâu dài | electron-store (lưu trữ mã hóa + sao lưu JSON định kỳ) |
 | Tuần tự hóa | cbor-x (API CBOR của cổng web Kiro) |
@@ -366,6 +372,8 @@ npm run build
 npm run build:mac
 ```
 
+[Phát triển và kiểm thử hồi quy cho trình kết xuất React (tiếng Trung giản thể)](../renderer.md)
+
 ---
 
 ## 📂 Cấu trúc thư mục
@@ -383,6 +391,7 @@ npm run build:mac
 │   └── 安装指南.txt          Hướng dẫn cài đặt đóng kèm trong DMG macOS
 ├── docs/
 │   ├── i18n.md              Đa ngôn ngữ: quy tắc viết, bảng thuật ngữ và các bước thêm ngôn ngữ mới
+│   ├── renderer.md          Phát triển và kiểm thử hồi quy cho trình kết xuất React (tiếng Trung giản thể)
 │   ├── image/               Logo và mã QR nhóm trao đổi dùng chung cho mọi ngôn ngữ
 │   ├── zh-CN/               proxy-clients.md (thử nghiệm kết nối một chạm) và screenshots/ (ảnh chụp giao diện, proxy/ chứa ảnh chụp client của proxy) bằng tiếng Trung giản thể
 │   └── en/ zh-TW/ ja/ ko/ vi/  Các ngôn ngữ khác: README.md, proxy-clients.md và screenshots/ riêng, cấu trúc giống zh-CN
@@ -495,13 +504,14 @@ src/
     index.d.ts           Kiểu window.api mà tiến trình renderer nhìn thấy
     portalBar.ts         Dùng cho thanh công cụ của trình duyệt tích hợp, cách ly hoàn toàn với cửa sổ chính
   renderer/src/
-    App.vue / main.ts    Component gốc và điểm khởi động (tải tài khoản và API Key, khởi động tự động làm mới)
-    router/              Định tuyến
-    i18n/                Hàm dịch của tiến trình renderer, $t trong template và <I18nT> để nhúng component vào giữa câu
+    App.tsx / main.tsx   Component gốc và điểm khởi động (tải tài khoản và API Key, khởi động tự động làm mới)
+    router/              React Router
+    i18n/                Hàm dịch t() và <I18nT> để nhúng thành phần vào câu
     locales/             Chuỗi giao diện sáu ngôn ngữ; tiếng Trung giản thể tải cùng gói chính, các ngôn ngữ khác tải khi cần
-    stores/              Pinia: accounts / keys / proxy / settings / update / refreshLog
+    state/               Trạng thái có thể quan sát và React Hooks
+    stores/              MobX (accounts / keys / proxy / relay / settings / update / refreshLog)
     utils/rateGate.ts    Giới hạn tần suất khi làm mới hàng loạt (cứ làm mới N mục thì chờ M giây)
-    views/               Home / Accounts / Keys / Proxy / Tools / Logs / Settings / About
+    views/               Home / Accounts / Keys / Proxy / Relay / Tools / Logs / Settings / About
     components/
       layout/            Thanh bên, điều hướng trên cùng, thanh tiêu đề
       home/              Thẻ "Đang sử dụng" và thẻ thống kê hạn mức của Trang chủ
@@ -510,7 +520,7 @@ src/
       proxy/             Biểu tượng client, danh sách API, quản lý Key của reverse proxy
       tools/             Thẻ công cụ: Machine ID, phiên bản trong header UA của Kiro, tên miền kết nối ra ngoài, kiểm tra mạng
       common/            Dùng chung cho hai trang danh sách: lọc, nhóm, sắp xếp, truy vấn hàng loạt, che thông tin riêng tư, bộ chọn phân cấp mô hình, danh sách ảo, v.v.
-    composables/         Xác định che thông tin riêng tư, chọn nhiều trong danh sách, menu chuột phải, kiểm tra hoạt động streaming, mức sử dụng gần đây, kích thước biểu đồ
+    hooks/               chọn nhiều trong danh sách, menu chuột phải, kiểm tra hoạt động streaming, mức sử dụng gần đây, kích thước biểu đồ
     utils/               Định dạng, che thông tin, nhập / xuất, giá trị suy ra từ Key, định vị bộ chọn phân cấp, biểu đồ, cầu nối khay hệ thống, v.v.
     assets/              Kiểu toàn cục và hình ảnh
 ```
@@ -519,7 +529,7 @@ src/
 
 ## 🔒 Lưu ý bảo mật
 
-- Thông tin xác thực được lưu mã hóa trên máy. Máy chủ trung chuyển thấy IP nguồn, dịch vụ đích và khu vực. Thông tin xác thực và nội dung trò chuyện được mã hóa đầu cuối giữa ứng dụng và Kiro hoặc AWS.
+- Ứng dụng mã hóa thông tin xác thực và khóa API khi lưu trên thiết bị. Ở chế độ chuyển tiếp, ứng dụng kết nối đến máy chủ chuyển tiếp qua HTTPS, sau đó thiết lập TLS trực tiếp với Kiro hoặc AWS bên trong đường hầm và xác minh chứng chỉ phía trên; máy chủ chuyển tiếp chuyển nguyên dữ liệu đã mã hóa. Ở chế độ trực tiếp, ứng dụng thỏa thuận khóa phiên AES-256-GCM dùng một lần bằng khóa công khai của máy chủ, yêu cầu và phản hồi được mã hóa trong kênh này.
 - Tiến trình renderer bật contextIsolation, tắt nodeIntegration, mọi lệnh gọi hệ thống đều đi qua danh sách cho phép của preload
 - Nội dung xuất chứa thông tin xác thực có thể đăng nhập trực tiếp, đừng để ở nơi công khai; khi xuất có thể tắt "Bao gồm thông tin xác thực"
 - Trong lúc đăng nhập trực tuyến Google / GitHub, giao thức `kiro://` được tạm thời đăng ký cho ứng dụng này (dịch vụ ủy quyền của Kiro chỉ chấp nhận địa chỉ callback cố định này); đăng nhập xong hoặc ứng dụng thoát sẽ hủy đăng ký ngay, không chiếm lâu dài giao thức của Kiro IDE
@@ -534,7 +544,7 @@ src/
 
 ## 🔖 Nhật ký thay đổi
 
-Lịch sử thay đổi của từng phiên bản xem tại [CHANGELOG.md](../../CHANGELOG.md) (tiếng Trung); phiên bản hiện tại là v1.0.53, cập nhật lần cuối ngày 2026-12-17.
+Lịch sử thay đổi của từng phiên bản xem tại [CHANGELOG.md](../../CHANGELOG.md) (tiếng Trung); phiên bản hiện tại là v1.0.54, cập nhật lần cuối ngày 2026-12-19.
 
 ---
 

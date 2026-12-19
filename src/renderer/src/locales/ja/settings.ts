@@ -1,4 +1,4 @@
-// 日本語 · settings：設定画面 views/SettingsView.vue
+// 日本語 · settings：設定画面 views/SettingsView.tsx
 import type { Namespace } from '../types'
 export default {
   appearanceTitle: 'インターフェースと表示',
@@ -7,7 +7,7 @@ export default {
   languageHint:
     '切り替えるとすぐに反映されます。「システムに従う」は OS の優先言語を使い、一覧にない場合は English になります',
 
-  // ============ インターフェースと表示 ============
+  // インターフェースと表示
   themeMode: 'テーマ',
   themeAuto: '自動',
   themeLight: 'ライト',
@@ -34,14 +34,14 @@ export default {
   privacyModeHint: '一覧と詳細でメールアドレス、ニックネーム、API Key などの個人情報を隠します',
   usagePrecision: 'クレジット小数 2 桁',
 
-  // ============ 自動更新の次回実行 ============
+  // 自動更新の次回実行
   nextRefreshOff: 'オフ（自動実行されません）',
   nextRefreshRunning: '今回の処理を実行中…',
   countdownMinutes: '{minutes} 分 {seconds} 秒後',
   countdownSeconds: '{seconds} 秒後',
   nextRefreshAt: '次回更新 {time}（{countdown}）',
 
-  // ============ アカウントと API Key の更新で共通 ============
+  // アカウントと API Key の更新で共通
   taskManager: 'タスク管理',
   autoRefreshUsage: '使用量の自動更新',
   skipExhausted: '使い切り後スキップ',
@@ -58,7 +58,7 @@ export default {
   throttleHint: '待機を 0 にすると制限しません',
   confirmBeforeDelete: '削除前に確認',
 
-  // ============ アカウントの更新 ============
+  // アカウントの更新
   accountRefreshTitle: 'アカウントの更新',
   autoRefreshKey: 'トークンの自動更新',
   autoRefreshKeyHint:
@@ -97,7 +97,7 @@ export default {
   accountTipProactiveRenewal:
     '事前更新は IDE で現在有効な 1 つのアカウントだけにタイマーを保持し、更新に成功するとディスクに書き戻して画面を更新します。そのアカウントが IDE の現在のアカウントでなくなると自動で停止し、IDE 自身に任せます。',
 
-  // ============ API Key の更新 ============
+  // API Key の更新
   apiKeyRefreshTitle: 'API Key の更新',
   apiKeyAutoRefreshUsageHint:
     'すべての API Key のサブスクリプション種別とクレジット使用量を定期的に同期します（既定でオン）',
@@ -120,7 +120,7 @@ export default {
     'ウィンドウをトレイに最小化している間や、スリープから復帰した後に逃した回は自動で実行されます。',
   apiKeyTipFailure: '同期に失敗しても前回成功時のサブスクリプションと上限は保持され、エラー状態だけが更新されます。',
 
-  // ============ ネットワークプロキシ ============
+  // ネットワークプロキシ
   proxyTitle: 'ネットワークプロキシ',
   proxyEnabled: 'プロキシを使用',
   proxyUrl: 'プロキシアドレス',
@@ -129,7 +129,7 @@ export default {
     'http / https / socks5 / socks5h に対応し、ユーザー名とパスワードも指定できます（例：socks5h://ユーザー名:パスワード@ホスト:ポート）。プロトコルを省略すると http として扱います（例：127.0.0.1:7890）。',
   proxyTipProxied:
     'プロキシを経由するリクエスト：アカウントのトークン更新、クレジット使用量とサブスクリプションの照会、オンラインログイン、アカウントと API Key の疎通テスト対話、API Key の使用量同期、API Key の申請、ローカルプロキシから上流への転送、Web 検索、ネットワーク診断、アプリ更新の確認とダウンロード。',
-  proxyTipDirect: 'クラウドが無効な場合、API Key ゲートウェイは直接接続します。内蔵ブラウザはシステムプロキシを使用します。',
+  proxyTipDirect: 'API Key ゲートウェイはチャットを直接上流に送信します。モデル一覧の取得はクラウド設定に従います。内蔵ブラウザはシステムプロキシを使用します。',
   proxyTipFallback:
     'スイッチがオフ、またはアドレスが空の場合は環境変数 HTTPS_PROXY / HTTP_PROXY を使い、どちらもなければ直接接続します。',
   proxyTipSocks:
@@ -141,7 +141,7 @@ export default {
   cloudEnabled: 'クラウドを有効化',
   cloudConfirmTitle: '有効にする前に',
   cloudAcknowledge: '確認して有効化',
-  cloudScope: 'オンラインログイン、アカウントと API Key の追加・インポート、モデル取得、チャットには以下の URL を使用します。',
+  cloudScope: 'オンラインログイン、アカウントと API Key の追加・インポート、モデル取得、アプリ内の疎通テスト用チャットには以下の URL を使用します。外部クライアントのチャットは常に端末のネットワークを使用します。',
   cloudReconfirm: '現在の URL を編集または削除すると中継は無効になります。再度有効にするときに URL とモードを確認してください。',
   cloudToggleFailed: 'クラウド設定を変更できませんでした。現在の URL を確認して再試行してください。',
   cloudUrl: 'クラウド URL',
@@ -154,8 +154,8 @@ export default {
   cloudOfficial: '公式',
   cloudRelay: '中継',
   cloudDirect: '直結',
-  cloudRelayHint: '中継は二重の TLS を使用します。アプリは HTTPS で中継サーバーに接続し、さらに Kiro または AWS と暗号化通信を確立するため、バックエンドはトークン、API Key、会話を復号できません。',
-  cloudDirectHint: '直結はバックエンドがトークン、API Key、会話を復号し、精密な調査を可能にします。通信は HTTPS と端末間暗号化で伝送されます。',
+  cloudRelayHint: '中継は二重の TLS を使用します。アプリは HTTPS で中継サーバーに接続し、トンネル内で Kiro または AWS と直接 TLS 接続を確立します。中継サーバーは暗号化されたデータを転送するだけです。',
+  cloudDirectHint: '直結は暗号化通信を使用します。アプリは HTTPS で直結サーバーに接続し、サーバーの公開鍵で AES-256-GCM のセッション鍵を確立してリクエストとレスポンスを暗号化します。直結サーバーはそれを TLS で Kiro または AWS に転送します。',
   cloudCustom: 'カスタム',
   cloudAdd: 'クラウド URL を追加',
   cloudEdit: 'クラウド URL を編集',
@@ -168,10 +168,13 @@ export default {
   cloudDuplicate: 'この URL はすでに登録されています。一覧から選択してください。',
   cloudTesting: '接続テスト中',
   cloudAddHint: '接続テストに成功すると URL が一覧に追加されます。一覧から選択し、確認して有効にしてください。',
+  cloudPurpose:
+    'この端末から Kiro への接続が難しい場合や遅延が大きい場合に、ログイン、インポート、モデル取得、アプリ内の疎通テストをクラウド経由で行えます。独自のサービスをデプロイすることもできます。{guide}',
+  cloudGuide: '2 つのモードの説明とデプロイ手順を見る',
   cloudHint: 'URL を選んで確認すると、保存と有効化が同時に行われます。「カスタム」の横の「追加」から自分の中継サーバーを追加できます。',
-  cloudPrivacy: 'どちらのモードも二重の TLS を使用します。オンラインログイン、アカウントと API キーの追加・インポート、モデル取得とチャットのみ中継を使用します。通常のトークン更新と使用量の確認は端末のネットワーク設定に従います。',
+  cloudPrivacy: '中継は二重の TLS、直結は HTTPS と AES-256-GCM のセッション暗号化を使用します。有効にすると「ローカルプロキシ → パラメータ → モデルを更新」もクラウド経由になります。ローカルプロキシや API Key ゲートウェイを経由するクライアントのチャット、通常のトークン更新、使用量の確認には常に端末のネットワークを使用します。',
 
-  // ============ 内蔵ブラウザ ============
+  // 内蔵ブラウザ
   browserTitle: '内蔵ブラウザ',
   browserLocale: 'ブラウザの地域',
   browserLocaleCustom: 'カスタム…',
@@ -187,7 +190,7 @@ export default {
     'Accept-Language は保存するとすぐに反映されます。ページ内の navigator.language は Chromium の起動パラメーターで決まるため、アプリの再起動が必要です。',
   browserTipIndependent: 'このアプリ自体の表示言語は変わらず、アカウントの AWS リージョンにも影響しません。',
 
-  // ============ 一括インポート ============
+  // 一括インポート
   importTitle: '一括インポート',
   importConcurrency: '同時実行数',
   importConcurrencyHint: '同時に検証するアカウント数です。大きすぎると API のレート制限を受けることがあります',
@@ -197,7 +200,7 @@ export default {
     '数千件をインポートする場合もこの同時実行数で分割して検証し、すべてのリクエストを一度に送ることはありません。',
   importTipIndependent: '「アカウントの更新」の同時実行数とは独立しており、互いに影響しません。',
 
-  // ============ システムトレイ ============
+  // システムトレイ
   trayTitle: 'システムトレイ',
   trayEnabled: 'トレイを有効化',
   trayEnabledHint: 'システムトレイにアイコンを表示します',
@@ -210,7 +213,7 @@ export default {
   trayTipRightClick: 'トレイアイコンを右クリックするとメニューを表示します',
   trayTipMenu: 'トレイメニューで現在のアカウント情報と使用量を確認できます',
 
-  // ============ データ管理 ============
+  // データ管理
   dataTitle: 'データ管理',
   dataDir: 'データフォルダ',
   importExport: 'データの入出力',
@@ -249,7 +252,7 @@ export default {
   resetOk: '初期化する',
   resetFailed: '初期化に失敗しました',
 
-  // ============ 定期バックアップ ============
+  // 定期バックアップ
   backupTitle: '定期バックアップ',
   backupEnabledHint: 'オンにすると下のスケジュールで自動的にバックアップします。内容は「データをエクスポート」と同じです',
   backupCycle: 'スケジュール',

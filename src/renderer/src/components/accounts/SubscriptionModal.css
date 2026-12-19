@@ -1,0 +1,142 @@
+@scope (.subscription-modal) {
+  .modal-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  /*
+   * 三种状态（加载 / 失败 / 档位列表）共用这一块，高度固定 560px：
+   * 查询快的时候弹窗不会先小后大跳一下，档位列表也正好摆得下两排卡片。
+   */
+  .modal-body {
+    display: flex;
+    flex-direction: column;
+    min-height: 560px;
+  }
+
+  /* 加载与失败都居中一列，占满整块高度 */
+  .stage {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+  }
+
+  .stage-text {
+    font-size: 13px;
+  }
+
+  .stage .ant-result {
+    padding: 0;
+  }
+
+  /* 报错原文可能很长，限宽并允许换行，避免把弹窗顶宽 */
+  .stage .ant-result-subtitle {
+    max-width: 620px;
+    margin: 0 auto;
+    word-break: break-word;
+  }
+
+  /* antd 默认 24px，报错文案多行时和按钮贴得太近，这里拉开一些 */
+  .stage .ant-result-extra {
+    margin-top: 80px;
+  }
+
+  .tip {
+    margin: 0 0 14px;
+    font-size: 12px;
+  }
+
+  /* 档位数量由接口决定，按可用宽度排列。 */
+  .plan-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 12px;
+  }
+
+  .plan-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 14px;
+    border: 1px solid var(--kal-border);
+    border-radius: 12px;
+    background: var(--kal-card-bg);
+  }
+
+  .plan-card.is-current {
+    border-color: #52c41a;
+  }
+
+  .plan-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .plan-title {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .plan-price {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+  }
+
+  .plan-price strong {
+    font-size: 22px;
+    line-height: 1.2;
+  }
+
+  .plan-price span {
+    font-size: 12px;
+  }
+
+  .plan-feature-head {
+    font-size: 12px;
+  }
+
+  /* 特性条数各档位不同，用弹性占位把动作按钮顶到卡片底部，一排卡片按钮对齐 */
+  .plan-features {
+    flex: 1 1 auto;
+    margin: 0;
+    padding-left: 18px;
+    font-size: 12px;
+    line-height: 1.8;
+  }
+
+  .plan-actions {
+    display: flex;
+    margin-top: 2px;
+  }
+
+  /* 主按钮吃掉剩余宽度，复制按钮按图标宽 */
+  .plan-actions .ant-btn:first-child {
+    flex: 1 1 auto;
+  }
+
+  .plan-actions .ant-btn:last-child {
+    flex: 0 0 auto;
+  }
+
+  .plan-disclaimer {
+    margin: 14px 0 0;
+    padding-left: 18px;
+    font-size: 12px;
+    line-height: 1.7;
+  }
+
+  .muted {
+    color: var(--kal-muted);
+  }
+}

@@ -1,7 +1,7 @@
 // English · proxy：本地反代：proxyServer / proxyUpstream / proxyClients / proxyClientInstall / proxyKeys / proxyConvert 等
 import type { MainNamespace } from '../types'
 export default {
-  // ---- proxyServer.ts ----
+  // proxyServer.ts
   requestBodyTooLarge: 'Request body is too large',
   noAvailableAccount: 'No available accounts',
   modelUnspecified: '(not specified)',
@@ -22,7 +22,7 @@ export default {
   requestTimeout: 'Request timed out ({seconds}s)',
   portInUse: 'Port {port} is already in use. Try another port',
 
-  // ---- proxyUpstream.ts ----
+  // proxyUpstream.ts
   poolPickAccountGroup: 'Select an account group under "Specific groups" first',
   poolPickKeyGroup: 'Select an API Key group under "Specific groups" first',
   poolPickAccounts: 'Select accounts under "Specific accounts" first',
@@ -46,7 +46,7 @@ export default {
   retryRound: '{email}: {reason}, retry {round}/{total}',
   retryExhausted: '{email}: still failing after {count} retries, switching to the next account',
 
-  // ---- proxyKeys.ts ----
+  // proxyKeys.ts
   defaultKeyName: 'Default',
   demotedKeyName: 'Previous default Key',
   defaultKeyCannotDisable: "The Key in use can't be disabled. Switch to another Key first",
@@ -58,16 +58,16 @@ export default {
   keyDisabled: 'API Key "{name}" is disabled',
   keyQuotaExhausted: 'API Key "{name}" has used up its quota ({used} / {limit})',
 
-  // ---- localPorts.ts ----
+  // localPorts.ts
   portNotOccupied: 'Port {port} is not used by any other process',
   portReleased: 'Port {port} released (previous process PID {pids})',
   portStillOccupied: 'Port {port} is still used by PID {pids}. You may need to close that program manually',
   listSeparator: ', ',
 
-  // ---- proxyLogStore.ts ----
+  // proxyLogStore.ts
   requestUnfinishedOnExit: 'The request was still in progress when the app quit',
 
-  // ---- proxyClientInstall.ts ----
+  // proxyClientInstall.ts
   installLabelCommand: 'the {binary} command',
   pickExecutableTitle: 'Select the {binary} executable',
   executableFilter: 'Executables',
@@ -80,7 +80,7 @@ export default {
   wrongAppPicked: 'The selection is not {name} (bundle id is {id})',
   exeNotFoundInDir: '{exe} not found in the selected folder',
 
-  // ---- proxyClients.ts ----
+  // proxyClients.ts
   appNotFound: "Couldn't find {name}",
   invalidJsonFile: '{file} is not valid JSON. Check it manually first',
   restartUnsupported:

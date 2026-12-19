@@ -1,8 +1,8 @@
-// 繁體中文 · accounts：账户管理页 views/AccountsView.vue、stores/accounts.ts、components/accounts/AccountCard.vue
+// 繁體中文 · accounts：账户管理页 views/AccountsView.tsx、stores/accounts.ts、components/accounts/AccountCard.tsx
 import type { Namespace } from '../types'
 
 export default {
-  // ============ stores/accounts.ts ============
+  // stores/accounts.ts
   tokenValid: '有效',
   tokenExpired: '已過期',
   verifyFailed: '驗證失敗',
@@ -21,7 +21,7 @@ export default {
   taskFullRefresh: '批次重新整理金鑰與點數',
   restartIdeFailed: '重新啟動 Kiro IDE 失敗',
 
-  // ============ 工具列重新整理按鈕 ============
+  // 工具列重新整理按鈕
   refreshingFull: '正在重新整理金鑰與點數...',
   refreshingKeyAndUsage: '正在重新整理金鑰、用量/點數...',
   refreshingKey: '正在重新整理金鑰...',
@@ -32,7 +32,7 @@ export default {
   refreshUsageMenu: '重新整理用量與點數{suffix}',
   refreshBothMenu: '重新整理金鑰與用量點數{suffix}',
 
-  // ============ 搜尋範圍 ============
+  // 搜尋範圍
   searchSmart: '智慧搜尋',
   searchAllPlaceholder: '搜尋電子郵件 / 暱稱 / 備註',
   searchEmailPlaceholder: '只搜尋電子郵件',
@@ -40,7 +40,7 @@ export default {
   searchNicknamePlaceholder: '只搜尋暱稱',
   searchNotePlaceholder: '只搜尋備註',
 
-  // ============ 工具列與統計列 ============
+  // 工具列與統計列
   batchQuery: '批次查詢',
   addAccount: '新增帳號',
   importFromFile: '從檔案匯入',
@@ -66,7 +66,7 @@ export default {
   removeCount: '刪除（{count}個）',
   selectedCount: '已選 {count}',
 
-  // ============ 空狀態 ============
+  // 空狀態
   emptyHint: '還沒有帳號，先新增或匯入吧',
   trashNoMatch: '資源回收筒裡沒有符合條件的帳號',
   trashEmpty: '資源回收筒是空的',
@@ -74,11 +74,11 @@ export default {
   addCardSub: '線上登入或貼上憑證',
   noMatch: '沒有符合篩選條件的帳號',
 
-  // ============ 批次查詢對話框 ============
+  // 批次查詢對話框
   batchQueryFields: '電子郵件、暱稱、備註',
   batchQueryPlaceholder: 'a@gmail.com\n@outlook.com\n備註裡的關鍵字',
 
-  // ============ 備註、單一帳號操作 ============
+  // 備註、單一帳號操作
   noteSet: '已為 {count} 個帳號設定備註',
   noteCleared: '已清除 {count} 個帳號的備註',
   keyRefreshedSynced: '金鑰已重新整理並同步到 Kiro IDE',
@@ -92,7 +92,7 @@ export default {
   switchFailed: '切換失敗：{error}',
   accountLabelWithNickname: '{nickname}（{email}）',
 
-  // ============ 登入 Kiro CLI / 全部登入 ============
+  // 登入 Kiro CLI / 全部登入
   noAccountToLogin: '沒有要登入的帳號',
   cliLoginFailed: '登入 Kiro CLI 失敗',
   cliLoginFailedLead: '帳號 {account} 未寫入 kiro-cli，原憑證沒有變動。',
@@ -115,7 +115,7 @@ export default {
     '憑證已經寫入，可在終端機執行 kiro-cli whoami 自行確認；不行就重新整理此帳號後重試。',
   cliEffectiveTip: '已在執行的 kiro-cli / KiroCrew 會在下次讀取憑證時生效。',
 
-  // ============ 資源回收筒與刪除 ============
+  // 資源回收筒與刪除
   movedToTrash: '已將 {count} 個帳號移至資源回收筒',
   restoredFromTrash: '已將 {count} 個帳號移出資源回收筒',
   accountGone: '帳號已不存在',
@@ -131,7 +131,7 @@ export default {
   deleteManyPermanentContent: '刪除後無法復原，建議先匯出備份。',
   deleteManyContent: '刪除後無法復原，建議先匯出備份；也可以先移至資源回收筒。',
 
-  // ============ 右鍵選單 ============
+  // 右鍵選單
   menuSetNote: '設定備註',
   menuSetGroup: '設定群組',
   menuCreateApiKey: '產生 API Key',
@@ -146,7 +146,7 @@ export default {
   menuRemoveSelected: '刪除所選帳號（{count}個）',
   menuWithCount: '{label}（{count}個）',
 
-  // ============ 批次重新整理 ============
+  // 批次重新整理
   batchKeyDone: '金鑰重新整理完成',
   batchKeyAborted: '金鑰重新整理已終止',
   batchUsageDone: '用量重新整理完成',
@@ -164,7 +164,7 @@ export default {
   batchResultWithFailed: '{title}：成功 {success}，失敗 {failed}{skipped}',
   batchResult: '{title}：成功 {success}{skipped}',
 
-  // ============ 登出 ============
+  // 登出
   logoutIdeTitle: '登出 {email}',
   logoutIdeContent: '將嘗試刪除 ~/.aws/sso/cache 目錄下的所有檔案，可能導致其他共用此目錄的應用程式登出。之後需在 IDE 重新登入或切換帳號。',
   continue: '繼續',
@@ -174,7 +174,7 @@ export default {
     '會清除本機 kiro-cli 的憑證（鑰匙圈與 data.sqlite3），Kiro CLI / KiroCrew 需要重新登入。',
   logoutCliDone: '已登出 Kiro CLI',
 
-  // ============ components/accounts/AccountCard.vue ============
+  // components/accounts/AccountCard.tsx
   cardUpdatedTitle: '用量與點數更新於 {time}',
   cardQuotaBase: '基礎',
   cardQuotaTrial: '試用',

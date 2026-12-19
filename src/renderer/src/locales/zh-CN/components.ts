@@ -1,6 +1,6 @@
 // 简体中文（源语言） · components：通用组件 components/common/*
 export default {
-  // ============ 通用 ============
+  // 通用
   download: '下载',
   downloadFailed: '下载失败',
   /** 并列多项之间的分隔符 */
@@ -20,7 +20,7 @@ export default {
   refetch: '重新获取',
   credits: '积分',
 
-  // ============ 测活请求记录（TestOutputPanel / ChatAttemptList） ============
+  // 测活请求记录（TestOutputPanel / ChatAttemptList）
   /** n 是第几次请求，从 1 开始 */
   attemptNo: '第 {n} 次',
   /** n 是第几次请求，从 1 开始 */
@@ -29,7 +29,7 @@ export default {
   attemptNoResponse: '无响应',
   attemptNoProfileArn: '不带 profileArn',
 
-  // ============ 发现新版本（UpdateAvailableModal / stores/update） ============
+  // 发现新版本（UpdateAvailableModal / stores/update）
   updateTitle: '发现新版本',
   updateAvailable: '有新版本可以更新',
   /** date 是格式化后的发布时间 */
@@ -72,7 +72,7 @@ export default {
   updateCheckFailed: '检查更新失败，请稍后再试',
   updateInstallFailed: '启动安装失败',
 
-  // ============ 批量获取模型（BatchModelsModalBase） ============
+  // 批量获取模型（BatchModelsModalBase）
   // noun 是调用方给的条目名词（账号 / Key）；gap 在名词以英文字母开头时是一个空格，否则为空，
   // 只用于中文里「个 Key」这种中英文之间的留白，其他语言可以不用
   batchModelsTitle: '批量获取模型',
@@ -99,8 +99,8 @@ export default {
   batchModelsFilename: '{prefix}{count}个-{stamp}.{ext}',
   /** count 是条目总数，noun / gap 见上 */
   batchModelsTotal: '共 {count} 个{gap}{noun}',
-  batchModelsOk: '成功 {count}',
-  batchModelsFail: '失败 {count}',
+  batchOk: '成功 {count}',
+  batchFail: '失败 {count}',
   batchModelsPending: '未获取 {count}',
   /** current 是正在获取第几个，total 是总数 */
   batchModelsProgress: '正在获取 {current}/{total}',
@@ -120,7 +120,7 @@ export default {
   batchModelsAborting: '正在中止',
   batchModelsAbort: '中止',
 
-  // ============ 测活响应（TestOutputPanel） ============
+  // 测活响应（TestOutputPanel）
   testViewBrief: '精简（只留前 3 帧文本）',
   testViewAll: '全部事件帧',
   /** count 是省略的帧数，type 是事件类型，fields 是出现过的字段列表 */
@@ -150,7 +150,7 @@ export default {
   testTruncatedNote: '事件太多，只保留了前面一部分；这不影响上面的回复文本。',
   testCopyJson: '复制完整 JSON',
 
-  // ============ 分组（GroupGrid / GroupManageModal / GroupPickerModal / GroupPanel） ============
+  // 分组（GroupGrid / GroupManageModal / GroupPickerModal / GroupPanel）
   // entity 是调用方给的条目名称（账号 / Key）
   groupDelete: '删除分组',
   /** name 是分组名 */
@@ -206,7 +206,7 @@ export default {
   groupMatched: '命中 {count} 个{entity}',
   groupClearFilter: '清除分组筛选',
 
-  // ============ 批量备注（BatchNoteModal） ============
+  // 批量备注（BatchNoteModal）
   noteSet: '设置备注',
   noteBatchSet: '批量设置备注',
   noteSingleTip: '留空则清空该{entity}的备注。',
@@ -214,7 +214,7 @@ export default {
   noteBatchTip: '将覆盖所选 {count} 个{entity}的备注；留空则清空这些{entity}的备注。',
   notePlaceholder: '例如：主力号 / 待观察 / 某渠道',
 
-  // ============ 批量查询（BatchQueryModal / BatchQueryTag） ============
+  // 批量查询（BatchQueryModal / BatchQueryTag）
   batchQueryTitle: '批量查询',
   batchQueryReadClipboardFailed: '读取剪贴板失败',
   batchQueryClipboardEmpty: '剪贴板是空的',
@@ -242,14 +242,14 @@ export default {
   /** count 是未找到的关键字数 */
   batchQueryCopyMissing: '复制未找到（{count}）',
 
-  // ============ 关闭窗口（CloseConfirmModal） ============
+  // 关闭窗口（CloseConfirmModal）
   closeTitle: '关闭窗口',
   closeQuestion: '关闭窗口后要如何处理？',
   closeHint: '可以在「设置 - 系统托盘」里固定这个行为，不再每次询问。',
   closeQuit: '退出程序',
   closeMinimize: '最小化到托盘',
 
-  // ============ 筛选面板（ItemFilterPanel / DateRangeFilter） ============
+  // 筛选面板（ItemFilterPanel / DateRangeFilter）
   filterSubscription: '订阅',
   filterUsage: '使用量 (%)',
   filterCredit: '总积分',
@@ -262,12 +262,12 @@ export default {
   dateStart: '开始时间',
   dateEnd: '结束时间',
 
-  // ============ 展示形态（DisplayModeSelect） ============
+  // 展示形态（DisplayModeSelect）
   displayCard: '卡片模式',
   displayCompact: '卡片紧凑模式',
   displayList: '列表模式',
 
-  // ============ 模型（ModelListModal / ModelCascader） ============
+  // 模型（ModelListModal / ModelCascader）
   modelListTitle: '可用模型',
   /** count 是模型数量 */
   modelListCount: '{count} 个',
@@ -285,24 +285,24 @@ export default {
   modelEffortDefaultLevel: '{level}（默认）',
   modelSelectPlaceholder: '选择模型',
 
-  // ============ 路径菜单（PathMenu） ============
+  // 路径菜单（PathMenu）
   pathCopied: '路径已复制',
   pathCopy: '复制路径',
   pathReveal: '打开所在目录',
 
-  // ============ 隐私打码（PrivacyToggleButton） ============
+  // 隐私打码（PrivacyToggleButton）
   privacyOn: '隐私打码中',
   privacyOff: '隐私打码',
   privacyFields: '打码内容',
   privacyRestoreDefault: '恢复默认',
   privacySettings: '设置打码内容',
 
-  // ============ 区域（RegionSelect） ============
+  // 区域（RegionSelect）
   regionCustom: '自定义',
   regionCustomOption: '-- 自定义 --',
   regionCustomPlaceholder: '自定义区域，如 cn-north-1',
 
-  // ============ 回收站（TrashToggle） ============
+  // 回收站（TrashToggle）
   trashBack: '返回列表',
   trash: '回收站',
   /** count 是回收站里的条目数 */

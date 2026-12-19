@@ -2,7 +2,7 @@
 import type { Namespace } from '../types'
 
 export default {
-  // ---- stores/proxy.ts ----
+  // stores/proxy.ts
   fetchModelsFailed: 'Không lấy được danh sách mô hình',
   fetchModelsDone: 'Đã lấy {count} mô hình',
   saveFailed: 'Lưu thất bại',
@@ -16,7 +16,7 @@ export default {
   applyClientFailed: 'Ghi cấu hình thất bại',
   restoreClientFailed: 'Khôi phục cấu hình thất bại',
 
-  // ---- ProxyEndpointsModal ----
+  // ProxyEndpointsModal
   apiEndpoints: 'Endpoint API',
   adminApi: 'API quản trị (cần API Key)',
   samplePrompt: 'Hãy giới thiệu bản thân trong một câu',
@@ -48,7 +48,7 @@ export default {
   responseTruncated:
     'Phản hồi quá dài nên chỉ hiển thị 1.000.000 ký tự đầu; nút sao chép ở góc trên bên phải sẽ sao chép toàn bộ nội dung.',
 
-  // ---- ProxyKeysModal ----
+  // ProxyKeysModal
   keysTitle: 'Quản lý API Key',
   loadKeysFailed: 'Không đọc được API Key',
   addFailed: 'Thêm thất bại',

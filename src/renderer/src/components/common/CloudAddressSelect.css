@@ -1,0 +1,48 @@
+.cloud-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cloud-custom-group,
+.cloud-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cloud-option-url {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cloud-option .ant-tag {
+  margin-inline-end: 0;
+}
+
+.cloud-actions {
+  flex: none;
+  display: flex;
+  gap: 4px;
+}
+
+.cloud-edit {
+  color: var(--kal-primary);
+}
+
+.cloud-url-input {
+  margin-bottom: 8px;
+}
+
+.cloud-delete-confirm {
+  overflow-wrap: anywhere;
+}
+
+.cloud-add {
+  padding-inline: 4px;
+  font-size: 13px;
+}

@@ -1,12 +1,12 @@
 // 繁體中文 · service：账号与 API Key 服务、IPC 处理、表格导出、机器码、数据备份、网络检测
 import type { MainNamespace } from '../types'
 export default {
-  // ============ 通用 ============
+  // 通用
   listSeparator: '、',
   errorSeparator: '；',
   unknownError: '未知錯誤',
 
-  // ============ API Key 與閘道（keyService.ts） ============
+  // API Key 與閘道（keyService.ts）
   regionInvalid: 'Region 格式無效，僅支援小寫字母、數字和連字號',
   regionRequired: 'Region 不能為空',
   apiKeyPrefixInvalid: 'API Key 必須以 ksk_ 開頭',
@@ -38,7 +38,7 @@ export default {
   gatewayConfigSaved: '閘道設定已儲存',
   takeoverRestoreFailed: '上次的 API Key 接管恢復失敗：{error}',
 
-  // ============ 帳號：驗證、重新整理、切換、寫入 Kiro CLI（accountService.ts） ============
+  // 帳號：驗證、重新整理、切換、寫入 Kiro CLI（accountService.ts）
   refreshTokenMissing: '缺少 Refresh Token',
   idcClientRequired: 'IdC 帳號需要同時提供 Client ID 與 Client Secret',
   oidcCredentialsMissing: '缺少 OIDC 重新整理憑證（clientId / clientSecret）',
@@ -59,7 +59,7 @@ export default {
   cliClientRequired: 'IdC / BuilderId 帳號需要 clientId 與 clientSecret 才能寫入 kiro-cli',
   cliRefreshFailed: '重新整理 Token 失敗，已中止寫入以避免 kiro-cli 存入失效的憑證。原因：{error}',
 
-  // ============ 機器碼（kiroMachineId.ts） ============
+  // 機器碼（kiroMachineId.ts）
   sharedDeviceIdLabel: '共用 deviceid',
   machineIdFileLabel: 'machineid 檔案',
   machineIdWriteFailed: '{label}寫入失敗：{error}',
@@ -70,17 +70,17 @@ export default {
   kiroDataDirMissing: '找不到 Kiro 資料目錄，請先安裝並啟動一次 Kiro IDE',
   noMachineIdBackup: '尚無備份，無法還原',
 
-  // ============ 網路檢測（networkCheck.ts） ============
+  // 網路檢測（networkCheck.ts）
   ipResponseUnrecognized: '{source} 傳回的內容無法識別',
   ipQueryFailed: '查詢 IP 失敗：{errors}',
   unknownSiteTarget: '未知的測試目標',
   siteTimeout: '連線逾時（{seconds}s）',
 
-  // ============ 資料匯入（dataBackup.ts） ============
+  // 資料匯入（dataBackup.ts）
   backupUnreadable: '無法讀取此檔案：不是有效的 JSON，或檔案已損毀',
   backupNotOurs: '此檔案不是 Kiro Manager Lite 匯出的資料檔案',
 
-  // ============ IPC：對話框與錯誤（ipc.ts） ============
+  // IPC：對話框與錯誤（ipc.ts）
   userCancelled: '使用者取消',
   noLocalKiroLogin: '本機沒有 Kiro 登入狀態',
   cliRevealOutOfScope: '只能定位 kiro-cli 資料目錄下的檔案',

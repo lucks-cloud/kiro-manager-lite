@@ -1,0 +1,29 @@
+/* 操作日志：类型筛选、原生表格（CSP 不允许 antd Table 插入的测量样式）、分页 */
+.audit {overflow:hidden}
+.audit-filters {display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px;padding:16px 24px}
+.audit-filters .ant-select {width:170px}
+.audit .table-wrap {overflow:auto}
+.audit table {width:100%;text-align:left;font-size:13px;border-spacing:0;color:var(--copy);white-space:nowrap}
+.audit :is(th,td) {padding:12px 10px;border-top:1px solid var(--line)}
+.audit th {color:var(--muted);background:var(--hover);font-size:12px;font-weight:500}
+.audit :is(th,td):first-child {padding-left:24px;width:150px}
+.audit :is(th,td):last-child {padding-right:24px;width:90px}
+.audit :is(th,td):nth-child(2) {width:120px}
+.audit tbody tr:hover {background:var(--hover)}
+.audit .ant-tag {margin:0;border-radius:999px;font-weight:600}
+.audit .what {color:var(--ink)}
+.audit .ant-badge-status-text {font-size:13px;color:var(--copy)}
+.audit .table-empty {margin:0;padding:32px 0;border-top:1px solid var(--line)}
+.audit .pager {display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:18px 24px;gap:10px;flex-wrap:wrap}
+@media(max-width:760px) {
+  .audit-filters {padding:14px 16px}
+  .audit-filters .ant-select {width:100%}
+  .audit table {font-size:12px}
+  .audit :is(th,td) {padding:10px 6px}
+  .audit :is(th,td):first-child {padding-left:15px;width:auto}
+  .audit :is(th,td):last-child {padding-right:15px;width:auto}
+  .audit .pager {padding:14px}
+}
+@media(max-width:420px) {
+  .audit th:nth-child(2),.audit td:nth-child(2) {display:none}
+}

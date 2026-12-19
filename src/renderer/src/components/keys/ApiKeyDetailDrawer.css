@@ -1,0 +1,37 @@
+@scope (.api-key-detail-drawer) {
+  .section-title {
+    display: flex;
+    align-items: center;
+    margin: 4px 0 8px;
+    font-weight: 600;
+  }
+  .ant-descriptions-item-label,
+  .ant-descriptions-item-content {
+    vertical-align: middle;
+  }
+  /* 完整展示不截断：长串按字符换行，min-width:0 让它能在 flex 里正常收缩 */
+  .cell-key {
+    flex: 1 1 auto;
+    min-width: 0;
+    word-break: break-all;
+    white-space: normal;
+    line-height: 1.7;
+  }
+  .cell-action {
+    flex: 0 0 auto;
+    padding: 0;
+    height: auto;
+    line-height: 1.7;
+  }
+  .mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+  }
+  .muted {
+    color: var(--kal-muted);
+  }
+  .issue-alert .ant-alert-message {
+    word-break: break-word;
+    overflow-wrap: anywhere;
+  }
+}

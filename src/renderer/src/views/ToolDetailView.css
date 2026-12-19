@@ -1,0 +1,36 @@
+@scope (.tool-detail) {
+  /* 主体内容定宽 1490px 居中，内容区不够宽时随窗口自然缩窄（与工具首页同宽） */
+  :scope.tool-detail {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 100%;
+    max-width: 1490px;
+    margin: 0 auto;
+  }
+  .detail-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    font-size: 13px;
+  }
+  /* 返回按钮贴左对齐卡片边缘：抵消文字按钮自带的左内边距 */
+  .back-btn {
+    margin-left: -7px;
+    color: var(--kal-muted);
+  }
+  .back-btn:hover {
+    color: var(--kal-primary);
+  }
+  .crumb-sep {
+    color: var(--kal-muted);
+  }
+  .crumb-current {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 500;
+  }
+}

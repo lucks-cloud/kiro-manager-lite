@@ -1,6 +1,6 @@
 // 简体中文（源语言） · relay：API反代（第三方模型供应商，经本机转发）：relayProviders / relayServer / proxyClients 的写入
 export default {
-  // ---- relayProviders.ts：保存供应商时的校验 ----
+  // relayProviders.ts：保存供应商时的校验
   nameRequired: '请填写供应商名称',
   apiKeyRequired: '请填写 API Key',
   apiKeyInvalid: 'API Key 不能包含换行、制表符等控制字符',
@@ -10,13 +10,13 @@ export default {
   /** model 是用户选的默认模型 id */
   defaultModelNotInList: '默认模型 {model} 不在模型列表里',
   providerNotFound: '找不到这个供应商，可能已被删除',
-  // ---- 一键写入 ----
+  // 一键写入
   noCurrentProvider: '还没有选中供应商，请先在供应商列表里选一个',
   /** name 是供应商名称 */
   noModels: '供应商「{name}」还没有模型，请先获取或填写模型列表',
   /** name 是供应商名称，client 是客户端名称，protocols 是客户端能用的协议（如 Anthropic / OpenAI Responses） */
   protocolUnsupported: '供应商「{name}」不支持 {client} 需要的协议（{protocols}），无法写入',
-  // ---- 获取模型列表 ----
+  // 获取模型列表
   /** status 是 HTTP 状态码，body 是供应商返回的内容（已截断） */
   fetchModelsHttp: '获取模型列表失败：HTTP {status} {body}',
   /** urls 是尝试过的地址 */
@@ -26,7 +26,7 @@ export default {
   fetchModelsFailed: '获取模型列表失败：{error}',
   /** seconds 是超时秒数 */
   requestTimeout: '请求超时（{seconds} 秒）',
-  // ---- relayServer.ts：本机转发服务 ----
+  // relayServer.ts：本机转发服务
   forwardBadKey: 'API反代：本机 Key 不对。请在「API反代」页面重新写入这个客户端',
   /** client 是客户端 id（如 claudeCode） */
   forwardProviderChanged: '{client} 已切换供应商，请刷新模型列表后再试。',

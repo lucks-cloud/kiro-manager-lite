@@ -1,6 +1,6 @@
 // 简体中文（源语言） · app：主进程的应用外壳：macOS 菜单栏、托盘、主窗口、在线登录回调页、内置浏览器、应用内更新
 export default {
-  // ============ macOS 菜单栏与「关于」弹窗（appMenu.ts） ============
+  // macOS 菜单栏与「关于」弹窗（appMenu.ts）
   dialogOk: '确定',
   aboutCopy: '复制',
   /** version 是应用版本号 */
@@ -44,7 +44,7 @@ export default {
   menuCloseWindow: '关闭窗口',
   menuBringAllToFront: '前置全部窗口',
 
-  // ============ 托盘（tray.ts） ============
+  // 托盘（tray.ts）
   /** email 是 Kiro IDE 当前登录的邮箱 */
   traySignedIn: '已登录：{email}',
   traySignedOut: '当前未登录 Kiro IDE',
@@ -66,7 +66,7 @@ export default {
   trayQuit: '退出程序',
   trayTooltipSignedOut: 'Kiro Manager Lite · 未登录',
 
-  // ============ 关闭主窗口的原生对话框（index.ts） ============
+  // 关闭主窗口的原生对话框（index.ts）
   closeMinimize: '最小化到托盘',
   closeQuit: '退出程序',
   closeCancel: '取消',
@@ -74,7 +74,7 @@ export default {
   closeMessage: '关闭窗口后要如何处理？',
   closeDetail: '可以在「设置 - 系统托盘」里固定这个行为，不再每次询问。',
 
-  // ============ 在线登录（onlineLogin.ts） ============
+  // 在线登录（onlineLogin.ts）
   loginOrgNotEnabled: '授权失败：该组织可能未开通 Amazon Q Developer 权限，请联系 IAM Identity Center 管理员',
   /** region 是所选区域代码 */
   loginIdcNotFound:
@@ -108,7 +108,7 @@ export default {
   /** detail 是服务端返回的原文 */
   loginTokenFailedDetail: '获取 Token 失败：{detail}',
 
-  // ============ 授权回调页（onlineLogin.ts，浏览器里打开的本地页面） ============
+  // 授权回调页（onlineLogin.ts，浏览器里打开的本地页面）
   callbackSuccessTitle: '授权成功',
   callbackSuccessHint: '正在获取令牌，可以关闭此页面并返回 Kiro Manager Lite。',
   callbackFailedHint: '可以关闭此页面，回到应用查看详情。',
@@ -117,7 +117,7 @@ export default {
   callbackOpenApp: '打开 Kiro Manager Lite',
   callbackAppOpened: '已唤起 Kiro Manager Lite，可以关闭此标签页了。',
 
-  // ============ 内置浏览器（kiroPortal.ts / browser.ts） ============
+  // 内置浏览器（kiroPortal.ts / browser.ts）
   browserWindowTitle: 'Kiro 官网',
   /** email 是打开官网所用账号的邮箱 */
   browserAccountWindowTitle: 'Kiro 官网 - {email}',
@@ -153,11 +153,11 @@ export default {
   /** 用系统浏览器打开链接（browser.ts） */
   openUrlHttpOnly: '仅支持 http/https 链接',
 
-  // ============ 网络（net.ts，也用于内置浏览器的超时错误页） ============
+  // 网络（net.ts，也用于内置浏览器的超时错误页）
   cloudUnavailable: '无法通过 {origin} 连接 Kiro，请在设置中测试连接或切换云端地址。',
   connectTimeout: '连接超时',
 
-  // ============ 检查更新（updater.ts） ============
+  // 检查更新（updater.ts）
   updateConnectTimeout: '连接 GitHub 超时，请检查网络或代理设置后重试',
   updateConnectFailed: '无法连接 GitHub，请检查网络或代理设置',
   /** code 是网络错误码，如 ECONNRESET */
@@ -176,7 +176,7 @@ export default {
   updateAlreadyLatest: '当前已是最新版本',
   updateNoAsset: '这个版本没有当前系统可用的安装包，请前往 GitHub 手动下载',
 
-  // ============ 下载与安装更新（updateInstaller.ts） ============
+  // 下载与安装更新（updateInstaller.ts）
   updateBadFileName: '安装包文件名不合法',
   updateBadVersion: '版本号不合法',
   updateInstalling: '正在安装更新',

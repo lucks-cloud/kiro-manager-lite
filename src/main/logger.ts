@@ -1,12 +1,4 @@
-// 系统日志中心：内存环形缓冲 + 分片落盘
-//
-// 设计要点：
-//  - 查询走内存，不读磁盘：界面筛选要即时响应，磁盘只作为重启后的留存与导出来源
-//  - 内存用固定容量的环形缓冲，写入 O(1) 且内存占用有上限，不会因为跑一天就吃掉几百 MB
-//  - 落盘按条数分片，单个文件写满就换下一个，超过保留份数删最旧的，避免出现巨型日志文件
-//  - 写盘批量 flush：日志是高频调用，逐条 appendFile 会把主进程的 IO 拖满
-//  - 接管 console：现有代码里到处都是 console.log('[Xxx] ...')，接管后自动入库，
-//    不需要逐个改调用点，也不影响终端输出
+// 系统日志使用定长环形缓冲区进行筛选，批量写入轮转文件，供重启后恢复和导出。
 import { app } from 'electron'
 import { logText } from '../shared/logText'
 import * as path from 'path'
@@ -26,6 +18,8 @@ const buffer: (LogEntry | undefined)[] = []
 let writeIndex = 0
 let stored = 0
 let nextId = 1
+// 最近一次系统时间回拨后的首条记录。跨越回拨点时不能按时间二分查找。
+let orderedFromId = 0
 
 /** 各级别计数，随环形覆盖同步增减，避免每次查询都全量统计 */
 const counts: Record<LogLevel, number> = { debug: 0, info: 0, warn: 0, error: 0 }
@@ -42,7 +36,7 @@ let currentLines = 0
 
 let notify: ((total: number) => void) | null = null
 
-// ============ 磁盘 ============
+// 磁盘
 
 export function getLogDir(): string {
   return path.join(app.getPath('userData'), 'logs')
@@ -107,12 +101,12 @@ async function writeBatch(batch: LogEntry[]): Promise<void> {
   }
 }
 
-// ============ 写入 ============
+// 写入
 
 /** 从 `[Category] message` 里拆出分类；没有前缀则归到 App */
 function splitCategory(raw: string): { category: string; message: string } {
   const match = /^\[([^\]]{1,24})\]\s*(.*)$/s.exec(raw)
-  if (!match) return { category: 'App', message: raw }
+  if (!match?.[1]) return { category: 'App', message: raw }
   return { category: match[1], message: match[2] || raw }
 }
 
@@ -123,7 +117,9 @@ function decCategory(category: string): void {
 }
 
 function indexEntry(entry: LogEntry): void {
-  // 覆盖位置上的旧记录要先把它的计数扣掉
+  const last = buffer[(writeIndex + MEMORY_CAPACITY - 1) % MEMORY_CAPACITY]
+  if (last && entry.at < last.at) orderedFromId = entry.id
+  // 覆盖位置上的记录先从统计中扣除。
   const replaced = buffer[writeIndex]
   if (replaced) {
     if (activeFilter?.bits[writeIndex]) {
@@ -170,35 +166,78 @@ function scheduleNotify(): void {
   }, NOTIFY_MS)
 }
 
-// ============ 查询 ============
+// 查询
 
-// A filter cache contains only membership bits, indexed by ring position.
-// Advancing the write head retires a bit before reusing its position.
-let activeFilter: { key: string; cursor: number; matched: number; bits: Uint8Array } | undefined
+// 每个物理槽位只保存一个命中标记，覆盖或过期时扣减计数。
+interface FilterIndex {
+  key: string
+  cursor: number
+  since?: number
+  start: number
+  matched: number
+  bits: Uint8Array
+}
+let activeFilter: FilterIndex | undefined
+
+function slot(id: number): number {
+  return (writeIndex + MEMORY_CAPACITY - (nextId - id)) % MEMORY_CAPACITY
+}
+
+function lowerBound(first: number, since: number): number {
+  let end = nextId
+  while (first < end) {
+    const mid = first + Math.floor((end - first) / 2)
+    if (buffer[slot(mid)]!.at < since) first = mid + 1
+    else end = mid
+  }
+  return first
+}
 
 export function queryLogs(query: LogQuery = {}): LogQueryResult {
-  const { keyword, levels, category, since, limit = 1000, afterId } = query
+  const { keyword, levels, category, since, previousSince, limit = 1000, afterId } = query
   const needle = keyword?.trim().toLowerCase()
   const levelSet = levels?.length ? new Set(levels) : null
-  const filtered = !!(levelSet || category || since !== undefined || needle)
   const cursor = stored ? nextId - 1 : 0
   const firstId = nextId - stored
-  const key = filtered && since === undefined ? JSON.stringify([needle, levels, category, limit]) : ''
-  const delta = since === undefined && afterId !== undefined && Number.isSafeInteger(afterId)
+  const ordered = since === undefined || firstId >= orderedFromId
+  const start = ordered && since !== undefined ? lowerBound(firstId, since) : firstId
+  const filtered = !!(levelSet || category || needle || !ordered)
+  const key = filtered && ordered ? JSON.stringify([needle, levels, category, limit]) : ''
+  const sameWindow = since === undefined
+    ? previousSince === undefined
+    : previousSince !== undefined && since >= previousSince
+  const delta = ordered && sameWindow && afterId !== undefined && Number.isSafeInteger(afterId)
     && afterId >= firstId && afterId <= cursor
-    && (!filtered || (activeFilter?.key === key && activeFilter.cursor === afterId))
-  const cache = !key ? undefined : delta ? activeFilter
-    : { key, cursor, matched: 0, bits: new Uint8Array(MEMORY_CAPACITY) }
+    && (!filtered || (activeFilter?.key === key && activeFilter.cursor === afterId && activeFilter.since === previousSince))
+
+  let cache: FilterIndex | undefined
+  if (key) {
+    if (delta && activeFilter) {
+      cache = activeFilter
+      // 已被环形缓冲覆盖的行由 indexEntry 处理，这里只移除时间窗口滑出的部分。
+      const end = Math.min(start, cache.cursor + 1)
+      for (let id = Math.max(firstId, cache.start); id < end; id++) {
+        const pos = slot(id)
+        cache.matched -= cache.bits[pos]!
+        cache.bits[pos] = 0
+      }
+      cache.start = start
+      cache.since = since
+    } else {
+      cache = { key, cursor, start, since, matched: 0, bits: new Uint8Array(MEMORY_CAPACITY) }
+    }
+  }
   const hits: LogEntry[] = []
   let matched = cache?.matched ?? 0
-  const available = delta ? cursor - afterId : stored
+  const inWindow = nextId - start
+  const available = delta ? Math.min(inWindow, cursor - afterId) : inWindow
   const scan = filtered ? available : Math.min(available, Math.max(0, Math.ceil(limit)))
   for (let i = 1; i <= scan; i++) {
     const pos = (writeIndex - i + MEMORY_CAPACITY) % MEMORY_CAPACITY
     const entry = buffer[pos]
     if (!entry || (levelSet && !levelSet.has(entry.level))) continue
     if (category && entry.category !== category) continue
-    if (since !== undefined && entry.at < since) continue
+    if (!ordered && since !== undefined && entry.at < since) continue
     if (needle && !`${entry.category} ${entry.message}`.toLowerCase().includes(needle)) continue
     if (cache) cache.bits[pos] = 1
     matched++
@@ -213,7 +252,7 @@ export function queryLogs(query: LogQuery = {}): LogQueryResult {
     entries: hits.reverse(),
     cursor,
     ...(delta ? { afterId, firstId } : {}),
-    matched: filtered ? matched : stored,
+    matched: filtered ? matched : inWindow,
     total: stored,
     counts: { ...counts },
     categories: [...categoryCounts.keys()].sort()
@@ -230,6 +269,7 @@ export async function clearLogs(): Promise<void> {
   buffer.length = 0
   writeIndex = 0
   stored = 0
+  orderedFromId = 0
   pending = []
   for (const level of LOG_LEVELS) counts[level] = 0
   categoryCounts.clear()

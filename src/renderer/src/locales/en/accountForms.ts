@@ -2,7 +2,7 @@
 import type { Namespace } from '../types'
 
 export default {
-  // ============ 多个组件共用 ============
+  // 多个组件共用
   region: 'Region',
   nickname: 'Nickname',
   registerPassword: 'Sign-up password',
@@ -17,7 +17,7 @@ export default {
   openInSystemBrowser: 'Open in default browser',
   subscriptionLink: 'Subscription link',
 
-  // ============ AddAccountModal ============
+  // AddAccountModal
   addMethodOnline: 'Online sign-in',
   addMethodOnlineDesc: 'Authorize in the browser and get credentials automatically',
   addMethodOidc: 'OIDC credentials',
@@ -87,7 +87,7 @@ export default {
   addPasswordPlaceholder: 'Sign-up password, stored locally for reference only',
   addVerifyAndAdd: 'Verify and add',
 
-  // ============ AccountDetailDrawer ============
+  // AccountDetailDrawer
   detailTokenExpired: 'expired at {time}',
   detailTokenExpiresIn: '{time} (in about {minutes} min)',
   detailOpenPortalFailed: 'Failed to open the Kiro website',
@@ -125,7 +125,7 @@ export default {
   detailOpenPortalTip: "Sign in to the Kiro website console in a private window with this account's credentials",
   detailOpenPortal: 'Open Kiro website',
 
-  // ============ BatchSubscriptionModal ============
+  // BatchSubscriptionModal
   batchSubGenerateFailed: 'Failed to generate subscription link',
   batchSubCopyTip: 'Choose the fields to copy. They are arranged in the order {fields}.',
   batchSubCopied: 'Copied {count} subscription link(s) to the clipboard',
@@ -145,8 +145,6 @@ export default {
     'Generates a Stripe subscription link for the selected plan for each account, one by one in list order. One failure does not affect the remaining accounts; accounts that already have a subscription are marked as failed. Open the link in a browser to complete payment.',
   batchSubPlanType: 'Subscription type',
   batchSubTotal: '{count} account(s) in total',
-  batchSubStatOk: 'Succeeded {count}',
-  batchSubStatFail: 'Failed {count}',
   batchSubStatPending: 'Not generated {count}',
   batchSubProgress: 'Generating {current}/{total}',
   batchSubCopyLink: 'Copy link',
@@ -163,7 +161,7 @@ export default {
   batchSubStart: 'Start generating',
   batchSubCopyPickerTitle: 'Copy to clipboard ({count} accounts)',
 
-  // ============ CreateApiKeyModal ============
+  // CreateApiKeyModal
   apiKeyPrefixColumn: 'API Key (prefix only)',
   apiKeyActions: 'Actions',
   apiKeyListFailed: 'Failed to get the API Key list',
@@ -187,7 +185,7 @@ export default {
   apiKeyAddToManager: 'Add to API Keys',
   apiKeyCopy: 'Copy API Key',
 
-  // ============ SubscriptionModal ============
+  // SubscriptionModal
   subQueryFailed: 'Failed to query subscription info',
   subManageWindowTitle: 'Manage subscription - {email}',
   subOpenBillingFailed: 'Failed to open the billing page',
@@ -207,7 +205,7 @@ export default {
   subCheckout: 'Subscribe and pay',
   subCopyOnlyTip: 'Only generate and copy the payment link, without opening a browser',
 
-  // ============ EditAccountModal ============
+  // EditAccountModal
   editTitle: 'Edit account',
   editRefreshTokenRequired: 'Refresh Token cannot be empty',
   editSaved: 'Saved'

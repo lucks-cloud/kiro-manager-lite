@@ -1,0 +1,66 @@
+@scope (.app-topnav) {
+  :scope.app-topnav {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 56px;
+    padding: 0 16px;
+    border-bottom: 1px solid var(--kal-border);
+    background: var(--kal-sidebar-bg);
+  }
+
+  .topnav-logo {
+    position: relative;
+    flex: 0 0 auto;
+    width: 32px;
+    height: 32px;
+    cursor: pointer;
+  }
+
+  .brand-logo {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    object-fit: cover;
+  }
+
+  .topnav-badge {
+    position: absolute;
+    top: -7px;
+    right: -22px;
+    z-index: 1;
+    padding: 0 5px;
+    border: 2px solid var(--kal-sidebar-bg);
+    border-radius: 9px;
+    color: #fff;
+    background: #ff4d4f;
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 16px;
+    white-space: nowrap;
+  }
+
+  /*
+   * 菜单吃掉中间的剩余宽度，菜单项在其中居中；去掉横向菜单自带的底边，整条栏只留一条分隔线。
+   * 放不下时 antd 把多余项收进「…」，居中不影响这个收纳。
+   */
+  .topnav-menu {
+    flex: 1 1 auto;
+    min-width: 0;
+    justify-content: center;
+    border-bottom: none;
+    background: transparent;
+    line-height: 54px;
+  }
+
+  /* 正方形按钮，图标用 flex 正中摆放；宽高跟随按钮自身高度（随控件尺寸变化） */
+  .topnav-theme {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    aspect-ratio: 1;
+    padding: 0;
+  }
+}

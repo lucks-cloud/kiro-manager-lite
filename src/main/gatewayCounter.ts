@@ -91,7 +91,10 @@ function trimRecent(recent: number[], now: number): void {
   const cutoff = now - RPM_WINDOW_MS
   // 时间戳天然递增，从头裁到第一个还在窗口内的即可
   let i = 0
-  while (i < recent.length && recent[i] < cutoff) i++
+  for (const time of recent) {
+    if (time >= cutoff) break
+    i++
+  }
   if (i > 0) recent.splice(0, i)
 }
 
@@ -137,7 +140,10 @@ export function pollGatewayStats(since?: number) {
     if (!recent.length) recentByKey.delete(id)
   }
   const result = readGatewayTotals(since)
-  for (const id in result.data) result.data[id].rpm = recentByKey.get(id)?.length ?? 0
+  for (const id in result.data) {
+    const value = result.data[id]
+    if (value) value.rpm = recentByKey.get(id)?.length ?? 0
+  }
   return result
 }
 

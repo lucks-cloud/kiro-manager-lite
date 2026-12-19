@@ -1,8 +1,8 @@
-// 繁體中文 · keys：API Key 管理页 views/KeysView.vue 与 stores/keys.ts
+// 繁體中文 · keys：API Key 管理页 views/KeysView.tsx 与 stores/keys.ts
 import type { Namespace } from '../types'
 
 export default {
-  // ============ stores/keys.ts ============
+  // stores/keys.ts
   trashFailed: '移至資源回收筒失敗',
   restoreFailed: '移出資源回收筒失敗',
   addFailed: '新增失敗',
@@ -22,7 +22,7 @@ export default {
   saveConfigFailed: '儲存設定失敗',
   detectFailed: '偵測失敗',
 
-  // ============ 閘道卡片 ============
+  // 閘道卡片
   takeoverTitle: 'API Key 接管',
   statusRunning: '執行中',
   statusStarting: '啟動中',
@@ -42,7 +42,7 @@ export default {
   autoRetryOn: '閘道錯誤自動續接（已開啟）',
   autoRetryOff: '閘道錯誤自動續接（未開啟）',
 
-  // ============ 版本不支援本機閘道 ============
+  // 版本不支援本機閘道
   unsupportedTitle: '目前的 Kiro 版本不支援本機閘道',
   unsupportedDetected: '偵測到 Kiro {version}，目前版本不支援本機閘道。',
   unsupportedUpgrade: '請將 Kiro 升級到 0.12.xxx 或以上版本後再使用。',
@@ -52,14 +52,14 @@ export default {
   goDownloadOfficial: '前往 Kiro 官網下載最新版本 →',
   gotIt: '我知道了',
 
-  // ============ 搜尋範圍 ============
+  // 搜尋範圍
   scopeAll: '智慧搜尋',
   scopeAllPlaceholder: '搜尋 API Key / 電子郵件 / 備註',
   scopeKeyPlaceholder: '只搜尋 API Key',
   scopeEmailPlaceholder: '只搜尋電子郵件',
   scopeNotePlaceholder: '只搜尋備註',
 
-  // ============ 工具列與統計列 ============
+  // 工具列與統計列
   batchQuery: '批次查詢',
   addApiKey: '新增 API Key',
   totalCount: '共 {count} 個 API Key',
@@ -82,14 +82,14 @@ export default {
   removeCount: '刪除（{count}個）',
   selectedCount: '已選 {count}',
 
-  // ============ 空狀態 ============
+  // 空狀態
   trashNoMatch: '資源回收筒裡沒有符合條件的 Key',
   trashEmpty: '資源回收筒是空的',
   backToList: '返回 API Key 清單',
   noMatch: '沒有符合的 Key',
   noKeys: '還沒有 API Key，請先新增',
 
-  // ============ 資源回收筒、備註、刪除 ============
+  // 資源回收筒、備註、刪除
   movedToTrash: '已將 {count} 個 API Key 移至資源回收筒',
   movedOutOfTrash: '已將 {count} 個 API Key 移出資源回收筒',
   batchNoteSet: '已為 {count} 個 Key 設定備註',
@@ -113,7 +113,7 @@ export default {
   fullKeyCopied: '已複製完整 API Key',
   addKeyFirst: '請先新增 API Key',
 
-  // ============ 右鍵選單 ============
+  // 右鍵選單
   menuSetNote: '設定備註',
   menuSetGroup: '設定群組',
   menuListModels: '查詢可用模型',
@@ -126,7 +126,7 @@ export default {
   menuWithCount: '{label}（{count}個）',
   listModelsQueryFailed: '查詢可用模型失敗',
 
-  // ============ 開關閘道、切換 Key ============
+  // 開關閘道、切換 Key
   keyWithNote: '{note}（{key}）',
   enableGatewayFailed: '開啟閘道失敗：{error}',
   gatewayNotEnabledTitle: 'API Key 閘道未開啟',
@@ -139,7 +139,7 @@ export default {
   confirmDisableContent: '關閉後會停止接管 Kiro IDE 的 AI 請求，並還原官方端點。',
   enableAndUseKey: '開啟閘道並使用該 API Key',
 
-  // ============ 重新啟動提示 ============
+  // 重新啟動提示
   takeoverEnabledTitle: 'API Key 接管已開啟',
   takeoverDisabledTitle: 'API Key 接管已關閉',
   keySwitchedTitle: '目前的 API Key 已切換',
@@ -161,7 +161,7 @@ export default {
   restartNow: '立即重新啟動 Kiro IDE',
   restartIdeFailed: '重新啟動 Kiro IDE 失敗',
 
-  // ============ 其他本機閘道衝突 ============
+  // 其他本機閘道衝突
   conflictTitle: 'Kiro IDE 已被其他本機閘道接管',
   conflictLead:
     'Kiro IDE 的 AI 請求端點目前指向下列本機位址，表示有其他閘道或同類工具正在接管：',
@@ -176,7 +176,7 @@ export default {
   forceTakeoverFailed: '強制接管失敗：{error}',
   forceTakeoverDone: '已強制接管 Kiro IDE 的 AI 請求端點',
 
-  // ============ 重新整理用量 ============
+  // 重新整理用量
   syncDone: '訂閱與額度已同步',
   skipInvalidCount: '{count} 個 API Key 憑證已失效',
   skipExhaustedCount: '{count} 個 API Key 額度已用完',
@@ -187,7 +187,7 @@ export default {
   refreshDone: '用量重新整理完成：成功 {success}，失敗 {failed}{skipped}',
   refreshAborted: '用量重新整理已終止：成功 {success}，失敗 {failed}{skipped}',
 
-  // ============ 對話框：換區、批次查詢、閘道設定 ============
+  // 對話框：換區、批次查詢、閘道設定
   regionTitle: '修改所屬區域',
   region: '區域',
   regionChangeWarning: '換區後該 Key 已快取的訂閱、額度與點數歷史會被清除，需要重新同步。',

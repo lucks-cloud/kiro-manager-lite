@@ -25,12 +25,17 @@ app.setPath('userData', profile)
 
 const option = name => process.argv.find(arg => arg.startsWith('--' + name + '='))?.split('=')[1]
 const gridHeap = process.argv.includes('--grid-heap')
-const benchmark = gridHeap || process.argv.includes('--benchmark')
+const overlayBenchmark = process.argv.includes('--benchmark-overlays')
+const checkBatch = process.argv.includes('--check-batch')
+const batchSize = 1000
+const benchmark = gridHeap || overlayBenchmark || checkBatch || process.argv.includes('--benchmark')
+const benchmarkRows = Number(option('rows') ?? 2000)
 const checkCloud = process.argv.includes('--check-cloud')
 const checkChangelog = process.argv.includes('--check-changelog')
 const checkImport = process.argv.includes('--check-import')
 const checkSort = process.argv.includes('--check-sort')
-const checkDeferred = process.argv.includes('--check-deferred')
+const checkDeferred = overlayBenchmark || process.argv.includes('--check-deferred')
+const checkRenderer = process.argv.includes('--check-renderer')
 const checkRelay = process.argv.includes('--check-relay')
 const only = option('only')?.split(',')
 const output = path.resolve(option('output') ?? path.join(root, 'docs'))
@@ -51,7 +56,8 @@ const run = js => win.webContents.executeJavaScript(js)
 const errors = []
 async function until(expr, timeout = 6500) {
   const end = Date.now() + timeout
-  while (!await run('Boolean(' + expr + ')')) {
+  const ready = typeof expr === 'function' ? expr : () => run('Boolean(' + expr + ')')
+  while (!await ready()) {
     if (Date.now() > end) throw Error('Timeout: ' + expr + '  ' + await run('document.body.innerText.slice(-240)'))
     await wait(50)
   }
@@ -63,7 +69,18 @@ async function click(css, i = 0) {
   await run(el + '.click()')
   await wait(300)
 }
-const modal = '.ant-modal-content'
+// React 会跟踪控件的 value。用原型上的原生 setter 模拟用户编辑，再发出 input。
+async function typeInto(target, value) {
+  // A lazy form can mount after the preceding click has completed.
+  await until('(' + target + ')?.offsetWidth')
+  await run(`((el) => {
+    const prototype = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
+    el.focus()
+    Object.getOwnPropertyDescriptor(prototype, 'value').set.call(el, ${JSON.stringify(String(value))})
+    el.dispatchEvent(new Event("input", {bubbles:true}))
+  })(${target})`)
+}
+const modal = '.ant-modal-container'
 const tasks = {
   home: ['/home'],
   account: ['/accounts'],
@@ -75,14 +92,14 @@ const tasks = {
   }],
   'account-change': ['/accounts', async () => {
     const el = selector('.account-card .action-row button[aria-haspopup="menu"]', 2)
-    await run(el + '.dispatchEvent(new MouseEvent("mouseenter",{bubbles:true}))')
+    await run(el + '.dispatchEvent(new MouseEvent("mouseover",{bubbles:true}))')
     await click('.ant-dropdown-menu-item')
   }],
   'account-apikey-manager': ['/accounts', async () => click('.account-card .action-row .anticon-key')],
   'account-online-test': ['/accounts', async () => {
     await click('.account-card .action-row .anticon-thunderbolt')
     await click(modal + ' .ant-btn-primary')
-    await until(selector('.ant-modal-content .ant-alert-success'))
+    await until(selector('.ant-modal-container .ant-alert-success'))
   }],
   apikey: ['/keys'],
   'apikey-gateway': ['/keys', async () => click('.gateway-row .anticon-poweroff')],
@@ -97,8 +114,12 @@ async function render(lang, name, mode, layout, settings = {}) {
   const [route, action] = tasks[name]
   keyReads = []
   accountReads = []
-  data = fixture(lang, benchmark ? 2000 : checkDeferred && name === 'home' ? 256 : 28, mode)
+  data = fixture(lang, benchmark ? benchmarkRows : checkDeferred && name === 'home' ? 256 : 28, mode)
   Object.assign(data['settings:get'], settings)
+  if (checkBatch) {
+    const rows = name === 'apikey' ? data['keys:load'].keys : data['accounts:load'].accounts
+    for (let i = 0; i < batchSize; i++) rows[i].note = 'batchfixture'
+  }
   if (layout) data['settings:get'].layoutMode = layout
   if (checkDeferred) {
     data['proxy:state'].extraKeyCount = 3
@@ -107,10 +128,13 @@ async function render(lang, name, mode, layout, settings = {}) {
       requests: i + 1, failed: i % 3, credits: i
     }))
   }
-  if (checkDeferred && name === 'home') {
+  if (checkDeferred && name === 'home' && layout === 'side') {
     const table = data['accounts:load']
     table.activeAccountId = data['kiro:get-active-token'] = data['kiro:cli-active'] = null
     for (const row of table.accounts) row.isActive = row.isActiveCli = false
+  }
+  if (checkDeferred && name === 'home' && layout === 'top') {
+    data['keys:load'].enabled = data['key-gateway:status'].enabled = true
   }
   if (checkDeferred && name === 'proxy') {
     const total = {requests:41,failed:0,credits:4.1,inputTokens:82,outputTokens:123}
@@ -167,7 +191,7 @@ async function render(lang, name, mode, layout, settings = {}) {
   await wait(350)
   assert.deepEqual(await run('[innerWidth, innerHeight]'), [width, height])
   assert.equal(await run('document.documentElement.lang'), lang)
-  if (checkDeferred || benchmark || checkRelay || checkSort || checkImport || checkCloud || checkChangelog) return
+  if (checkDeferred || benchmark || checkRelay || checkSort || checkImport || checkCloud || checkChangelog || checkRenderer) return
   if (['proxy', 'relay', 'home'].includes(name)) {
     const full = await run("document.querySelector('.app-content').scrollHeight + 44")
     if (full > height) {
@@ -179,7 +203,7 @@ async function render(lang, name, mode, layout, settings = {}) {
     await action()
     await until(selector(modal) + '?.offsetWidth')
     await wait(350)
-    assert.equal(await run('document.querySelectorAll(".ant-modal-content").length'), 1, name)
+    assert.equal(await run('document.querySelectorAll(".ant-modal-container").length'), 1, name)
   }
   await run('document.fonts.ready.then(()=>true)')
   const text = await run('document.body.innerText')
@@ -192,7 +216,9 @@ async function render(lang, name, mode, layout, settings = {}) {
   assert.equal(errors.length, 0, errors.join('\n'))
   const dir = path.join(output, lang, 'screenshots')
   fs.mkdirSync(dir, { recursive: true })
-  const png = await wc.debugger.sendCommand('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true })
+  // Emulation already covers the entire scene. Capturing beyond it can omit the
+  // composited virtual grid behind an open dialog in a hidden Electron window.
+  const png = await wc.debugger.sendCommand('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false })
   fs.writeFileSync(path.join(dir, name + '.png'), Buffer.from(png.data, 'base64'))
   console.log(lang, name, await run('document.querySelector(".app-content").scrollHeight'), text.slice(0, 24).replaceAll('\n',' '))
 }
@@ -200,6 +226,12 @@ async function main() {
   await app.whenReady()
   app.dock?.hide()
   console.log('Ready')
+  if (option('rows') !== undefined) {
+    assert(benchmark, '--rows requires --benchmark, --benchmark-overlays, --grid-heap or --check-batch')
+    assert(Number.isSafeInteger(benchmarkRows) && benchmarkRows > 1000 && benchmarkRows <= 100000,
+      'Use 1001 to 100000 rows to include the error-row fixture')
+    console.log('Rows per table:', benchmarkRows)
+  }
   session.defaultSession.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] },
     (_, finish) => finish({ cancel: true }))
   const preload = fs.readFileSync(path.join(root, 'src/preload/api.ts'), 'utf8')
@@ -212,13 +244,24 @@ async function main() {
       }
       if (channel === 'accounts:load') {
         accountReads.push(arg)
-        if (arg === 'overview') return {success:true,data:fixture.initialAccounts(data[channel])}
+        if (arg === 'overview') {
+          const result = fixture.initialAccounts(data[channel])
+          if (checkDeferred && data[channel].accounts.length === 256) {
+            assert.equal(result.kind, 'accountOverview')
+            assert.equal(result.activeRows?.length ?? 0, data[channel].activeAccountId ? 2 : 0)
+          }
+          return {success:true,data:result}
+        }
       }
       if (channel === 'keys:load') {
         keyReads.push(arg)
-        const table = data['keys:load']
-        if (arg === 'overview' && !table.enabled && table.keys.length >= 128) {
-          return {success:true,data:fixture.keyOverview(table)}
+        if (arg === 'overview') {
+          const result = fixture.initialKeys(data[channel])
+          if (checkDeferred && data[channel].keys.length === 256) {
+            assert.equal(result.kind, 'keyOverview')
+            assert.equal(result.activeKey?.id, data[channel].enabled ? 'k0' : undefined)
+          }
+          return {success:true,data:result}
         }
       }
       if (checkDeferred && channel === 'proxy:client-states') clientScans++
@@ -262,8 +305,12 @@ async function main() {
         return { success:true, revision:partial ? 42 : 41, partial,
           data:Object.fromEntries(visible.map(row => [row.id, stats])) }
       }
+      if (checkRenderer && rendererMocks[channel]) return rendererMocks[channel](arg)
+      if (checkRenderer && channel === 'settings:save') {
+        return { success: true, data: Object.assign(data['settings:get'], arg) }
+      }
       if (checkCloud && cloudMocks[channel]) return cloudMocks[channel](arg)
-      if (checkImport && importMocks[channel]) return importMocks[channel](arg)
+      if ((checkImport || checkBatch) && taskMocks[channel]) return taskMocks[channel](arg)
       if (checkRelay && channel === 'relay:server-start') {
         const status = data['relay:server-status']
         Object.assign(status, { running: true, disabled: false })
@@ -314,9 +361,12 @@ async function main() {
   await win.loadURL('about:blank')
   win.webContents.debugger.attach()
   console.log('Attached')
+  if (checkRenderer) return verifyRenderer()
   if (checkChangelog) return verifyChangelog()
   if (checkCloud) return verifyCloud()
   if (checkImport) return verifyImport()
+  if (checkBatch) return verifyBatch()
+  if (overlayBenchmark) return measureOverlays()
   if (gridHeap) return measureGridHeap()
   if (benchmark) return measureGrid()
   if (checkDeferred) return verifyDeferred()
@@ -572,7 +622,7 @@ async function verifyAccountActions() {
   assert.equal(await run(visible + '.length'), 0, 'A cancelled hover opened a menu')
   // Keep the actual pointer away. Recycling the row itself must cancel
   // the pending hover, even if the browser sends no mouseleave event.
-  await run(selector(button) + '.dispatchEvent(new MouseEvent("mouseenter"));' +
+  await run(selector(button) + '.dispatchEvent(new MouseEvent("mouseover",{bubbles:true}));' +
     'document.querySelector(".vg-viewport").scrollTop = 1e7')
   await until('!document.querySelector(".account-card.is-active")')
   await wait(240)
@@ -651,18 +701,18 @@ async function verifyProviderDrawer() {
   assert.equal(await run('document.querySelectorAll(".model-actions button").length'), 2)
   assert.doesNotMatch(await text('.model-section'), /补全参数/)
   const input = selector('.provider-form input')
-  await run(input + '.value = "Atlas Studio";' + input + '.dispatchEvent(new Event("input", {bubbles:true}))')
+  await typeInto(input, 'Atlas Studio')
   const url = selector('.provider-form .inline-row input')
-  await run(url + '.value = "https://edit.example.invalid/v1";' + url + '.dispatchEvent(new Event("input", {bubbles:true}))')
+  await typeInto(url, 'https://edit.example.invalid/v1')
   await click('.model-actions button')
   await until(selector('.picker-row', 2))
   await click('.picker-row', 2)
-  await click('.ant-modal-content:has(.picker) .ant-modal-footer .ant-btn-default')
+  await click('.ant-modal-container:has(.picker) .ant-modal-footer .ant-btn-default')
   assert.equal(await run('document.querySelectorAll(".model-row").length'), 2)
   assert.equal(await run('document.querySelector(".model-row:last-child .row-context input").value'), '')
   await click('.model-actions button')
   await click('.picker-row', 2)
-  await click('.ant-modal-content:has(.picker) .ant-modal-footer .ant-btn-primary')
+  await click('.ant-modal-container:has(.picker) .ant-modal-footer .ant-btn-primary')
   await until('document.querySelector(".model-row:last-child .row-context input")?.value === "64000"')
   await click('.ant-modal-footer .ant-btn-primary')
   await until('document.querySelector(".ant-drawer-title")?.textContent === "Atlas Studio"')
@@ -702,7 +752,7 @@ async function verifyProviderDrawer() {
 async function verifyMenuLoading(layout) {
   await render('zh-CN', 'home', undefined, layout)
   const nav = layout === 'top' ? '.app-topnav' : '.app-sidebar'
-  const item = selector(nav + ' [data-menu-id="keys"]')
+  const item = selector(nav + ' [data-nav-key="keys"]')
   await until(item + '?.offsetWidth')
   const reads = gatewayStatsReads
   assert.deepEqual(keyReads,['overview'])
@@ -735,7 +785,7 @@ async function verifyMenuLoading(layout) {
   assert.ok(await run(values + ".includes('37')"), 'A delta must retain unchanged card counters')
   assert.deepEqual(keyReads,['overview','rows'])
   assert.deepEqual(accountReads,['overview'])
-  const accounts = selector(nav + ' [data-menu-id="accounts"]')
+  const accounts = selector(nav + ' [data-nav-key="accounts"]')
   await run(accounts + '.dispatchEvent(new PointerEvent("pointerdown", {bubbles:true,button:2}))')
   await wait(100)
   assert.deepEqual(accountReads,['overview'])
@@ -798,7 +848,7 @@ async function verifySearchScope() {
     await win.webContents.debugger.sendCommand('Input.dispatchKeyEvent',{type:'char',key:'e',text:'e'})
     await until(select+'.value === "email"')
     await until(input+'.placeholder !== '+JSON.stringify(initial))
-    await run('((el)=>{el.value="USER103@example.invalid";el.dispatchEvent(new Event("input",{bubbles:true}))})('+input+')')
+    await typeInto(input, 'USER103@example.invalid')
     await until(visible+' === 1')
     await run('((el)=>{el.value="note";el.dispatchEvent(new Event("change",{bubbles:true}))})('+select+')')
     await until(visible+' === 0')
@@ -814,15 +864,31 @@ async function verifyProxyUsagePages() {
   const recent = root + '[data-box="recent"] '
   const count = 'document.querySelectorAll(' + JSON.stringify(recent + 'tr.ant-table-row') + ').length'
   await click('.addr-grid .key-block:last-child .text-actions button',2)
+  await until(selector(root + '.key-text') + '?.textContent')
+  const text = selector(root + '.key-text') + '.textContent'
+  const masked = await run(text)
+  assert.notEqual(masked, 'synthetic-only')
+  await click(root + '.key-cell button')
+  await until(text + ' === "synthetic-only"')
+  await click(root + '.key-cell button')
+  await until(text + ' === ' + JSON.stringify(masked))
   await click(root + '.row-actions button')
   await click(root + '.detail-tabs .ant-tabs-tab',1)
   await until(selector(root + '[data-box="model"] tr.ant-table-row') + '?.textContent.includes("example")')
   await click(root + '.detail-tabs .ant-tabs-tab',2)
   await until(count + ' === 20')
+  // A tab that grows with its table pushes pagination outside the modal.
+  await until(selector(recent + '.ant-pagination') + '?.offsetWidth')
+  const box = selector(recent.trim())
+  const height = await run(box + '.clientHeight')
+  await run('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))')
+  assert.equal(await run(box + '.clientHeight'), height)
+  assert.ok(await run(selector(recent + '.ant-pagination') + '.getBoundingClientRect().bottom <= ' +
+    selector(root + '.modal-body') + '.getBoundingClientRect().bottom + 1'))
   const summary = { id:'sample',mode:'summary' }
   const last = { id:'sample',mode:'page',offset:40,baseCount:41,firstAt:1700000000000 }
   assert.deepEqual(proxyKeyReads,[summary])
-  await click(recent + '.ant-pagination-item-3')
+  await click(recent + '.ant-pagination-item-3 [aria-label]')
   await until(count + ' === 1')
   assert.match(await run(selector(recent + 'tr.ant-table-row') + '.textContent'),/example-40/)
   await click(root + '.detail-top .anticon-reload')
@@ -835,7 +901,62 @@ async function verifyProxyUsagePages() {
   await click(root + '.ant-modal-close')
 }
 
+// 首开与重开共用文档。主键预读另用新文档，避免复用已加载的模块。
+async function measureOverlays() {
+  const cases = [
+    ['account', '.account-card .identity', 0, '.account-detail-drawer'],
+    ['apikey', '.key-card .key-identity', 0, '.api-key-detail-drawer'],
+    ['proxy', '.addr-grid .key-block:first-child .text-actions button', 0, '.proxy-endpoints-modal'],
+    ['proxy', '.addr-grid .key-block:last-child .text-actions button', 2, '.proxy-keys-modal-content']
+  ]
+  for (const [page, trigger, index, target] of cases) {
+    const button = selector(trigger, index)
+    const overlay = selector(target)
+    const times = {}
+    for (const mode of ['first', 'repeat', 'press']) {
+      if (mode !== 'repeat') await render('zh-CN', page, 'card', 'top')
+      await until(button + '?.offsetWidth')
+      if (mode === 'press') {
+        const reads = keyListReads
+        await run(button + '.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }))')
+        await wait(75)
+        assert.equal(await run('!!' + overlay), false, 'Press without a click opened ' + target)
+        assert.equal(keyListReads, reads, 'Preloading read the proxy key list')
+      }
+      const timing = await run(`(async () => {
+        const start = performance.now()
+        ${button}.click()
+        let layoutMs
+        while (performance.now() - start < 6000) {
+          await new Promise(requestAnimationFrame)
+          const el = ${overlay}
+          if (!el?.offsetHeight) continue
+          layoutMs ??= Math.round(performance.now() - start)
+          const box = el.getBoundingClientRect()
+          if (box.left < innerWidth && box.right > 0 && box.top < innerHeight && box.bottom > 0 &&
+              el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) {
+            return { layoutMs, visibleMs: Math.round(performance.now() - start) }
+          }
+        }
+      })()`)
+      assert.ok(timing, target + ' did not appear')
+      times[mode] = timing
+      await click(target + ' :is(.ant-drawer-close, .ant-modal-close)')
+      await until('!' + overlay + '?.offsetHeight')
+    }
+    console.log('OVERLAY', target, times)
+  }
+  assert.deepEqual(errors, [])
+}
+
 async function verifyDeferred() {
+  // 界面可先展示已缓存的客户端，挂载后的扫描在 React 提交后启动。
+  async function showClients(expected) {
+    await run("document.querySelector('.client-placeholder').scrollIntoView({block:'center'})")
+    await until(selector('.client-tile') + '?.offsetWidth')
+    await until(() => clientScans >= expected)
+    assert.equal(clientScans, expected)
+  }
   await verifyMenuLoading('side')
   await verifyMenuLoading('top')
   await verifySearchScope()
@@ -861,9 +982,7 @@ async function verifyDeferred() {
       assert.equal(clientScans,1,'Key replacement needs an up-to-date warning')
       assert.match(await run(selector('.ant-modal-confirm-content') + '.textContent'), /Claude|Codex|Cursor/i)
       await click('.ant-modal-confirm-btns button',0)
-      await run("document.querySelector('.client-placeholder').scrollIntoView({block:'center'})")
-      await until(selector('.client-tile') + '?.offsetWidth')
-      assert.equal(clientScans,2)
+      await showClients(2)
       await verifyProxyUsagePages()
     } else {
       assert.equal(await run('document.querySelectorAll(".provider-item").length'),32)
@@ -877,14 +996,11 @@ async function verifyDeferred() {
       await click('.server-row .text-actions button')
       await until(selector('.port-form input') + '?.offsetWidth')
       assert.equal(clientScans,4,'Changing ports needs current client state even with the panel offscreen')
-      await run('((el) => { el.value = "8992"; el.dispatchEvent(new Event("input",{bubbles:true})) })(' +
-        selector('.port-form input') + ')')
-      await until(selector('.ant-modal-content .ant-alert-warning') + '?.offsetWidth')
-      assert.match(await run(selector('.ant-modal-content .ant-alert-warning') + '.textContent'), /4/)
+      await typeInto(selector('.port-form input'), '8992')
+      await until(selector('.ant-modal-container .ant-alert-warning') + '?.offsetWidth')
+      assert.match(await run(selector('.ant-modal-container .ant-alert-warning') + '.textContent'), /4/)
       await click(modal + ' .ant-modal-close')
-      await run("document.querySelector('.client-placeholder').scrollIntoView({block:'center'})")
-      await until(selector('.client-tile') + '?.offsetWidth')
-      assert.equal(clientScans,5)
+      await showClients(5)
     }
     await verifyActivity(page === 'proxy' ? ['proxy:log', 'proxy:status'] : ['relay:log'])
     await run("document.querySelector('.app-content').scrollTop=100000")
@@ -955,11 +1071,11 @@ async function verifyRelay() {
   assert.deepEqual(await run('Array.from(document.querySelectorAll(".provider-models .card:first-child .spec-value"), e => e.textContent)'), ['32K', '8K'])
   assert.equal(await run('document.querySelectorAll(".provider-models .rate, .ant-modal-footer .ant-btn-primary").length'), 0)
   await verifyHover(cards, '.card-name')
-  await run(selector('.effort-count') + '.dispatchEvent(new MouseEvent("mouseenter", {bubbles:true}))')
+  await run(selector('.effort-count') + '.dispatchEvent(new MouseEvent("mouseover",{bubbles:true}))')
   await until('document.querySelectorAll(".effort-item").length === 2')
   assert.deepEqual(await run('Array.from(document.querySelectorAll(".effort-item"), el => el.textContent.trim())'), ['low', 'high'])
   const search = async text => {
-    await run('(() => {const el = document.querySelector(".ant-modal-content input"); el.value = ' + JSON.stringify(text) + '; el.dispatchEvent(new Event("input",{bubbles:true}))})()')
+    await typeInto(selector(modal + ' input'), text)
   }
   await search('MODEL')
   await until('document.querySelectorAll(".provider-models .card").length === 1')
@@ -967,7 +1083,7 @@ async function verifyRelay() {
   await search('atlas-chat')
   await until('document.querySelector(".provider-models .card-id")?.textContent === "atlas-chat"')
   await search('missing')
-  await until(selector('.ant-modal-content .ant-empty'))
+  await until(selector('.ant-modal-container .ant-empty'))
   await click('.ant-modal-close')
   await click('.pv-model-count', 0)
   assert.equal(await run('document.querySelectorAll(".provider-models .card").length'), 3)
@@ -1057,10 +1173,10 @@ async function verifyToolbar() {
 
   const mode = 'document.querySelector(".meta-bar .ant-dropdown-trigger .anticon-appstore").closest("button")'
   const items = 'document.querySelectorAll(".ant-dropdown:not(.ant-dropdown-hidden) .ant-dropdown-menu-item")'
-  await run(mode + '.dispatchEvent(new MouseEvent("mouseenter"))')
+  await run(mode + '.dispatchEvent(new MouseEvent("mouseover",{bubbles:true}))')
   await until(items + '.length === 3 && ' + items + '[0].offsetWidth')
   assert.ok(await run(mode + '.classList.contains("ant-dropdown-open")'))
-  await run(mode + '.dispatchEvent(new MouseEvent("mouseleave"))')
+  await run(mode + '.dispatchEvent(new MouseEvent("mouseout",{bubbles:true}))')
   // Ant retains the menu DOM and hides it when the transition finishes.
   await until('!' + mode + '.classList.contains("ant-dropdown-open") && !' + items + '[0]?.offsetWidth')
 }
@@ -1070,7 +1186,7 @@ async function verifySort() {
     await render('zh-CN', name)
     await verifyToolbar()
     const button = 'document.querySelector(".anticon-sort-descending").closest("button")'
-    await run(button + '.dispatchEvent(new MouseEvent("mouseenter", {bubbles:true}))')
+    await run(button + '.dispatchEvent(new MouseEvent("mouseover",{bubbles:true}))')
     await until(selector('.ant-dropdown-menu-submenu-title'))
     const fields = await run('Array.from(document.querySelectorAll(".ant-dropdown-menu-submenu-title"), el => el.textContent.trim())')
     const at = fields.indexOf('近1天积分用量')
@@ -1080,7 +1196,7 @@ async function verifySort() {
     const sorted = name === 'account' ? ['a0', 'a1', 'a3', 'a4', 'a2'] : ['k3', 'k4', 'k2', 'k0']
     assert.deepEqual(ids.slice(0, sorted.length), sorted)
     // The test gateway is off, so no Key is pinned. Accounts still pin the IDE and CLI.
-    await run(button + '.dispatchEvent(new MouseEvent("mouseenter", {bubbles:true}))')
+    await run(button + '.dispatchEvent(new MouseEvent("mouseover",{bubbles:true}))')
     const parent = selector('.ant-dropdown-menu-submenu-title', at)
     await until(parent + '.offsetWidth')
     await wait(300)
@@ -1093,7 +1209,7 @@ async function verifySort() {
     const expected = name === 'account' ? ['a0', 'a1', 'a2', 'a4', 'a3'] : ['k2', 'k4', 'k3', 'k0']
     assert.deepEqual(asc.slice(0, expected.length), expected)
     for (const [icon, panel] of [['filter','filter'], ['appstore','group']]) {
-      const trigger = 'document.querySelector(".meta-bar .anticon-' + icon + '").closest("button")'
+      const trigger = 'document.querySelector(".meta-bar .ant-badge .anticon-' + icon + '").closest("button")'
       await run(trigger + '.click()')
       await until(selector('.' + panel + '-panel') + '?.offsetWidth')
       if (panel === 'filter') {
@@ -1103,8 +1219,7 @@ async function verifySort() {
         const visible = 'Array.from(document.querySelectorAll(".vg-row"), row => JSON.parse(row.dataset.row).slice(0,-1)).flat().filter(id => id !== "__add__")'
         const setMax = async (index, value) => {
           const field = selector('.filter-panel input[placeholder="max"]', index)
-          await run(field + '.value = ' + JSON.stringify(value) + '; ' +
-            field + '.dispatchEvent(new Event("input", {bubbles:true}))')
+          await typeInto(field, value)
         }
         await setMax(3, '2')
         await until(visible + '.length === 1')
@@ -1122,7 +1237,7 @@ async function verifySort() {
     }
     if (name === 'account') {
       const menu = selector('.account-card .action-row button[aria-haspopup="menu"]')
-      await run(menu + '.dispatchEvent(new MouseEvent("mouseenter",{bubbles:true}))')
+      await run(menu + '.dispatchEvent(new MouseEvent("mouseover",{bubbles:true}))')
       await until(menu + '.getAttribute("aria-expanded") === "true"')
       // Earlier toolbar menus may remain mounted with display:none.
       await until('Array.from(document.querySelectorAll(".ant-dropdown-menu-item")).some(item => item.offsetWidth)')
@@ -1135,30 +1250,115 @@ async function verifySort() {
 }
 
 // npm run docs:screenshots -- --check-import
-const importMocks = Object.create(null)
+const taskMocks = Object.create(null)
+
+// 只勾选筛选结果。恢复全表后滚动并刷新勾选项，检查实际请求范围和可见行的用量。
+async function verifyBatch() {
+  const trigger = `[...document.querySelectorAll('.app-content button')].find(b => b.querySelector('.anticon-sync') && !b.closest('.vg-cell') && /刷新/.test(b.innerText))`
+  const input = selector('.search-group input')
+  const waitForCount = count => until(
+    `Number(${selector('.app-content .meta-bar .count-text')}?.innerText.replace(/[^0-9]/g, '')) === ${count}`
+  )
+  for (const name of ['apikey', 'account']) {
+    const keys = name === 'apikey'
+    const calls = []
+    const done = Promise.withResolvers()
+    taskMocks['refresh-log:upsert'] = log => {
+      if (log.status !== 'running') done.resolve(log)
+      return { success: true, data: { savedItems: log.success + log.failed } }
+    }
+    taskMocks['usage:record'] = () => ({ success: true, data: { recorded: true } })
+    taskMocks['accounts:save'] = () => ({ success: true })
+    taskMocks[keys ? 'keys:sync-entry' : 'accounts:check-status'] = arg => {
+      calls.push(keys ? arg : arg.id)
+      if (!keys) return { success: true, data: {
+        ...arg, usage: { ...arg.usage, limit: 1000, current: 230, percentUsed: 0.23 }
+      }}
+      const row = data['keys:load'].keys[Number(arg.slice(1))]
+      return { success: true, data: { ok: true, entry: {
+        ...row, totalCredits: 1000, usedCredits: 230, lastCheckedAt: Date.now(), lastError: undefined
+      }}}
+    }
+    await render('zh-CN', name, 'list', undefined, {
+      refreshThrottleEvery: 0, apiKeyThrottleEvery: 0, concurrency: 10, apiKeyRefreshConcurrency: 10
+    })
+    await waitForCount(benchmarkRows)
+    await typeInto(input, 'batchfixture')
+    await waitForCount(batchSize)
+    await click('.app-content .ant-checkbox-input')
+    await until(trigger + '?.innerText.includes("（' + batchSize + '个）")')
+    await typeInto(input, '')
+    await waitForCount(benchmarkRows)
+    assert(await run(trigger + '.innerText.includes("（' + batchSize + '个）")'))
+    let start = trigger
+    if (!keys) {
+      await run(trigger + '.dispatchEvent(new MouseEvent("mouseover", {bubbles:true}))')
+      start = `document.querySelector('.ant-dropdown-menu-item .anticon-sync')?.closest('li')`
+      await until(start + '?.offsetWidth')
+    }
+    await run(`(() => {
+      const viewport = document.querySelector('.vg-viewport')
+      const frames = []
+      let empty = 0, prev = performance.now(), raf
+      function scroll() {
+        const now = performance.now()
+        frames.push(now - prev)
+        prev = now
+        if (!viewport.querySelector('.vg-row')) empty++
+        viewport.scrollTop += 36
+        raf = requestAnimationFrame(scroll)
+      }
+      raf = requestAnimationFrame(scroll)
+      window.finishBatchScroll = () => {
+        cancelAnimationFrame(raf)
+        viewport.scrollTop = 0
+        frames.sort((a, b) => a - b)
+        return { empty, frames: frames.length, p95: Math.round(frames[Math.floor(frames.length * 0.95)]) }
+      }
+      (${start}).click()
+    })()`)
+    const timeout = setTimeout(() => done.reject(Error('Batch timed out: ' + calls.length)), 45000)
+    const result = await done.promise.finally(() => clearTimeout(timeout))
+    assert.equal(result.status, 'done')
+    assert.equal(result.success, batchSize)
+    assert.equal(result.failed, 0)
+    assert.equal(calls.length, batchSize)
+    assert.deepEqual(new Set(calls), new Set(Array.from({ length: batchSize }, (_, i) => (keys ? 'k' : 'a') + i)))
+    await wait(300)
+    const timings = await run('window.finishBatchScroll()')
+    assert.equal(timings.empty, 0)
+    assert(timings.frames > 0)
+    await until(`[...document.querySelectorAll('.vg-cell [role=progressbar]')].slice(0,4)
+      .map(el => el.getAttribute('aria-valuenow')).join(',') === '23,23,23,23'`)
+    console.log('BATCH', name, calls.length, timings)
+  }
+  assert.deepEqual(errors, [])
+}
 async function verifyImport() {
   const states = () => run('Array.from(document.querySelectorAll(".import-row"), el => el.classList[1])')
   const start = async () => {
     await click(modal + ' .ant-btn-primary')
     await until(selector('.import-progress'))
-    assert(!await run('document.querySelector(".ant-modal-content").querySelector("textarea, input[type=file], .ant-select, .file-list, .log-head")'))
+    assert(!await run('document.querySelector(".ant-modal-container").querySelector("textarea, input[type=file], .ant-select, .file-list, .log-head")'))
   }
   const finish = () => until(selector('.import-progress .count') + '.innerText.includes("完成")')
-  const type = text => run('((el) => {el.value=' + JSON.stringify(text) +
-    '; el.dispatchEvent(new Event("input", {bubbles:true}))})(' + selector(modal + ' textarea') + ')')
+  const type = text => typeInto(selector(modal + ' textarea'), text)
   const filter = i => click('.import-progress .ant-radio-button-wrapper', i)
-  const close = () => click('.import-progress .kal-batch-footer button')
+  const close = async () => {
+    await click('.import-progress .kal-batch-footer button')
+    await until('!' + selector('.import-progress'))
+  }
   const trigger = 'Array.from(document.querySelectorAll(".toolbar button")).find(el => el.innerText.replace(/\\s+/g,"")==="导入")'
   const openAccount = async i => {
-    await run(trigger + '.dispatchEvent(new MouseEvent("mouseenter", {bubbles:true}))')
+    await run(trigger + '.dispatchEvent(new MouseEvent("mouseover",{bubbles:true}))')
     await click('.ant-dropdown-menu-item', i)
   }
 
   // Hold one response so filtering during a batch is deterministic.
   const pending = Promise.withResolvers()
   let attempts = 0
-  importMocks['accounts:save'] = () => ({ success: true })
-  importMocks['accounts:verify'] = async input => {
+  taskMocks['accounts:save'] = () => ({ success: true })
+  taskMocks['accounts:verify'] = async input => {
     if (input.refreshToken === 'delay') await pending.promise
     if (input.refreshToken === 'retry' && !attempts++) return { success: false, error: 'Fixture timeout' }
     const base = data['accounts:load'].accounts[0]
@@ -1166,6 +1366,7 @@ async function verifyImport() {
   }
   await render('zh-CN', 'account')
   await openAccount(0)
+  await until(selector('input[type=file]'))
   const files = [
     [{ refreshToken: 'delay' }, { refreshToken: 'retry' }, { email: 'missing@example.invalid' }],
     { accounts: [data['accounts:load'].accounts[0]] }
@@ -1173,7 +1374,7 @@ async function verifyImport() {
   await run('((input) => {const dt = new DataTransfer();' + JSON.stringify(files) +
     '.forEach((v,i) => dt.items.add(new File([JSON.stringify(v)], i+".json", {type:"application/json"})));' +
     'input.files=dt.files; input.dispatchEvent(new Event("change",{bubbles:true}))})(' + selector('input[type=file]') + ')')
-  await until('document.querySelectorAll(".file-row").length === 2 && !document.querySelector(".ant-modal-content .ant-btn-primary").disabled')
+  await until('document.querySelectorAll(".file-row").length === 2 && !document.querySelector(".ant-modal-container .ant-btn-primary").disabled')
   await start()
   await until('document.querySelectorAll(".import-row.fail").length === 2')
   assert.deepEqual(await states(), ['running', 'fail', 'fail', 'pending'])
@@ -1204,20 +1405,19 @@ async function verifyImport() {
 
   const calls = []
   const key = 'ksk_import_fixture_abcdefgh12345678'
-  importMocks['keys:import'] = () => {
+  taskMocks['keys:import'] = () => {
     const current = data['keys:load']
     current.keys.push({ key, id: 'new', createdAt: Date.now(), region: current.region })
     return { success: true, data: { data: current, added: 1, skipped: 1, invalid: 1, outcomes: [
       { status: 'added', id: 'new' }, { status: 'invalid', error: 'Bad format' }, { status: 'skipped', id: 'new' }
     ] } }
   }
-  importMocks['keys:sync-entry'] = id => {
+  taskMocks['keys:sync-entry'] = id => {
     calls.push(id)
     return { success: true, data: calls.length === 1 ? { ok: false, error: 'Fixture timeout' } : { ok: true } }
   }
   await render('zh-CN', 'apikey')
   await run(trigger + '.click()')
-  await until(selector(modal + ' textarea'))
   await type([key, '', 'invalid', key].join('\n'))
   await start()
   await finish()
@@ -1251,8 +1451,7 @@ async function verifyChangelog() {
   await click('.changelog a[href="./INSTALL.md"]')
   assert.deepEqual(links, ['https://github.com/lucks-cloud/kiro-manager-lite/blob/main/INSTALL.md'])
   const input = selector('.version-jump input')
-  await run('((el) => { el.focus(); el.value = ' + JSON.stringify(versions.at(-1)) +
-    '; el.dispatchEvent(new Event("input", { bubbles: true })) })(' + input + ')')
+  await typeInto(input, versions.at(-1))
   await click('.ant-select-item-option')
   await until(article + '.scrollTop > 0')
   assert(await run('Math.abs(' + article + '.querySelector("h2:last-of-type").offsetTop - ' + article + '.scrollTop) < 2'))
@@ -1305,14 +1504,14 @@ async function verifyCloud() {
     return saveCloud({ ...patch, cloudCustomUrls: urls })
   }
 
-  await render('zh-CN', 'setting')
-  const pick = '.cloud-controls .ant-select-selector'
+  await render('zh-CN', 'setting', undefined, undefined, { cloudEnabled: false })
+  const pick = '.cloud-controls .ant-select'
   const input = selector('input.cloud-url-input')
   const submit = '.ant-modal-footer .ant-btn-primary'
   const toggle = selector('.cloud-enable')
   const consent = selector('.cloud-consent')
   const check = async (url, enabled) => {
-    assert.equal(await run(selector('.cloud-controls .ant-select-selection-item') + '.textContent'), url)
+    assert.equal(await run(selector('.cloud-controls .ant-select-content') + '.textContent'), url)
     assert.equal(await run(toggle + '.getAttribute("aria-checked")'), String(enabled))
     assert.equal(data['settings:get'].cloudUrl, url)
     assert.equal(data['settings:get'].cloudEnabled, enabled)
@@ -1326,8 +1525,7 @@ async function verifyCloud() {
     await wait(300)
   }
   const set = async value => {
-    await run('((el) => {el.value=' + JSON.stringify(value) +
-      '; el.dispatchEvent(new Event("input", {bubbles:true}))})(' + input + ')')
+    await typeInto(input, value)
     await wait(100)
   }
   const openConsent = async (origin, index) => {
@@ -1340,10 +1538,15 @@ async function verifyCloud() {
     }
     await until(consent + '?.offsetWidth')
     assert.equal(await run(selector('.ant-modal-title') + '.textContent.trim()'), '温馨提示')
+    const scope = await run(consent + '.innerText')
+    assert.match(scope, /在线登录、添加或导入账号和 API Key、获取模型及应用内测活对话/)
+    assert.match(scope, /外部客户端的对话始终使用本机网络/)
     assert.equal(await run(selector('.cloud-consent strong') + '.textContent'), origin)
-    assert.equal(await run(selector('.cloud-consent .ant-tag') + '.textContent.trim()'),
-      [mom, bar].includes(origin) ? '独立中继' : '中继')
-    assert((await run(selector('.cloud-mode-description') + '.innerText')).includes('双层 TLS'))
+    const direct = [mom, bar].includes(origin)
+    assert.equal(await run(selector('.cloud-consent .ant-tag') + '.textContent.trim()'), direct ? '直连' : '中继')
+    const description = await run(selector('.cloud-mode-description') + '.innerText')
+    assert.match(description, direct ? /AES-256-GCM 会话密钥/ : /双层 TLS/)
+    assert.match(description, /HTTPS/)
     assert.equal(await run(selector(submit) + '.textContent.trim()'), '确认启用')
     assert(await run(selector(submit) + '.classList.contains("ant-btn-dangerous")'))
     assert.equal(confirmations.length, count)
@@ -1367,10 +1570,6 @@ async function verifyCloud() {
   await check(life, false)
   assert.equal(await run('document.querySelectorAll(".cloud-controls .ant-btn").length'), 1)
   await openConsent(life)
-  const warning = await run(selector('.cloud-consent .ant-alert-warning') + '.textContent')
-  for (const field of ['Refresh Token', 'Access Token', 'Client ID', 'Client Secret', 'API Key']) {
-    assert(warning.includes(field))
-  }
   await cancel()
   await openConsent(life, 0)
   await cancel()
@@ -1385,7 +1584,7 @@ async function verifyCloud() {
   assert.equal(await run(selector('.ant-select-item-group') + '.textContent.trim()'), '官方')
   assert.deepEqual(await run(`Array.from(document.querySelectorAll('.ant-select-item-option'), option => [
     option.querySelector('.cloud-option-url')?.textContent, option.querySelector('.ant-tag')?.textContent
-  ])`), [[life, '中继'], [mom, '独立中继'], [bar, '独立中继']])
+  ])`), [[life, '中继'], [mom, '直连'], [bar, '直连']])
 
   await tap('.cloud-add')
   await until(input + '?.offsetWidth')
@@ -1491,4 +1690,188 @@ async function verifyCloud() {
   assert(await run(selector('.cloud-add') + '?.offsetWidth'))
   assert.deepEqual(errors, [])
   console.log('Cloud selection, atomic consent, retry, validation, editing and deletion passed')
+}
+
+// npm run docs:screenshots -- --check-renderer
+const rendererMocks = Object.create(null)
+async function verifyRouteTransitions() {
+  const go = path => run('location.hash = ' + JSON.stringify(path))
+  const pending = Promise.withResolvers()
+  let calls = 0
+  rendererMocks['proxy:state'] = () => {
+    calls++
+    assert.ok(activity.includes('proxy:log'))
+    return calls === 1 ? pending.promise : { success: false, error: 'Route fixture unavailable' }
+  }
+  await go('/proxy')
+  for (let i = 0; i < 160 && !calls; i++) await wait(40)
+  assert.equal(calls, 1)
+  await go('/settings')
+  await until(selector('.settings-view') + '?.offsetWidth')
+  pending.resolve({ success: false, error: 'Obsolete navigation' })
+  await wait(200)
+  assert.deepEqual(activity, [])
+  assert.equal(await run('document.body.innerText.includes("Obsolete navigation")'), false)
+  await go('/proxy/local')
+  await until('location.hash === "#/settings" && document.body.innerText.includes("Route fixture unavailable")')
+  assert.equal(calls, 2)
+  assert.deepEqual(activity, [])
+
+  delete rendererMocks['proxy:state']
+  for (const [link, expected, page] of [
+    ['/proxy', '/proxy/local', '.proxy-page'],
+    ['/proxy?tab=relay', '/proxy/relay', '.relay-page'],
+    ['/unknown-route', '/home', '.home']
+  ]) {
+    await go(link)
+    await until('location.hash === ' + JSON.stringify('#' + expected) + ' && ' + selector(page) + '?.offsetWidth')
+  }
+  await wait(100)
+  assert.deepEqual(activity, [])
+}
+
+async function verifyChartHover() {
+  for (const [page, trigger, channel] of [
+    ['account', '.account-card .usage-block', 'usage:history'],
+    ['apikey', '.key-card .usage-block', 'usage:history'],
+    ['apikey', '.key-card .stat-cell.clickable', 'key-gateway:history']
+  ]) {
+    await render('zh-CN', page)
+    const now = Date.now()
+    // Multiple samples in one second can share a formatted axis label.
+    const interval = page === 'account' ? 10 : 60000
+    data[channel] = Array.from({ length: 30 }, (_, i) => ({
+      at: now - (30 - i) * interval,
+      current: i * 2, limit: 100, percentUsed: i * 0.02, delta: i ? 2 : 0,
+      requests: i + 1, succeeded: i, credits: i * 1.5
+    }))
+    await click(trigger)
+    const chart = selector('.ant-modal .chart-box svg.chart')
+    const tip = selector('.chart-box .tooltip, .chart-box .chart-tip')
+    await until(chart + '?.clientWidth')
+    for (const [position, value] of [[0, 0], [1, 29]]) {
+      await run(`((chart) => {
+        const rect = chart.getBoundingClientRect()
+        chart.dispatchEvent(new MouseEvent('mousemove', { bubbles: true,
+          clientX: rect.x + rect.width * ${position}, clientY: rect.y + rect.height / 2 }))
+      })(${chart})`)
+      const expected = channel === 'usage:history' ? (value * 2) + ' / 100' : '请求 ' + (value + 1)
+      await until(tip + '?.innerText.includes(' + JSON.stringify(expected) + ')')
+    }
+    await run(chart + '.dispatchEvent(new MouseEvent("mouseout", { bubbles: true }))')
+    await until('!' + tip)
+  }
+}
+
+async function verifyWindowDialogs() {
+  const choices = []
+  rendererMocks['app:quit'] = () => { choices.push('app:quit'); return { success: true } }
+  rendererMocks['app:close-choice'] = choice => { choices.push(choice); return { success: true } }
+  await render('zh-CN', 'home')
+  for (const index of [0, 1]) {
+    win.webContents.send('app:confirm-quit')
+    win.webContents.send('app:confirm-quit')
+    const buttons = '.ant-modal-confirm-btns'
+    await until(selector(buttons) + '?.offsetWidth')
+    assert.equal(await run('document.querySelectorAll("' + buttons + '").length'), 1)
+    await click(buttons + ' button', index)
+    await until('!' + selector(buttons))
+  }
+  assert.deepEqual(choices, ['app:quit'])
+  for (const index of [0, 1, 2]) {
+    win.webContents.send('app:confirm-close')
+    win.webContents.send('app:confirm-close')
+    const footer = '.close-confirm-modal .ant-modal-footer'
+    await click(footer + ' button', index)
+    await until('!' + selector(footer) + '?.offsetWidth')
+  }
+  assert.deepEqual(choices, ['app:quit', 'cancel', 'quit', 'minimize'])
+  delete rendererMocks['app:quit']
+  delete rendererMocks['app:close-choice']
+}
+
+async function verifyToolTransitions() {
+  const titles = await run('Array.from(document.querySelectorAll(".tool-tile .tile-title"), el => el.textContent)')
+  assert.ok(titles.length)
+  for (const [index, title] of titles.entries()) {
+    // 直接点击并逐帧检查。通用 click() 的等待会漏掉只有面包屑的一帧。
+    const firstFrame = await run(`(async () => {
+      const grid = document.querySelector('.tool-grid')
+      const start = performance.now()
+      grid.querySelectorAll('.tool-tile')[${index}].click()
+      do {
+        await new Promise(requestAnimationFrame)
+        if (!grid.offsetWidth) {
+          return {
+            title: document.querySelector('.app-titlebar strong')?.textContent,
+            crumb: document.querySelector('.tool-detail .crumb-current')?.textContent,
+            content: !!document.querySelector('.tool-detail .tool-card')?.offsetHeight
+          }
+        }
+      } while (performance.now() - start < 5000)
+      throw Error('Tool navigation timed out')
+    })()`)
+    assert.deepEqual(firstFrame, { title, crumb: title, content: true }, title)
+    await run(selector('.tool-detail .back-btn') + '.click()')
+    await until(selector('.tool-grid') + '?.offsetWidth')
+  }
+}
+
+async function verifyRenderer() {
+  await verifyWindowDialogs()
+  await render('zh-CN', 'setting', undefined, 'side', { componentSize: 'default' })
+  const choose = async (group, option) => {
+    const button = selector('.choice-group', group) + '.querySelectorAll(".choice-card")[' + option + ']'
+    await run(button + '.click()')
+    await until(button + '.getAttribute("aria-checked") === "true"')
+  }
+  await choose(0, 2)
+  await until('document.documentElement.classList.contains("dark")')
+  await choose(2, 1)
+  await until(selector('.app-shell.layout-top') + '?.offsetWidth')
+  await click('.settings-view .ant-radio-wrapper', 1)
+  assert.equal(data['settings:get'].componentSize, 'large')
+
+  const language = selector('.settings-view .ant-select')
+  for (const [index, lang] of [[2, 'en'], [3, 'zh-TW'], [4, 'ja'], [5, 'ko'], [6, 'vi'], [1, 'zh-CN']]) {
+    await run(language + '.dispatchEvent(new MouseEvent("mousedown",{bubbles:true,button:0}))')
+    await click('.ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option', index)
+    await until('document.documentElement.lang === ' + JSON.stringify(lang))
+    const widths = await run('Array.from(document.querySelectorAll(".ant-space-compact .ant-input-number-input"), el => el.offsetWidth)')
+    assert.ok(widths.length && widths.every(width => width >= 50), lang + ' number inputs ' + widths)
+  }
+  await choose(0, 1)
+  await choose(2, 0)
+  await until('!document.documentElement.classList.contains("dark") && !document.querySelector(".layout-top")')
+  win.webContents.send('app:navigate', 'tools')
+  await until(selector('.tool-grid') + '?.offsetWidth')
+  await verifyToolTransitions()
+  win.webContents.send('app:navigate', 'tools-kiro-credits')
+  const rows = 'Array.from(document.querySelectorAll(".credits-table tr.ant-table-row"), row =>' +
+    'Array.from(row.querySelectorAll("td"), cell => cell.textContent.trim()))'
+  async function checkCredits(columns) {
+    await until(selector('.credits-table td') + '?.offsetWidth')
+    const plans = await run(rows)
+    assert.ok(plans.length > 1 && plans.every(row => row.length === columns && row.every(Boolean)))
+    return plans[1][1]
+  }
+  const dollars = await checkCredits(12)
+  assert.match(dollars, /^\$/)
+  await click('.tool-card .ant-radio-button-wrapper', 3)
+  await checkCredits(10)
+  await click('.tool-card .ant-radio-button-wrapper', 2)
+  await click('.tool-card .anticon-transaction')
+  await click('.ant-dropdown-menu-item', 1)
+  await until(selector('.rate-input input') + '?.offsetWidth')
+  await typeInto(selector('.rate-input input'), '7')
+  await click(modal + ' .ant-modal-footer .ant-btn-primary')
+  assert.equal(await checkCredits(12), '¥' + (Number(dollars.slice(1)) * 7).toFixed(2))
+  await click('.tool-card .ant-radio-button-wrapper', 1)
+  await until('document.querySelectorAll(".tool-card .ant-picker").length === 2')
+  await click('.tool-detail .back-btn')
+  await until(selector('.tool-grid') + '?.offsetWidth')
+  await verifyRouteTransitions()
+  await verifyChartHover()
+  assert.deepEqual(errors, [])
+  console.log('Theme, layout, controls, six languages, navigation, tool transitions, credit calculator and chart hover passed')
 }

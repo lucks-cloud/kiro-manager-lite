@@ -1,0 +1,10 @@
+@scope (.gateway-ports-modal) {
+  .port-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  .port-row .ant-input-number {
+    width: 100%;
+  }
+}

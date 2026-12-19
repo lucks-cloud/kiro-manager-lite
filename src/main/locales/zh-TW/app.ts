@@ -1,7 +1,7 @@
 // 繁體中文 · app：主进程的应用外壳：macOS 菜单栏、托盘、主窗口、在线登录回调页、内置浏览器、应用内更新
 import type { MainNamespace } from '../types'
 export default {
-  // ============ macOS 選單列與「關於」對話框 ============
+  // macOS 選單列與「關於」對話框
   dialogOk: '確定',
   aboutCopy: '複製',
   aboutVersion: '版本: {version}',
@@ -40,7 +40,7 @@ export default {
   menuCloseWindow: '關閉視窗',
   menuBringAllToFront: '將所有視窗移至最前',
 
-  // ============ 系統匣 ============
+  // 系統匣
   traySignedIn: '已登入：{email}',
   traySignedOut: '目前未登入 Kiro IDE',
   trayCurrentAccount: '目前帳號',
@@ -56,7 +56,7 @@ export default {
   trayQuit: '結束程式',
   trayTooltipSignedOut: 'Kiro Manager Lite · 未登入',
 
-  // ============ 關閉視窗對話框 ============
+  // 關閉視窗對話框
   closeMinimize: '最小化到系統匣',
   closeQuit: '結束程式',
   closeCancel: '取消',
@@ -64,7 +64,7 @@ export default {
   closeMessage: '關閉視窗後要如何處理？',
   closeDetail: '可以在「設定 - 系統匣」裡固定這個行為，不再每次詢問。',
 
-  // ============ 線上登入 ============
+  // 線上登入
   loginOrgNotEnabled: '授權失敗：該組織可能未開通 Amazon Q Developer 權限，請聯絡 IAM Identity Center 管理員',
   loginIdcNotFound:
     '在 {region} 找不到此 Start URL 對應的 IAM Identity Center 執行個體。IdC 執行個體只存在於建立時選定的那一個區域，請改用目錄所在區域後重試（該區域與之後使用哪個區域的 Kiro 服務無關）。',
@@ -90,7 +90,7 @@ export default {
   loginTokenFailed: '取得 Token 失敗',
   loginTokenFailedDetail: '取得 Token 失敗：{detail}',
 
-  // ============ 授權回呼頁 ============
+  // 授權回呼頁
   callbackSuccessTitle: '授權成功',
   callbackSuccessHint: '正在取得權杖，可以關閉此頁面並返回 Kiro Manager Lite。',
   callbackFailedHint: '可以關閉此頁面，回到應用程式查看詳情。',
@@ -99,7 +99,7 @@ export default {
   callbackOpenApp: '開啟 Kiro Manager Lite',
   callbackAppOpened: '已喚起 Kiro Manager Lite，可以關閉此分頁了。',
 
-  // ============ 內建瀏覽器 ============
+  // 內建瀏覽器
   browserWindowTitle: 'Kiro 官網',
   browserAccountWindowTitle: 'Kiro 官網 - {email}',
   browserRetrying: '連不上，正在重試（{attempt}/{total}）…',
@@ -130,11 +130,11 @@ export default {
   browserHttpOnly: '只支援 http(s) 連結',
   openUrlHttpOnly: '僅支援 http/https 連結',
 
-  // ============ 網路 ============
+  // 網路
   cloudUnavailable: '無法透過 {origin} 連線至 Kiro，請在設定中測試連線或切換雲端網址。',
   connectTimeout: '連線逾時',
 
-  // ============ 檢查更新 ============
+  // 檢查更新
   updateConnectTimeout: '連線 GitHub 逾時，請檢查網路或代理設定後重試',
   updateConnectFailed: '無法連線 GitHub，請檢查網路或代理設定',
   updateConnectFailedCode: '無法連線 GitHub，請檢查網路或代理設定（{code}）',
@@ -149,7 +149,7 @@ export default {
   updateAlreadyLatest: '目前已是最新版本',
   updateNoAsset: '這個版本沒有目前系統可用的安裝檔，請前往 GitHub 手動下載',
 
-  // ============ 下載與安裝更新 ============
+  // 下載與安裝更新
   updateBadFileName: '安裝檔檔名不合法',
   updateBadVersion: '版本號不合法',
   updateInstalling: '正在安裝更新',

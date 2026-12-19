@@ -1,0 +1,98 @@
+@scope (.gateway-history-modal) {
+  /*
+   * 高度由 modal 的 body-style 限定，这里负责把空间分给三块：
+   * 汇总与工具栏固定高度，图表固定高度，表格吃掉剩余空间并在内部滚动。
+   * 关键是 min-height: 0——没有它，flex 子项会被内容撑开导致整体溢出弹窗。
+   */
+  .gw-body {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    flex: 1 1 0;
+    min-height: 0;
+  }
+  .summary {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 8px;
+    flex: 0 0 auto;
+  }
+  .sum-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: var(--kal-block-bg);
+    font-size: 12px;
+  }
+  .sum-cell strong {
+    font-size: 16px;
+    font-variant-numeric: tabular-nums;
+  }
+  .sum-cell small {
+    font-size: 11px;
+    font-weight: 400;
+    color: var(--kal-muted);
+  }
+  .toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 0 0 auto;
+  }
+  .spacer {
+    flex: 1 1 auto;
+  }
+  .chart-box {
+    position: relative;
+    flex: 0 0 auto;
+  }
+  .chart {
+    display: block;
+    width: 100%;
+  }
+  .grid {
+    stroke: var(--kal-border);
+    stroke-width: 1;
+  }
+  .axis {
+    fill: var(--kal-muted);
+    font-size: 10px;
+  }
+  /* 悬停竖线 .kal-chart-cursor 与积分变化弹窗共用，在 assets/styles.css */
+  .chart-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 220px;
+  }
+  .chart-tip {
+    position: absolute;
+    z-index: 2;
+    padding: 6px 9px;
+    border-radius: 8px;
+    background: var(--kal-tip-bg, rgba(0, 0, 0, 0.82));
+    color: #fff;
+    font-size: 12px;
+    line-height: 1.6;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+  .tip-time {
+    margin-bottom: 2px;
+    opacity: 0.8;
+  }
+  /*
+   * 表格吃掉剩余高度。整条 flex 链都要 min-height: 0，
+   * 否则表体按内容高度撑开，分页会被顶到弹窗外面。
+   */
+  .table-wrap {
+    flex: 1 1 0;
+    min-height: 0;
+  }
+
+  .muted {
+    color: var(--kal-muted);
+  }
+}

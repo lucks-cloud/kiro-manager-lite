@@ -1,4 +1,3 @@
-import { toRaw } from 'vue'
 import {
   accountAppend, accountChanges, canAppendAccounts, type AccountAppend, type AccountSave
 } from '../../../shared/rowChanges'
@@ -6,8 +5,8 @@ import type { AccountStoreData, IpcResult } from '../../../shared/types'
 import { isPlainData, toPlain } from './ipc'
 
 function fullSnapshot(snapshot: AccountStoreData): AccountStoreData {
-  const list = toRaw(snapshot.accounts)
-  if (Object.getPrototypeOf(list) !== Array.prototype || !list.every((row) => isPlainData(row))) {
+  const list = snapshot.accounts
+  if (!isPlainData(list)) {
     return toPlain(snapshot)
   }
   return { ...snapshot, accounts: list, groups: toPlain(snapshot.groups ?? []) }
@@ -44,10 +43,11 @@ export class AccountWriter {
     this.confirmed = snapshot
     this.unconfirmed = undefined
     // 加载器会统一版本、补默认值和排序分组。旧表需要下一次整表保存来完成归一化。
-    const groups = toRaw(snapshot.groups ?? [])
+    // MobX 可能包装了分组对象。先按引用比较，必要时再逐字段核对分组和顺序。
+    const groups = snapshot.groups ?? []
     this.allowAppend = canAppendAccounts(source) &&
       (source.activeAccountId ?? null) === (snapshot.activeAccountId ?? null) &&
-      (source.groups?.length ?? 0) === groups.length && groups.every((g, i) => toRaw(g) === source.groups?.[i])
+      (source.groups?.length ?? 0) === groups.length && groups.every((g, i) => sameJson(g, source.groups?.[i]))
   }
 
   private async writeAppend(append: AccountAppend, snapshot: AccountStoreData, generation: number): Promise<boolean> {

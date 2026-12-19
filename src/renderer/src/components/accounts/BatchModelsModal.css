@@ -1,0 +1,13 @@
+/* 邮箱可点复制：悬停变主题色，与账号卡片悬停邮箱的反馈一致 */
+.account-model-email {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  cursor: pointer;
+  transition: color 0.15s;
+}
+.account-model-email:hover {
+  color: var(--kal-primary);
+}

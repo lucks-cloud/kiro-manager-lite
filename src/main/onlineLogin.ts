@@ -24,7 +24,7 @@ const LOGIN_TTL_MS = 10 * 60 * 1000
 /** 接口没给 expiresIn 时的兜底有效期（秒） */
 const DEFAULT_EXPIRES_IN = 3600
 
-// ============ kiro:// 协议（社交登录回调）============
+// kiro:// 协议（社交登录回调）
 //
 // Kiro 的社交登录只接受固定的 kiro:// 回调地址，必须临时接管该协议。
 // 为了尽量不影响 Kiro IDE 自身的登录，只在社交登录进行中注册，结束即注销。
@@ -32,18 +32,8 @@ const DEFAULT_EXPIRES_IN = 3600
 let protocolRegistered = false
 
 /**
- * 强制把 kiro:// 的系统默认处理者抢回本应用，并确认真的抢到了。
- *
- * 别的应用（Kiro IDE、甚至微信开发者工具这类也声明了 kiro:// 的工具）可能已经把自己
- * 设成了默认处理者；只调用一次 setAsDefaultProtocolClient 未必能盖过它，表现就是
- * 「浏览器授权成功后打开了别的应用，而不是回到本应用」。
- *
- * 这里每次发起社交登录时都强制重新抢占：先撤销再设置，让 macOS 的
- * LSSetDefaultHandlerForURLScheme（Windows 下写注册表）把默认处理者改回本应用。
- * 之后用 isDefaultProtocolClient 校验是否真的抢到——macOS 上只有 Info.plist 声明过该
- * scheme 才可能成为默认处理者（见 electron-builder.yml 的 protocols），未声明会静默失效。
- *
- * @returns 是否已成为 kiro:// 的默认处理者
+ * 申请并验证 kiro:// 默认处理者，避免回调被其他注册程序接收。
+ * @returns 本应用是否已成为默认处理者
  */
 function registerProtocol(): boolean {
   // 先撤销自身旧登记再重新设置，强制触发系统把默认处理者改回本应用
@@ -92,7 +82,7 @@ export function handleProtocolUrl(url: string, window: BrowserWindow | null): vo
   }
 }
 
-// ============ 登录会话状态 ============
+// 登录会话状态
 
 interface BuilderIdSession {
   kind: 'builderId'
@@ -126,7 +116,7 @@ type Session = BuilderIdSession | SocialSession | EnterpriseSession
 
 let session: Session | null = null
 
-// ============ 回调页「返回应用」支持 ============
+// 回调页「返回应用」支持
 //
 // 回调页上的按钮需要唤起主窗口，因此本地回调服务器在登录结束后不立即关闭，
 // 而是多存活一段时间用于响应 /focus 请求。
@@ -174,7 +164,7 @@ function expired(): boolean {
   return !!session && Date.now() > session.expiresAt
 }
 
-// ============ OIDC 客户端注册 ============
+// OIDC 客户端注册
 
 async function registerOidcClient(
   region: string,
@@ -210,7 +200,7 @@ async function registerOidcClient(
   return res.json<{ clientId: string; clientSecret: string }>()
 }
 
-// ============ Builder ID：设备码流程 ============
+// Builder ID：设备码流程
 
 export async function startBuilderIdLogin(
   region = DEFAULT_REGION,
@@ -311,7 +301,7 @@ export async function pollBuilderIdLogin(): Promise<LoginPollResult> {
   throw new Error(t('app.loginUnexpectedStatus', { status: res.status }))
 }
 
-// ============ Google / GitHub：社交登录 ============
+// Google / GitHub：社交登录
 
 export async function startSocialLogin(
   provider: 'Google' | 'Github',
@@ -394,7 +384,7 @@ export async function completeSocialLogin(
   }
 }
 
-// ============ Enterprise：IAM Identity Center 授权码 + PKCE ============
+// Enterprise：IAM Identity Center 授权码 + PKCE
 
 async function pickPort(): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -505,8 +495,7 @@ export async function startEnterpriseLogin(
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url || '', `http://127.0.0.1:${port}`)
 
-    // 回调页「返回应用」按钮：唤起主窗口。放在会话检查之前，
-    // 这样登录流程结束后按钮依然可用。
+    // 回调页可在登录完成后唤起主窗口，此入口独立于会话校验。
     if (url.pathname === '/focus') {
       focusApp?.()
       res.writeHead(204)

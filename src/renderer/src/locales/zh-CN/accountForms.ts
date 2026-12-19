@@ -1,6 +1,6 @@
 // 简体中文（源语言） · accountForms：账号的添加 / 编辑 / 详情 / 订阅 / 生成 API Key 等表单与抽屉
 export default {
-  // ============ 多个组件共用 ============
+  // 多个组件共用
   region: '区域',
   nickname: '昵称',
   registerPassword: '注册密码',
@@ -16,7 +16,7 @@ export default {
   openInSystemBrowser: '用系统默认浏览器打开',
   subscriptionLink: '订阅链接',
 
-  // ============ AddAccountModal ============
+  // AddAccountModal
   addMethodOnline: '在线登录',
   addMethodOnlineDesc: '打开浏览器授权，自动获取凭证',
   addMethodOidc: 'OIDC 凭证',
@@ -90,10 +90,10 @@ export default {
   addPasswordPlaceholder: '请输入注册密码，仅本地保存备查',
   addVerifyAndAdd: '校验并添加',
 
-  // ============ AccountDetailDrawer ============
+  // AccountDetailDrawer
   /** time 是 Access Token 的过期时间 */
   detailTokenExpired: '已于 {time} 过期',
-  /** time 是过期时间，minutes 是距现在的分钟数 */
+  /** time 为过期时间，minutes 为剩余分钟数。 */
   detailTokenExpiresIn: '{time}（约 {minutes} 分钟后）',
   detailOpenPortalFailed: '打开官网失败',
   detailTokenRefreshed: '密钥已刷新',
@@ -134,7 +134,7 @@ export default {
   detailOpenPortalTip: '用该账号凭证在私密窗口登录 Kiro 官网后台',
   detailOpenPortal: '前往官网',
 
-  // ============ BatchSubscriptionModal ============
+  // BatchSubscriptionModal
   batchSubGenerateFailed: '生成订阅链接失败',
   /** fields 是可复制的字段名，按顺序用 → 连接 */
   batchSubCopyTip: '选择要复制的字段，按 {fields} 的顺序排列。',
@@ -160,10 +160,6 @@ export default {
   batchSubPlanType: '订阅类型',
   /** count 是账号数 */
   batchSubTotal: '共 {count} 个账号',
-  /** count 是成功数 */
-  batchSubStatOk: '成功 {count}',
-  /** count 是失败数 */
-  batchSubStatFail: '失败 {count}',
   /** count 是未生成数 */
   batchSubStatPending: '未生成 {count}',
   /** current 是正在生成的序号，total 是总数 */
@@ -186,7 +182,7 @@ export default {
   /** count 是已生成链接的账号数 */
   batchSubCopyPickerTitle: '复制到剪贴板（{count}个账号）',
 
-  // ============ CreateApiKeyModal ============
+  // CreateApiKeyModal
   apiKeyPrefixColumn: 'API Key（仅前缀）',
   apiKeyActions: '操作',
   apiKeyListFailed: '获取 API Key 列表失败',
@@ -211,7 +207,7 @@ export default {
   apiKeyAddToManager: '添加到 API Key 管理',
   apiKeyCopy: '复制 API Key',
 
-  // ============ SubscriptionModal ============
+  // SubscriptionModal
   subQueryFailed: '查询订阅信息失败',
   /** 内置浏览器窗口标题：email 是账号邮箱 */
   subManageWindowTitle: '订阅管理 - {email}',
@@ -234,7 +230,7 @@ export default {
   subCheckout: '开通并支付',
   subCopyOnlyTip: '只生成支付链接并复制，不打开浏览器',
 
-  // ============ EditAccountModal ============
+  // EditAccountModal
   editTitle: '编辑账号',
   editRefreshTokenRequired: 'Refresh Token 不能为空',
   editSaved: '已保存'

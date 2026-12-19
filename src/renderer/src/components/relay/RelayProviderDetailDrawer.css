@@ -1,0 +1,73 @@
+@scope (.relay-provider-detail-drawer) {
+  .provider-detail {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    overflow-wrap: anywhere;
+  }
+  .protocols,
+  .clients,
+  .client,
+  .section-title {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .provider-name {
+    overflow-wrap: anywhere;
+  }
+  .website {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+    font-size: 13px;
+  }
+  .provider-info .ant-descriptions-item-label {
+    width: 24%;
+  }
+  .provider-detail .ant-tag {
+    margin: 0;
+  }
+  .url {
+    font:
+      13px ui-monospace,
+      SFMono-Regular,
+      Menlo,
+      monospace;
+  }
+  .latency {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .latency.good {
+    color: #52c41a;
+  }
+  .latency.slow {
+    color: #d48806;
+  }
+  .latency.bad {
+    color: #ff4d4f;
+  }
+  .latency span {
+    margin-left: 6px;
+    font-weight: 400;
+  }
+  .section-title {
+    margin-bottom: 10px;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .muted {
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--kal-muted);
+  }
+  .client {
+    padding: 6px 10px;
+    font-size: 13px;
+    border: 1px solid var(--kal-border);
+    border-radius: 8px;
+  }
+}

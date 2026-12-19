@@ -9,15 +9,17 @@
 </p>
 
 <p align="center">
-  Kiro 다중 계정 / API Key 관리 · Kiro IDE / CLI / Crew 빠른 로그인 · 로컬 프록시 및 클라이언트 연결 · 로컬 게이트웨이 및 호출 통계 · 토큰/크레딧 자동 갱신 · 도구 · 내장 비공개 브라우저 · 트레이 상주
+  Kiro Manager Lite로 여러 Kiro 계정과 API 키를 한곳에서 관리할 수 있습니다. Kiro IDE, CLI, Crew에서 계정을 빠르게 전환하고 크레딧 사용량과 모델 호출 기록을 확인하세요.<br>
+  Electron 기반의 데스크톱 앱으로 Windows, macOS, Linux를 지원합니다. 사용자 인터페이스는 React, TypeScript, Ant Design으로 개발했습니다.
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.0.53-6c5ce7" alt="version">
-  <img src="https://img.shields.io/badge/updated-2026--11--09-2f9e44" alt="updated">
+  <img src="https://img.shields.io/badge/version-1.0.54-6c5ce7" alt="version">
+  <img src="https://img.shields.io/badge/updated-2026--12--19-2f9e44" alt="updated">
   <img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="license">
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey" alt="platform">
-  <img src="https://img.shields.io/badge/Vue-3-42b883" alt="vue">
+  <img src="https://img.shields.io/badge/React-19.3.1-149ECA" alt="React 19.3.1">
+  <img src="https://img.shields.io/badge/Ant%20Design-6.7.4-1677FF" alt="Ant Design 6.7.4">
   <img src="https://img.shields.io/badge/Electron-44-47848f" alt="electron">
 </p>
 
@@ -190,7 +192,10 @@
   "초기화"는 모든 데이터를 지우고 바뀐 외부 설정을 되돌려 처음 설치한 상태로 만듭니다. 예약 백업은 기본으로 켜져 있어 30분마다 조용히 백업하고 최신 3개를 보관하며, 주기와 보관 개수는 바꿀 수 있습니다
 - 계정 갱신은 REST / CBOR 사용량 API를 전환할 수 있습니다. API Key 갱신은 관리 API(기본) / REST / CBOR를 전환할 수 있으며, REST나 CBOR가 거부되면 자동으로 관리 API로 돌아갑니다
 - **네트워크 프록시**: http / https / socks5 / socks5h를 지원하고 사용자 이름과 비밀번호를 넣을 수 있으며, 저장하면 바로 적용됩니다. 카드 안에서 어떤 요청이 프록시를 거치고 어떤 요청이 직접 연결되는지 설명합니다
-- **클라우드 로그인, 가져오기, 모델 및 채팅**은 기본적으로 켜져 있으며 첫 번째 공식 주소를 사용합니다. 두 가지 전송 형태가 있습니다. [중계](../../cloud-services/relay/README.md)와 [직접 연결](../../cloud-services/direct/README.md)이 있으며, 전송은 모두 HTTPS와 종단 간 암호화로 보호됩니다. 공식 주소에는 중계와 직접 연결이 모두 있으며, 주소 목록에 각 주소의 모드가 표시됩니다.
+- **클라우드 로그인, 가져오기, 모델 및 채팅**은 기본적으로 켜져 있으며 첫 번째 공식 주소를 사용합니다. 두 가지 전송 형태가 있습니다. [중계](../../cloud-services/relay/README.md)와 [직접 연결](../../cloud-services/direct/README.md)이 있으며, 둘 다 암호화 전송입니다. 중계는 이중 TLS를, 직접 연결은 서버 공개 키로 협상한 AES-256-GCM 세션 키를 사용하며, 모두 HTTPS를 거칩니다. 공식 주소에는 중계와 직접 연결이 모두 있으며, 주소 목록에 각 주소의 모드가 표시됩니다.
+- 중계 서버는 암호화된 데이터만 전달합니다. 직접 연결 서버는 요청을 복호화하므로 요청에 포함된 토큰, API Key 및 테스트 대화 내용을 읽을 수 있습니다.
+- 온라인 로그인, 계정 및 API Key 추가·가져오기 시 검증, 모델 조회 및 앱 내 상태 확인용 채팅은 클라우드를 이용할 수 있습니다. 직접 배포하는 방법은 [클라우드 전달 안내](../../cloud-services/README.md)를 참고하세요.
+- **로컬 프록시 → 매개변수 → 모델 새로 고침**은 클라우드 설정을 따릅니다. 로컬 프록시나 API Key 게이트웨이를 사용하는 에이전트, 데스크톱 앱 및 Kiro IDE의 채팅은 항상 로컬 네트워크로 전송됩니다. 재시도하거나 계정을 전환할 때도 클라우드를 거치지 않습니다.
 - 사용자 지정 주소를 추가하면 해당 주소의 `/v1/mode`를 조회해 중계인지 직접 연결인지 판별하고 전송 방식을 선택합니다. 주소를 변경하면 다시 동의해야 합니다.
 - 게이트웨이 포트, 그리고 데이터 / 백업 / 로그 폴더 바로 열기
 
@@ -208,14 +213,14 @@
 
 <p align="center">
   <a href="https://github.com/lucks-cloud/kiro-manager-lite/releases/latest">
-    <img src="https://img.shields.io/badge/⬇%20최신%20버전%20다운로드-v1.0.53-6c5ce7?style=for-the-badge" alt="최신 버전 다운로드">
+    <img src="https://img.shields.io/badge/⬇%20최신%20버전%20다운로드-v1.0.54-6c5ce7?style=for-the-badge" alt="최신 버전 다운로드">
   </a>
   <a href="https://github.com/lucks-cloud/kiro-manager-lite/releases">
     <img src="https://img.shields.io/badge/전체%20버전-Releases-24292f?style=for-the-badge&logo=github" alt="전체 버전">
   </a>
 </p>
 
-**최신 버전: v1.0.53** (2026-12-17) · 변경 사항은 [CHANGELOG.md](../../CHANGELOG.md) (중국어)를 참고하세요
+**최신 버전: v1.0.54** (2026-12-19) · 변경 사항은 [CHANGELOG.md](../../CHANGELOG.md) (중국어)를 참고하세요
 
 ### 설치 파일 선택
 
@@ -223,10 +228,10 @@
 
 | 플랫폼 | 파일 | 대상 기기 | 빠른 다운로드 |
 | --- | --- | --- | --- |
-| macOS (Apple Silicon) | `*-mac-arm64.pkg`(권장) 또는 `*-mac-arm64.dmg` | Apple M 시리즈 칩 | [.pkg 설치 파일(권장)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.53/kiro-account-lite-1.0.53-mac-arm64.pkg) · [.dmg 이미지](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.53/kiro-account-lite-1.0.53-mac-arm64.dmg) |
-| macOS (Intel) | `*-mac-x64.pkg`(권장) 또는 `*-mac-x64.dmg` | Intel 칩 | [.pkg 설치 파일(권장)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.53/kiro-account-lite-1.0.53-mac-x64.pkg) · [.dmg 이미지](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.53/kiro-account-lite-1.0.53-mac-x64.dmg) |
-| Windows | `*-win-x64-setup.exe` | 64비트 Windows | [.exe 설치 파일](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.53/kiro-account-lite-1.0.53-win-x64-setup.exe) |
-| Linux | `*-linux-x86_64.AppImage` | 64비트 x86 Linux | [.AppImage](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.53/kiro-account-lite-1.0.53-linux-x86_64.AppImage) |
+| macOS (Apple Silicon) | `*-mac-arm64.pkg`(권장) 또는 `*-mac-arm64.dmg` | Apple M 시리즈 칩 | [.pkg 설치 파일(권장)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.54/kiro-account-lite-1.0.54-mac-arm64.pkg) · [.dmg 이미지](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.54/kiro-account-lite-1.0.54-mac-arm64.dmg) |
+| macOS (Intel) | `*-mac-x64.pkg`(권장) 또는 `*-mac-x64.dmg` | Intel 칩 | [.pkg 설치 파일(권장)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.54/kiro-account-lite-1.0.54-mac-x64.pkg) · [.dmg 이미지](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.54/kiro-account-lite-1.0.54-mac-x64.dmg) |
+| Windows | `*-win-x64-setup.exe` | 64비트 Windows | [.exe 설치 파일](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.54/kiro-account-lite-1.0.54-win-x64-setup.exe) |
+| Linux | `*-linux-x86_64.AppImage` | 64비트 x86 Linux | [.AppImage](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.54/kiro-account-lite-1.0.54-linux-x86_64.AppImage) |
 
 Mac의 칩 종류를 모르겠다면 **Apple 메뉴 → 이 Mac에 관하여**에서 "칩" 항목을 확인하세요.
 
@@ -333,11 +338,12 @@ CI에서 크로스 컴파일하면 반드시 실패하기 때문입니다. 설�
 
 | 계층 | 선택 |
 | --- | --- |
-| 프런트엔드 프레임워크 | Vue 3 + TypeScript |
-| 데스크톱 프레임워크 | Electron 44 |
-| 상태 관리 | Pinia |
-| UI 컴포넌트 | Ant Design Vue 4 |
-| 빌드 도구 | Vite + electron-vite |
+| 프런트엔드 프레임워크 | React 19.3.1 + TypeScript 6.0.3 |
+| 데스크톱 프레임워크 | Electron 44.12.2 |
+| 상태 관리 | MobX 7.1.8 + mobx-react-lite 5.1.4 |
+| 라우팅 | React Router 7.18.8 |
+| UI 컴포넌트 | Ant Design for React 6.7.4 |
+| 빌드 도구 | Vite 8.4.2 + electron-vite 6.0.0 |
 | 네트워크 계층 | undici(통합 fetch + 프록시) |
 | 영속화 | electron-store(암호화 저장 + 예약 JSON 백업) |
 | 직렬화 | cbor-x(Kiro 웹 포털의 CBOR API) |
@@ -366,6 +372,8 @@ npm run build
 npm run build:mac
 ```
 
+[React 렌더러 개발 및 회귀 테스트 (중국어 간체)](../renderer.md)
+
 ---
 
 ## 📂 디렉터리 구조
@@ -383,6 +391,7 @@ npm run build:mac
 │   └── 安装指南.txt          macOS DMG에 들어가는 설치 안내서
 ├── docs/
 │   ├── i18n.md              다국어: 작성 규칙, 용어집, 새 언어 추가 절차
+│   ├── renderer.md          React 렌더러 개발 및 회귀 테스트 (중국어 간체)
 │   ├── image/               모든 언어가 함께 쓰는 로고와 커뮤니티 그룹 QR 코드
 │   ├── zh-CN/               중국어 간체 proxy-clients.md(원클릭 연결 실측)와 screenshots/(화면 스크린샷, proxy/는 프록시 클라이언트 스크린샷)
 │   └── en/ zh-TW/ ja/ ko/ vi/  다른 언어: 각자의 README.md, proxy-clients.md, screenshots/. 구성은 zh-CN과 같음
@@ -495,13 +504,14 @@ src/
     index.d.ts           렌더러 프로세스에서 보이는 window.api 타입
     portalBar.ts         내장 브라우저 도구 모음용, 메인 창과 완전히 격리
   renderer/src/
-    App.vue / main.ts    루트 컴포넌트와 시작 진입점(계정과 API Key 로드, 자동 갱신 시작)
-    router/              라우팅
-    i18n/                렌더러 프로세스 번역 함수, 템플릿의 $t, 문장 안에 컴포넌트를 넣는 <I18nT>
+    App.tsx / main.tsx   루트 컴포넌트와 시작 진입점(계정과 API Key 로드, 자동 갱신 시작)
+    router/              React Router
+    i18n/                렌더러 번역 함수 t()와 문장 안에 컴포넌트를 넣는 <I18nT>
     locales/             화면의 6개 언어 문자열. 중국어 간체는 메인 번들과 함께 로드되고, 다른 언어는 필요할 때 로드
-    stores/              Pinia: accounts / keys / proxy / settings / update / refreshLog
+    state/               관찰 가능한 상태와 React 훅
+    stores/              MobX (accounts / keys / proxy / relay / settings / update / refreshLog)
     utils/rateGate.ts    일괄 갱신의 빈도 제한(N개 갱신할 때마다 M초 대기)
-    views/               Home / Accounts / Keys / Proxy / Tools / Logs / Settings / About
+    views/               Home / Accounts / Keys / Proxy / Relay / Tools / Logs / Settings / About
     components/
       layout/            사이드바, 상단 내비게이션, 제목 표시줄
       home/              홈의 "현재 사용 중" 카드와 한도 통계 카드
@@ -510,7 +520,7 @@ src/
       proxy/             리버스 프록시의 클라이언트 아이콘, 엔드포인트 목록, 리버스 프록시 Key 관리
       tools/             도구 카드: 머신 ID, Kiro UA 헤더 버전, 외부 연결 도메인, 네트워크 진단
       common/            두 목록 페이지 공용: 필터, 그룹, 정렬, 일괄 조회, 개인정보 가리기, 모델 계단식 선택, 가상 목록 등
-    composables/         개인정보 가리기 판정, 목록 다중 선택, 우클릭 메뉴, 스트리밍 상태 확인, 최근 사용량, 차트 크기
+    hooks/               목록 다중 선택, 우클릭 메뉴, 스트리밍 상태 확인, 최근 사용량, 차트 크기
     utils/               서식, 마스킹, 가져오기 / 내보내기, Key 파생 값, 계단식 선택 위치 계산, 차트, 트레이 브리지 등
     assets/              전역 스타일과 이미지
 ```
@@ -519,7 +529,7 @@ src/
 
 ## 🔒 보안 안내
 
-- 계정 인증 정보는 로컬에 암호화하여 저장됩니다. 중계 서버에는 출발지 IP, 대상 서비스 및 리전이 표시되며 인증 정보와 대화는 앱과 Kiro 또는 AWS 간에 종단 간 암호화됩니다.
+- 계정 인증 정보와 API 키는 이 기기에 암호화하여 저장합니다. 중계 모드에서는 HTTPS로 중계 서버에 연결한 뒤 터널 안에서 Kiro 또는 AWS와 직접 TLS를 설정하고 상위 인증서를 검증하며, 중계 서버는 암호화된 데이터를 그대로 전달합니다. 직접 연결 모드에서는 서버 공개 키로 일회성 AES-256-GCM 세션 키를 협상하고, 요청과 응답을 이 채널 안에서 암호화해 전송합니다.
 - 렌더러 프로세스는 contextIsolation을 켜고 nodeIntegration을 끄며, 모든 시스템 호출은 preload 허용 목록을 거칩니다
 - 내보낸 내용에는 바로 로그인할 수 있는 자격 증명이 들어 있으므로 공개된 곳에 두지 마세요. 내보낼 때 "자격 증명 포함"을 끌 수 있습니다
 - Google / GitHub 온라인 로그인 중에는 `kiro://` 프로토콜을 이 앱에 임시로 등록하며(Kiro 인증 서비스는 이 고정 콜백 주소만 받음), 로그인이 끝나거나 앱이 종료되면 바로 해제하므로 Kiro IDE의 프로토콜을 오래 차지하지 않습니다
@@ -534,7 +544,7 @@ src/
 
 ## 🔖 변경 로그
 
-버전별 변경 내역은 [CHANGELOG.md](../../CHANGELOG.md) (중국어)를 참고하세요. 현재 버전은 v1.0.53이며, 마지막 업데이트는 2026-12-17입니다.
+버전별 변경 내역은 [CHANGELOG.md](../../CHANGELOG.md) (중국어)를 참고하세요. 현재 버전은 v1.0.54이며, 마지막 업데이트는 2026-12-19입니다.
 
 ---
 

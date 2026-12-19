@@ -1,12 +1,13 @@
-// 两种云端传输形态：
-// - relay（中继）：双层 TLS，后端只盲转加密字节，无法解密令牌 / API Key / 对话。
-// - direct（直连）：后端是明文端点，可解密并按账户 / API Key 精准排查；线路经 HTTPS
-//   与端到端加密，不是明文传输。两者对用户的使用方式一致，差别仅在传输形态。
+// 两种云端传输形态，都是加密传输，对用户的使用方式一致：
+// - relay（中继）：双层 TLS。桌面端经 HTTPS 连到中继，再在隧道内与 Kiro 直接建立 TLS，中继转发加密字节。
+// - direct（直连）：桌面端用后端公钥协商出 AES-256-GCM 会话密钥，请求和响应在加密通道内传输，
+//   外层再经 HTTPS；后端经 TLS 转发给 Kiro，并在令牌过期时代为刷新。
 const CLOUD_OFFICIAL = [
   { origin: 'https://kiro.life', mode: 'relay' },
   { origin: 'https://kiro.mom', mode: 'direct' },
   { origin: 'https://kiro.bar', mode: 'direct' }
 ] as const
+export const DEFAULT_CLOUD_URL = CLOUD_OFFICIAL[0].origin
 export const CLOUD_PRESETS: string[] = CLOUD_OFFICIAL.map(entry => entry.origin)
 
 export type CloudMode = 'relay' | 'direct'
@@ -43,7 +44,7 @@ export function cloudOrigin(input: unknown): string | undefined {
   if (value.length > 512 || !/^https:\/\/[^/?#@\\\s]+\/?$/i.test(value)) return
   try {
     const url = new URL(value)
-    if (url.hostname && url.port !== '0') return url.origin
+    return url.hostname && url.port !== '0' ? url.origin : undefined
   } catch {
     return
   }

@@ -1,0 +1,21 @@
+.privacy-panel {
+  width: 180px;
+}
+/* 纵向排列，每项一行 */
+.privacy-options {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.privacy-options .ant-checkbox-wrapper {
+  margin-inline-start: 0;
+}
+.privacy-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.privacy-title .ant-btn-link {
+  padding: 0 4px;
+}

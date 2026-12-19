@@ -1,17 +1,16 @@
+import { cell, derive, snapshot, singleton } from '@/state/cell'
 // API反代的界面状态
 //
 // 供应商列表、当前供应商、本机转发服务的状态与请求日志都在主进程，这里只持有一份副本并包一层调用；
 // 转发服务的状态与新日志由主进程实时推送（subscribe），页面不用轮询。
 // 客户端的接入状态（connectedTo / relaySupported）仍在 proxy store 的 clients 里：
 // 两个页面 共用一份客户端列表，所以凡是会影响它的操作（换当前供应商、改协议、删供应商）做完都要让它重取一次。
-import { acceptHMRUpdate, defineStore } from 'pinia'
-import { computed, ref, shallowRef } from 'vue'
-import { message, Modal } from 'ant-design-vue'
+import { message, Modal } from 'antd'
 import { t } from '@/i18n'
 import { uiVisible, visibleSubscription } from '@/utils/visibleInterval'
 import { liveLog } from '@/utils/liveLog'
 import { toPlain } from '@/utils/ipc'
-import { useProxyStore } from '@/stores/proxy'
+import { getProxyStore } from '@/stores/proxy'
 import type {
   RelayLatencyResult,
   RelayLogEntry,
@@ -40,24 +39,24 @@ const EMPTY_STATS: RelayLogStats = {
 /** 界面里最多留多少条，与主进程的容量一致 */
 const LOG_LIMIT = 1000
 
-export const useRelayStore = defineStore('relay', () => {
+export const getRelayStore = singleton(() => {
   // Every edit replaces the list. Avoid wrapping each provider and every model.
-  const providers = shallowRef<RelayProvider[]>([])
-  const currentId = ref<string | null>(null)
-  /** 第一次读回状态之前为 false：空列表的引导只在确认真的没有供应商时显示，免得进页面闪一下 */
-  const loaded = ref(false)
-  const loading = ref(false)
+  const providers = snapshot<RelayProvider[]>([])
+  const currentId = cell<string | null>(null)
+  /** 首次加载完成且列表为空时显示供应商配置引导。 */
+  const loaded = cell(false)
+  const loading = cell(false)
   /** 正在进行的操作：'save' / 'delete:<id>' / 'current:<id>'，按钮据此显示加载态 */
-  const busy = ref('')
+  const busy = cell('')
   /** 各供应商最近一次测速结果；只在本次运行里记着，测速结果过一会儿就不准了，不值得持久化 */
-  const latency = ref<Record<string, RelayLatencyResult>>({})
+  const latency = cell<Record<string, RelayLatencyResult>>({})
   /** 正在测速的供应商 id */
-  const testing = ref<string[]>([])
+  const testing = snapshot<string[]>([])
 
-  // 日志每次都整组替换，不就地修改，用 shallowRef 省掉逐条建代理
-  const logs = shallowRef<RelayLogEntry[]>([])
-  const stats = ref<RelayLogStats>({ ...EMPTY_STATS })
-  const logsLoading = ref(false)
+  // 日志每次都整组替换，不就地修改，用 snapshot 省掉逐条建代理
+  const logs = snapshot<RelayLogEntry[]>([])
+  const stats = cell<RelayLogStats>({ ...EMPTY_STATS })
+  const logsLoading = cell(false)
   const feed = liveLog<RelayLogEntry, RelayLogStats>(LOG_LIMIT, (rows, totals) => {
     logs.value = rows
     if (totals) stats.value = totals
@@ -65,14 +64,14 @@ export const useRelayStore = defineStore('relay', () => {
   let logVersion = 0
 
   /** 本机转发服务 */
-  const server = ref<RelayServerStatus>({
+  const server = cell<RelayServerStatus>({
     running: false,
     port: DEFAULT_RELAY_SERVER_PORT,
     baseUrl: `http://127.0.0.1:${DEFAULT_RELAY_SERVER_PORT}`
   })
   let unsubscribe: (() => void)[] = []
 
-  const current = computed(() => providers.value.find((p) => p.id === currentId.value) ?? null)
+  const current = derive(() => providers.value.find((p) => p.id === currentId.value) ?? null)
 
   function applyState(state: RelayState): void {
     // 测速属于请求地址，修改地址后不能沿用旧数据。
@@ -86,7 +85,7 @@ export const useRelayStore = defineStore('relay', () => {
 
   /** 当前供应商、协议变了以后，客户端的「是否支持 / 接的是谁」要按新状态重算 */
   function refreshClients(): Promise<void> {
-    return useProxyStore().loadClients()
+    return getProxyStore().loadClients()
   }
 
   async function load(): Promise<void> {
@@ -334,18 +333,18 @@ export const useRelayStore = defineStore('relay', () => {
   }
 
   return {
-    providers,
-    currentId,
-    current,
-    loaded,
-    loading,
-    busy,
-    latency,
-    testing,
-    logs,
-    stats,
-    logsLoading,
-    server,
+    get providers() { return providers.value },
+    get currentId() { return currentId.value },
+    get current() { return current.value },
+    get loaded() { return loaded.value },
+    get loading() { return loading.value },
+    get busy() { return busy.value },
+    get latency() { return latency.value },
+    get testing() { return testing.value },
+    get logs() { return logs.value },
+    get stats() { return stats.value },
+    get logsLoading() { return logsLoading.value },
+    get server() { return server.value },
     load,
     saveProvider,
     deleteProvider,
@@ -364,7 +363,3 @@ export const useRelayStore = defineStore('relay', () => {
     subscribe
   }
 })
-
-if (import.meta.hot) {
-  import.meta.hot.accept(acceptHMRUpdate(useRelayStore, import.meta.hot))
-}

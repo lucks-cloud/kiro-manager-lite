@@ -1,3 +1,4 @@
+import { Card, Progress, Statistic } from 'antd'
 import { ArrowRight, ArrowDown, ArrowUp, ArrowDownUp, CircleCheck, Network, Timer } from 'lucide-react'
 import { mount } from '../shared/Theme'
 import Console from './Console'
@@ -16,33 +17,30 @@ function Metrics({ totals: s }) {
     [Timer, '平均建连耗时', s.latency == null ? '—' : fmt(s.latency) + ' ms', '已建连 ' + fmt(s.connected) + ' 次', 'amber'],
     [ArrowDownUp, '传输流量', bytes(s.up + s.down), <><ArrowUp/>{bytes(s.up)} <ArrowDown/>{bytes(s.down)}</>, 'violet']
   ]
-  return <section className="metrics panel">
+  return <Card className="metrics">
     {items.map(([Icon, label, value, detail, color]) => <article key={label}>
-      <h2><Icon style={{ color: 'var(--' + color + ')' }}/>{label}</h2>
-      <strong>{value}</strong>
+      <Statistic title={<><Icon style={{ color: 'var(--' + color + ')' }}/>{label}</>} value={value}/>
       <small>{detail}</small>
     </article>)}
-  </section>
+  </Card>
 }
 
 function OperationDistribution({ counts, total }) {
   const included = Object.values(counts).reduce((sum, n) => sum + n, 0)
-  return <section className="panel distribution">
-    <div className="section-head"><h2>类型分布</h2><span className="hint">连接数 / 占比</span></div>
+  return <Card className="distribution" title="类型分布" extra={<span className="hint">连接数 / 占比</span>}>
     {Object.entries(counts).map(([operation, n]) =>
       <div className="distribution-row" key={operation}>
         <div>
           <Operation row={{ operation }}/>
           <b>{fmt(n)}</b><span className="share">{ratio(n, included)}</span>
         </div>
-        <div className="bar" aria-hidden="true">
-          <i style={{ width: included ? 100 * n / included + '%' : '0%', background: colors[operation] }}/>
-        </div>
+        <Progress percent={included ? 100 * n / included : 0} showInfo={false} size="small"
+          strokeColor={colors[operation]} railColor="var(--subtle)" aria-label={operation}/>
       </div>)}
     <p className="hint">{total === 0 ? '此时段暂无连接' : total > included
       ? '另有 ' + fmt(total - included) + ' 条其他连接未计入占比'
       : '共 ' + fmt(included) + ' 条连接'}</p>
-  </section>
+  </Card>
 }
 
 function Overview({ data, link, refresh }) {
@@ -52,10 +50,10 @@ function Overview({ data, link, refresh }) {
       <Trend series={data.series} now={data.now}/>
       <OperationDistribution counts={data.byOperation} total={data.totals.total}/>
     </div>
-    <section className="panel logs">
-      <div className="section-head"><h2>最近连接</h2><a href={link('records')} className="more">查看全部<ArrowRight/></a></div>
+    <Card className="logs" title="最近连接" styles={{ body: { padding: 0 } }}
+      extra={<a href={link('records')} className="more">查看全部<ArrowRight/></a>}>
       <Connections data={data} limit={6} refresh={refresh}/>
-    </section>
+    </Card>
   </>
 }
 

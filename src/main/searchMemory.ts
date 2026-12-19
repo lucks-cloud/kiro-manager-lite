@@ -33,10 +33,7 @@ export function rememberSearch(query: string, text: string): void {
   }
 }
 
-/**
- * 给历史里带搜索标记的 assistant 消息补上当时的搜索结果。
- * 找不到（过期、应用重启过）就保持原样，模型至少知道这里搜过什么。
- */
+/** 为带搜索标记的回复补充缓存结果，未命中时保持消息内容。 */
 export function restoreSearchResults(messages: NormMessage[]): number {
   const now = Date.now()
   let restored = 0

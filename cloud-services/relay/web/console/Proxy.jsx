@@ -1,14 +1,11 @@
 import { useState } from 'react'
-import { Alert, Button, Checkbox, Input, Modal, Select, Switch } from 'antd'
-import { History, Network, PlugZap } from 'lucide-react'
+import { Alert, Button, Card, Checkbox, Form, Input, Modal, Select, Switch } from 'antd'
+import { Network, PlugZap } from 'lucide-react'
 import { mount } from '../shared/Theme'
 import Console from './Console'
-import { api, time } from './api'
+import { api } from './api'
 import './proxy.css'
 
-const events = { login: '登录管理端', login_failed: '管理密钥错误', logout: '退出登录', test_failed: '代理测试失败',
-  test_ok: '代理测试通过', saved: '保存代理配置', disabled: '停用住宅代理', enabled: '启用住宅代理', cleared: '清除代理配置',
-  records_cleared: '清空连接记录' }
 const protocols = ['https', 'http', 'socks5'].map(value => ({ value, label: value.toUpperCase() }))
 
 function config(proxy) {
@@ -74,26 +71,36 @@ function Proxy({ data, pause, proxySaved }) {
   }
 
   return <div className="proxy-layout">
-    <form className="panel config" autoComplete="off" onSubmit={e => { e.preventDefault(); submit('save') }}>
-      <div className="section-head"><h2><Network/>出站配置</h2>
-        <span className="hint">{saved.enabled ? '住宅代理' : '服务器直连'}</span>
-      </div>
+    <Card className="config" title={<span className="card-title"><Network/>出站配置</span>} styles={{ body: { padding: 0 } }}
+      extra={<span className="hint">{saved.enabled ? '住宅代理' : '服务器直连'}</span>}>
+    {/* 外层仍是原生表单：主机、端口等必填项交给浏览器校验。Form 只负责标签和排版，不托管字段值。 */}
+    <form autoComplete="off" onSubmit={e => { e.preventDefault(); submit('save') }}>
+      <Form layout="vertical" component={false}>
       <div className="form-body">
         <div className="toggle">
           <div><strong>启用住宅代理</strong><p className="hint">所有中转连接经此出口转发，代理不可用时停止转发。</p></div>
           <Switch aria-label="启用住宅代理" checked={values.enabled} onChange={enabled => change({ enabled })} disabled={!!busy}/>
         </div>
         <div className="addresses">
-          <div><label htmlFor="protocol">协议</label>
-            <Select id="protocol" disabled={!!busy} value={values.type} options={protocols} onChange={type => change({ type })}/></div>
-          <label>代理主机<Input {...field('host')} required maxLength={253} placeholder="proxy.example.org"/></label>
-          <label>端口<Input {...field('port')} type="number" required min={1} max={65535} placeholder="443"/></label>
+          <Form.Item label="协议" htmlFor="protocol">
+            <Select id="protocol" disabled={!!busy} value={values.type} options={protocols} onChange={type => change({ type })}/>
+          </Form.Item>
+          <Form.Item label="代理主机" htmlFor="host" required>
+            <Input {...field('host')} required maxLength={253} placeholder="proxy.example.org"/>
+          </Form.Item>
+          <Form.Item label="端口" htmlFor="port" required>
+            <Input {...field('port')} type="number" required min={1} max={65535} placeholder="443"/>
+          </Form.Item>
         </div>
         {canKeep(values) && <Checkbox checked={keep} disabled={!!busy}
           onChange={e => change({ keep: e.target.checked, username: '', password: '' })}>沿用已保存的认证信息</Checkbox>}
         {!keep && <div className="credentials">
-          <label>用户名<Input {...field('username')} autoComplete="off" maxLength={255} placeholder="可选"/></label>
-          <label>密码<Input.Password {...field('password')} autoComplete="new-password" maxLength={255} placeholder="可选"/></label>
+          <Form.Item label="用户名" htmlFor="username">
+            <Input {...field('username')} autoComplete="off" maxLength={255} placeholder="可选"/>
+          </Form.Item>
+          <Form.Item label="密码" htmlFor="password">
+            <Input.Password {...field('password')} autoComplete="new-password" maxLength={255} placeholder="可选"/>
+          </Form.Item>
         </div>}
         <div className="notes">
           <p className={values.type === 'https' ? '' : 'risk'}>{values.type === 'https' ?
@@ -102,6 +109,7 @@ function Proxy({ data, pause, proxySaved }) {
         </div>
         {feedback && <Alert role="status" showIcon {...feedback}/>}
       </div>
+      </Form>
       <div className="form-bottom">
         {saved.configured && <Button danger disabled={!!busy} onClick={() => submit(saved.enabled ? 'disable' : 'clear')}>
           {saved.enabled ? '停用代理' : '清除配置'}
@@ -114,12 +122,7 @@ function Proxy({ data, pause, proxySaved }) {
         </Button>
       </div>
     </form>
-    <aside className="panel">
-      <div className="section-head"><h2><History/>管理操作</h2><span className="hint">最近 50 条</span></div>
-      <div className="events">{data.events.map((event, i) => <div key={i}>
-        <span>{events[event.event] || event.event}</span><time>{time(event.time)}</time>
-      </div>)}</div>
-    </aside>
+    </Card>
     <Modal getContainer="#root" open={!!confirmation} onCancel={() => setConfirmation('')} onOk={() => submit(confirmation, true)}
       title={confirmation === 'clear' ? '清除代理配置' : '停用住宅代理'} okButtonProps={{ danger: true }} okText="确认">
       {confirmation === 'clear' ? '清除已保存的代理地址和认证信息？' : '停用后现有连接将断开，新连接将由服务器直接出站。是否继续？'}

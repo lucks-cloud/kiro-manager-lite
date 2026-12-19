@@ -1,6 +1,6 @@
 // 简体中文（源语言） · proxy：本地反代：proxyServer / proxyUpstream / proxyClients / proxyClientInstall / proxyKeys / proxyConvert 等
 export default {
-  // ---- proxyServer.ts：回给第三方客户端与界面的错误 ----
+  // proxyServer.ts：回给第三方客户端与界面的错误
   requestBodyTooLarge: '请求体过大',
   noAvailableAccount: '没有可用账号',
   /** 请求日志里客户端没带 model 时显示 */
@@ -30,7 +30,7 @@ export default {
   /** port 是端口号 */
   portInUse: '端口 {port} 已被占用，换一个端口再试',
 
-  // ---- proxyUpstream.ts：选号、拉模型、上游调用 ----
+  // proxyUpstream.ts：选号、拉模型、上游调用
   // 「指定分组」「指定账号」「指定API Key」是本地反代页「使用策略」里的选项名
   poolPickAccountGroup: '请先在「指定分组」里选择账号分组',
   poolPickKeyGroup: '请先在「指定分组」里选择API Key分组',
@@ -60,7 +60,7 @@ export default {
   /** count 是重试次数 */
   retryExhausted: '{email}：重试 {count} 次仍失败，换下一个账号',
 
-  // ---- proxyKeys.ts：多 API Key ----
+  // proxyKeys.ts：多 API Key
   /** 默认 Key 没起名时显示的名字 */
   defaultKeyName: '默认',
   /** 自定义 Key 被设为默认后，原默认 Key 转成自定义 Key 时的名字 */
@@ -75,7 +75,7 @@ export default {
   /** name 是 Key 的名称，used 是已用积分，limit 是积分上限 */
   keyQuotaExhausted: 'API Key「{name}」额度已用完（{used} / {limit}）',
 
-  // ---- localPorts.ts：释放本地端口 ----
+  // localPorts.ts：释放本地端口
   /** port 是端口号 */
   portNotOccupied: '端口 {port} 没有其它进程占用',
   /** pids 是用 listSeparator 连起来的 PID 列表 */
@@ -85,10 +85,10 @@ export default {
   /** 列举多个 PID 时的分隔符 */
   listSeparator: '、',
 
-  // ---- proxyLogStore.ts ----
+  // proxyLogStore.ts
   requestUnfinishedOnExit: '应用退出时请求尚未完成',
 
-  // ---- proxyClientInstall.ts：安装检测与手动指定位置 ----
+  // proxyClientInstall.ts：安装检测与手动指定位置
   /** 命令行客户端在提示里的叫法，binary 是命令名；拼进 appNotFound 的 {name} */
   installLabelCommand: '{binary} 命令',
   /** 选择文件对话框标题，binary 是命令名 */
@@ -110,7 +110,7 @@ export default {
   /** exe 是主程序文件名 */
   exeNotFoundInDir: '没有在所选目录里找到 {exe}',
 
-  // ---- proxyClients.ts：一键写入、还原、代为启动 ----
+  // proxyClients.ts：一键写入、还原、代为启动
   /** name 是应用名或 installLabelCommand */
   appNotFound: '没有找到 {name}',
   /** file 是配置文件路径 */

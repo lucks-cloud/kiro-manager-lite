@@ -1,0 +1,11 @@
+@scope (.close-confirm-modal) {
+  .close-question {
+    margin: 0 0 6px;
+  }
+
+  .close-hint {
+    margin: 0;
+    font-size: 12px;
+    color: var(--kal-muted);
+  }
+}

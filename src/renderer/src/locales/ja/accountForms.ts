@@ -2,7 +2,7 @@
 import type { Namespace } from '../types'
 
 export default {
-  // ============ 多个组件共用 ============
+  // 多个组件共用
   region: 'リージョン',
   nickname: 'ニックネーム',
   registerPassword: '登録パスワード',
@@ -17,7 +17,7 @@ export default {
   openInSystemBrowser: '既定のブラウザで開く',
   subscriptionLink: 'サブスクリプションリンク',
 
-  // ============ AddAccountModal ============
+  // AddAccountModal
   addMethodOnline: 'オンラインログイン',
   addMethodOnlineDesc: 'ブラウザで認可し、認証情報を自動で取得します',
   addMethodOidc: 'OIDC 認証情報',
@@ -87,7 +87,7 @@ export default {
   addPasswordPlaceholder: '登録パスワードを入力（控えとしてローカルに保存するだけです）',
   addVerifyAndAdd: '検証して追加',
 
-  // ============ AccountDetailDrawer ============
+  // AccountDetailDrawer
   detailTokenExpired: '{time} に期限切れ',
   detailTokenExpiresIn: '{time}（約 {minutes} 分後）',
   detailOpenPortalFailed: '公式サイトを開けませんでした',
@@ -125,7 +125,7 @@ export default {
   detailOpenPortalTip: 'このアカウントの認証情報で、プライベートウィンドウから Kiro 公式サイトの管理画面にログインします',
   detailOpenPortal: '公式サイトへ',
 
-  // ============ BatchSubscriptionModal ============
+  // BatchSubscriptionModal
   batchSubGenerateFailed: 'サブスクリプションリンクの生成に失敗しました',
   batchSubCopyTip: 'コピーする項目を選んでください。{fields} の順に並びます。',
   batchSubCopied: '{count} 件のサブスクリプションリンクをクリップボードにコピーしました',
@@ -145,8 +145,6 @@ export default {
     '各アカウントについて、選んだプランの Stripe サブスクリプションリンクをリスト順に 1 件ずつ生成します。1 件失敗しても残りのアカウントには影響せず、既にサブスクリプションがあるアカウントは失敗になります。支払いはリンクをブラウザで開いて完了してください。',
   batchSubPlanType: 'サブスクリプション種別',
   batchSubTotal: '全 {count} アカウント',
-  batchSubStatOk: '成功 {count}',
-  batchSubStatFail: '失敗 {count}',
   batchSubStatPending: '未生成 {count}',
   batchSubProgress: '生成中 {current}/{total}',
   batchSubCopyLink: 'リンクをコピー',
@@ -163,7 +161,7 @@ export default {
   batchSubStart: '生成を開始',
   batchSubCopyPickerTitle: 'クリップボードにコピー（{count} アカウント）',
 
-  // ============ CreateApiKeyModal ============
+  // CreateApiKeyModal
   apiKeyPrefixColumn: 'API Key（先頭部分のみ）',
   apiKeyActions: '操作',
   apiKeyListFailed: 'API Key 一覧を取得できませんでした',
@@ -187,7 +185,7 @@ export default {
   apiKeyAddToManager: 'API Key 管理に追加',
   apiKeyCopy: 'API Key をコピー',
 
-  // ============ SubscriptionModal ============
+  // SubscriptionModal
   subQueryFailed: 'サブスクリプション情報を取得できませんでした',
   subManageWindowTitle: 'サブスクリプション管理 - {email}',
   subOpenBillingFailed: '請求ページを開けませんでした',
@@ -207,7 +205,7 @@ export default {
   subCheckout: '契約して支払う',
   subCopyOnlyTip: '支払いリンクを生成してコピーするだけで、ブラウザは開きません',
 
-  // ============ EditAccountModal ============
+  // EditAccountModal
   editTitle: 'アカウントを編集',
   editRefreshTokenRequired: 'Refresh Token は必須です',
   editSaved: '保存しました'

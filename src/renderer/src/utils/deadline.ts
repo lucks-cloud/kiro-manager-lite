@@ -1,6 +1,7 @@
-import { watch, type Ref } from 'vue'
+import { reaction } from 'mobx'
+import type { Cell } from '@/state/cell'
 
-type Deadline = Ref<number | null>
+type Deadline = Cell<number | null>
 type Task = { deadlines: Deadline[]; run: () => void }
 
 // 三个自动任务共用最近一次到期时间。轮次是否跳过、补跑仍由各自的 store 判定。
@@ -50,7 +51,7 @@ export function deadlineTimer(deadlines: Deadline[], run: () => void) {
     if (unwatch) return
     tasks.add(task)
     if (tasks.size === 1) window.addEventListener('focus', wake)
-    unwatch = watch(deadlines, schedule)
+    unwatch = reaction(() => deadlines.map(deadline => deadline.value), schedule)
     schedule()
   }
   function stop(): void {

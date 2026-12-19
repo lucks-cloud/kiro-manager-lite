@@ -202,13 +202,7 @@ export const SUBSCRIPTION_META: Record<SubscriptionType, { text: string; color: 
   Student: { text: 'Student', color: 'green' }
 }
 
-/**
- * 取订阅档位的展示元数据。
- *
- * 各处都要走这里，不要直接索引 SUBSCRIPTION_META：磁盘上可能留着已废弃的档位值
- * （例如旧数据里 Power 账号存成的 'Enterprise'），直接索引会得到 undefined，
- * 紧接着取 .color / .text 就会让整张卡片渲染失败。
- */
+/** 订阅档位可能缺失或无效，展示时需提供回退值。 */
 export function subscriptionMeta(type: SubscriptionType): { text: string; color: string } {
   return SUBSCRIPTION_META[type] ?? SUBSCRIPTION_META.Free
 }
@@ -285,28 +279,45 @@ export function tokenLife(expiresAt?: number, rounding: 'floor' | 'round' = 'flo
  * 带并发上限的任务池。
  *
  * @param options.staggerMs 各通道启动前的错峰上限（毫秒）。
- *   置 0 时全部通道同一帧起跑，瞬时打出 concurrency 个请求；上游按突发流量
- *   限流时（Amazon Q 的用量接口会回 403）就会出现「一批里只有一部分失败」。
- *   给一个小的随机延迟把起跑时间摊开，代价是整批多花不到一秒。
+ *   首个通道立即执行，其他通道只在首次取任务时随机延迟，降低突发请求量。
  */
 export async function runPool<T>(
   items: T[],
   concurrency: number,
   worker: (item: T, index: number) => Promise<void>,
-  options: { staggerMs?: number } = {}
+  options: { staggerMs?: number; shouldStop?: () => boolean } = {}
 ): Promise<void> {
   // 上限 100 是兜底防呆，各调用方按自己的设置传入更小的值
   const limit = Math.max(1, Math.min(Math.floor(concurrency) || 1, 100))
   const stagger = Math.max(0, options.staggerMs ?? 0)
-  let cursor = 0
+  const queue = items.entries()
+  const waiting = new Map<ReturnType<typeof setTimeout>, () => void>()
+  let drained = false
   const runners = Array.from({ length: Math.min(limit, items.length) }, async (_, channel) => {
-    // 只错峰一次：通道之后是串行取任务，起跑错开了后续自然也不会同步
+    if (drained) return
     if (stagger && channel > 0) {
-      await new Promise((resolve) => setTimeout(resolve, Math.random() * stagger))
+      await new Promise<void>(resolve => {
+        const timer = setTimeout(() => {
+          waiting.delete(timer)
+          resolve()
+        }, Math.random() * stagger)
+        waiting.set(timer, resolve)
+      })
+      if (drained) return
     }
-    while (cursor < items.length) {
-      const index = cursor++
-      await worker(items[index], index)
+    try {
+      for (const [index, item] of queue) {
+        if (drained || options.shouldStop?.()) break
+        await worker(item, index)
+      }
+    } finally {
+      // 队列耗尽或停止后取消空闲通道的启动等待。已开始的任务仍由各自的通道完成。
+      drained = true
+      for (const [timer, release] of waiting) {
+        clearTimeout(timer)
+        release()
+      }
+      waiting.clear()
     }
   })
   await Promise.all(runners)

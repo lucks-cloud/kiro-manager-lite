@@ -1,37 +1,19 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
-import { Alert, Button, Input, Pagination } from 'antd'
-import { Search, Trash2 } from 'lucide-react'
+import { useState } from 'react'
+import { Button, Card, Input, Pagination } from 'antd'
+import { Search } from 'lucide-react'
 import { mount } from '../shared/Theme'
 import Console, { Filter } from './Console'
 import Connections from './Connections'
+import { ClearAction } from './ClearAction'
 import { fmt, isDebugId, operations, services, statuses } from './api'
 import './records.css'
 
-const Clear = lazy(() => import('./Clear'))
+const ClearRecords = props => <ClearAction kind="records" {...props}/>
 const filters = {
   operation: { '': '全部类型', ...operations },
   service: { '': '全部服务', ...services },
   route: { '': '全部出站', direct: '直连', proxy: '住宅代理' },
   status: { '': '全部状态', ...statuses }
-}
-
-function ClearAction({ update, disabled }) {
-  const [open, setOpen] = useState(false)
-  const [message, setMessage] = useState('')
-  useEffect(() => {
-    if (!message) return
-    const timer = setTimeout(() => setMessage(''), 4000)
-    return () => clearTimeout(timer)
-  }, [message])
-  return <>
-    <Button danger title="清空连接记录" aria-label="清空连接记录" icon={<Trash2/>} disabled={disabled} onClick={() => setOpen(true)}/>
-    {open && <Suspense><Clear cancel={() => setOpen(false)} done={deleted => {
-      setOpen(false)
-      update({})
-      setMessage('已清空 ' + fmt(deleted) + ' 条连接记录')
-    }}/></Suspense>}
-    {message && <Alert className="notice" type="success" showIcon title={message}/>}
-  </>
 }
 
 function RequestSearch({ value = '', update }) {
@@ -64,9 +46,9 @@ function RequestSearch({ value = '', update }) {
 }
 
 function Records({ data, query, update, refresh }) {
-  return <section className="panel logs">
-    <div className="section-head record-filters">
-      <h2>中转连接</h2>
+  return <Card className="logs" title="中转连接" styles={{ body: { padding: 0 } }}
+    extra={<span className="hint">共 {fmt(data.totals.total)} 条</span>}>
+    <div className="record-filters">
       <RequestSearch value={query.debugId} update={update}/>
       <div className="tools filters">{Object.entries(filters).map(([id, choices]) =>
         <Filter key={id} id={id} label={choices['']} choices={choices} query={query} update={update}/>)}</div>
@@ -77,7 +59,7 @@ function Records({ data, query, update, refresh }) {
       <Pagination size="small" responsive current={data.page} total={data.totals.total} pageSize={25}
         showSizeChanger={false} showLessItems onChange={page => update({ page })}/>
     </div>
-  </section>
+  </Card>
 }
 
-mount(<Console page="records" filters={filters} Action={ClearAction}>{props => <Records {...props}/>}</Console>)
+mount(<Console page="records" filters={filters} Action={ClearRecords}>{props => <Records {...props}/>}</Console>)

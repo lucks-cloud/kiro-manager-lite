@@ -2,7 +2,7 @@
 import type { Namespace } from '../types'
 
 export default {
-  // ============ 两个导入弹窗共用 ============
+  // 两个导入弹窗共用
   kindFullBackup: '完全バックアップ',
   kindCredentialItems: '認証情報エントリ',
   noValidCredentials: '有効な認証情報が見つかりません。形式を確認してください',
@@ -20,7 +20,7 @@ export default {
   noEmail: 'メールアドレス未指定',
   startImport: 'インポート開始',
 
-  // ============ ImportAccountsFileModal ============
+  // ImportAccountsFileModal
   importFileTitle: 'ファイルからアカウントをインポート',
   kindUnparsable: '解析できません',
   fileAlreadyAdded: '{name} はすでにリストにあります',
@@ -38,7 +38,7 @@ export default {
     '認証情報エントリはインポート時にオンラインで検証し、使用量を取得します。同時実行数 {concurrency}（設定で変更できます）',
   startImportFiles: 'インポート開始（ファイル {count} 個）',
 
-  // ============ ImportAccountsTextModal ============
+  // ImportAccountsTextModal
   importTextTitle: 'テキストを貼り付けてアカウントをインポート',
   textPlaceholder:
     '以下のいずれかの形式に対応しています：\n\n' +
@@ -52,7 +52,7 @@ export default {
   textCredentialHint:
     '· インポート時にオンラインで検証し、使用量を取得します。同時実行数 {concurrency}（設定で変更できます）',
 
-  // ============ ExportAccountsModal ============
+  // ExportAccountsModal
   exportTitle: 'アカウントをエクスポート',
   scopeSelected: '選択した {count} 件',
   scopeAll: '全 {count} 件',
@@ -80,14 +80,14 @@ export default {
   exportAsZip: '圧縮ファイルでエクスポート',
   splitExport: '1 件ずつ分けてエクスポート',
 
-  // ============ ExportFieldPicker ============
+  // ExportFieldPicker
   fieldsTitle: 'エクスポートするフィールド',
   fieldsHint: '{count} 項目を選択中 · クリックで選択、長押しでドラッグして並べ替え',
   restoreDefault: 'デフォルトに戻す',
   fieldViewOnlyTip: '表示専用で、インポート時には読み込まれません',
   fieldViewOnly: '表示用',
 
-  // ============ KiroToolsCheckModal / utils/kiroToolsCheck ============
+  // KiroToolsCheckModal / utils/kiroToolsCheck
   shellTerminal: 'ターミナル',
   cliWinNote: '公式サイトのトップページにある curl … | bash は macOS / Linux 用です。Windows では上のコマンドを使ってください。',
   crewWinNote: '公式サイトのダウンロードページから Kiro Crew の Windows 用インストーラーをダウンロードしてインストールしてください。',
@@ -127,7 +127,7 @@ export default {
   continueLoginAll: 'すべてへのログインを続ける',
   continueLoginCli: 'Kiro CLI へのログインを続ける',
 
-  // ============ BatchCreateApiKeyModal ============
+  // BatchCreateApiKeyModal
   batchApiKeyTitle: 'API Key を一括生成',
   batchApiKeyAlert:
     'リストの順に、アカウントごとに API Key を 1 つずつ生成します。1 件失敗しても後続のアカウントには影響しません。完全な Key はこの 1 回しか表示されないため、生成後にコピーするか API Key 管理に追加してください。',
@@ -140,8 +140,6 @@ export default {
     '閉じると完全な API Key は二度と取得できません。先にすべてコピーするか、API Key 管理に追加してください。',
   closeAnyway: 'それでも閉じる',
   totalAccounts: 'アカウント {count} 件',
-  statOk: '成功 {count}',
-  statFail: '失敗 {count}',
   statPending: '未生成 {count}',
   generatingProgress: '生成中 {current}/{total}',
   rowPending: '生成待ち',

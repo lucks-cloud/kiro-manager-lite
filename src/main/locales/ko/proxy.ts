@@ -1,7 +1,7 @@
 // 한국어 · proxy：本地反代：proxyServer / proxyUpstream / proxyClients / proxyClientInstall / proxyKeys / proxyConvert 等
 import type { MainNamespace } from '../types'
 export default {
-  // ---- proxyServer.ts ----
+  // proxyServer.ts
   requestBodyTooLarge: '요청 본문이 너무 큽니다',
   noAvailableAccount: '사용 가능한 계정이 없습니다',
   modelUnspecified: '(지정 안 됨)',
@@ -22,7 +22,7 @@ export default {
   requestTimeout: '요청 시간이 초과되었습니다({seconds}초)',
   portInUse: '포트 {port}이(가) 이미 사용 중입니다. 다른 포트로 다시 시도해 주세요',
 
-  // ---- proxyUpstream.ts ----
+  // proxyUpstream.ts
   poolPickAccountGroup: '먼저 "그룹 지정"에서 계정 그룹을 선택해 주세요',
   poolPickKeyGroup: '먼저 "그룹 지정"에서 API Key 그룹을 선택해 주세요',
   poolPickAccounts: '먼저 "계정 지정"에서 계정을 선택해 주세요',
@@ -46,7 +46,7 @@ export default {
   retryRound: '{email}: {reason}, {round}/{total}번째 재시도',
   retryExhausted: '{email}: {count}번 재시도해도 실패해 다음 계정으로 전환합니다',
 
-  // ---- proxyKeys.ts ----
+  // proxyKeys.ts
   defaultKeyName: '기본',
   demotedKeyName: '이전 기본 Key',
   defaultKeyCannotDisable: '사용 중인 Key는 비활성화할 수 없습니다. 먼저 다른 Key로 전환해 주세요',
@@ -58,16 +58,16 @@ export default {
   keyDisabled: 'API Key "{name}"이(가) 비활성화되었습니다',
   keyQuotaExhausted: 'API Key "{name}"의 한도를 모두 사용했습니다({used} / {limit})',
 
-  // ---- localPorts.ts ----
+  // localPorts.ts
   portNotOccupied: '포트 {port}을(를) 사용하는 다른 프로세스가 없습니다',
   portReleased: '포트 {port}을(를) 해제했습니다(기존 프로세스 PID {pids})',
   portStillOccupied: '포트 {port}을(를) 아직 PID {pids}이(가) 사용 중입니다. 해당 프로그램을 직접 종료해야 할 수 있습니다',
   listSeparator: ', ',
 
-  // ---- proxyLogStore.ts ----
+  // proxyLogStore.ts
   requestUnfinishedOnExit: '앱이 종료될 때 요청이 완료되지 않았습니다',
 
-  // ---- proxyClientInstall.ts ----
+  // proxyClientInstall.ts
   installLabelCommand: '{binary} 명령',
   pickExecutableTitle: '{binary} 실행 파일 선택',
   executableFilter: '실행 파일',
@@ -80,7 +80,7 @@ export default {
   wrongAppPicked: '선택한 항목은 {name}이(가) 아닙니다(bundle id: {id})',
   exeNotFoundInDir: '선택한 폴더에서 {exe}을(를) 찾지 못했습니다',
 
-  // ---- proxyClients.ts ----
+  // proxyClients.ts
   appNotFound: '{name}을(를) 찾을 수 없습니다',
   invalidJsonFile: '{file}은(는) 올바른 JSON이 아닙니다. 먼저 직접 확인해 주세요',
   restartUnsupported:

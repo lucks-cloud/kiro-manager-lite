@@ -8,10 +8,7 @@ interface RenewedToken {
   expiresIn: number
 }
 
-/**
- * 用轮换出的新 token 更新凭证：其余字段沿用，到期时刻从现在起算。
- * 各处回写新凭证都走这里，免得有一处漏改到期时间。
- */
+/** 合并新凭证并按刷新时间计算到期时刻，保留其余字段。 */
 export function renewCredentials(
   credentials: AccountCredentials,
   renewed: RenewedToken

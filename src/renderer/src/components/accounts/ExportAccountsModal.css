@@ -1,0 +1,11 @@
+@scope (.export-accounts-modal) {
+  /* 选中态用很浅的主题色底，跟着 primaryColor 变 */
+  .kal-export-format.selected {
+    border-color: var(--kal-primary);
+    background: color-mix(in srgb, var(--kal-primary) 8%, transparent);
+  }
+
+  .credential-title {
+    font-weight: 600;
+  }
+}

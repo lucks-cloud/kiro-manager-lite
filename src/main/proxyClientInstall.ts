@@ -73,7 +73,7 @@ function run(command: string, args: string[], timeout: number): Promise<string> 
   })
 }
 
-// ============ 命令行工具 ============
+// 命令行工具
 
 function nvmBinDirs(): string[] {
   const root = path.join(home(), '.nvm', 'versions', 'node')
@@ -139,7 +139,7 @@ export function findBinary(name: string, extraDirs: string[] = []): string | nul
   return null
 }
 
-// ============ 各客户端的查找规则 ============
+// 各客户端的查找规则
 
 interface CliSpec {
   kind: 'cli'
@@ -159,7 +159,7 @@ interface AppSpec {
   }
   win: {
     /** 主程序 exe 名（大小写不敏感） */
-    exe: string[]
+    exe: [string, ...string[]]
     /** 默认安装目录 */
     dirs: () => string[]
     /** 注册表卸载项 DisplayName / MSIX 包名里包含的关键字 */
@@ -173,7 +173,7 @@ const SPECS: Record<ProxyClientTarget, ClientSpec> = {
   claudeCode: {
     kind: 'cli',
     binary: CLIENT_SPECS.claudeCode.binary,
-    // 官方安装器：macOS 早期放 ~/.claude/local，新版和 Windows 都放 ~/.local/bin（已在 binDirs 里）
+    // 同时检查官方安装器使用的用户级目录。
     extra: () => [path.join(home(), '.claude', 'local', IS_WIN ? 'claude.exe' : 'claude')]
   },
   codex: {
@@ -303,7 +303,7 @@ export function installLabel(target: ProxyClientTarget): string {
   return IS_WIN ? spec.win.exe[0] : spec.mac.app
 }
 
-// ============ macOS ============
+// macOS
 
 const MAC_APP_DIRS = (): string[] => ['/Applications', path.join(home(), 'Applications'), '/Applications/Setapp']
 
@@ -322,7 +322,7 @@ async function spotlight(spec: AppSpec['mac']): Promise<string | null> {
   const hit = out
     .split('\n')
     .map((line) => line.trim())
-    // 排除回收站与别的应用内嵌的同 id 副本（例如安装包里带的旧版）
+    // 排除回收站和其他应用内嵌的同 ID 副本。
     .find((line) => line.endsWith('.app') && !line.includes('/.Trash/') && !line.includes('.app/Contents/'))
   return hit && existsSync(hit) ? hit : null
 }
@@ -335,13 +335,9 @@ async function locateMacApp(spec: AppSpec['mac']): Promise<string | null> {
   return spotlight(spec)
 }
 
-// ============ Windows ============
+// Windows
 
-/**
- * 装在 dir 下的主程序。Squirrel 类安装器（Claude、早期 Electron 应用）把真正的程序放在
- * app-<版本> 子目录里、根目录只有一个启动器；MSIX 包有时放在 app\ 下。都看一层。
- * Qoder CN 的启动器把各版本放在 .qoder-versions\<版本>\ 下，多看这一层。
- */
+/** Squirrel 的可执行文件位于 app-<版本> 子目录，根目录可能只有启动器。 */
 function exeIn(dir: string, names: string[]): string | null {
   if (!dir || !existsSync(dir)) return null
   const lower = names.map((n) => n.toLowerCase())
@@ -460,7 +456,7 @@ async function locateWinApp(spec: AppSpec['win']): Promise<string | null> {
   return null
 }
 
-// ============ 对外 ============
+// 对外
 
 interface InstallLocation {
   /** 主程序 / 可执行文件的位置（macOS 图形应用是 .app 目录）；没找到为 null */

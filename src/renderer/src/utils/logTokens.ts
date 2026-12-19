@@ -1,9 +1,9 @@
-import { computed } from 'vue'
+import { derive } from '@/state/cell'
 import { locale, t } from '@/i18n'
 import type { ProxyLogEntry, RelayLogEntry } from '@shared/types'
 
 // 统计格按界面语言缩写。只保留当前语言的格式器，不缓存数值。
-const short = computed(() => new Intl.NumberFormat(locale.value, {
+const short = derive(() => new Intl.NumberFormat(locale.value, {
   notation: 'compact', maximumFractionDigits: 1
 }))
 
@@ -22,7 +22,7 @@ export function compactTokens(n: number, scope: 'proxy' | 'proxyUi' = 'proxy'): 
   return String(scope === 'proxyUi' ? Math.round(n) : n)
 }
 
-export type TokenField = 'inputTokens' | 'outputTokens' | 'cacheReadTokens' | 'cacheCreationTokens'
+type TokenField = 'inputTokens' | 'outputTokens' | 'cacheReadTokens' | 'cacheCreationTokens'
 
 // 进行中的请求尚无用量时显示省略号，已结束但未返回用量时显示短横线。
 export function tokenCell(entry: ProxyLogEntry | RelayLogEntry, field: TokenField): string {

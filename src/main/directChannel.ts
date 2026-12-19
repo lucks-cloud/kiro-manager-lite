@@ -1,10 +1,10 @@
-// 直连客户端加密通道。
+// 直连客户端通道：加密传输。
 //
-// 与中继不同，直连由后端解密令牌 / API Key / 对话用于精准排查。为避免在公共客户端里
-// 内置可提取的共享密钥，这里用后端静态 X25519 公钥（经 /v1/mode 获取、由后端域名的
-// TLS 证书背书）做临时 ECDH，派生出 AES-256-GCM 会话密钥，对发往 Kiro 的真实 HTTP 请求
-// 分帧加密。连接器把本通道当作「到 Kiro 的 socket」交给 undici / node https，它们照常把
-// 明文 HTTP 写入，本通道负责加密；响应由后端加密回传后在此解密。
+// 用后端静态 X25519 公钥（经 /v1/mode 获取、由后端域名的 TLS 证书背书）做临时 ECDH，
+// 每次连接协商出 AES-256-GCM 会话密钥（两个方向各一把），对发往 Kiro 的 HTTP 请求和回传的
+// 响应分帧加密，线路上只有密文。公共客户端里不内置共享密钥，每次连接的会话密钥都是临时协商的。
+// 连接器把本通道当作「到 Kiro 的 socket」交给 undici / node https：它们写入的 HTTP 请求
+// 由本通道加密后发往后端，后端加密回传的响应在此解密后再交给它们。
 import { Duplex } from 'node:stream'
 import type { Socket } from 'node:net'
 import { createCipheriv, createDecipheriv, createPublicKey, diffieHellman, generateKeyPairSync, hkdfSync } from 'node:crypto'
@@ -33,7 +33,7 @@ export function parseServerKey(value: unknown): Buffer {
 
 /**
  * 在已完成 101 的直连隧道之上建立加密 Duplex。先发送客户端临时公钥，随后双向分帧加解密。
- * 返回值被当作普通 socket：写入的明文 HTTP 请求会加密后发往后端，读到的明文为后端回传的响应。
+ * 返回值被当作普通 socket：写入的 HTTP 请求加密后发往后端，读到的是后端加密回传、在此解密后的响应。
  */
 export function createClientChannel(tunnel: Socket, serverRaw: Buffer): Duplex {
   const eph = generateKeyPairSync('x25519')

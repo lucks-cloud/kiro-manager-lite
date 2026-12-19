@@ -1,4 +1,4 @@
-import { message } from 'ant-design-vue'
+import { message } from 'antd'
 import { t } from '@/i18n'
 
 /** store 里各操作统一返回的结果形状 */

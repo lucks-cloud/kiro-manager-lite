@@ -66,7 +66,8 @@ const WEEKDAY_KEYS: readonly SharedMessageKey[] = [
 export const WEEKDAY_LABELS: readonly string[] = new Proxy(WEEKDAY_KEYS, {
   get(target, prop, receiver) {
     if (typeof prop === 'string' && /^\d+$/.test(prop) && prop in target) {
-      return t(target[Number(prop)])
+      const key = target[Number(prop)]
+      if (key !== undefined) return t(key)
     }
     return Reflect.get(target, prop, receiver)
   }
@@ -87,7 +88,7 @@ function int(value: unknown, min: number, max: number, fallback: number): number
   return Math.min(max, Math.max(min, num))
 }
 
-/** 设置里读出来的周期可能来自旧版本或手改，逐项夹到合法范围 */
+/** 将持久化的备份周期逐项限制在合法范围内。 */
 export function normalizeBackupCycle(raw: Partial<BackupCycle> | undefined): BackupCycle {
   const d = DEFAULT_BACKUP_CYCLE
   const type = BACKUP_CYCLE_OPTIONS.some((o) => o.value === raw?.type) ? (raw!.type as BackupCycleType) : d.type

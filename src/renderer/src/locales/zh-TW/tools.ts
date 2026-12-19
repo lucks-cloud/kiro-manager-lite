@@ -1,15 +1,15 @@
-// 繁體中文 · tools：常用工具 components/tools/* 与 views/ToolDetailView.vue、views/ToolsView.vue
+// 繁體中文 · tools：常用工具 components/tools/* 与 views/ToolDetailView.tsx、views/ToolsView.tsx
 import type { Namespace } from '../types'
 
 export default {
-  // ============ 工具首頁與二級頁面 ============
+  // 工具首頁與二級頁面
   toolsHome: '常用工具',
   notFoundTitle: '沒有這個工具',
   notFoundDesc: '它可能已被移除或改名',
   backToTools: '返回常用工具',
   openDirFailed: '開啟資料夾失敗',
 
-  // ============ 工具清單：卡片標題與簡介（registry.ts） ============
+  // 工具清單：卡片標題與簡介（registry.ts）
   autoApproveTitle: '自動同意 AI 操作',
   autoApproveDesc: 'Kiro 執行終端機指令、讀寫檔案、連網請求與搜尋時不再逐條跳出確認框，關閉即還原原設定',
   machineIdTitle: '機器碼重設與還原',
@@ -23,7 +23,7 @@ export default {
   creditsTitle: '方案點數計算器',
   creditsDesc: '依 UTC 本月剩餘時間，算出從 Free 升級各方案的本月費用與可獲點數，支援指定時間',
 
-  // ============ 自動同意 AI 操作 ============
+  // 自動同意 AI 操作
   autoApproveCardTitle: '自動同意 AI 操作（指令 / 檔案 / 網路）',
   autoApprovePartial: '部分生效',
   autoApproveCardDesc:
@@ -59,7 +59,7 @@ export default {
   autoApprovePointTrust: '建議只在自己信任的專案裡暫時開啟，用完及時關閉。',
   autoApproveConfirmOk: '我已了解風險，仍要開啟',
 
-  // ============ 機器碼重設與還原 ============
+  // 機器碼重設與還原
   machineIdStateLoading: '讀取中',
   machineIdStateNoBackup: '未備份',
   machineIdStateOriginal: '原始機器碼',
@@ -98,7 +98,7 @@ export default {
   machineIdChanged: '與原始備份不同',
   machineIdRegistry: '登錄檔',
 
-  // ============ Kiro UA 請求標頭版本號 ============
+  // Kiro UA 請求標頭版本號
   versionRecommended: '{version}（建議）',
   versionIdeLabel: 'Kiro IDE 版本',
   versionSdkLabel: 'AWS SDK 版本',
@@ -141,7 +141,7 @@ export default {
   versionResetPointDiscard: '若有正在編輯但未儲存的修改，會一併捨棄。',
   versionConfirmReset: '確認恢復',
 
-  // ============ 對外網域統計 ============
+  // 對外網域統計
   outboundClearFailed: '清空失敗',
   outboundCleared: '已清空對外網域統計',
   outboundDetailTitleHost: '對外連線明細 · {host}',
@@ -167,7 +167,7 @@ export default {
   outboundNoDetail: '沒有明細紀錄。',
   outboundDownload: '下載明細',
 
-  // ============ 網路檢測 ============
+  // 網路檢測
   networkIpFailed: '查詢 IP 失敗',
   networkTestFailed: '測試失敗',
   networkNoIpYet: '尚未查詢到 IP',
@@ -180,7 +180,7 @@ export default {
   networkRetestSite: '點擊重新測試 {host}',
   networkUnreachable: '無法連線',
 
-  // ============ 方案點數計算器 ============
+  // 方案點數計算器
   creditsCurrencyUsd: '美元',
   creditsCurrencyCny: '人民幣 · 匯率 {rate}',
   creditsZoneLocal: '本機時間（{offset}）',

@@ -2,7 +2,7 @@
 import type { Namespace } from '../types'
 
 export default {
-  // ============ 공통 ============
+  // 공통
   download: '다운로드',
   downloadFailed: '다운로드 실패',
   listSeparator: ', ',
@@ -17,14 +17,14 @@ export default {
   refetch: '다시 가져오기',
   credits: '크레딧',
 
-  // ============ 상태 확인 요청 기록 (TestOutputPanel / ChatAttemptList) ============
+  // 상태 확인 요청 기록 (TestOutputPanel / ChatAttemptList)
   attemptNo: '{n}번째',
   attemptViewTip: '{n}번째 요청의 전체 응답 보기',
   attemptCancelled: '중단됨',
   attemptNoResponse: '응답 없음',
   attemptNoProfileArn: 'profileArn 없음',
 
-  // ============ 새 버전 (UpdateAvailableModal / stores/update) ============
+  // 새 버전 (UpdateAvailableModal / stores/update)
   updateTitle: '새 버전 발견',
   updateAvailable: '새 버전으로 업데이트할 수 있습니다',
   updatePublishedAt: '{date} 출시',
@@ -66,7 +66,7 @@ export default {
   updateCheckFailed: '업데이트 확인에 실패했습니다. 잠시 후 다시 시도하세요',
   updateInstallFailed: '설치 프로그램을 시작하지 못했습니다',
 
-  // ============ 모델 일괄 가져오기 (BatchModelsModalBase) ============
+  // 모델 일괄 가져오기 (BatchModelsModalBase)
   batchModelsTitle: '모델 일괄 가져오기',
   batchConcurrency: '동시 실행 수',
   noModelsReturned: '공식에서 사용 가능한 모델을 반환하지 않았습니다',
@@ -82,8 +82,8 @@ export default {
   batchModelsExported: '{noun} {count}개의 모델 목록을 내보냈습니다',
   batchModelsFilename: '{prefix}{count}-{stamp}.{ext}',
   batchModelsTotal: '{noun} 총 {count}개',
-  batchModelsOk: '성공 {count}',
-  batchModelsFail: '실패 {count}',
+  batchOk: '성공 {count}',
+  batchFail: '실패 {count}',
   batchModelsPending: '미조회 {count}',
   batchModelsProgress: '가져오는 중 {current}/{total}',
   batchModelsFilterLabel: '모델 수별',
@@ -100,7 +100,7 @@ export default {
   batchModelsAborting: '중단하는 중',
   batchModelsAbort: '중단',
 
-  // ============ 상태 확인 응답 (TestOutputPanel) ============
+  // 상태 확인 응답 (TestOutputPanel)
   testViewBrief: '간략 (텍스트는 앞 3프레임만)',
   testViewAll: '모든 이벤트 프레임',
   testOmittedFrames: '나머지 {type} {count}프레임 생략 (텍스트 프레임에 나타난 필드: {fields})',
@@ -126,7 +126,7 @@ export default {
   testTruncatedNote: '이벤트가 너무 많아 앞부분만 보관했습니다. 위의 답변 텍스트에는 영향이 없습니다.',
   testCopyJson: '전체 JSON 복사',
 
-  // ============ 그룹 (GroupGrid / GroupManageModal / GroupPickerModal / GroupPanel) ============
+  // 그룹 (GroupGrid / GroupManageModal / GroupPickerModal / GroupPanel)
   groupDelete: '그룹 삭제',
   groupDeleteConfirm: "그룹 '{name}'을(를) 삭제할까요?",
   groupRename: '그룹 이름 편집',
@@ -165,14 +165,14 @@ export default {
   groupMatched: '{entity} {count}개 일치',
   groupClearFilter: '그룹 필터 지우기',
 
-  // ============ 메모 일괄 설정 (BatchNoteModal) ============
+  // 메모 일괄 설정 (BatchNoteModal)
   noteSet: '메모 설정',
   noteBatchSet: '메모 일괄 설정',
   noteSingleTip: '비워 두면 이 {entity}의 메모를 지웁니다.',
   noteBatchTip: '선택한 {entity} {count}개의 메모를 덮어씁니다. 비워 두면 이 {entity}들의 메모를 지웁니다.',
   notePlaceholder: '예: 주력 / 관찰 중 / 특정 채널',
 
-  // ============ 일괄 검색 (BatchQueryModal / BatchQueryTag) ============
+  // 일괄 검색 (BatchQueryModal / BatchQueryTag)
   batchQueryTitle: '일괄 검색',
   batchQueryReadClipboardFailed: '클립보드를 읽지 못했습니다',
   batchQueryClipboardEmpty: '클립보드가 비어 있습니다',
@@ -189,14 +189,14 @@ export default {
   batchQueryMissingCopied: '찾지 못한 {count}개를 복사했습니다',
   batchQueryCopyMissing: '찾지 못한 항목 복사 ({count})',
 
-  // ============ 창 닫기 (CloseConfirmModal) ============
+  // 창 닫기 (CloseConfirmModal)
   closeTitle: '창 닫기',
   closeQuestion: '창을 닫은 후 어떻게 할까요?',
   closeHint: "'설정 - 시스템 트레이'에서 이 동작을 고정하면 매번 묻지 않습니다.",
   closeQuit: '앱 종료',
   closeMinimize: '트레이로 최소화',
 
-  // ============ 필터 (ItemFilterPanel / DateRangeFilter) ============
+  // 필터 (ItemFilterPanel / DateRangeFilter)
   filterSubscription: '요금제',
   filterUsage: '사용량 (%)',
   filterCredit: '총 크레딧',
@@ -209,12 +209,12 @@ export default {
   dateStart: '시작 시간',
   dateEnd: '종료 시간',
 
-  // ============ 보기 방식 (DisplayModeSelect) ============
+  // 보기 방식 (DisplayModeSelect)
   displayCard: '카드 보기',
   displayCompact: '컴팩트 카드 보기',
   displayList: '목록 보기',
 
-  // ============ 모델 (ModelListModal / ModelCascader) ============
+  // 모델 (ModelListModal / ModelCascader)
   modelListTitle: '사용 가능한 모델',
   modelListCount: '{count}개',
   modelListLoading: 'Kiro 공식에 사용 가능한 모델을 조회하는 중…',
@@ -229,24 +229,24 @@ export default {
   modelEffortDefaultLevel: '{level} (기본값)',
   modelSelectPlaceholder: '모델 선택',
 
-  // ============ 경로 메뉴 (PathMenu) ============
+  // 경로 메뉴 (PathMenu)
   pathCopied: '경로를 복사했습니다',
   pathCopy: '경로 복사',
   pathReveal: '포함된 폴더 열기',
 
-  // ============ 개인정보 가리기 (PrivacyToggleButton) ============
+  // 개인정보 가리기 (PrivacyToggleButton)
   privacyOn: '개인정보 가리는 중',
   privacyOff: '개인정보 가리기',
   privacyFields: '가릴 항목',
   privacyRestoreDefault: '기본값 복원',
   privacySettings: '가릴 항목 설정',
 
-  // ============ 리전 (RegionSelect) ============
+  // 리전 (RegionSelect)
   regionCustom: '사용자 지정',
   regionCustomOption: '-- 사용자 지정 --',
   regionCustomPlaceholder: '사용자 지정 리전, 예: cn-north-1',
 
-  // ============ 휴지통 (TrashToggle) ============
+  // 휴지통 (TrashToggle)
   trashBack: '목록으로 돌아가기',
   trash: '휴지통',
   trashAria: '휴지통, {count}개 항목',

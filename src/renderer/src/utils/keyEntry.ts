@@ -15,7 +15,7 @@ export function keyUsageRatio(entry: KeyEntry): number {
  * 订阅档位：直接从上游返回的标题算，与账号管理共用同一个判定口径。
  * 不读历史的 tier 字段——那套小写分层没有 Pro Max，存量数据里 Pro Max 记成了 pro+。
  */
-export function keyTier(entry: KeyEntry): SubscriptionType {
+export function keyTier(entry: Pick<KeyEntry, 'subscription'>): SubscriptionType {
   return normalizeSubscriptionType(entry.subscription || '')
 }
 

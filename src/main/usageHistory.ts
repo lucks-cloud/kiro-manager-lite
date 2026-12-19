@@ -1,12 +1,6 @@
-// 积分变化日志：以账号为单位记录每次用量刷新后的积分快照
-//
-// 单独一个 store 文件，不和账号数据混在一起：历史会随时间不断变长，
-// 账号数据每次改动都要整体写盘，混在一起会让每次保存都拖着几万条记录跑。
-//
-// 表整体读写都很贵（几千账号 × 上千条记录），所以这里在内存里缓存整张表，
-// 写入合并成一次防抖落盘：批量刷新上千个账号时不会再触发上千次全表序列化。
+// 账号与 API Key 共用积分历史。内存中更新快照，批量刷新合并落盘。
 import Store from 'electron-store'
-import type { AccountUsage, RecentUsage, UsageHistoryEntry } from '../shared/types'
+import type { AccountUsage, RecentUsage, UsageHistoryColumns, UsageHistoryEntry } from '../shared/types'
 
 /** 每个账号最多保留的记录数，超出丢弃最早的 */
 const MAX_ENTRIES_PER_ACCOUNT = 2000
@@ -29,11 +23,11 @@ const store = new Store<Schema>({
 
 /** 整张表的内存副本，读写都走它 */
 let cache: HistoryMap | null = null
+let dirty = false
 let flushTimer: NodeJS.Timeout | null = null
 
 function history(): HistoryMap {
-  if (!cache) cache = (store.get('history') as HistoryMap) ?? {}
-  return cache
+  return cache ??= Object.assign(Object.create(null) as HistoryMap, store.get('history'))
 }
 
 /** 立即落盘，并取消待执行的延迟落盘（应用退出前也要调一次） */
@@ -42,7 +36,10 @@ export function flushUsageHistory(): void {
     clearTimeout(flushTimer)
     flushTimer = null
   }
-  if (cache) store.set('history', cache)
+  if (cache && dirty) {
+    store.set('history', cache)
+    dirty = false
+  }
 }
 
 function scheduleFlush(): void {
@@ -65,46 +62,136 @@ function sumBonuses(usage: AccountUsage): { current?: number; limit?: number } {
   return { current, limit }
 }
 
-export function getUsageHistory(accountId: string): UsageHistoryEntry[] {
-  return history()[accountId] ?? []
+const extraColumns = [
+  'baseCurrent', 'baseLimit', 'freeTrialCurrent', 'freeTrialLimit', 'bonusCurrent', 'bonusLimit'
+] as const
+
+/** 长时间序列按列通过 IPC 传输，只有出现过的赠送或试用字段才分配列。 */
+export function getUsageHistory(accountId: string, mode?: 'columns'): UsageHistoryEntry[] | UsageHistoryColumns {
+  const rows = history()[accountId] ?? []
+  if (mode !== 'columns' || rows.length < 128) return rows
+  const result: UsageHistoryColumns = {
+    at: [], current: [], limit: [], delta: [], percentUsed: [], extra: {},
+    minTime: rows[0]!.at, maxTime: rows[0]!.at, maxCurrent: 0, consumed: 0
+  }
+  rows.forEach((row, index) => {
+    result.at.push(row.at)
+    result.current.push(row.current)
+    result.limit.push(row.limit)
+    result.delta.push(row.delta)
+    result.percentUsed.push(row.percentUsed)
+    result.minTime = Math.min(result.minTime, row.at)
+    result.maxTime = Math.max(result.maxTime, row.at)
+    result.maxCurrent = Math.max(result.maxCurrent, row.current)
+    result.consumed += Math.max(0, row.delta)
+    for (const key of extraColumns) {
+      const value = row[key]
+      if (value == null) continue
+      const column = result.extra[key] ??= new Array<number | null>(rows.length).fill(null)
+      column[index] = value
+    }
+  })
+  return result
 }
 
 const HALF_HOUR_MS = 30 * 60_000
 const HOUR_MS = 60 * 60_000
 const DAY_MS = 24 * HOUR_MS
 
-/**
- * 一批账号 / Key 最近半小时、一小时、一天实际消耗的积分，供列表排序用。
- *
- * 取窗口内各条记录的 delta 之和：delta 是相邻两次快照之间的增量，正好就是这段时间的消耗。
- * 只累加正数：额度重置时已用量会归零，delta 是负的，那不是「消耗」。
- * 数据只到最近一次刷新为止，刷新间隔越短越准。
- *
- * 一次 IPC 批量算完：列表排序要所有条目的值，逐条取会是上千次往返。
- * 从末尾往前扫，遇到窗口外的记录就停，每个条目只看最近几条。
- */
-export function getRecentUsage(subjectIds: string[], at: number = Date.now()): Record<string, RecentUsage> {
+type Totals = Record<string, RecentUsage>
+
+interface RecentCursor {
+  revision: number
+  at: number
+  due: Map<string, number>
+  timer: NodeJS.Timeout
+}
+
+// 每个窗口只保留一组查询的 ID 和下次变化时间。停止分钟轮询后自动释放。
+const readers = new Map<number, RecentCursor>()
+let revision = 0
+
+function changed(id: string): void {
+  dirty = true
+  for (const { due } of readers.values()) {
+    if (due.has(id)) due.set(id, -Infinity)
+  }
+}
+
+/** 只累计正消耗。边界时刻仍在窗口内，下一毫秒才移出。 */
+function summarize(entries: UsageHistoryEntry[], at: number, id: string, result: Totals): number {
+  let m30 = 0, m60 = 0, h24 = 0
+  let due = Infinity
+  for (let i = entries.length - 1; i >= 0; i--) {
+    const entry = entries[i]
+    if (!entry) continue
+    const time = Number(entry.at)
+    const age = at - time
+    if (age > DAY_MS) break
+    if (!(entry.delta > 0)) continue
+    if (age < 0) {
+      due = Math.min(due, time)
+      continue
+    }
+    h24 += entry.delta
+    if (age <= HOUR_MS) m60 += entry.delta
+    if (age <= HALF_HOUR_MS) m30 += entry.delta
+    const window = age <= HALF_HOUR_MS ? HALF_HOUR_MS : age <= HOUR_MS ? HOUR_MS : DAY_MS
+    due = Math.min(due, Math.floor(time + window) + 1)
+  }
+  result[id] = { m30: Number(m30.toFixed(6)), m60: Number(m60.toFixed(6)), h24: Number(h24.toFixed(6)) }
+  return due
+}
+
+export function getRecentUsage(subjectIds: string[], at = Date.now()): Totals {
   const all = history()
-  const result: Record<string, RecentUsage> = {}
+  const result: Totals = Object.create(null)
   for (const id of subjectIds) {
     const entries = all[id]
-    if (!entries?.length) continue
-    let m30 = 0
-    let m60 = 0
-    let h24 = 0
-    for (let i = entries.length - 1; i >= 0; i--) {
-      const entry = entries[i]
-      const age = at - entry.at
-      if (age > DAY_MS) break
-      if (age < 0 || !(entry.delta > 0)) continue
-      const delta = entry.delta
-      h24 += delta
-      if (age <= HOUR_MS) m60 += delta
-      if (age <= HALF_HOUR_MS) m30 += delta
-    }
-    result[id] = { m30: Number(m30.toFixed(6)), m60: Number(m60.toFixed(6)), h24: Number(h24.toFixed(6)) }
+    if (entries?.length) summarize(entries, at, id, result)
   }
   return result
+}
+
+/** 首次提交完整成员，续读只返回写入、删除或跨过时间边界的条目。 */
+export function pollRecentUsage(owner: number, ids: string[] | null, since: number, at = Date.now()) {
+  const active = readers.get(owner)
+  if (ids?.length === 0) {
+    // 释放请求可能晚于新页面的首读，只能回收同一版本。
+    if (active && active.revision === since) {
+      clearTimeout(active.timer)
+      readers.delete(owner)
+    }
+    return { data: {} }
+  }
+  let due: Map<string, number>
+  let partial = false
+  if (ids) {
+    due = new Map()
+    for (const id of ids) due.set(id, 0)
+  } else {
+    if (!active || active.revision !== since) return { retry: true }
+    due = active.due
+    partial = at >= active.at
+  }
+  const all = history()
+  const data: Totals = Object.create(null)
+  const removed: string[] = []
+  for (const [id, deadline] of due) {
+    if (partial && deadline > at) continue
+    const entries = all[id]
+    if (entries?.length) {
+      due.set(id, summarize(entries, at, id, data))
+    } else {
+      due.set(id, Infinity)
+      if (partial) removed.push(id)
+    }
+  }
+  if (active) clearTimeout(active.timer)
+  const timer = setTimeout(() => readers.delete(owner), 120_000)
+  timer.unref?.()
+  readers.set(owner, { revision: ++revision, at, due, timer })
+  return { data, revision, partial, removed }
 }
 
 /**
@@ -142,6 +229,7 @@ export function appendUsagePoint(accountId: string, usage: AccountUsage): boolea
   // 超量时截掉最早的部分
   all[accountId] =
     entries.length > MAX_ENTRIES_PER_ACCOUNT ? entries.slice(-MAX_ENTRIES_PER_ACCOUNT) : entries
+  changed(accountId)
   scheduleFlush()
   return true
 }
@@ -160,6 +248,7 @@ export function clearUsageHistories(ids: readonly string[]): number {
     if (!size) continue
     count += size
     delete all[id]
+    changed(id)
   }
   if (count) flushUsageHistory()
   return count
@@ -173,6 +262,7 @@ export function pruneKeyUsageHistory(keepKeyIds: string[]): number {
   for (const id of Object.keys(all)) {
     if (!id.startsWith('key:') || keep.has(id)) continue
     delete all[id]
+    changed(id)
     removed++
   }
   if (removed) flushUsageHistory()
@@ -187,6 +277,7 @@ export function pruneUsageHistory(keepAccountIds: string[]): number {
   for (const id of Object.keys(all)) {
     if (id.startsWith('key:') || keep.has(id)) continue
     delete all[id]
+    changed(id)
     removed++
   }
   if (removed) flushUsageHistory()

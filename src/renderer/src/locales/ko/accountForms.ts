@@ -2,7 +2,7 @@
 import type { Namespace } from '../types'
 
 export default {
-  // ============ 多个组件共用 ============
+  // 多个组件共用
   region: '리전',
   nickname: '닉네임',
   registerPassword: '가입 비밀번호',
@@ -17,7 +17,7 @@ export default {
   openInSystemBrowser: '기본 브라우저로 열기',
   subscriptionLink: '구독 링크',
 
-  // ============ AddAccountModal ============
+  // AddAccountModal
   addMethodOnline: '온라인 로그인',
   addMethodOnlineDesc: '브라우저에서 인증하고 자격 증명을 자동으로 가져옵니다',
   addMethodOidc: 'OIDC 자격 증명',
@@ -87,7 +87,7 @@ export default {
   addPasswordPlaceholder: '가입 비밀번호 입력, 참고용으로 로컬에만 저장됩니다',
   addVerifyAndAdd: '검증 후 추가',
 
-  // ============ AccountDetailDrawer ============
+  // AccountDetailDrawer
   detailTokenExpired: '{time}에 만료됨',
   detailTokenExpiresIn: '{time} (약 {minutes}분 후)',
   detailOpenPortalFailed: '공식 사이트를 열지 못했습니다',
@@ -125,7 +125,7 @@ export default {
   detailOpenPortalTip: '이 계정의 자격 증명으로 시크릿 창에서 Kiro 공식 사이트 관리 페이지에 로그인합니다',
   detailOpenPortal: '공식 사이트로 이동',
 
-  // ============ BatchSubscriptionModal ============
+  // BatchSubscriptionModal
   batchSubGenerateFailed: '구독 링크 생성 실패',
   batchSubCopyTip: '복사할 필드를 선택하세요. {fields} 순서로 정렬됩니다.',
   batchSubCopied: '구독 링크 {count}개를 클립보드에 복사했습니다',
@@ -145,8 +145,6 @@ export default {
     '각 계정에 대해 선택한 요금제의 Stripe 구독 링크를 목록 순서대로 하나씩 생성합니다. 하나가 실패해도 나머지 계정에는 영향이 없으며, 이미 구독 중인 계정은 실패로 처리됩니다. 결제는 브라우저에서 링크를 열어 완료해야 합니다.',
   batchSubPlanType: '구독 유형',
   batchSubTotal: '총 {count}개 계정',
-  batchSubStatOk: '성공 {count}',
-  batchSubStatFail: '실패 {count}',
   batchSubStatPending: '미생성 {count}',
   batchSubProgress: '생성 중 {current}/{total}',
   batchSubCopyLink: '링크 복사',
@@ -163,7 +161,7 @@ export default {
   batchSubStart: '생성 시작',
   batchSubCopyPickerTitle: '클립보드에 복사 ({count}개 계정)',
 
-  // ============ CreateApiKeyModal ============
+  // CreateApiKeyModal
   apiKeyPrefixColumn: 'API Key (앞부분만)',
   apiKeyActions: '작업',
   apiKeyListFailed: 'API Key 목록을 가져오지 못했습니다',
@@ -187,7 +185,7 @@ export default {
   apiKeyAddToManager: 'API Key 관리에 추가',
   apiKeyCopy: 'API Key 복사',
 
-  // ============ SubscriptionModal ============
+  // SubscriptionModal
   subQueryFailed: '구독 정보 조회 실패',
   subManageWindowTitle: '구독 관리 - {email}',
   subOpenBillingFailed: '청구 페이지를 열지 못했습니다',
@@ -207,7 +205,7 @@ export default {
   subCheckout: '가입 및 결제',
   subCopyOnlyTip: '브라우저를 열지 않고 결제 링크만 생성해 복사합니다',
 
-  // ============ EditAccountModal ============
+  // EditAccountModal
   editTitle: '계정 편집',
   editRefreshTokenRequired: 'Refresh Token은 비워 둘 수 없습니다',
   editSaved: '저장되었습니다'

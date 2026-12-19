@@ -1,15 +1,15 @@
-// 日本語 · tools：常用工具 components/tools/* 与 views/ToolDetailView.vue、views/ToolsView.vue
+// 日本語 · tools：常用工具 components/tools/* 与 views/ToolDetailView.tsx、views/ToolsView.tsx
 import type { Namespace } from '../types'
 
 export default {
-  // ============ ツール一覧と個別ページ ============
+  // ツール一覧と個別ページ
   toolsHome: 'ツール',
   notFoundTitle: 'このツールは見つかりません',
   notFoundDesc: '削除されたか、名前が変更された可能性があります',
   backToTools: 'ツールに戻る',
   openDirFailed: 'フォルダを開けませんでした',
 
-  // ============ ツール一覧：カードのタイトルと説明（registry.ts） ============
+  // ツール一覧：カードのタイトルと説明（registry.ts）
   autoApproveTitle: 'AI 操作の自動承認',
   autoApproveDesc:
     'Kiro がターミナルコマンドの実行、ファイルの読み書き、Web リクエストや検索を行うたびに確認ダイアログを出さないようにします。オフにすると元の設定に戻ります',
@@ -26,7 +26,7 @@ export default {
   creditsDesc:
     'UTC の今月の残り時間から、Free から各プランへアップグレードした場合の今月の費用と獲得クレジットを計算します。時刻の指定にも対応',
 
-  // ============ AI 操作の自動承認 ============
+  // AI 操作の自動承認
   autoApproveCardTitle: 'AI 操作の自動承認（コマンド / ファイル / ネットワーク）',
   autoApprovePartial: '一部有効',
   autoApproveCardDesc:
@@ -64,7 +64,7 @@ export default {
   autoApprovePointTrust: '信頼できるプロジェクトでのみ一時的にオンにし、使い終わったらすぐにオフにしてください。',
   autoApproveConfirmOk: 'リスクを理解したうえでオンにする',
 
-  // ============ マシン ID のリセットと復元 ============
+  // マシン ID のリセットと復元
   machineIdStateLoading: '読み込み中',
   machineIdStateNoBackup: '未バックアップ',
   machineIdStateOriginal: '元のマシン ID',
@@ -104,7 +104,7 @@ export default {
   machineIdChanged: '元のバックアップと異なります',
   machineIdRegistry: 'レジストリ',
 
-  // ============ Kiro UA ヘッダーのバージョン ============
+  // Kiro UA ヘッダーのバージョン
   versionRecommended: '{version}（推奨）',
   versionIdeLabel: 'Kiro IDE バージョン',
   versionSdkLabel: 'AWS SDK バージョン',
@@ -147,7 +147,7 @@ export default {
   versionResetPointDiscard: '編集中で未保存の変更がある場合は、あわせて破棄されます。',
   versionConfirmReset: '戻す',
 
-  // ============ 送信先ドメイン統計 ============
+  // 送信先ドメイン統計
   outboundClearFailed: 'クリアできませんでした',
   outboundCleared: '送信先ドメイン統計をクリアしました',
   outboundDetailTitleHost: '送信明細 · {host}',
@@ -173,7 +173,7 @@ export default {
   outboundNoDetail: '明細はありません。',
   outboundDownload: '明細をダウンロード',
 
-  // ============ ネットワーク診断 ============
+  // ネットワーク診断
   networkIpFailed: 'IP を取得できませんでした',
   networkTestFailed: 'テストに失敗しました',
   networkNoIpYet: 'まだ IP を取得していません',
@@ -186,7 +186,7 @@ export default {
   networkRetestSite: 'クリックして {host} を再テスト',
   networkUnreachable: '接続不可',
 
-  // ============ プランクレジット計算機 ============
+  // プランクレジット計算機
   creditsCurrencyUsd: '米ドル',
   creditsCurrencyCny: '人民元 · レート {rate}',
   creditsZoneLocal: 'ローカル時刻（{offset}）',

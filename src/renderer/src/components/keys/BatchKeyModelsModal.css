@@ -1,0 +1,29 @@
+/* Key 可点复制：悬停变主题色 */
+.key-model-key {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.15s;
+}
+.key-model-key:hover {
+  color: var(--kal-primary);
+}
+.key-model-email {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+}
+
+.key-model-key.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+.key-model-email.muted {
+  color: var(--kal-muted);
+}

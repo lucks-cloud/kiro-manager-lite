@@ -212,8 +212,7 @@ export async function applyEndpointOverride(
 ): Promise<{ changed: boolean; settingsPath: string; original: EndpointSnapshot }> {
   const file = kiroSettingsPath()
   const obj = await readSettings(file)
-  // 记录原值时剔除本地网关端点：无论原来指向本应用的残留端口还是别的工具，
-  // 关闭接管时都应还原成官方端点，而不是把 IDE 指回一个不再监听的本地端口。
+  // 备份时排除本地网关端点，解除接管后恢复官方端点，避免指向失效端口。
   const original = {
     krs: withoutLocalEntries(normalizeList(obj[KRS_KEY])),
     cps: withoutLocalEntries(normalizeList(obj[CPS_KEY]))
@@ -283,19 +282,7 @@ export async function isEndpointBound(krsPort: number, cpsPort: number, activeRe
   )
 }
 
-/**
- * 接管期间守护端点配置，被外部改写就自动改回本地网关。
- *
- * 背景：Kiro IDE 启动时会按自己内存里的设置整份回写 settings.json，把我们注入的两个键
- * 刷成空数组（实测本机：15:05:49 应用写入并通过回读校验 → 15:05:52 IDE 启动 →
- * 15:05:54 磁盘上的 127.0.0.1 端点消失）。IDE 已加载到内存的值不受影响，所以当前会话
- * 照旧走网关，但磁盘配置已经丢了，IDE 下次重启就会直连官方端点，接管被静默撤销。
- *
- * 监视的是 settings.json 所在目录而非文件本身：写入方普遍用「写临时文件 + rename」做原子
- * 替换，直接监视文件会因 inode 变更而失效。
- *
- * 不存在写入回环：我们自己的写入同样会触发回调，但那时端点已是目标值，校验通过就不再写。
- */
+/** 写入也会触发监听，目标值一致时跳过更新，防止循环写入。 */
 export function watchEndpointOverride(options: {
   krsPort: number
   cpsPort: number

@@ -1,0 +1,91 @@
+@scope (.quota-card) {
+  :scope.quota-card {
+    height: 100%;
+  }
+  /* 标题栏间距与首页其它分区卡一致 */
+  :scope.section-card .ant-card-head {
+    min-height: 52px;
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+  :scope.section-card .ant-card-body {
+    padding-top: 16px;
+  }
+  .card-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 600;
+  }
+  .title-hint {
+    font-size: 12px;
+    font-weight: 400;
+  }
+  .icon-box {
+    flex: 0 0 auto;
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    display: grid;
+    place-items: center;
+    font-size: 14px;
+  }
+  /*
+   * 四格只有两种排法：一排四个，或两排各两个，不会出现 3 + 1 的断行。
+   * 按卡片自身宽度判断（容器查询），而不是窗口宽度：两张并排、上下排列时卡片宽度差很多。
+   */
+  :scope.quota-card .ant-card-body {
+    container-type: inline-size;
+  }
+  .tile-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  @container (min-width: 715px) {
+    .tile-grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+  .tile {
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--kal-code-bg);
+  }
+  .tile-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    margin-bottom: 4px;
+  }
+  .tile-value {
+    font-size: 18px;
+    font-weight: 700;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .progress-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+    margin-bottom: 2px;
+  }
+  .progress-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .percent-pill {
+    padding: 1px 8px;
+    border-radius: 6px;
+    font-weight: 700;
+  }
+  .quota-empty {
+    margin: 24px 0;
+  }
+}

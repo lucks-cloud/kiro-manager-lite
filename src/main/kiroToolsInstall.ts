@@ -1,12 +1,4 @@
-// 登录 Kiro CLI 前的安装检测：kiro-cli（必需）与 Kiro Crew（可选）
-//
-// kiro-cli 的位置与写入后的 whoami 校验共用 kiroCliAuth.findKiroCliBinary；
-// Crew 复用一键接入（本地反代）的查找逻辑：命令行版走 findBinary 的常见 bin 目录，
-// 桌面版走 locateApp 的默认目录 + Spotlight / 注册表与 MSIX 包兜底。
-//
-// Windows 上额外重新读一次注册表里的用户 / 系统 PATH：本应用启动后才装的工具，
-// 安装器写进的 PATH 不会出现在本进程继承到的 process.env.PATH 里，不重读的话
-// 用户装完点「重新检测」仍然显示未安装，只能重启本应用。
+// 重新检测工具时读取系统 PATH，以识别应用启动后安装的工具。
 import { execFile } from 'child_process'
 import * as os from 'os'
 import * as path from 'path'

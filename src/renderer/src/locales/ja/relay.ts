@@ -5,7 +5,7 @@ export default {
   closeConfirm: '全プロバイダーの API プロキシ接続を解除し、CLI とデスクトップの設定を復元します。一部のアプリは終了する場合があります。プロバイダーとローカルプロキシ設定は保持します。',
   closed: 'API プロキシを停止し、{count} 件を復元しました。',
   closeFailed: '一部の設定を復元できません。サービスは稼働中です。確認して再試行してください。',
-  // ---- RelayView：プロバイダー一覧 ----
+  // RelayView：プロバイダー一覧
   title: 'API プロキシ',
   intro:
     'クライアントにはローカル転送のアドレスと本アプリが生成した Key を書き込み、リクエストは本アプリがそのままプロバイダーへ転送します。プロトコル変換はせず、プロバイダーの実際の Key はクライアントに書き込まず、すべてのリクエストをログに残します。',
@@ -35,7 +35,7 @@ export default {
     'このアプリに保存したプロバイダー情報だけを削除します。クライアントに書き込み済みの設定は自動では元に戻りませんが、このプロバイダーに接続しているクライアントのリクエストは以後失敗します。必要なら下のクライアントで「復元」するか、別のプロバイダーに接続し直してください。',
   providerDeleted: '「{name}」を削除しました',
 
-  // ---- RelayProviderModal ----
+  // RelayProviderModal
   addProviderTitle: 'プロバイダーを追加',
   editProviderTitle: '「{name}」を編集',
   fieldName: '名前',
@@ -116,13 +116,13 @@ export default {
   providerAdded: '「{name}」を追加しました',
   providerSaved: '「{name}」を保存しました',
 
-  // ---- stores/relay.ts ----
+  // stores/relay.ts
   loadFailed: 'プロバイダーの読み込みに失敗しました',
   saveFailed: '保存に失敗しました',
   deleteFailed: '削除に失敗しました',
   setCurrentFailed: '設定に失敗しました',
 
-  // ---- ClientSetupPanel ----
+  // ClientSetupPanel
   clientsHint:
     'カードをクリックすると、設定ファイルの場所と書き込み / 復元の操作を確認できます。書き込むのはローカル転送のアドレス、このクライアント専用のローカル Key、現在のプロバイダーのモデルです。1 つのクライアントが同時に接続できるのは片方（ローカルプロキシかいずれかのプロバイダー）だけで、後から書き込んだ方が優先されます。「復元」で元の設定に戻ります。',
   currentProvider: '現在のプロバイダー',
@@ -170,7 +170,7 @@ export default {
   restartHintKimi:
     '設定は起動時にのみ読み込まれます。Kimi Code を再起動してから、モデル選択で現在のプロバイダーのモデルを選んでください。',
 
-  // ---- RelayLogCard ----
+  // RelayLogCard
   logCount: '（{count} 件）',
   logsHint:
     'API プロキシに接続したクライアントはすべてローカル転送を通り、リクエストごとに 1 件記録します：ステータスコード、所要時間、入力 / 出力 / キャッシュ読み書きのトークン。入力は Anthropic の基準でキャッシュに当たらなかった部分を数えます（OpenAI 系の合計入力からはキャッシュ分を差し引き済み）。プロバイダーの応答に使用量がない場合、トークンは空欄です。リアルタイムに更新され、最大 1000 件保持します。',
@@ -186,7 +186,7 @@ export default {
   logsClearFailed: 'クリアに失敗しました',
   logsCleared: 'クリアしました',
 
-  // ---- 本机转发服务（RelayView）与请求日志详情（RelayLogCard） ----
+  // 本机转发服务（RelayView）与请求日志详情（RelayLogCard）
   serverLabel: 'ローカル転送',
   serverRunning: '実行中',
   serverStopped: '未起動',

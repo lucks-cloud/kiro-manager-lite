@@ -2,7 +2,7 @@
 import type { Namespace } from '../types'
 
 export default {
-  // ============ 两个导入弹窗共用 ============
+  // 两个导入弹窗共用
   kindFullBackup: '전체 백업',
   kindCredentialItems: '자격 증명 항목',
   noValidCredentials: '유효한 자격 증명을 찾지 못했습니다. 형식을 확인하세요',
@@ -20,7 +20,7 @@ export default {
   noEmail: '이메일 미제공',
   startImport: '가져오기 시작',
 
-  // ============ ImportAccountsFileModal ============
+  // ImportAccountsFileModal
   importFileTitle: '파일에서 계정 가져오기',
   kindUnparsable: '해석할 수 없음',
   fileAlreadyAdded: '{name}은(는) 이미 목록에 있습니다',
@@ -38,7 +38,7 @@ export default {
     '자격 증명 항목은 가져올 때 온라인으로 검증하고 사용량을 가져옵니다. 동시 실행 수 {concurrency} (설정에서 변경 가능)',
   startImportFiles: '가져오기 시작 (파일 {count}개)',
 
-  // ============ ImportAccountsTextModal ============
+  // ImportAccountsTextModal
   importTextTitle: '텍스트를 붙여넣어 계정 가져오기',
   textPlaceholder:
     '다음 형식 중 하나를 지원합니다:\n\n' +
@@ -52,7 +52,7 @@ export default {
   textCredentialHint:
     '· 가져올 때 온라인으로 검증하고 사용량을 가져옵니다. 동시 실행 수 {concurrency} (설정에서 변경 가능)',
 
-  // ============ ExportAccountsModal ============
+  // ExportAccountsModal
   exportTitle: '계정 내보내기',
   scopeSelected: '선택한 {count}개',
   scopeAll: '전체 {count}개',
@@ -80,14 +80,14 @@ export default {
   exportAsZip: '압축 파일로 내보내기',
   splitExport: '계정별로 나누어 내보내기',
 
-  // ============ ExportFieldPicker ============
+  // ExportFieldPicker
   fieldsTitle: '내보낼 필드',
   fieldsHint: '{count}개 선택됨 · 클릭하여 선택, 길게 눌러 끌어서 순서 변경',
   restoreDefault: '기본값 복원',
   fieldViewOnlyTip: '보기 전용이며 가져올 때는 읽지 않습니다',
   fieldViewOnly: '보기용',
 
-  // ============ KiroToolsCheckModal / utils/kiroToolsCheck ============
+  // KiroToolsCheckModal / utils/kiroToolsCheck
   shellTerminal: '터미널',
   cliWinNote: '공식 사이트 첫 페이지의 curl … | bash는 macOS / Linux용입니다. Windows에서는 위 명령을 사용하세요.',
   crewWinNote: '공식 사이트 다운로드 페이지에서 Kiro Crew Windows 설치 프로그램을 내려받아 설치하세요.',
@@ -127,7 +127,7 @@ export default {
   continueLoginAll: '모두 로그인 계속',
   continueLoginCli: 'Kiro CLI 로그인 계속',
 
-  // ============ BatchCreateApiKeyModal ============
+  // BatchCreateApiKeyModal
   batchApiKeyTitle: 'API Key 일괄 생성',
   batchApiKeyAlert:
     '목록 순서대로 계정마다 API Key를 하나씩 생성하며, 한 계정이 실패해도 나머지 계정에는 영향이 없습니다. 전체 Key는 이번 한 번만 표시되므로 생성 후 복사하거나 API Key 관리에 추가하세요.',
@@ -140,8 +140,6 @@ export default {
     '닫으면 전체 API Key를 다시 확인할 수 없습니다. 먼저 모두 복사하거나 API Key 관리에 추가하세요.',
   closeAnyway: '그래도 닫기',
   totalAccounts: '계정 {count}개',
-  statOk: '성공 {count}',
-  statFail: '실패 {count}',
   statPending: '미생성 {count}',
   generatingProgress: '생성 중 {current}/{total}',
   rowPending: '생성 대기',

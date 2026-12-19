@@ -1,6 +1,6 @@
 // 简体中文（源语言） · kiro：Kiro 相关能力：权限、对话、CLI 登录、进程控制、联网搜索、API Key、订阅、模型能力、网关统计等
 export default {
-  // ============ 通用 ============
+  // 通用
   /** 把能力名、拒绝规则等并列项连起来的分隔符 */
   listSeparator: '、',
   /** 把几条失败原因连起来的分隔符 */
@@ -11,7 +11,7 @@ export default {
   /** 接在「HTTP 状态码: 」后面，上游没返回响应体时显示 */
   noResponseBody: '没有响应体',
 
-  // ============ 自动同意命令：settings.json 与 permissions.yaml（kiroPermissions.ts） ============
+  // 自动同意命令：settings.json 与 permissions.yaml（kiroPermissions.ts）
   permissionsTrustedLabel: 'Kiro IDE 设置：kiroAgent.trustedCommands',
   /** count 是 kiroAgent.commandDenylist 里的条目数 */
   permissionsDenylistNote: '命令拒绝名单里还有 {count} 项，它的优先级高于放行',
@@ -35,7 +35,7 @@ export default {
   permissionsWriteYamlFailed: '写入 permissions.yaml 失败：{error}',
   permissionsWriteNothing: '未能写入任何 Kiro 配置',
 
-  // ============ 对话测活与模型列表（kiroChat.ts） ============
+  // 对话测活与模型列表（kiroChat.ts）
   chatAllArnRejected: '所有 profileArn 候选都被拒',
   /** body 是截取后的响应体原文 */
   rawBodyTruncated: '{body}…（已截断）',
@@ -46,7 +46,7 @@ export default {
   chatTestFailed: '对话测试失败',
   chatApiKeyInvalid: 'API Key 格式无效',
 
-  // ============ 打开 / 关闭 / 重启 Kiro IDE（kiroProcess.ts） ============
+  // 打开 / 关闭 / 重启 Kiro IDE（kiroProcess.ts）
   ideBroughtToFront: 'Kiro IDE 已切换到前台',
   ideStarted: 'Kiro IDE 已启动',
   ideExecutableNotFound: '没找到 Kiro IDE 可执行文件，请手动打开',
@@ -58,7 +58,7 @@ export default {
   ideClosedButNotFound: '已关闭 Kiro IDE，但没找到可执行文件，请手动打开',
   ideRestarted: 'Kiro IDE 已重启',
 
-  // ============ 写入 Kiro CLI 凭证（kiroCliAuth.ts） ============
+  // 写入 Kiro CLI 凭证（kiroCliAuth.ts）
   cliDbNotFound: '未找到 kiro-cli 数据库，请先安装并至少运行 / 登录过一次 kiro-cli',
   /** service 是钥匙串条目名，error 是 security 命令的报错 */
   cliKeychainWriteFailed: '写入钥匙串 {service} 失败：{error}',
@@ -73,13 +73,13 @@ export default {
   /** error 是 whoami 校验失败的原因 */
   cliVerifyFailed: '校验未通过：{error}',
 
-  // ============ KIRO_API_KEY 环境变量（kiroCliEnv.ts） ============
+  // KIRO_API_KEY 环境变量（kiroCliEnv.ts）
   cliEnvKeyInvalid: 'API Key 格式不对，没有写入',
   cliEnvPathChanged: '终端配置目录已变更，旧目录的配置和记录已保留。请恢复原目录设置后再移除。',
   /** 写入位置的说明，与 macOS / Linux 上显示的文件路径并列 */
   cliEnvWindowsLocation: 'Windows 用户环境变量（PowerShell / cmd 通用）',
 
-  // ============ 联网搜索（kiroWebSearch.ts） ============
+  // 联网搜索（kiroWebSearch.ts）
   searchQueryEmpty: '搜索词为空',
   /** body 是响应原文（截取前 200 字） */
   mcpNotJson: 'MCP 返回的不是 JSON：{body}',
@@ -90,7 +90,7 @@ export default {
   /** error 是上游给出的原因 */
   searchFailed: '搜索失败：{error}',
 
-  // ============ 订阅（kiroSubscription.ts） ============
+  // 订阅（kiroSubscription.ts）
   subscriptionNoAccessToken: '账号缺少 AccessToken，无法查询订阅',
   /** status 是 HTTP 状态码 */
   portalHomeFailed: '打开门户首页失败：HTTP {status}',
@@ -100,14 +100,14 @@ export default {
   subscriptionAlreadyActive: '该账号已有订阅，不能再生成新的订阅链接',
   subscriptionNoPaymentUrl: '接口没有返回支付链接',
 
-  // ============ Kiro 版本能力检查（kiroCapability.ts） ============
+  // Kiro 版本能力检查（kiroCapability.ts）
   capabilityNoInstallDir: '未找到 Kiro 安装目录，跳过版本能力检查',
   capabilityNoExtension: '未找到 kiro-agent 扩展文件，跳过版本能力检查',
   capabilityNoOverride: '当前 Kiro 不读取 krsEndpoints / cpsEndpoints 端点覆盖',
   /** version 是 Kiro IDE 版本号 */
   capabilityNoOverrideVersion: '当前 Kiro {version} 不读取 krsEndpoints / cpsEndpoints 端点覆盖',
 
-  // ============ 用账号凭证管理 API Key（kiroApiKey.ts） ============
+  // 用账号凭证管理 API Key（kiroApiKey.ts）
   accountNoCredentials: '账号缺少凭证',
   controlPlaneFailed: '调用 Kiro 控制面失败',
   apiKeyNameRequired: '密钥名称不能为空',
@@ -116,7 +116,7 @@ export default {
   apiKeyPrefixOnly: '上游只返回了 Key 前缀，没有完整明文，请稍后重试',
   apiKeyIdMissing: '缺少要删除的 keyId',
 
-  // ============ API Key 网关与 IDE 端点（keyGateway.ts / kiroSettings.ts） ============
+  // API Key 网关与 IDE 端点（keyGateway.ts / kiroSettings.ts）
   /** 网关返回给 Kiro IDE 的 401 响应里的 message */
   gatewayNoApiKey: 'Key 网关：未配置 API Key',
   /** label 是 KRS 或 CPS，error 是系统给出的原因 */
@@ -133,7 +133,7 @@ export default {
   /** label 是「Kiro 版本号」或 gatewayCurrentKiro */
   gatewayUnsupported: '检测到 {label}，当前版本不支持本地网关。请升级 Kiro 到 0.12.xxx 及以上版本后再使用。',
 
-  // ============ 读取本地 Kiro IDE 凭证（kiroAuth.ts） ============
+  // 读取本地 Kiro IDE 凭证（kiroAuth.ts）
   localTokenMissing: '找不到 kiro-auth-token.json 或缺少 refreshToken，请先在 Kiro IDE 中登录',
   localRegistrationMissing: '找不到客户端注册文件，请确认已在 Kiro IDE 中完成登录'
 }

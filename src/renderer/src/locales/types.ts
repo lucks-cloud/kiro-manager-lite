@@ -3,7 +3,7 @@ import type zhCN from './zh-CN'
 import type { MessageKeyOf, NamespaceOf, TranslationOf } from '@shared/i18n/core'
 
 type MessageSchema = typeof zhCN
-/** t() / $t() 接受的全部 key：'命名空间.key' */
+/** t() 接受的全部 key：'命名空间.key' */
 export type MessageKey = MessageKeyOf<MessageSchema>
 /** 其他语言的单个命名空间文件用：export default { ... } satisfies Namespace<'accounts'> */
 export type Namespace<N extends keyof MessageSchema> = NamespaceOf<MessageSchema, N>

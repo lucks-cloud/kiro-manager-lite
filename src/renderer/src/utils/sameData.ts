@@ -18,9 +18,9 @@ export function sameData(a: unknown, b: unknown): boolean {
   if (keysA.length !== keysB.length) return false
   const recA = a as Record<string, unknown>
   const recB = b as Record<string, unknown>
-  for (let i = 0; i < keysA.length; i++) {
-    const key = keysA[i]
-    if (key !== keysB[i]) return false
+  let index = 0
+  for (const key of keysA) {
+    if (key !== keysB[index++]) return false
     if (!sameData(recA[key], recB[key])) return false
   }
   return true

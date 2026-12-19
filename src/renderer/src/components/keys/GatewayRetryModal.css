@@ -1,0 +1,114 @@
+@scope (.gateway-retry-modal) {
+  .modal-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .modal-title .ant-tag {
+    margin-inline-end: 0;
+    font-weight: 400;
+  }
+  /* 弹窗里第一行就是说明，去掉 .kal-tool-desc 为标题预留的上边距 */
+  .kal-tool-desc {
+    margin-top: 0;
+  }
+
+  /* 状态码选择：紧凑的圆角块，两行（代码 + 标题），选中高亮紫色 */
+  .retry-picker {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--kal-border);
+  }
+  .retry-picker.disabled {
+    opacity: 0.55;
+  }
+  .picker-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .picker-title .muted {
+    font-weight: 400;
+    font-size: 12px;
+  }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  /* 数字与标题左对齐成一列，勾选图标贴在右侧，不挤压文字 */
+  .chip {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    border: 1px solid var(--kal-border);
+    border-radius: 10px;
+    background: var(--kal-block-bg);
+    color: inherit;
+    cursor: pointer;
+    transition:
+      border-color 0.16s ease,
+      background 0.16s ease,
+      color 0.16s ease;
+  }
+  .chip:hover:not(:disabled) {
+    border-color: var(--kal-primary);
+  }
+  .chip:disabled {
+    cursor: not-allowed;
+  }
+  .chip-text {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+  }
+  .chip-code {
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+  }
+  .chip-label {
+    font-size: 11px;
+    line-height: 1.3;
+    color: var(--kal-muted);
+  }
+  /* 图标始终占位，未选中时只是隐藏：否则点击后整块宽度会变，一排 chip 跟着抖 */
+  .chip-check {
+    flex: 0 0 auto;
+    font-size: 14px;
+    color: var(--kal-primary);
+  }
+  .chip-check.hidden {
+    visibility: hidden;
+  }
+  /* 选中态：紫色描边 + 淡紫底，文字跟着变主色 */
+  .chip.on {
+    border-color: var(--kal-primary);
+    background: color-mix(in srgb, var(--kal-primary) 12%, transparent);
+    color: var(--kal-primary);
+  }
+  .chip.on .chip-label {
+    color: var(--kal-primary);
+  }
+  .retry-meta {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--kal-border);
+    font-size: 12px;
+  }
+  .spacer {
+    flex: 1 1 auto;
+  }
+  .mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  .muted {
+    color: var(--kal-muted);
+  }
+}

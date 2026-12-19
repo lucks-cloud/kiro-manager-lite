@@ -1,13 +1,13 @@
-// 简体中文（源语言） · tools：常用工具 components/tools/* 与 views/ToolDetailView.vue、views/ToolsView.vue
+// 简体中文（源语言） · tools：常用工具 components/tools/* 与 views/ToolDetailView.tsx、views/ToolsView.tsx
 export default {
-  // ============ 工具首页与二级页面 ============
+  // 工具首页与二级页面
   toolsHome: '常用工具',
   notFoundTitle: '没有这个工具',
   notFoundDesc: '它可能已被移除或改名',
   backToTools: '返回常用工具',
   openDirFailed: '打开目录失败',
 
-  // ============ 工具清单：卡片标题与简介（registry.ts） ============
+  // 工具清单：卡片标题与简介（registry.ts）
   autoApproveTitle: '自动同意 AI 操作',
   autoApproveDesc: 'Kiro 执行终端命令、读写文件、联网请求与搜索不再逐条弹确认框，关闭即还原原配置',
   machineIdTitle: '机器码重置与恢复',
@@ -21,7 +21,7 @@ export default {
   creditsTitle: '套餐积分计算器',
   creditsDesc: '按 UTC 本月剩余时间，算出从 Free 升级各套餐的本月费用与可获积分，支持指定时间',
 
-  // ============ 自动同意 AI 操作 ============
+  // 自动同意 AI 操作
   autoApproveCardTitle: '自动同意 AI 操作（命令 / 文件 / 网络）',
   autoApprovePartial: '部分生效',
   autoApproveCardDesc:
@@ -61,7 +61,7 @@ export default {
   autoApprovePointTrust: '建议只在自己信任的项目里临时开启，用完及时关闭。',
   autoApproveConfirmOk: '我已了解风险，仍要开启',
 
-  // ============ 机器码重置与恢复 ============
+  // 机器码重置与恢复
   machineIdStateLoading: '读取中',
   machineIdStateNoBackup: '未备份',
   machineIdStateOriginal: '原始机器码',
@@ -108,7 +108,7 @@ export default {
   machineIdChanged: '与原始备份不同',
   machineIdRegistry: '注册表',
 
-  // ============ Kiro UA 请求头版本号 ============
+  // Kiro UA 请求头版本号
   /** version 是版本号（或「IDE 版本 / SDK 版本」组合） */
   versionRecommended: '{version}（推荐）',
   versionIdeLabel: 'Kiro IDE 版本',
@@ -161,7 +161,7 @@ export default {
   versionResetPointDiscard: '若有正在编辑但未保存的修改，会一并丢弃。',
   versionConfirmReset: '确认恢复',
 
-  // ============ 出站域名统计 ============
+  // 出站域名统计
   outboundClearFailed: '清空失败',
   outboundCleared: '已清空出站域名统计',
   /** host 是域名 */
@@ -194,7 +194,7 @@ export default {
   outboundNoDetail: '没有明细记录。',
   outboundDownload: '下载明细',
 
-  // ============ 网络检测 ============
+  // 网络检测
   networkIpFailed: '查询 IP 失败',
   networkTestFailed: '测试失败',
   networkNoIpYet: '还没有查询到 IP',
@@ -209,7 +209,7 @@ export default {
   networkRetestSite: '点击重新测试 {host}',
   networkUnreachable: '不可达',
 
-  // ============ 套餐积分计算器 ============
+  // 套餐积分计算器
   creditsCurrencyUsd: '美元',
   /** rate 是 1 美元折合的人民币 */
   creditsCurrencyCny: '人民币 · 汇率 {rate}',

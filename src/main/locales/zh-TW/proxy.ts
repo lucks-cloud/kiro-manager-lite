@@ -1,7 +1,7 @@
 // 繁體中文 · proxy：本地反代：proxyServer / proxyUpstream / proxyClients / proxyClientInstall / proxyKeys / proxyConvert 等
 import type { MainNamespace } from '../types'
 export default {
-  // ---- proxyServer.ts ----
+  // proxyServer.ts
   requestBodyTooLarge: '請求主體過大',
   noAvailableAccount: '沒有可用的帳號',
   modelUnspecified: '(未指定)',
@@ -22,7 +22,7 @@ export default {
   requestTimeout: '請求逾時（{seconds} 秒）',
   portInUse: '連接埠 {port} 已被佔用，請換一個連接埠再試',
 
-  // ---- proxyUpstream.ts ----
+  // proxyUpstream.ts
   poolPickAccountGroup: '請先在「指定群組」中選擇帳號群組',
   poolPickKeyGroup: '請先在「指定群組」中選擇 API Key 群組',
   poolPickAccounts: '請先在「指定帳號」中選擇帳號',
@@ -45,7 +45,7 @@ export default {
   retryRound: '{email}：{reason}，第 {round}/{total} 次重試',
   retryExhausted: '{email}：重試 {count} 次仍失敗，改用下一個帳號',
 
-  // ---- proxyKeys.ts ----
+  // proxyKeys.ts
   defaultKeyName: '預設',
   demotedKeyName: '原預設 Key',
   defaultKeyCannotDisable: '目前使用的 Key 無法停用，可以先改用別的 Key',
@@ -56,16 +56,16 @@ export default {
   keyDisabled: 'API Key「{name}」已停用',
   keyQuotaExhausted: 'API Key「{name}」額度已用完（{used} / {limit}）',
 
-  // ---- localPorts.ts ----
+  // localPorts.ts
   portNotOccupied: '連接埠 {port} 沒有被其他處理程序佔用',
   portReleased: '連接埠 {port} 已釋放（原處理程序 PID {pids}）',
   portStillOccupied: '連接埠 {port} 仍被 PID {pids} 佔用，可能需要手動關閉該程式',
   listSeparator: '、',
 
-  // ---- proxyLogStore.ts ----
+  // proxyLogStore.ts
   requestUnfinishedOnExit: '應用程式結束時請求尚未完成',
 
-  // ---- proxyClientInstall.ts ----
+  // proxyClientInstall.ts
   installLabelCommand: '{binary} 指令',
   pickExecutableTitle: '選擇 {binary} 執行檔',
   executableFilter: '執行檔',
@@ -78,7 +78,7 @@ export default {
   wrongAppPicked: '選擇的不是 {name}（bundle id 為 {id}）',
   exeNotFoundInDir: '在所選資料夾中找不到 {exe}',
 
-  // ---- proxyClients.ts ----
+  // proxyClients.ts
   appNotFound: '找不到 {name}',
   invalidJsonFile: '{file} 不是有效的 JSON，請先手動檢查',
   restartUnsupported: '代為重新啟動目前只支援 macOS 和 Windows，請手動結束 {name} 後重新開啟',

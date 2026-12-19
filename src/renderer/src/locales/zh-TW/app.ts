@@ -1,7 +1,7 @@
-// 繁體中文 · app：应用外壳与杂项：导航、标题栏、路由标题、主页、关于页、App.vue、utils/、composables/、stores/update 与 refreshLog
+// 繁體中文 · app：应用外壳与杂项：导航、标题栏、路由标题、主页、关于页、App.tsx、utils/、hooks/、stores/update 与 refreshLog
 import type { Namespace } from '../types'
 export default {
-  // ============ 導覽與路由標題 ============
+  // 導覽與路由標題
   navHome: '首頁',
   navAccounts: '帳號管理',
   navAccountsCount: '帳號管理（{count}個）',
@@ -21,7 +21,7 @@ export default {
   sidebarExpand: '展開側欄',
   sidebarCollapse: '收合側欄',
 
-  // ============ 標題列：背景任務 ============
+  // 標題列：背景任務
   taskImportValidation: '批次匯入驗證中',
   taskKeyRefresh: '正在重新整理帳號金鑰',
   taskUsageRefresh: '正在重新整理帳號用量與點數',
@@ -35,7 +35,7 @@ export default {
   abortKeyRefreshTitle: '終止本輪 API Key 重新整理？',
   abortKeyRefreshContent: '已完成 {done}/{total}。終止後剩下的 API Key 本輪不再重新整理，已重新整理的結果會保留。',
 
-  // ============ 標題列：目前帳號 / API Key ============
+  // 標題列：目前帳號 / API Key
   viewAccountDetail: '點擊查看此帳號詳細資料',
   ideAccount: 'IDE：{account}',
   ideNoMatch: 'IDE 未比對到帳號',
@@ -50,12 +50,12 @@ export default {
   gatewayNotTakenOver: 'API Key 閘道已開啟，但 IDE 端點未接管',
   gatewayOff: 'API Key 閘道未開啟',
 
-  // ============ App.vue：結束確認 ============
+  // App.tsx：結束確認
   quitTitle: '結束 Kiro Manager Lite',
   quitContent: '結束後自動重新整理與 IDE 主動續期都會停止，系統匣圖示也會一併關閉。',
   quitOk: '結束',
 
-  // ============ utils/format ============
+  // utils/format
   never: '從未',
   statusNormal: '正常',
   statusExpired: '已過期',
@@ -63,7 +63,7 @@ export default {
   statusBanned: '已停權',
   statusUnchecked: '未檢查',
 
-  // ============ utils/ui ============
+  // utils/ui
   labelValue: '{label}：{value}',
   confirmDeleteOk: '確認刪除',
   moveToTrash: '移至資源回收筒',
@@ -71,7 +71,7 @@ export default {
   useApiKeyContent: '確認使用 {label} 並設為目前的 API Key？',
   useApiKeyOk: '設為目前',
 
-  // ============ utils/tray ============
+  // utils/tray
   tokenMinutesLeft: '剩 {count} 分鐘',
   tokenHoursLeft: '剩 {count} 小時',
   trayNoActive: '目前沒有登入中的帳號',
@@ -82,7 +82,7 @@ export default {
   traySwitched: '已切換到 {email}，重新啟動 Kiro IDE 後生效',
   switchFailed: '切換失敗',
 
-  // ============ utils/groups、batchRun、batchQuery、freshAccount ============
+  // utils/groups、batchRun、batchQuery、freshAccount
   groupNameEmpty: '群組名稱不能為空',
   groupNameExists: '群組「{name}」已存在',
   batchAborted: '已中止',
@@ -91,11 +91,11 @@ export default {
   batchQueryResultMissing: '批次查詢 {count} 個關鍵字：{hits} 個有結果，{missing} 個找不到',
   refreshTokenFailed: '重新整理金鑰失敗：{error}',
 
-  // ============ utils/appInfo ============
+  // utils/appInfo
   appTagline:
     'Kiro 多帳號 / API Key 管理 · 快速登入 Kiro IDE / CLI / Crew · 本機反向代理與用戶端接入 · 本機閘道與呼叫統計 · 自動重新整理金鑰/點數 · 常用工具 · 內建隱私瀏覽器 · 常駐系統匣',
 
-  // ============ utils/listSort ============
+  // utils/listSort
   sortCreatedAt: '新增時間',
   sortEmail: '電子郵件字母',
   sortUsage: '用量占比',
@@ -110,7 +110,7 @@ export default {
   sortAsc: '遞增',
   sortLabel: '{field}{dir}',
 
-  // ============ composables/useChatTest ============
+  // hooks/useChatTest
   chatTestDefaultPrompt: '請印出你的具體模型名稱，以及目前的具體時間！',
   chatTestInputRequired: '請輸入要傳送的內容',
   chatTestModelRequired: '請選擇模型',
@@ -119,10 +119,10 @@ export default {
   chatTestChars: '共 {count} 字',
   chatTestThinkingChars: '思考 {count} 字',
 
-  // ============ composables/useListSelection ============
+  // hooks/useListSelection
   batchScopeSuffix: '（{count}個）',
 
-  // ============ 首頁 ============
+  // 首頁
   homeWelcome: '{greeting}，歡迎使用 Kiro Manager Lite',
   greetNight: '夜深了',
   greetMorning: '早安',
@@ -170,7 +170,7 @@ export default {
     '{count} 個{noun}的已用點數超過目前額度（合計 {excess}），多為訂閱降級所致，其可用額度按 0 計算',
   quotaEmpty: '暫無有額度的{noun}',
 
-  // ============ 關於 ============
+  // 關於
   aboutVersion: '版本 {version}',
   aboutCheckUpdate: '檢查更新',
   aboutChangelog: '更新日誌',
@@ -182,8 +182,9 @@ export default {
   aboutPlatform: '平台',
   aboutTechStack: '技術堆疊',
   aboutIntroTitle: '關於本程式',
-  aboutIntroText:
-    '本程式使用 Electron + Vue 3 + TypeScript 開發，支援 Windows、macOS 和 Linux 平台。 所有帳號資料均加密儲存在本機，不會上傳到任何伺服器。',
+  aboutSummary: 'Kiro Manager Lite 可集中管理多個 Kiro 帳號與 API Key。你可以在 Kiro IDE、CLI 和 Crew 中快速切換帳號，查看點數用量與模型呼叫紀錄。',
+  aboutIntroText: '桌面應用程式以 Electron 建置，介面採用 React、TypeScript 和 Ant Design 開發，支援 Windows、macOS 與 Linux。',
+  aboutDataPrivacy: '帳號憑證與 API Key 會加密儲存在本機。啟用雲端轉送後，請求均加密傳輸：中繼採用雙層 TLS，直連以伺服器公鑰協商 AES-256-GCM 工作階段金鑰。',
   aboutFeatures: '主要功能',
   colon: '：',
   featureAccountsName: '多帳號管理',

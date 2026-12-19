@@ -1,12 +1,12 @@
 // English · service：账号与 API Key 服务、IPC 处理、表格导出、机器码、数据备份、网络检测
 import type { MainNamespace } from '../types'
 export default {
-  // ============ Common ============
+  // Common
   listSeparator: ', ',
   errorSeparator: '; ',
   unknownError: 'Unknown error',
 
-  // ============ API Keys & gateway (keyService.ts) ============
+  // API Keys & gateway (keyService.ts)
   regionInvalid: 'Invalid region format. Only lowercase letters, digits and hyphens are allowed',
   regionRequired: 'Region cannot be empty',
   apiKeyPrefixInvalid: 'API Key must start with ksk_',
@@ -42,7 +42,7 @@ export default {
   gatewayConfigSaved: 'Gateway configuration saved',
   takeoverRestoreFailed: 'Failed to restore the previous API Key takeover: {error}',
 
-  // ============ Accounts: verify, refresh, switch, write to Kiro CLI (accountService.ts) ============
+  // Accounts: verify, refresh, switch, write to Kiro CLI (accountService.ts)
   refreshTokenMissing: 'Refresh Token is missing',
   idcClientRequired: 'IdC accounts require both Client ID and Client Secret',
   oidcCredentialsMissing: 'OIDC refresh credentials are missing (clientId / clientSecret)',
@@ -65,7 +65,7 @@ export default {
   cliRefreshFailed:
     'Token refresh failed. Writing was aborted so that kiro-cli does not store revoked credentials. Reason: {error}',
 
-  // ============ Machine ID (kiroMachineId.ts) ============
+  // Machine ID (kiroMachineId.ts)
   sharedDeviceIdLabel: 'Shared deviceid',
   machineIdFileLabel: 'machineid file',
   machineIdWriteFailed: 'Failed to write {label}: {error}',
@@ -76,17 +76,17 @@ export default {
   kiroDataDirMissing: 'Kiro data folder not found. Install Kiro IDE and launch it once first',
   noMachineIdBackup: 'No backup yet, nothing to restore',
 
-  // ============ Network check (networkCheck.ts) ============
+  // Network check (networkCheck.ts)
   ipResponseUnrecognized: '{source} returned an unrecognized response',
   ipQueryFailed: 'IP lookup failed: {errors}',
   unknownSiteTarget: 'Unknown test target',
   siteTimeout: 'Connection timed out ({seconds}s)',
 
-  // ============ Data import (dataBackup.ts) ============
+  // Data import (dataBackup.ts)
   backupUnreadable: 'Cannot read this file: it is not valid JSON or the file is corrupted',
   backupNotOurs: 'This file is not a data file exported by Kiro Manager Lite',
 
-  // ============ IPC: dialogs & errors (ipc.ts) ============
+  // IPC: dialogs & errors (ipc.ts)
   userCancelled: 'Cancelled by user',
   noLocalKiroLogin: 'No local Kiro sign-in found',
   cliRevealOutOfScope: 'Only files in the kiro-cli data folder can be shown',

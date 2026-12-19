@@ -1,4 +1,4 @@
-name: kiro-cloud-services
+name: kiro-cloud-services-relay
 services:
   relay:
     build: .

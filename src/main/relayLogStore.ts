@@ -1,8 +1,4 @@
-// API反代的请求日志：本机转发服务每转发一个请求记一条，存一份累计统计
-//
-// 和本地反代的 proxyLogStore 同一个做法：单独的不加密 electron-store（日志只有用量元信息，没有 Key 和内容），
-// 内存里一份数组，改动后防抖落盘，退出时同步落盘。沿用旧版「从会话文件整理日志」时的文件名 kiro-relay-logs，
-// 清除全部数据时的辅助库清单（dataBackup 的 AUX_STORES）不用跟着改；旧版留下的字段读到时清掉。
+// 转发日志保存在 kiro-relay-logs。变更防抖写盘，退出时同步保存。
 import Store from 'electron-store'
 import { watching } from './activity'
 import { bufferedWrite } from './bufferedWrite'
@@ -35,7 +31,7 @@ let logs: RelayLogEntry[] = []
 let stats: RelayLogStats = emptyRelayStats()
 let loaded = false
 
-/** 新版的条目都有 state；旧版从会话文件整理的条目没有，丢掉 */
+/** 忽略缺失 state 的记录。 */
 function isCurrentEntry(value: unknown): value is RelayLogEntry {
   const e = value as Partial<RelayLogEntry> | null
   return !!e && typeof e === 'object' && typeof e.id === 'number' && typeof e.state === 'string'
@@ -45,7 +41,7 @@ function load(): void {
   if (loaded) return
   store = new Store<Schema>({ name: 'kiro-relay-logs', defaults: { logs: [], stats: emptyRelayStats() } })
   const snapshot = store.store
-  // 旧版的扫描游标与时间：已经用不上
+  // 清理无效的扫描游标和时间。
   for (const legacy of ['cursors', 'lastScanAt']) {
     if (Object.hasOwn(snapshot, legacy)) store.delete(legacy as keyof Schema)
   }
@@ -62,7 +58,7 @@ function load(): void {
   }
   const storedStats = snapshot.stats as Partial<RelayLogStats> | undefined
   stats = { ...emptyRelayStats(), ...(storedStats && typeof storedStats === 'object' ? storedStats : {}) }
-  // 旧版的统计没有成功 / 失败数，按已有日志补一个大概
+  // 统计缺少成功与失败计数时，按现有日志补算。
   if (!storedStats || typeof storedStats.succeeded !== 'number') {
     changed = true
     stats.succeeded = logs.filter((e) => e.state === 'success').length

@@ -27,7 +27,7 @@ function alert(deps: AppMenuDeps, message: string, ok = true): void {
   else void dialog.showMessageBox(options)
 }
 
-// ============ 关于弹窗 ============
+// 关于弹窗
 
 /** 运行环境明细，与 Kiro IDE 的关于面板同样的字段顺序 */
 function aboutDetail(): string {
@@ -63,7 +63,7 @@ async function showAbout(deps: AppMenuDeps): Promise<void> {
   if (response === 1) void clipboard.writeText(`${APP_NAME}\n${detail}`).catch(() => undefined)
 }
 
-// ============ 菜单项 ============
+// 菜单项
 
 
 /** These actions require the existing about dialog or the IDE lifecycle service. */

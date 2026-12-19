@@ -2,7 +2,7 @@
 import type { Namespace } from '../types'
 
 export default {
-  // ============ 两个导入弹窗共用 ============
+  // 两个导入弹窗共用
   kindFullBackup: '完整備份',
   kindCredentialItems: '憑證條目',
   noValidCredentials: '沒有解析出有效的憑證，請檢查格式',
@@ -20,7 +20,7 @@ export default {
   noEmail: '未提供電子郵件',
   startImport: '開始匯入',
 
-  // ============ ImportAccountsFileModal ============
+  // ImportAccountsFileModal
   importFileTitle: '從檔案匯入帳號',
   kindUnparsable: '無法解析',
   fileAlreadyAdded: '{name} 已在清單中',
@@ -36,7 +36,7 @@ export default {
   fileCredentialHint: '憑證條目會在匯入時連線驗證並取得用量，並行數 {concurrency}（可在設定中調整）',
   startImportFiles: '開始匯入（{count} 個檔案）',
 
-  // ============ ImportAccountsTextModal ============
+  // ImportAccountsTextModal
   importTextTitle: '貼上文字匯入帳號',
   textPlaceholder:
     '支援以下任一種格式：\n\n' +
@@ -49,7 +49,7 @@ export default {
   itemCount: '共 {count} 筆',
   textCredentialHint: '· 匯入時會連線驗證並取得用量，並行數 {concurrency}（可在設定中調整）',
 
-  // ============ ExportAccountsModal ============
+  // ExportAccountsModal
   exportTitle: '匯出帳號',
   scopeSelected: '已選 {count} 個',
   scopeAll: '全部 {count} 個',
@@ -76,14 +76,14 @@ export default {
   exportAsZip: '匯出為壓縮檔',
   splitExport: '逐一分割匯出',
 
-  // ============ ExportFieldPicker ============
+  // ExportFieldPicker
   fieldsTitle: '匯出欄位',
   fieldsHint: '已選 {count} 項 · 點擊勾選，長按拖曳排序',
   restoreDefault: '還原預設',
   fieldViewOnlyTip: '僅供檢視，匯入時不會讀取',
   fieldViewOnly: '檢視',
 
-  // ============ KiroToolsCheckModal / utils/kiroToolsCheck ============
+  // KiroToolsCheckModal / utils/kiroToolsCheck
   shellTerminal: '終端機',
   cliWinNote: '官網首頁的 curl … | bash 是 macOS / Linux 用的，Windows 請用上面這條。',
   crewWinNote: '在官網下載頁下載 Kiro Crew 的 Windows 安裝程式並安裝。',
@@ -119,7 +119,7 @@ export default {
   continueLoginAll: '繼續全部登入',
   continueLoginCli: '繼續登入 Kiro CLI',
 
-  // ============ BatchCreateApiKeyModal ============
+  // BatchCreateApiKeyModal
   batchApiKeyTitle: '批次產生 API Key',
   batchApiKeyAlert:
     '依清單順序逐一為帳號產生一個 API Key，單一失敗不影響後續帳號。完整 Key 只會顯示這一次，產生後請複製或加入 API Key 管理。',
@@ -131,8 +131,6 @@ export default {
   unsavedCloseContent: '完整 API Key 關閉後無法再次取得。可以先全部複製，或加入 API Key 管理。',
   closeAnyway: '仍然關閉',
   totalAccounts: '共 {count} 個帳號',
-  statOk: '成功 {count}',
-  statFail: '失敗 {count}',
   statPending: '未產生 {count}',
   generatingProgress: '正在產生 {current}/{total}',
   rowPending: '等待產生',

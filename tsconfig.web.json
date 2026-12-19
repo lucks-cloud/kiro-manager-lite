@@ -1,19 +1,9 @@
 {
+  "extends": "./tsconfig.base.json",
   "compilerOptions": {
-    "composite": true,
-    "target": "ES2022",
-    "module": "ESNext",
-    "moduleResolution": "bundler",
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
-    "types": ["vite/client"],
-    "strict": true,
-    "noUnusedLocals": true,
-    "noUnusedParameters": true,
-    "skipLibCheck": true,
-    "jsx": "preserve",
-    "esModuleInterop": true,
-    "resolveJsonModule": true,
-    "noEmit": true,
+    "types": ["vite/client", "react", "react-dom"],
+    "jsx": "react-jsx",
     "outDir": "dist-web",
     "paths": {
       "@/*": ["./src/renderer/src/*"],
@@ -24,7 +14,6 @@
     "src/shared/**/*",
     "src/shared/**/*.json",
     "src/renderer/src/**/*",
-    "src/renderer/src/**/*.vue",
     "src/preload/index.d.ts"
   ]
 }

@@ -1,15 +1,15 @@
-// 한국어 · tools：常用工具 components/tools/* 与 views/ToolDetailView.vue、views/ToolsView.vue
+// 한국어 · tools：常用工具 components/tools/* 与 views/ToolDetailView.tsx、views/ToolsView.tsx
 import type { Namespace } from '../types'
 
 export default {
-  // ============ 도구 홈과 상세 페이지 ============
+  // 도구 홈과 상세 페이지
   toolsHome: '도구',
   notFoundTitle: '이 도구를 찾을 수 없습니다',
   notFoundDesc: '삭제되었거나 이름이 바뀌었을 수 있습니다',
   backToTools: '도구로 돌아가기',
   openDirFailed: '폴더를 열지 못했습니다',
 
-  // ============ 도구 목록: 카드 제목과 설명(registry.ts) ============
+  // 도구 목록: 카드 제목과 설명(registry.ts)
   autoApproveTitle: 'AI 작업 자동 승인',
   autoApproveDesc:
     'Kiro가 터미널 명령 실행, 파일 읽기/쓰기, 웹 요청과 검색을 할 때마다 확인 창을 띄우지 않습니다. 끄면 원래 설정으로 복원됩니다',
@@ -26,7 +26,7 @@ export default {
   creditsDesc:
     'UTC 기준 이번 달 남은 시간으로 Free에서 각 요금제로 업그레이드할 때의 이번 달 비용과 받을 수 있는 크레딧을 계산합니다. 시간 지정도 지원합니다',
 
-  // ============ AI 작업 자동 승인 ============
+  // AI 작업 자동 승인
   autoApproveCardTitle: 'AI 작업 자동 승인(명령 / 파일 / 네트워크)',
   autoApprovePartial: '일부 적용',
   autoApproveCardDesc:
@@ -63,7 +63,7 @@ export default {
   autoApprovePointTrust: '신뢰하는 프로젝트에서만 잠시 켜고, 다 쓰면 바로 끄는 것을 권장합니다.',
   autoApproveConfirmOk: '위험을 이해했으며 켜겠습니다',
 
-  // ============ 머신 ID 초기화 및 복원 ============
+  // 머신 ID 초기화 및 복원
   machineIdStateLoading: '읽는 중',
   machineIdStateNoBackup: '백업 없음',
   machineIdStateOriginal: '원래 머신 ID',
@@ -103,7 +103,7 @@ export default {
   machineIdChanged: '원래 백업과 다릅니다',
   machineIdRegistry: '레지스트리',
 
-  // ============ Kiro UA 헤더 버전 ============
+  // Kiro UA 헤더 버전
   versionRecommended: '{version}(권장)',
   versionIdeLabel: 'Kiro IDE 버전',
   versionSdkLabel: 'AWS SDK 버전',
@@ -146,7 +146,7 @@ export default {
   versionResetPointDiscard: '편집 중이며 저장하지 않은 변경 사항은 함께 버려집니다.',
   versionConfirmReset: '복원 확인',
 
-  // ============ 외부 연결 도메인 통계 ============
+  // 외부 연결 도메인 통계
   outboundClearFailed: '비우지 못했습니다',
   outboundCleared: '외부 연결 도메인 통계를 비웠습니다',
   outboundDetailTitleHost: '외부 연결 내역 · {host}',
@@ -172,7 +172,7 @@ export default {
   outboundNoDetail: '내역이 없습니다.',
   outboundDownload: '내역 다운로드',
 
-  // ============ 네트워크 진단 ============
+  // 네트워크 진단
   networkIpFailed: 'IP를 조회하지 못했습니다',
   networkTestFailed: '테스트 실패',
   networkNoIpYet: '아직 IP를 조회하지 않았습니다',
@@ -185,7 +185,7 @@ export default {
   networkRetestSite: '클릭하여 {host} 다시 테스트',
   networkUnreachable: '연결 불가',
 
-  // ============ 요금제 크레딧 계산기 ============
+  // 요금제 크레딧 계산기
   creditsCurrencyUsd: '미국 달러',
   creditsCurrencyCny: '위안화 · 환율 {rate}',
   creditsZoneLocal: '로컬 시간({offset})',

@@ -1,6 +1,6 @@
 // 简体中文（源语言） · accountTasks：账号的刷新任务日志、积分历史、测活、切号结果、批量获取模型、筛选面板
 export default {
-  // ============ 多个组件共用 ============
+  // 多个组件共用
   /** error 是密钥刷新失败的原因 */
   refreshKeyFailed: '刷新密钥失败：{error}',
   /** error 是用量刷新失败的原因 */
@@ -19,7 +19,7 @@ export default {
   nounAccount: '账号',
   clickToCopy: '点击复制',
 
-  // ============ refreshTaskMeta：刷新类型与任务状态 ============
+  // refreshTaskMeta：刷新类型与任务状态
   kindKey: '刷新密钥',
   kindUsage: '刷新用量与积分',
   kindBoth: '刷新密钥与用量积分',
@@ -28,7 +28,7 @@ export default {
   statusDone: '已完成',
   statusAborted: '已中止',
 
-  // ============ RefreshTaskLogModal：任务管理 ============
+  // RefreshTaskLogModal：任务管理
   taskLogTitle: '任务管理',
   taskScopeAccount: '账号刷新任务',
   taskScopeApiKey: 'API Key 刷新任务',
@@ -57,7 +57,7 @@ export default {
   durationMinutes: '{minutes} 分 {seconds} 秒',
   durationHours: '{hours} 小时 {minutes} 分',
 
-  // ============ RefreshTaskDetailModal：刷新结果 ============
+  // RefreshTaskDetailModal：刷新结果
   refreshResultTitle: '刷新结果',
   colEmailOrApiKey: '邮箱 / API Key',
   searchEmail: '搜索邮箱',
@@ -70,7 +70,7 @@ export default {
   /** count 是导出的结果条数 */
   exportedResults: '已导出 {count} 条结果',
 
-  // ============ UsageHistoryModal：积分变化 ============
+  // UsageHistoryModal：积分变化
   usageHistoryTitle: '积分变化',
   /** 没传条目名词时的兜底 */
   nounSubject: '主体',
@@ -109,7 +109,7 @@ export default {
   /** value 是变化量（加粗显示） */
   tooltipDelta: '变化 {value}',
 
-  // ============ AccountTestModal：账号测活 ============
+  // AccountTestModal：账号测活
   testTitle: '账号测活',
   /** 测活成功后结果摘要的开头 */
   testOkLabel: '账号可用',
@@ -130,7 +130,7 @@ export default {
   testOutputHint: '点击「开始测试」后这里会实时显示流式回复',
   testStart: '开始测试',
 
-  // ============ SwitchResultModal：切号结果 ============
+  // SwitchResultModal：切号结果
   openDirFailed: '打开目录失败',
   switchOk: '切换成功',
   switchVerifyFailed: '已写入，但校验未通过',
@@ -153,7 +153,7 @@ export default {
   switchRestartLater: '稍后手动重启',
   switchRestartIde: '重启 Kiro IDE',
 
-  // ============ BatchModelsModal：批量获取模型 ============
+  // BatchModelsModal：批量获取模型
   modelsAlert:
     '按列表顺序逐个向 Kiro 官方查询每个账号可用的模型，单个失败不影响后续账号。不同订阅档位能用的模型可能不同。',
   modelsEmpty: '这一档下没有账号',
@@ -162,7 +162,7 @@ export default {
   clickToCopyEmail: '点击复制邮箱',
   emailCopied: '已复制邮箱',
 
-  // ============ AccountFilterPanel：筛选面板 ============
+  // AccountFilterPanel：筛选面板
   /** count 是筛选命中的账号数 */
   filterMatched: '命中 {count} 个账号',
   filterSignInMethod: '登录方式',

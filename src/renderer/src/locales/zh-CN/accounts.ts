@@ -1,6 +1,6 @@
-// 简体中文（源语言） · accounts：账户管理页 views/AccountsView.vue、stores/accounts.ts、components/accounts/AccountCard.vue
+// 简体中文（源语言） · accounts：账户管理页 views/AccountsView.tsx、stores/accounts.ts、components/accounts/AccountCard.tsx
 export default {
-  // ============ stores/accounts.ts ============
+  // stores/accounts.ts
   tokenValid: '有效',
   tokenExpired: '已过期',
   verifyFailed: '校验失败',
@@ -20,7 +20,7 @@ export default {
   taskFullRefresh: '批量刷新密钥与积分',
   restartIdeFailed: '重启 Kiro IDE 失败',
 
-  // ============ 工具栏刷新按钮 ============
+  // 工具栏刷新按钮
   refreshingFull: '正在刷新密钥与积分...',
   refreshingKeyAndUsage: '正在刷新密钥、用量/积分...',
   refreshingKey: '正在刷新密钥...',
@@ -33,7 +33,7 @@ export default {
   refreshUsageMenu: '刷新用量与积分{suffix}',
   refreshBothMenu: '刷新密钥与用量积分{suffix}',
 
-  // ============ 搜索范围 ============
+  // 搜索范围
   searchSmart: '智能搜索',
   searchAllPlaceholder: '搜索邮箱 / 昵称 / 备注',
   searchEmailPlaceholder: '只搜邮箱',
@@ -41,7 +41,7 @@ export default {
   searchNicknamePlaceholder: '只搜昵称',
   searchNotePlaceholder: '只搜备注',
 
-  // ============ 工具栏与统计条 ============
+  // 工具栏与统计条
   batchQuery: '批量查询',
   addAccount: '添加账号',
   importFromFile: '从文件导入',
@@ -73,7 +73,7 @@ export default {
   removeCount: '删除（{count}个）',
   selectedCount: '已选 {count}',
 
-  // ============ 空状态 ============
+  // 空状态
   emptyHint: '还没有账号，先添加或导入吧',
   trashNoMatch: '回收站里没有符合条件的账号',
   trashEmpty: '回收站是空的',
@@ -81,11 +81,11 @@ export default {
   addCardSub: '在线登录或粘贴凭证',
   noMatch: '没有匹配筛选条件的账号',
 
-  // ============ 批量查询弹窗 ============
+  // 批量查询弹窗
   batchQueryFields: '邮箱、昵称、备注',
   batchQueryPlaceholder: 'a@gmail.com\n@outlook.com\n备注里的关键字',
 
-  // ============ 备注、单账号操作 ============
+  // 备注、单账号操作
   /** count 是设置了备注的账号数 */
   noteSet: '已为 {count} 个账号设置备注',
   noteCleared: '已清空 {count} 个账号的备注',
@@ -102,7 +102,7 @@ export default {
   /** 账号的展示名：nickname 是昵称，email 是（按隐私设置打码后的）邮箱 */
   accountLabelWithNickname: '{nickname}（{email}）',
 
-  // ============ 登录 Kiro CLI / 全部登录 ============
+  // 登录 Kiro CLI / 全部登录
   noAccountToLogin: '没有要登录的账号',
   cliLoginFailed: '登录 Kiro CLI 失败',
   /**
@@ -131,7 +131,7 @@ export default {
   cliVerifyFailedHint: '凭证已经写入，可在终端运行 kiro-cli whoami 自行确认；不行就刷新该账号后重试。',
   cliEffectiveTip: '已在运行的 kiro-cli / KiroCrew 会在下次读取凭证时生效。',
 
-  // ============ 回收站与删除 ============
+  // 回收站与删除
   /** count 是账号数 */
   movedToTrash: '已将 {count} 个账号放入回收站',
   restoredFromTrash: '已将 {count} 个账号移出回收站',
@@ -151,7 +151,7 @@ export default {
   deleteManyPermanentContent: '删除后无法恢复，建议先导出备份。',
   deleteManyContent: '删除后无法恢复，建议先导出备份；也可以先放入回收站。',
 
-  // ============ 右键菜单 ============
+  // 右键菜单
   menuSetNote: '设置备注',
   menuSetGroup: '设置分组',
   menuCreateApiKey: '生成 API Key',
@@ -168,7 +168,7 @@ export default {
   /** label 是菜单项原文案，count 是右键作用的账号数 */
   menuWithCount: '{label}（{count}个）',
 
-  // ============ 批量刷新 ============
+  // 批量刷新
   /** 批量刷新结束提示的标题，填进 batchResult / batchResultWithFailed 的 {title} */
   batchKeyDone: '密钥刷新完成',
   batchKeyAborted: '密钥刷新已终止',
@@ -192,7 +192,7 @@ export default {
   /** 同上，没有失败时用 */
   batchResult: '{title}：成功 {success}{skipped}',
 
-  // ============ 退出登录 ============
+  // 退出登录
   /** email 是（按隐私设置打码后的）账号邮箱 */
   logoutIdeTitle: '退出 {email} 的登录',
   logoutIdeContent: '将尝试删除 ~/.aws/sso/cache 目录下的所有文件，可能导致其他共用该目录的应用退出登录。之后需在 IDE 重新登录或切换账号。',
@@ -204,7 +204,7 @@ export default {
   logoutCliContent: '会清理本机 kiro-cli 的凭证（钥匙串与 data.sqlite3），Kiro CLI / KiroCrew 需要重新登录。',
   logoutCliDone: '已退出 Kiro CLI 登录',
 
-  // ============ components/accounts/AccountCard.vue ============
+  // components/accounts/AccountCard.tsx
   /** time 是用量与积分的更新时间 */
   cardUpdatedTitle: '用量与积分更新于 {time}',
   cardQuotaBase: '基础',

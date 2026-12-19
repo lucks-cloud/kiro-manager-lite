@@ -1,8 +1,8 @@
-// Tiếng Việt · proxy：本地反代页 views/ProxyView.vue
+// Tiếng Việt · proxy：本地反代页 views/ProxyView.tsx
 import type { Namespace } from '../types'
 
 export default {
-  // ---- 通用 ----
+  // 通用
   nounAccount: 'tài khoản',
   nounApiKey: 'API Key',
   nounAccounts: 'tài khoản',
@@ -17,7 +17,7 @@ export default {
   streaming: 'Stream',
   nonStreaming: 'Không stream',
 
-  // ---- 风险提示 ----
+  // 风险提示
   riskTitle: 'Reverse proxy có rủi ro, hãy sử dụng thận trọng',
   collapse: 'Thu gọn',
   expand: 'Mở rộng',
@@ -37,7 +37,7 @@ export default {
   riskConfig:
     '{title}: kết nối một chạm sẽ sửa tệp cấu hình cục bộ của client. Ứng dụng này sẽ sao lưu đầy đủ trước và hỗ trợ khôi phục một chạm, nhưng bạn vẫn nên tự giữ thêm một bản sao.',
 
-  // ---- 状态与开关 ----
+  // 状态与开关
   proxyTitle: 'Proxy cục bộ',
   statusRunning: 'Đang chạy',
   statusStopped: 'Chưa khởi động',
@@ -58,7 +58,7 @@ export default {
   copyFullKeyTip: 'Nhấp để sao chép toàn bộ API Key',
   keyNotSet: 'Chưa thiết lập, nhấn "Tạo lại" ở góc trên bên phải để tạo một Key',
 
-  // ---- 监听地址与端口 ----
+  // 监听地址与端口
   portRequired: 'Vui lòng nhập cổng',
   savedRestarted: 'Đã lưu, dịch vụ đã khởi động lại theo địa chỉ mới',
   listenAddress: 'Địa chỉ lắng nghe',
@@ -69,7 +69,7 @@ export default {
     'Có thể truy cập từ mạng LAN nhưng chưa bật xác thực API Key, mọi thiết bị trong cùng mạng đều có thể dùng trực tiếp hạn mức của bạn',
   portChangedWarn: 'Sau khi đổi cổng, các client đã ghi một chạm vẫn giữ địa chỉ cũ, cần ghi lại cho chúng',
 
-  // ---- API Key ----
+  // API Key
   generateFailed: 'Tạo thất bại',
   keyRegenerated: 'Đã tạo lại API Key',
   regenerateConfirmTitle: 'Tạo lại API Key?',
@@ -77,14 +77,14 @@ export default {
     'Key cũ sẽ mất hiệu lực ngay. {clients} đang dùng Key cũ, sau khi tạo cần "Ghi một chạm" lại cho chúng.',
   regenerateConfirmContent: 'Key cũ sẽ mất hiệu lực ngay, các client đang kết nối bằng Key này cần đổi sang Key mới.',
 
-  // ---- 启动前的风险确认 ----
+  // 启动前的风险确认
   startRiskAccount:
     'Đây là cách dùng không chính thức, lưu lượng bất thường có thể kích hoạt kiểm soát rủi ro, tài khoản có thể bị giới hạn tốc độ, thậm chí bị khóa.',
   startRiskCredits: 'Mỗi lần gọi đều tiêu tốn credits của chính tài khoản bạn, agent tự động gọi nhiều lượt sẽ tiêu hao rất nhanh.',
   startRiskData: 'Nội dung client gửi đi (mã nguồn, khóa bí mật…) được chuyển nguyên vẹn lên upstream, hãy luôn bật xác thực API Key.',
   startConfirm: 'Tôi đã hiểu, xác nhận bật',
 
-  // ---- 参数 ----
+  // 参数
   paramsTitle: 'Tham số',
   accountSource: 'Nguồn tài khoản',
   sourceAccount: 'Tài khoản',
@@ -190,7 +190,7 @@ export default {
   requireApiKey: 'Bắt buộc xác thực API Key',
   requireApiKeyWarn: 'Tắt xác thực đồng nghĩa với việc bất kỳ chương trình nào trên máy này cũng có thể tùy ý dùng hạn mức tài khoản của bạn',
 
-  // ---- 客户端接入：卡片 ----
+  // 客户端接入：卡片
   clientsTitle: 'Kết nối agent desktop bằng một chạm',
   groupCli: 'Agent dòng lệnh',
   groupCliHint: 'Chạy trong terminal',
@@ -203,7 +203,7 @@ export default {
   clientsHint:
     'Nhấp vào thẻ để xem vị trí tệp cấu hình và thao tác ghi / khôi phục. Các client tương thích OpenAI khác (Cherry Studio, Cline, Continue…) chỉ cần tự điền {url} ở trên và API Key.',
 
-  // ---- 客户端详情弹窗 ----
+  // 客户端详情弹窗
   pointedHere: 'Đã trỏ tới proxy này',
   installedPickHint: 'Nếu bạn đã cài đặt, hãy {link}',
   clickToSet: 'nhấp vào đây để thiết lập',
@@ -230,7 +230,7 @@ export default {
   autoDetectRestored: 'Đã khôi phục tự động phát hiện',
   revealFailed: 'Mở thư mục thất bại',
 
-  // ---- 写入 / 还原弹窗 ----
+  // 写入 / 还原弹窗
   promptTitleApplyConfirm: 'Ghi cấu hình {name}',
   promptTitleRestoreConfirm: 'Khôi phục cấu hình {name}',
   promptTitleApplyRunning: 'Đang ghi cấu hình {name}',
@@ -308,7 +308,7 @@ export default {
   restartHintKimi:
     'Cấu hình chỉ được đọc khi khởi động, khởi động lại Kimi Code rồi chọn mô hình có tiền tố Kiro trong bộ chọn mô hình là xong.',
 
-  // ---- 请求日志 ----
+  // 请求日志
   logTitle: 'Nhật ký yêu cầu',
   logCount: '({count} mục, cập nhật theo thời gian thực)',
   clearLogs: 'Xóa nhật ký',
@@ -352,13 +352,13 @@ export default {
   streamSearchCalls: 'Tìm kiếm được quản lý {count}',
   streamRequestBody: 'Nội dung yêu cầu {size}',
 
-  // ---- 按账号消耗 ----
+  // 按账号消耗
   usageByAccount: 'Mức sử dụng theo tài khoản',
   usageRequests: '{count} yêu cầu',
   usageFailed: '{count} lần thất bại',
   usageCredits: '{credits} credits',
 
-  // ---- 单条日志详情 ----
+  // 单条日志详情
   logDetailTitle: 'Chi tiết yêu cầu',
   colClient: 'Client',
   clientUnknown: 'Chưa nhận diện',

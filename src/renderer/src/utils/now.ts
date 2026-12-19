@@ -1,13 +1,15 @@
 // All mounted labels share one timer. Background jobs use their own scheduler.
 import { visibleSubscription } from './visibleInterval'
-import { ref, watch, type Ref } from 'vue'
+import { useLayoutEffect } from 'react'
+import { cell, type Cell } from '@/state/cell'
+import { useCell } from '@/state/hooks'
 
-export const now = ref(Date.now())
+export const now = cell(Date.now())
 
 type Demand = 'countdown' | 'calendar' | readonly (number | undefined)[] | number
 interface Consumer {
   demand: Demand
-  clock: Ref<number>
+  clock: Cell<number>
   due: number
 }
 
@@ -89,7 +91,8 @@ function attach(): () => void {
 }
 
 export function useClock(read: () => Demand | false, clock = now): void {
-  watch(read, (demand, _, cleanup) => {
+  const demand = read()
+  useLayoutEffect(() => {
     if (demand === false) return
     const consumer = { demand, clock, due: Infinity }
     consumers.add(consumer)
@@ -99,20 +102,20 @@ export function useClock(read: () => Demand | false, clock = now): void {
       update(consumer, at)
       schedule(at, consumer.due)
     }
-    cleanup(() => {
+    return () => {
       consumers.delete(consumer)
       if (!consumers.size) {
         detach?.()
         detach = undefined
       }
-    })
-  }, { immediate: true })
+    }
+  }, [clock, demand])
 }
 
 // Only the slot reaching a display boundary rerenders. Store the deadline,
-// never the account. Vue releases this slot on unmount or row reuse.
-export function useExpiryClock(read: () => number | undefined): Ref<number> {
-  const clock = ref(Date.now())
+// never the account. React releases this slot on unmount or row reuse.
+export function useExpiryClock(read: () => number | undefined): Cell<number> {
+  const clock = useCell(Date.now())
   useClock(() => read() || false, clock)
   return clock
 }

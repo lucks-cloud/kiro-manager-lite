@@ -53,15 +53,7 @@ function shouldSkipAccountUsageRefresh(
   return account.status === 'error' && isPermanentFailure(account.lastError || '')
 }
 
-// ---------------------------------------------------------------------------
-// 额度用完不再刷新
-//   账号：设置 → 账号刷新 →「用完不再刷新」，同一行的「密钥」「积分余量」两个开关分别控制两步
-//   API Key：设置 → API Key 刷新 →「用完不再刷新」
-//
-// 用完的号在下次重置前用量不会再变，每轮都刷它只是白耗请求。
-// 一过重置时间就恢复刷新，否则新周期的额度永远显示不出来。
-// 没有重置时间的视为一直没到期，需要时可勾选或在卡片上单独刷新。
-// ---------------------------------------------------------------------------
+// 额度耗尽时，密钥、账号用量与 API Key 用量分别按设置跳过刷新。额度重置后恢复。
 
 /** 还没到额度重置时间（没有重置时间也算没到） */
 function beforeReset(resetAt: number | undefined, now: number): boolean {
@@ -106,25 +98,12 @@ interface AccountRefreshSteps {
 
 type ExhaustedCheckAccount = Pick<Account, 'usage' | 'subscription' | 'isActive'>
 
-/**
- * 开了「用完不再刷新 → 密钥」时，这个账号是否因额度用完跳过密钥刷新。
- *
- * IDE 当前登录的账号始终照常刷新：不刷的话 token 过期后 IDE 会自己轮换 Refresh Token，
- * 这里存的那份随之作废，下次刷新就是 invalid_grant，账号被错标成失效。
- */
+/** IDE 当前账号须保持密钥刷新，避免影响正在使用的会话。 */
 export function skipsExhaustedKey(account: ExhaustedCheckAccount, skipKey: boolean, now = Date.now()): boolean {
   return skipKey && !account.isActive && isAccountUsageExhausted(account, now)
 }
 
-/**
- * 全量 / 自动刷新时，一个账号这次实际要做哪几步。
- *
- * want 是这次任务本来要做的步骤（只刷密钥 / 只刷积分 / 两者都刷），
- * skip 是「用完不再刷新」的「密钥」「积分余量」两个开关：
- *  - 封禁或凭证失效：全部跳过，reason 为 invalid
- *  - 额度已用完：按开关去掉对应的步骤（密钥这一步的例外见 skipsExhaustedKey）
- * reason 为 exhausted 表示有步骤因额度用完被去掉；返回的 key、usage 都为 false 就是整个跳过。
- */
+/** 全量与自动刷新按可用性和额度策略筛选密钥、积分步骤。凭证失效或封禁时跳过整个账号。 */
 export function accountRefreshPlan(
   account: Pick<Account, 'status' | 'lastError'> & ExhaustedCheckAccount,
   want: AccountRefreshSteps,

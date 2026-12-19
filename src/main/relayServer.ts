@@ -1,18 +1,4 @@
-// API反代：本机转发服务
-//
-// 客户端里写的是 http://127.0.0.1:<端口>（OpenAI 系加 /v1）和这个客户端专用的本机 Key。收到请求后：
-//  1. 按 Key 认出是哪个客户端（store.relayTargetOfKey），再按它的接入记录找到它接的供应商；
-//  2. 按请求路径换算出供应商的地址：Anthropic 的 /v1/messages 接在不带 /v1 的根地址后面，
-//     OpenAI 系的 /v1/xxx 接在带版本段的地址后面（与客户端直接接供应商时自己拼出的地址一样，见 relayEndpoints）；
-//  3. 换上供应商的真实 Key（沿用客户端用的鉴权头：Bearer 还是 x-api-key），请求体与其余请求头原样转发，
-//     不做协议转换；流式响应边收边回，不缓冲；
-//  4. 从响应里读出用量（Anthropic 的 message_start / message_delta、OpenAI Chat 的 usage、
-//     Responses 的 response.completed），连同状态码、耗时记一条日志，实时推给界面。
-//
-// OpenAI Chat 的流式响应默认不带用量，要请求里有 stream_options.include_usage 才会在最后多发一个只有 usage 的块。
-// 客户端没要的话这里替它补上，再把那个多出来的块滤掉，客户端收到的流和它要的一模一样。
-//
-// 只监听 127.0.0.1，别的机器连不进来；本机的其他程序没有本应用生成的 Key，请求一律回 401。
+// 供应商转发服务仅监听本机回环地址，校验客户端专用 Key 后转发。未授权请求返回 401。
 import { ideListening, pauseIde, routeIde } from './kiroIde'
 import * as http from 'http'
 import { httpStream, type HttpStreamResponse } from './net'
@@ -69,14 +55,14 @@ function pushStatus(): void {
   notify('status', relayServerStatus())
 }
 
-export const relayLogsResult = localRelayLogs?.snapshot
+export const relayLogsResult: typeof localRelayLogs.snapshot = localRelayLogs?.snapshot
 
 export function clearRelayRequestLogs(): void {
   logGeneration++
   localRelayLogs?.clear()
 }
 
-// ============ 请求解析 ============
+// 请求解析
 
 interface ClientAuth {
   key: string
@@ -200,7 +186,7 @@ function parseJson(text: string): Record<string, unknown> | null {
   }
 }
 
-// ============ 用量 ============
+// 用量
 
 /** 从响应里攒出来的用量；字段都是可选的，供应商不给就留空 */
 interface UsageTally {
@@ -236,15 +222,7 @@ function absorbAnthropicUsage(tally: UsageTally, usage: Record<string, unknown> 
   tally.cacheWrite = num(usage.cache_creation_input_tokens) ?? tally.cacheWrite
 }
 
-/**
- * OpenAI 口径：输入总数含缓存部分，缓存读取在 *_tokens_details.cached_tokens；
- * 由 Anthropic 转过来的中转站常把缓存写入放在 cache_creation_input_tokens。记的时候减掉缓存，换成 Anthropic 口径。
- *
- * Chat 的标准字段是 prompt_tokens / completion_tokens / prompt_tokens_details，
- * Responses 是 input_tokens / output_tokens / input_tokens_details。有的中转站两套都给，另一套的缓存填 0
- * （实测 fxoai 的 Responses：prompt_tokens_details.cached_tokens 为 0，input_tokens_details 里才是真值），
- * 所以总数先取本协议的那套，缓存读取在各处里取最大的。
- */
+/** OpenAI 输入总数包含缓存部分。优先读取当前协议的总数，多个缓存读取字段取最大值，避免重复累计。 */
 function absorbOpenAiUsage(tally: UsageTally, usage: Record<string, unknown> | undefined, responses: boolean): void {
   if (!usage) return
   const chat = {
@@ -332,7 +310,7 @@ function isInjectedUsageChunk(data: Record<string, unknown> | null): boolean {
   return !!data && !!obj(data.usage) && Array.isArray(data.choices) && data.choices.length === 0
 }
 
-// ============ 转发 ============
+// 转发
 
 function sendError(
   res: http.ServerResponse,
@@ -509,7 +487,7 @@ async function forward(req: http.IncomingMessage, res: http.ServerResponse, url:
       if (parsed) {
         if (typeof parsed.model === 'string') entry.model = parsed.model
         entry.stream = parsed.stream === true
-        // OpenAI Chat 流式：补上 include_usage 才拿得到用量，多出来的用量块回给客户端之前滤掉
+        // 流式请求通过 include_usage 获取用量，仅向主动请求用量的客户端转发该块。
         if (protocol === 'openai' && entry.stream) {
           const options = obj(parsed.stream_options) ?? {}
           if (options.include_usage !== true) {
@@ -679,7 +657,7 @@ function listener(req: http.IncomingMessage, res: http.ServerResponse): void {
   })
 }
 
-// ============ 启停 ============
+// 启停
 
 export function initRelayServer(notifier: Notifier, ready?: () => Promise<void>): void {
   notify = notifier

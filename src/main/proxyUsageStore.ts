@@ -15,14 +15,14 @@ interface Schema {
   accounts: ProxyAccountUsage[]
   /** 按反代 Key 累计，键是 Key 的 id */
   keys: Record<string, ProxyKeyUsage>
-  /** 已从主库搬过来；搬过一次就不再看主库 */
+  /** 标记用量数据已导入，避免重复读取主库。 */
   migrated: boolean
 }
 
 let store: Store<Schema>
 let cache: { accounts: ProxyAccountUsage[]; keys: Record<string, ProxyKeyUsage> } | null = null
 
-/** 首次读取时载入；主库里还留着统计的（升级上来的用户）搬到这里并从主库删掉 */
+/** 首次读取时将主库中的用量统计迁入独立存储，完成后移除主库副本。 */
 function data(): { accounts: ProxyAccountUsage[]; keys: Record<string, ProxyKeyUsage> } {
   if (cache) return cache
   store = new Store<Schema>({
@@ -52,15 +52,11 @@ export const {
   keyId => ({ keyId, total: emptyStats(), byModel: {}, byDay: {}, recent: [] }),
   (entry, keyId) => ({ ...entry, keyId }),
   event => {
-    if (event.op === 'reset' || event.op === 'promote') return flushUsage(true)
-    if (event.op === 'record') {
-      const { record, day, id } = event
-      const usage = data().keys[id]
-      addStats((usage.byModel[record.model] ??= emptyStats()), record)
-      addStats((usage.byDay[day] ??= emptyStats()), record)
-      // The statistics dialog supports arbitrary historical date ranges.
-      usage.recent.unshift(record)
-    }
+    if (event.op !== 'record') return flushUsage(true)
+    const { record, day, usage } = event
+    addStats((usage.byModel[record.model] ??= emptyStats()), record)
+    addStats((usage.byDay[day] ??= emptyStats()), record)
+    usage.recent.unshift(record)
     scheduleUsageFlush()
   }
 )
@@ -71,8 +67,7 @@ let duplicates: Map<string, number> | undefined
 function positions(rows: ProxyAccountUsage[]) {
   if (first) return first
   const index = new Map<string, number>()
-  for (let i = 0; i < rows.length; i++) {
-    const id = rows[i].accountId
+  for (const [i, { accountId: id }] of rows.entries()) {
     if (index.has(id)) (duplicates ??= new Map()).set(id, i)
     else index.set(id, i)
   }

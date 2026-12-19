@@ -1,7 +1,7 @@
 // English · shared：src/shared 下各模块的展示文案（导出字段、重试状态码、备份周期、隐私字段、门户地区、区域等）
 import type { SharedNamespace } from '../types'
 export default {
-  // ============ exportFields ============
+  // exportFields
   exportFieldEmail: 'Email',
   exportFieldPassword: 'Password',
   exportFieldRefreshTokenNote: 'ID / Secret are appended automatically for accounts that have them',
@@ -13,16 +13,16 @@ export default {
   exportFieldTotalCredits: 'Total credits',
   exportFieldStatus: 'Status',
 
-  // ============ privacyFields ============
+  // privacyFields
   privacyEmail: 'Email',
   privacyNickname: 'Nickname',
   privacyNote: 'Note',
   privacyGroup: 'Group tags',
 
-  // ============ regions ============
+  // regions
   regionCustom: '{region} (custom)',
 
-  // ============ retryPolicy ============
+  // retryPolicy
   retry429Label: 'Too many requests',
   retry429Desc: 'Kiro rate limiting, the "Too many requests" message. Usually recovers after a short wait',
   retry500Label: 'Internal server error',
@@ -44,7 +44,7 @@ export default {
   retry409Label: 'Conflict',
   retry409Desc: 'Concurrency conflict or state mismatch; a retry helps in a few cases',
 
-  // ============ backupSchedule ============
+  // backupSchedule
   backupCycleDay: 'Daily',
   backupCycleNDays: 'Every N days',
   backupCycleHour: 'Hourly',
@@ -70,7 +70,7 @@ export default {
   backupCycleDescMonthLastDay:
     'Runs on day {day} of every month at {time} (on the last day in months without that day)',
 
-  // ============ portalLocale ============
+  // portalLocale
   portalLocaleZhCN: 'Mainland China (zh-CN)',
   portalLocaleZhHK: 'Hong Kong SAR, China (zh-HK)',
   portalLocaleZhTW: 'Taiwan, China (zh-TW)',

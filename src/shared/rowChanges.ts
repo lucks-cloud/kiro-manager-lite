@@ -51,10 +51,12 @@ export function accountChanges(before: AccountStoreData, next: AccountStoreData)
       const prev = before.accounts[index]
       const item = next.accounts[index]
       if (prev === item) continue
-      if (!item.id || item.id !== prev.id) return
+      if (!item?.id || item.id !== prev?.id) return
       const set: Record<string, unknown> = {}
       const remove: string[] = []
-      for (const key of new Set([...Object.keys(prev), ...Object.keys(item)])) {
+      const keys = Object.keys(prev)
+      for (const key of Object.keys(item)) if (!Object.hasOwn(prev, key)) keys.push(key)
+      for (const key of keys) {
         const old = Object.hasOwn(prev, key) ? prev[key as keyof typeof prev] : undefined
         const value = Object.hasOwn(item, key) ? item[key as keyof typeof item] : undefined
         if (Object.is(old, value)) continue
@@ -76,7 +78,7 @@ function record(value: unknown): boolean {
   return !!value && typeof value === 'object' && !Array.isArray(value)
 }
 
-function addId(seen: Set<string>, id: string): boolean {
+function addId(seen: Set<string>, id: unknown): boolean {
   if (typeof id !== 'string' || !id.trim() || seen.has(id)) return false
   seen.add(id)
   return true
@@ -174,12 +176,14 @@ export function applyKeyChanges(current: KeyGatewayData, changes: KeyChanges): K
   return { ...current, keys, ...changes.fields }
 }
 
+const localKeyFields = [...editable, 'lastChatError', 'lastChatCheckedAt'] as const
+
 /** 刷新回复可能比备注、分组或测活回复晚到。只接收同一条记录的新用量。 */
 export function mergeKeyUsage(current: KeyEntry, entry: KeyEntry): KeyEntry {
   if (current.id !== entry.id || current.key !== entry.key || current.region !== entry.region ||
       (current.lastCheckedAt ?? 0) > (entry.lastCheckedAt ?? 0)) return current
   let next = entry
-  for (const field of [...editable, 'lastChatError', 'lastChatCheckedAt'] as const) {
+  for (const field of localKeyFields) {
     if (current[field] === entry[field]) continue
     if (next === entry) next = { ...entry }
     if (current[field] === undefined) Reflect.deleteProperty(next, field)

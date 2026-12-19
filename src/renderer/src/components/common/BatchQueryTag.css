@@ -1,0 +1,16 @@
+@scope (.batch-query-tag) {
+  :scope.batch-query-tag {
+    display: inline-flex;
+    align-items: center;
+    flex: 0 0 auto;
+  }
+
+  .query-tag {
+    margin: 0;
+    cursor: pointer;
+  }
+
+  .missing-link {
+    padding: 0 6px;
+  }
+}

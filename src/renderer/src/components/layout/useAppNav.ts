@@ -1,8 +1,10 @@
 /**
  * 导航菜单的数据与行为，左侧导航栏与顶部导航栏共用：菜单项、当前选中、跳转、明暗切换。
  */
-import { computed, type Component } from 'vue'
-import { loadRouteLocation, useRoute, useRouter } from 'vue-router'
+import type { ComponentType } from 'react'
+import { useDerived } from '@/state/hooks'
+import { useNavigate } from 'react-router'
+import { usePage, pageByName } from '@/router/pages'
 import {
   HomeOutlined,
   TeamOutlined,
@@ -12,10 +14,10 @@ import {
   FileTextOutlined,
   SettingOutlined,
   InfoCircleOutlined
-} from '@ant-design/icons-vue'
-import { useSettingsStore } from '@/stores/settings'
-import { useAccountsStore } from '@/stores/accounts'
-import { useKeysStore } from '@/stores/keys'
+} from '@ant-design/icons'
+import { getSettingsStore } from '@/stores/settings'
+import { getAccountsStore } from '@/stores/accounts'
+import { getKeysStore } from '@/stores/keys'
 import { t } from '@/i18n'
 
 /** 二级菜单项：key 就是路由名，只放文字 */
@@ -28,23 +30,24 @@ interface NavChild {
 export interface NavItem {
   key: string
   label: string
-  icon: Component
+  icon: ComponentType
   children?: NavChild[]
 }
 
 export function useAppNav() {
-  const route = useRoute()
-  const router = useRouter()
-  const settingsStore = useSettingsStore()
-  const accountsStore = useAccountsStore()
-  const keysStore = useKeysStore()
+  const route = usePage()
+  const go = useNavigate()
+  const settingsStore = getSettingsStore()
+  const accountsStore = getAccountsStore()
+  const keysStore = getKeysStore()
 
   // 二级页面（如常用工具下的各工具）用 meta.navKey 指向所属的一级菜单，没有就按路由名
-  const selectedKeys = computed(() => [(route.meta.navKey as string | undefined) || (route.name as string)])
+  const selectedKey = route.navKey ?? route.name
 
   // 只在按下主键后加载目标页面。取消点击不会跳转，也不启动页面的后台任务。
   function preparePage(name: string): void {
-    if (route.name === name || !router.hasRoute(name)) return
+    const page = pageByName.get(name)
+    if (route.name === name || !page) return
     if (name === 'accounts' && accountsStore.overview) {
       void accountsStore.ensureRows().catch(() => {})
     }
@@ -52,21 +55,22 @@ export function useAppNav() {
       // 与页面脚本并行读取。若预读失败，路由守卫仍能重试。
       void keysStore.ensureRows().catch(() => {})
     }
-    void loadRouteLocation(router.resolve({ name })).catch(() => {
+    void page.load().catch(() => {
       // 点击时仍由路由正常加载并报告错误。
     })
   }
 
   function navigate(info: { key: string | number }): void {
-    void router.push({ name: String(info.key) })
+    const page = pageByName.get(String(info.key))
+    if (page) void go(page.path)
   }
 
   /** logo 点击回主页 */
   function goHome(): void {
-    if (route.name !== 'home') void router.push({ name: 'home' })
+    if (route.name !== 'home') void go('/home')
   }
 
-  const items = computed<NavItem[]>(() => {
+  const items = useDerived<NavItem[]>(() => {
     // 侧栏只数正常列表里的账号，不随「正在看回收站」变化
     const accountCount = accountsStore.liveCount
     return [
@@ -98,19 +102,26 @@ export function useAppNav() {
   })
 
   /** 当前页所在的分组（一级菜单的 key）；不在任何分组里时为空 */
-  const selectedGroup = computed(
-    () => items.value.find((item) => item.children?.some((child) => child.key === selectedKeys.value[0]))?.key
-  )
+  const selectedGroup = items.value.find((item) => item.children?.some((child) => child.key === selectedKey))?.key
 
   /*
    * 快捷明暗切换：按当前实际明暗翻到另一边，固定成浅色 / 深色。
    * 「自动」下点一次也会变成固定值，想回到跟随系统去设置页选「自动」。
    */
-  const darkModeLabel = computed(() => (settingsStore.isDark ? t('app.themeLightMode') : t('app.themeDarkMode')))
+  const darkModeLabel = useDerived(() => (settingsStore.isDark ? t('app.themeLightMode') : t('app.themeDarkMode')))
 
   function toggleDark(): void {
     void settingsStore.update({ themeMode: settingsStore.isDark ? 'light' : 'dark' })
   }
 
-  return { items, selectedKeys, selectedGroup, navigate, preparePage, goHome, darkModeLabel, toggleDark }
+  return {
+    items: items.value,
+    selectedKey,
+    selectedGroup,
+    navigate,
+    preparePage,
+    goHome,
+    darkModeLabel,
+    toggleDark
+  }
 }

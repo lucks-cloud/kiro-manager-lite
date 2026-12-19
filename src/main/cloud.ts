@@ -30,13 +30,13 @@ export function cloudRoute(hostname: string): string | undefined {
   if (hostname === 'prod.us-east-1.auth.desktop.kiro.dev') return 'auth'
   const match = /^(oidc|q|codewhisperer)\.([a-z]{2}-[a-z]+-\d)\.amazonaws\.com$/.exec(hostname)
     ?? /^(management|runtime)\.([a-z]{2}-[a-z]+-\d)\.kiro\.dev$/.exec(hostname)
-  if (match) return `${match[1]}/${match[2]}`
+  return match ? `${match[1]}/${match[2]}` : undefined
 }
 
 /**
  * 按地址模式建立到 Kiro 的「socket」。
- * - 中继：隧道内由本机与 Kiro 端到端再做一层 TLS（双层 TLS，后端不可解密）。
- * - 直连：隧道内用后端公钥协商会话密钥建立 AEAD 通道，明文在后端可见（可精准排查）。
+ * - 中继：双层 TLS。隧道内由本机与 Kiro 再做一层 TLS，中继只转发加密字节。
+ * - 直连：隧道内用后端公钥协商出 AES-256-GCM 会话密钥建立加密通道，由后端经 TLS 转发给 Kiro。
  * undici 与 node https 都把返回的 socket 当作 HTTP 字节出口，因此仅此处区分传输形态。
  */
 export function cloudConnector(

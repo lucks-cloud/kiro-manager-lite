@@ -1,25 +1,35 @@
-// Lists are immutable. A field edit can reuse all positions as long as the
-// id stays put. Store positions only, so a replaced row is never read back.
-export class RowLookup<T extends { id: string }> {
-  private readonly indexes = new WeakMap<readonly T[], Map<string, number>>()
+interface Positions {
+  last: Map<string, number>
+  firstDuplicate?: Map<string, number>
+}
 
-  private positions(rows: readonly T[]): Map<string, number> {
-    let positions = this.indexes.get(rows)
-    if (!positions) {
-      positions = new Map()
-      for (let i = 0; i < rows.length; i++) positions.set(rows[i].id, i)
-      this.indexes.set(rows, positions)
+/** 同一位置的字段更新复用索引，按位置读取当前快照的行对象。 */
+export class RowLookup<T extends { id: string }> {
+  private readonly indexes = new WeakMap<readonly T[], Positions>()
+
+  private positions(rows: readonly T[]): Positions {
+    const cached = this.indexes.get(rows)
+    if (cached) return cached
+    const last = new Map<string, number>()
+    rows.forEach((row, index) => last.set(row.id, index))
+    const positions: Positions = { last }
+    // 仅重复 ID 需要记录首个位置。展示取最后一条，编辑与 Key 查询取第一条。
+    if (last.size !== rows.length) {
+      const first = new Map<string, number>()
+      rows.forEach(({ id }, index) => {
+        if (last.get(id) !== index && !first.has(id)) first.set(id, index)
+      })
+      positions.firstDuplicate = first
     }
+    this.indexes.set(rows, positions)
     return positions
   }
 
   get(rows: readonly T[], id: string): T | undefined {
-    const index = this.positions(rows).get(id)
+    const index = this.positions(rows).last.get(id)
     return index === undefined ? undefined : rows[index]
   }
 
-  // Key entries use find() semantics. Accounts use the last duplicate
-  // for display, but both stores historically edited the first match.
   first(rows: readonly T[], id: string | null | undefined): T | undefined {
     if (id == null) return undefined
     const index = this.firstPosition(rows, id)
@@ -27,33 +37,40 @@ export class RowLookup<T extends { id: string }> {
   }
 
   firstPosition(rows: readonly T[], id: string): number | undefined {
-    const positions = this.positions(rows)
-    if (positions.size === rows.length) return positions.get(id)
-    const first = rows.findIndex(row => row.id === id)
-    return first === -1 ? undefined : first
+    const { firstDuplicate, last } = this.positions(rows)
+    return firstDuplicate?.get(id) ?? last.get(id)
   }
 
-  patch(rows: readonly T[], id: string, changes: Partial<T>): T[] | undefined {
-    return this.update(rows, id, current => ({ ...current, ...changes }))
-  }
-
-  replace(rows: readonly T[], id: string, entry: T): T[] | undefined {
-    return this.update(rows, id, () => entry)
-  }
-
-  /** Only after applying a validated field batch with identical IDs at every position. */
+  /** 分组或字段更新不改变 ID 和位置时，沿用同一份索引。 */
   reusePositions(rows: readonly T[], next: readonly T[]): void {
     const positions = this.indexes.get(rows)
     if (positions && next.length === rows.length) this.indexes.set(next, positions)
   }
 
-  private update(rows: readonly T[], id: string, change: (row: T) => T): T[] | undefined {
-    const index = this.firstPosition(rows, id)
-    if (index === undefined) return undefined
-    const entry = change(rows[index])
-    const next = rows.slice()
-    next[index] = entry
-    if (entry.id === id) this.indexes.set(next, this.positions(rows))
-    return next
+  /** 共享快照只读。首次写入复制数组，连续回填只替换变动行，读出快照后再次写入时重新复制。 */
+  edit(rows: T[]) {
+    let shared = true
+    return {
+      get: (id: string) => this.get(rows, id),
+      update: (id: string, change: (row: T) => T): boolean => {
+        const index = this.firstPosition(rows, id)
+        if (index === undefined) return false
+        const row = rows[index]!
+        const entry = change(row)
+        if (entry === row) return false
+        if (shared || entry.id !== id) {
+          const copy = rows.slice()
+          if (entry.id === id) this.reusePositions(rows, copy)
+          rows = copy
+          shared = false
+        }
+        rows[index] = entry
+        return true
+      },
+      snapshot(): T[] {
+        shared = true
+        return rows
+      }
+    }
   }
 }

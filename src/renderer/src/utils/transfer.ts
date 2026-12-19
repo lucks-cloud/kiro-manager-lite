@@ -172,10 +172,11 @@ function parseCsv(text: string): AccountImportItem[] {
     .split('\n')
     .map((l) => l.trim())
     .filter(Boolean)
-  if (lines.length === 0) return []
+  const header = lines[0]
+  if (!header) return []
 
-  const first = parseCsvRow(lines[0]).map((h) => h.toLowerCase())
-  const mapped = first.map((h) => HEADER_ALIASES[h])
+  const first = parseCsvRow(header).map((h) => h.toLowerCase())
+  const mapped = first.map((h) => (Object.hasOwn(HEADER_ALIASES, h) ? HEADER_ALIASES[h] : undefined))
   const hasHeader = mapped.filter(Boolean).length >= 2
 
   if (!hasHeader) return parseKamiLines(text)
@@ -188,7 +189,7 @@ function parseCsv(text: string): AccountImportItem[] {
       mapped.forEach((key, i) => {
         if (!key) return
         const value = cells[i]
-        if (value) (item as unknown as Record<string, string>)[key] = value
+        if (value) item[key] = value
       })
       return item
     })
@@ -279,7 +280,7 @@ export function parseImportContent(raw: string): ParsedImport {
   }
 }
 
-// ============ 导出 ============
+// 导出
 
 /**
  * 把导入条目导出成精简 JSON（字段与账号管理的 OIDC 导出一致）。
@@ -378,10 +379,10 @@ const CSV_HEADER_LABELS: Record<ExportFieldKey, string> = {
   accessToken: 'AccessToken',
   nickname: '昵称', // i18n-ignore：CSV 表头，导入时按中文表头认列
   region: '区域', // i18n-ignore：CSV 表头，导入时按中文表头认列
-  subscription: '订阅', // i18n-ignore：CSV 表头，与旧版导出的文件格式保持一致
-  usedCredits: '已用积分', // i18n-ignore：CSV 表头，与旧版导出的文件格式保持一致
-  totalCredits: '总积分', // i18n-ignore：CSV 表头，与旧版导出的文件格式保持一致
-  status: '状态' // i18n-ignore：CSV 表头，与旧版导出的文件格式保持一致
+  subscription: '订阅', // i18n-ignore：固定 CSV 表头，供导入时匹配。
+  usedCredits: '已用积分', // i18n-ignore：固定 CSV 表头，供导入时匹配。
+  totalCredits: '总积分', // i18n-ignore：固定 CSV 表头，供导入时匹配。
+  status: '状态' // i18n-ignore：固定 CSV 表头，供导入时匹配。
 }
 
 /** CSV 表头：RefreshToken 后面跟 clientId、clientSecret 两列（能被导入解析认出） */
@@ -503,17 +504,20 @@ export function safeNamePart(value: string): string {
  * 导出文件名。
  * 单个账号带上账号名便于辨认，多个账号用统一前缀，末尾一律带时间戳。
  */
-export function exportFilename(format: ExportFormat, accounts: Account[]): string {
-  const ext = EXPORT_EXTENSION[format]
-  if (accounts.length === 1) {
-    const account = accounts[0]
-    const name = safeNamePart(account.nickname || account.email.split('@')[0])
+function accountsFilename(accounts: Account[], ext: string): string {
+  const account = accounts.length === 1 ? accounts[0] : undefined
+  if (account) {
+    const name = safeNamePart(account.nickname || account.email.split('@', 1)[0] || '')
     if (name) return `kiro-account-${name}-${exportStamp()}.${ext}`
   }
   return `kiro-accounts-${exportStamp()}.${ext}`
 }
 
-// ============ API Key 导出 ============
+export function exportFilename(format: ExportFormat, accounts: Account[]): string {
+  return accountsFilename(accounts, EXPORT_EXTENSION[format])
+}
+
+// API Key 导出
 
 /**
  * API Key 导出格式。
@@ -536,15 +540,11 @@ export function apiKeyExportFilename(): string {
   return `kiro-api-keys-${exportStamp()}.txt`
 }
 
-// ============ 分割导出（打包成 zip） ============
+// 分割导出（打包成 zip）
 
 /** 压缩包文件名：与多账号导出同一套命名，只是换成 .zip */
 export function bundleFilename(accounts: Account[]): string {
-  if (accounts.length === 1) {
-    const name = safeNamePart(accounts[0].nickname || accounts[0].email.split('@')[0])
-    if (name) return `kiro-account-${name}-${exportStamp()}.zip`
-  }
-  return `kiro-accounts-${exportStamp()}.zip`
+  return accountsFilename(accounts, 'zip')
 }
 
 /**

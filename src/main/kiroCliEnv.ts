@@ -1,11 +1,5 @@
-// 把 API Key 写成 Kiro CLI 认的环境变量 KIRO_API_KEY，免得用户每次开终端都手动 export
-//
-// 各平台写到「新开的终端会自动读取」的位置：
-//  - macOS / Linux：shell 启动文件里追加一段带标记的 export（zsh / bash / sh 的 rc 文件，fish 单独一个文件）
-//  - Windows：用户级环境变量（注册表 HKCU\Environment）。PowerShell、cmd、Git Bash 新开的窗口都会继承
-//
-// 只动带标记的那一段 / 那一个变量，移除时原样拿掉；Windows 上原来就有值的，移除时写回原值。
-// 已经开着的终端不会自动生效，要新开一个（Windows 上从已运行的 IDE 里开的终端，要先重启那个 IDE）。
+// 将 KIRO_API_KEY 写入用户环境。移除时清理受管条目，Windows 恢复用户自定义值。
+// 环境变量在新终端生效，从 IDE 打开终端时可能需要重启 IDE。
 import { execFile } from 'child_process'
 import { isUtf8 } from 'buffer'
 import { constants, existsSync, lstatSync, type Stats } from 'fs'
@@ -31,7 +25,7 @@ function assertKey(key: string): string {
   return value
 }
 
-// ============ macOS / Linux ============
+// macOS / Linux
 
 /**
  * 要写的启动文件：已经存在的都写（用户可能在 zsh 和 bash 之间切换），
@@ -205,7 +199,7 @@ async function readUnix(): Promise<{ value: string | null; locations: string[] }
   return { value, locations }
 }
 
-// ============ Windows ============
+// Windows
 
 /**
  * 用 PowerShell 读写用户级环境变量。
@@ -249,7 +243,7 @@ async function setWindows(value: string | null): Promise<void> {
   )
 }
 
-// ============ 对外 ============
+// 对外
 
 export async function kiroCliEnvStatus(): Promise<KiroCliEnvStatus> {
   if (process.platform === 'win32') {
@@ -269,7 +263,7 @@ export async function writeKiroCliEnv(rawKey: string): Promise<KiroCliEnvStatus>
   const backup = getKiroCliEnvBackup()
 
   if (process.platform === 'win32') {
-    // 只在第一次写入时记下用户原来的值；之后换 Key 不覆盖，移除时才能还原到最初的样子
+    // 首次写入时备份用户值，切换 Key 时保留这份快照。
     const original = backup ? backup.previousWindowsValue : await readWindows().catch(() => null)
     await setWindows(key)
     setKiroCliEnvBackup({ writtenAt: Date.now(), files: [], previousWindowsValue: original })

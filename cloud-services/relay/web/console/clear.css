@@ -1,0 +1,8 @@
+/* 清空弹窗（连接记录和操作日志共用）和完成后的提示 */
+.ranges.ant-radio-group {display:grid;margin:14px 0}
+.ranges .ant-radio-wrapper {padding:9px 12px;border-radius:9px;margin:0}
+.ranges .ant-radio-wrapper-checked {background:var(--brand-bg)}
+.ranges .ant-radio-wrapper>span:last-child {flex:1;display:flex;justify-content:space-between}
+.ranges .ant-radio-wrapper>span:last-child span {color:var(--muted)}
+.warning {color:var(--danger);margin:8px 0 16px;font-size:13px}
+.notice {pointer-events:none;position:fixed;bottom:24px;left:calc(50% + var(--frame-offset, 0px) / 2);transform:translateX(-50%);z-index:2;white-space:nowrap}

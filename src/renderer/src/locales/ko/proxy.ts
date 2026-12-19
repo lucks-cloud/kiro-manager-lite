@@ -1,8 +1,8 @@
-// 한국어 · proxy：本地反代页 views/ProxyView.vue
+// 한국어 · proxy：本地反代页 views/ProxyView.tsx
 import type { Namespace } from '../types'
 
 export default {
-  // ---- 通用 ----
+  // 通用
   nounAccount: '계정',
   nounApiKey: 'API Key',
   nounAccounts: '계정',
@@ -17,7 +17,7 @@ export default {
   streaming: '스트리밍',
   nonStreaming: '비스트리밍',
 
-  // ---- 风险提示 ----
+  // 风险提示
   riskTitle: '리버스 프록시는 위험이 따르므로 신중하게 사용하세요',
   collapse: '접기',
   expand: '펼치기',
@@ -37,7 +37,7 @@ export default {
   riskConfig:
     '{title}: 원클릭 연결은 클라이언트의 로컬 설정 파일을 수정합니다. 이 앱이 먼저 전체 백업을 만들고 원클릭 복원도 지원하지만, 직접 백업을 하나 더 남겨 두는 것을 권장합니다.',
 
-  // ---- 状态与开关 ----
+  // 状态与开关
   proxyTitle: '로컬 프록시',
   statusRunning: '실행 중',
   statusStopped: '중지됨',
@@ -58,7 +58,7 @@ export default {
   copyFullKeyTip: '클릭하여 전체 API Key 복사',
   keyNotSet: '설정되지 않았습니다. 오른쪽 위의 "다시 생성"을 눌러 생성하세요',
 
-  // ---- 监听地址与端口 ----
+  // 监听地址与端口
   portRequired: '포트를 입력해 주세요',
   savedRestarted: '저장했습니다. 새 주소로 서비스를 다시 시작했습니다',
   listenAddress: '수신 주소',
@@ -68,7 +68,7 @@ export default {
   lanNoKeyWarn: 'LAN에서 접근할 수 있는데 API Key 검증이 꺼져 있어, 같은 네트워크의 어떤 기기든 한도를 바로 쓸 수 있습니다',
   portChangedWarn: '포트를 바꾸면 원클릭 설정한 클라이언트에는 이전 주소가 남아 있으므로 다시 설정해야 합니다',
 
-  // ---- API Key ----
+  // API Key
   generateFailed: '생성하지 못했습니다',
   keyRegenerated: 'API Key를 다시 생성했습니다',
   regenerateConfirmTitle: 'API Key를 다시 생성할까요?',
@@ -76,13 +76,13 @@ export default {
     '기존 Key는 즉시 무효가 됩니다. {clients}에는 기존 Key가 설정되어 있으므로, 생성한 뒤 다시 "원클릭 설정"을 해야 합니다.',
   regenerateConfirmContent: '기존 Key는 즉시 무효가 됩니다. 이 Key로 연결한 클라이언트는 새 Key로 바꿔야 합니다.',
 
-  // ---- 启动前的风险确认 ----
+  // 启动前的风险确认
   startRiskAccount: '비공식 사용 방식이므로 비정상 트래픽이 위험 탐지에 걸릴 수 있으며, 계정이 속도 제한을 받거나 정지될 수 있습니다.',
   startRiskCredits: '호출할 때마다 본인 계정의 크레딧이 소모되며, agent가 자동으로 여러 차례 호출하면 빠르게 소진됩니다.',
   startRiskData: '클라이언트가 보내는 내용(소스 코드, 비밀 키 등)은 그대로 업스트림에 전달됩니다. API Key 검증은 켜 두세요.',
   startConfirm: '위험을 이해했으며 사용하겠습니다',
 
-  // ---- 参数 ----
+  // 参数
   paramsTitle: '매개변수',
   accountSource: '계정 소스',
   sourceAccount: '계정',
@@ -187,7 +187,7 @@ export default {
   requireApiKey: 'API Key 검증 강제',
   requireApiKeyWarn: '검증을 끄면 이 컴퓨터의 어떤 프로그램이든 계정 한도를 마음대로 쓸 수 있습니다',
 
-  // ---- 客户端接入：卡片 ----
+  // 客户端接入：卡片
   clientsTitle: '데스크톱 agent 원클릭 연결',
   groupCli: '명령줄 Agent',
   groupCliHint: '터미널에서 실행',
@@ -200,7 +200,7 @@ export default {
   clientsHint:
     '카드를 클릭하면 설정 파일 위치와 쓰기 / 복원 작업을 볼 수 있습니다. 다른 OpenAI 호환 클라이언트(Cherry Studio, Cline, Continue 등)는 위의 {url} 주소와 API Key를 직접 입력하면 됩니다.',
 
-  // ---- 客户端详情弹窗 ----
+  // 客户端详情弹窗
   pointedHere: '이 프록시에 연결됨',
   installedPickHint: '이미 설치했다면 {link}',
   clickToSet: '여기를 눌러 설정하세요',
@@ -227,7 +227,7 @@ export default {
   autoDetectRestored: '자동 감지로 복원했습니다',
   revealFailed: '폴더를 열지 못했습니다',
 
-  // ---- 写入 / 还原弹窗 ----
+  // 写入 / 还原弹窗
   promptTitleApplyConfirm: '{name} 설정 쓰기',
   promptTitleRestoreConfirm: '{name} 설정 복원',
   promptTitleApplyRunning: '{name} 설정을 쓰는 중',
@@ -303,7 +303,7 @@ export default {
     'ZCode가 자동으로 다시 불러오므로 모델 선택기의 "Kiro Manager Lite" 제공자에서 모델을 선택하면 됩니다. 보이지 않으면 다시 시작하세요.',
   restartHintKimi: '설정은 시작할 때만 읽으므로 Kimi Code를 다시 시작한 뒤 모델 선택기에서 Kiro 접두사가 붙은 모델을 선택하면 됩니다.',
 
-  // ---- 请求日志 ----
+  // 请求日志
   logTitle: '요청 로그',
   logCount: '({count}건, 실시간 업데이트)',
   clearLogs: '로그 지우기',
@@ -347,13 +347,13 @@ export default {
   streamSearchCalls: '검색 대행 {count}',
   streamRequestBody: '요청 본문 {size}',
 
-  // ---- 按账号消耗 ----
+  // 按账号消耗
   usageByAccount: '계정별 사용량',
   usageRequests: '요청 {count}회',
   usageFailed: '실패 {count}회',
   usageCredits: '{credits} 크레딧',
 
-  // ---- 单条日志详情 ----
+  // 单条日志详情
   logDetailTitle: '요청 상세 정보',
   colClient: '클라이언트',
   clientUnknown: '식별 안 됨',

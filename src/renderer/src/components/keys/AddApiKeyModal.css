@@ -1,0 +1,19 @@
+@scope (.add-api-key-modal) {
+  .field-hint {
+    margin-top: 4px;
+    font-size: 12px;
+  }
+
+  .muted {
+    color: var(--kal-muted);
+  }
+
+  /*
+   * 只换等宽字体。不能用全局的 .mono：它带 font-size: 12px，
+   * 输入框会比下面的备注框矮一截、字也小一号
+   */
+  .key-input input,
+  .key-input {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+}

@@ -1,42 +1,8 @@
-/**
- * 极简 xlsx 生成器：手写 OOXML + ZIP，不引第三方表格库。
- *
- * xlsx 本质是一个装着若干 XML 的 zip 包，需要的部件很少：
- *   [Content_Types].xml / _rels/.rels / xl/workbook.xml
- *   xl/_rels/workbook.xml.rels / xl/styles.xml / xl/worksheets/sheet1.xml
- * 单表导出用不到 sharedStrings，字符串一律走 inlineStr，省一层索引。
- */
-import { deflateRawSync } from 'zlib'
+// 单表 OOXML 使用内联字符串，表格和分割导出共用 ZIP 打包器。
+import { crc32, deflateRawSync } from 'node:zlib'
 import type { XlsxCellValue, XlsxColumn, XlsxSheet } from '../shared/types'
 
-// ============ ZIP ============
-
-interface ZipEntry {
-  name: string
-  /** 原始内容 */
-  raw: Buffer
-  /** deflate 后的内容 */
-  deflated: Buffer
-  crc: number
-}
-
-const CRC_TABLE = ((): Int32Array => {
-  const table = new Int32Array(256)
-  for (let i = 0; i < 256; i++) {
-    let c = i
-    for (let bit = 0; bit < 8; bit++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1
-    table[i] = c
-  }
-  return table
-})()
-
-function crc32(buf: Buffer): number {
-  let c = -1
-  for (let i = 0; i < buf.length; i++) c = CRC_TABLE[(c ^ buf[i]) & 0xff] ^ (c >>> 8)
-  return (c ^ -1) >>> 0
-}
-
-/** ZIP 用的 DOS 时间/日期；1980 年以前的时间没法表示，钳到 1980-01-01 */
+/** DOS 日期的起点为 1980-01-01。 */
 function dosDateTime(date: Date): { time: number; date: number } {
   const year = Math.max(1980, date.getFullYear())
   return {
@@ -45,23 +11,19 @@ function dosDateTime(date: Date): { time: number; date: number } {
   }
 }
 
-/**
- * 打包成 zip：统一用 deflate，不写 data descriptor，长度直接填在本地头里。
- * content 允许直接给 Buffer，这样 xlsx 这类二进制也能塞进同一个包。
- */
-function zip(files: { name: string; content: string | Buffer }[], now = new Date()): Buffer {
-  const { time, date } = dosDateTime(now)
-  const entries: ZipEntry[] = files.map((file) => {
-    const raw = Buffer.isBuffer(file.content) ? file.content : Buffer.from(file.content, 'utf-8')
-    return { name: file.name, raw, deflated: deflateRawSync(raw, { level: 9 }), crc: crc32(raw) }
-  })
-
+export function buildZip(files: { name: string; content: string | Buffer }[]): Buffer {
+  const { time, date } = dosDateTime(new Date())
   const locals: Buffer[] = []
   const centrals: Buffer[] = []
   let offset = 0
+  let centralSize = 0
 
-  for (const entry of entries) {
-    const name = Buffer.from(entry.name, 'utf-8')
+  // 逐个压缩，目录只保留文件长度、校验值和偏移量。
+  for (const file of files) {
+    const name = Buffer.from(file.name, 'utf-8')
+    const raw = Buffer.isBuffer(file.content) ? file.content : Buffer.from(file.content, 'utf-8')
+    const deflated = deflateRawSync(raw, { level: 9 })
+    const crc = crc32(raw)
     const local = Buffer.alloc(30)
     local.writeUInt32LE(0x04034b50, 0) // 本地文件头签名
     local.writeUInt16LE(20, 4) // 解压所需版本 2.0
@@ -69,12 +31,12 @@ function zip(files: { name: string; content: string | Buffer }[], now = new Date
     local.writeUInt16LE(8, 8) // 压缩方式 deflate
     local.writeUInt16LE(time, 10)
     local.writeUInt16LE(date, 12)
-    local.writeUInt32LE(entry.crc, 14)
-    local.writeUInt32LE(entry.deflated.length, 18)
-    local.writeUInt32LE(entry.raw.length, 22)
+    local.writeUInt32LE(crc, 14)
+    local.writeUInt32LE(deflated.length, 18)
+    local.writeUInt32LE(raw.length, 22)
     local.writeUInt16LE(name.length, 26)
     local.writeUInt16LE(0, 28) // 无扩展字段
-    locals.push(local, name, entry.deflated)
+    locals.push(local, name, deflated)
 
     const central = Buffer.alloc(46)
     central.writeUInt32LE(0x02014b50, 0) // 中央目录头签名
@@ -84,9 +46,9 @@ function zip(files: { name: string; content: string | Buffer }[], now = new Date
     central.writeUInt16LE(8, 10)
     central.writeUInt16LE(time, 12)
     central.writeUInt16LE(date, 14)
-    central.writeUInt32LE(entry.crc, 16)
-    central.writeUInt32LE(entry.deflated.length, 20)
-    central.writeUInt32LE(entry.raw.length, 24)
+    central.writeUInt32LE(crc, 16)
+    central.writeUInt32LE(deflated.length, 20)
+    central.writeUInt32LE(raw.length, 24)
     central.writeUInt16LE(name.length, 28)
     central.writeUInt16LE(0, 30) // 扩展字段
     central.writeUInt16LE(0, 32) // 注释
@@ -95,25 +57,25 @@ function zip(files: { name: string; content: string | Buffer }[], now = new Date
     central.writeUInt32LE(0, 38) // 外部属性
     central.writeUInt32LE(offset, 42) // 对应本地头的偏移
     centrals.push(central, name)
+    centralSize += central.length + name.length
 
-    offset += local.length + name.length + entry.deflated.length
+    offset += local.length + name.length + deflated.length
   }
 
-  const centralBuf = Buffer.concat(centrals)
   const end = Buffer.alloc(22)
   end.writeUInt32LE(0x06054b50, 0) // 中央目录结束签名
   end.writeUInt16LE(0, 4)
   end.writeUInt16LE(0, 6)
-  end.writeUInt16LE(entries.length, 8)
-  end.writeUInt16LE(entries.length, 10)
-  end.writeUInt32LE(centralBuf.length, 12)
+  end.writeUInt16LE(files.length, 8)
+  end.writeUInt16LE(files.length, 10)
+  end.writeUInt32LE(centralSize, 12)
   end.writeUInt32LE(offset, 16)
   end.writeUInt16LE(0, 20)
 
-  return Buffer.concat([...locals, centralBuf, end])
+  return Buffer.concat([...locals, ...centrals, end], offset + centralSize + end.length)
 }
 
-// ============ XML ============
+// XML
 
 /** XML 转义；顺带丢掉 XML 1.0 不允许出现的控制字符，免得整个文件打不开 */
 function escapeXml(value: string): string {
@@ -270,7 +232,7 @@ function cellXml(
 const MAX_LINK_LENGTH = 2079
 
 /** 超链接列里可以挂成链接的单元格：只认 http(s) 地址 */
-function isLinkable(value: XlsxCellValue): value is string {
+function isLinkable(value: XlsxCellValue | undefined): value is string {
   return typeof value === 'string' && /^https?:\/\//i.test(value) && value.length <= MAX_LINK_LENGTH
 }
 
@@ -282,14 +244,7 @@ interface SheetLink {
   location?: string
 }
 
-/**
- * 收集 link 列里的超链接，顺序即关系 id（rId1、rId2…）。
- *
- * 带 # 片段的地址必须拆开：关系的 Target 只放 # 之前的部分，片段走 hyperlink 的
- * location 属性 —— 这也是 Excel 自己的写法。整条塞进 Target 的话，Excel 打开时
- * 会判定内容有问题并「修复」，修复的做法就是把这一列的超链接全部丢掉。
- * Stripe 的结算链接正好带一长串 # 片段，所以这里必须拆。
- */
+/** 按 link 列顺序分配关系 ID。地址片段写入 hyperlink.location，其余部分写入关系 Target。 */
 function collectLinks(sheet: XlsxSheet): SheetLink[] {
   const links: SheetLink[] = []
   sheet.columns.forEach((column, i) => {
@@ -312,8 +267,12 @@ function collectLinks(sheet: XlsxSheet): SheetLink[] {
 function buildWorksheet(sheet: XlsxSheet, columnStyles: number[], links: SheetLink[]): string {
   const { columns, rows } = sheet
   // 列字母只跟列号有关：先算一遍，几千行 × 十几列就不必反复推算
-  const letters = columns.map((_c, i) => columnLetter(i))
-  const dimension = `A1:${letters[letters.length - 1] ?? 'A'}${rows.length + 1}`
+  const fields = columns.map((column, i) => ({
+    column,
+    letter: columnLetter(i),
+    style: columnStyles[i] ?? 0
+  }))
+  const dimension = `A1:${fields.at(-1)?.letter ?? 'A'}${rows.length + 1}`
 
   const cols = columns.some((c) => c.width)
     ? `<cols>${columns
@@ -324,17 +283,15 @@ function buildWorksheet(sheet: XlsxSheet, columnStyles: number[], links: SheetLi
         .join('')}</cols>`
     : ''
 
-  const header = `<row r="1"${ROW_HEIGHT_ATTR}>${columns
-    .map((c, i) => cellXml(`${letters[i]}1`, 1, c.title))
+  const header = `<row r="1"${ROW_HEIGHT_ATTR}>${fields
+    .map(({ column, letter }) => cellXml(`${letter}1`, 1, column.title))
     .join('')}</row>`
 
   const body = rows
     .map((row, rowIndex) => {
       const r = rowIndex + 2
-      const cells = columns
-        .map((column, i) =>
-          cellXml(`${letters[i]}${r}`, columnStyles[i], row[i] ?? null, column.format)
-        )
+      const cells = fields
+        .map(({ letter, style, column }, i) => cellXml(`${letter}${r}`, style, row[i] ?? null, column.format))
         .join('')
       return `<row r="${r}"${ROW_HEIGHT_ATTR}>${cells}</row>`
     })
@@ -362,14 +319,6 @@ function buildWorksheet(sheet: XlsxSheet, columnStyles: number[], links: SheetLi
   )
 }
 
-/**
- * 通用 zip 打包，供「分割导出」把多个文件装进一个压缩包。
- * 复用 xlsx 那套 ZIP 实现，不为此再引一个压缩库。
- */
-export function buildZip(files: { name: string; content: string | Buffer }[]): Buffer {
-  return zip(files)
-}
-
 /** 把一张表渲染成 xlsx 文件内容 */
 export function buildXlsx(sheet: XlsxSheet): Buffer {
   const { columnStyles, xml: styles } = buildStyles(sheet.columns)
@@ -394,7 +343,7 @@ export function buildXlsx(sheet: XlsxSheet): Buffer {
       ]
     : []
 
-  return zip([
+  return buildZip([
     {
       name: '[Content_Types].xml',
       content:

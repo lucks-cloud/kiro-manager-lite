@@ -1,0 +1,360 @@
+@scope (.proxy-page, .proxy-view-dialog, .proxy-request-drawer) {
+  :scope.proxy-page {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  /* 无边框 Card 默认带一层阴影，这里去掉，只保留描边 */
+  .tool-card {
+    border: 1px solid var(--kal-border);
+    box-shadow: none;
+  }
+  .tool-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+  }
+  .tool-main {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  /* 启动前风险确认：标题用警示色，要点压成三条，不重复页面顶部那份细则 */
+  .start-risk-title {
+    color: var(--ant-color-error, #ff4d4f);
+  }
+  .start-risk-list {
+    margin: 4px 0 0;
+    padding-left: 18px;
+    line-height: 1.8;
+    font-size: 13px;
+  }
+  .tool-title {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 9px;
+    font-size: 16px;
+  }
+  .tool-desc {
+    margin-top: 8px;
+    font-size: 13px;
+  }
+  .card-title {
+    font-size: 15px;
+  }
+  .card-title .muted {
+    font-size: 12px;
+    font-weight: 400;
+  }
+
+  /* 风险提示：整个模块最上面，红底，条目式列开 */
+  /* 在页面顶层，间距交给 .proxy-page 的 gap */
+  /* 和下面卡片的间距不单独设，统一用 .proxy-page 的 gap，与卡片之间一致 */
+  .risk-alert {
+    border-radius: 10px;
+  }
+  .risk-alert .ant-alert-action {
+    margin-left: 12px;
+  }
+  .risk-toggle {
+    padding: 0 4px;
+    font-size: 12px;
+  }
+  .risk-alert .ant-alert-message {
+    font-weight: 600;
+  }
+  /*
+   * 序号用「1、2、3、」：list-style 的 decimal 只能出「1.」，
+   * 所以关掉自带标记，用计数器自己画，并用悬挂缩进让折行和正文对齐。
+   */
+  .risk-list {
+    margin: 4px 0 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: risk;
+    font-size: 12px;
+    line-height: 1.85;
+  }
+  .risk-list li {
+    position: relative;
+    padding-left: 22px;
+    counter-increment: risk;
+  }
+  .risk-list li::before {
+    content: counter(risk) '、';
+    position: absolute;
+    left: 0;
+    font-weight: 600;
+  }
+  /* 顿号序号是中日文的写法，其他界面语言（跟着 <html lang>）用「1.」 */
+  .risk-list li:lang(en)::before,
+  .risk-list li:lang(ko)::before,
+  .risk-list li:lang(vi)::before {
+    content: counter(risk) '.';
+  }
+  .risk-list li + li {
+    margin-top: 2px;
+  }
+
+  /*
+   * 地址区：「本地反代 URL」和「API Key」两块并排，结构一样——
+   * 上面一行标题 + 右侧文字按钮，下面是内容。
+   */
+  .addr-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 10px;
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--kal-border);
+  }
+  .key-block {
+    display: flex;
+    flex-direction: column;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: var(--kal-block-bg);
+    font-size: 12px;
+  }
+  .key-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 22px;
+  }
+  .key-count {
+    font-size: 11px;
+  }
+  .key-actions {
+    display: inline-flex;
+    gap: 2px;
+    margin-left: auto;
+  }
+  /* 文字按钮宽度随文字，不能定死：定成图标按钮的 22px 会让几个按钮叠在一起 */
+  .key-block .ant-btn {
+    height: 22px;
+    padding: 0;
+  }
+  .key-value {
+    margin-top: 6px;
+    font-size: 13.5px;
+    font-weight: 600;
+    word-break: break-all;
+  }
+  .mini-tag {
+    margin: 0;
+    font-size: 11px;
+    line-height: 17px;
+  }
+
+  /*
+   * 两行地址对齐：外层定三列（标签 / 地址 / 复制），每一行用 subgrid 继承这三列。
+   * 这样标签列宽度 = 两个标签里较长的那个，不用写死一个像素值——
+   * 写死的话换字体、改文案都会重新错位。行本身还是一个盒子，分隔线照样画得出来。
+   */
+  .addr-list {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr) auto;
+    column-gap: 6px;
+    margin-top: 2px;
+  }
+  .addr-row {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    align-items: center;
+    padding: 5px 0;
+  }
+  .addr-row + .addr-row {
+    border-top: 1px solid var(--kal-border);
+  }
+  .addr-value {
+    min-width: 0;
+    font-weight: 600;
+    word-break: break-all;
+  }
+
+  .stat-grid {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .stat-num.ok {
+    color: #52c41a;
+  }
+  .stat-num.bad {
+    color: #ff4d4f;
+  }
+  /* 窄窗口下排成两排各四个，一排八个会把数字挤到换行 */
+  @media (max-width: 1100px) {
+    .stat-grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+  /* 表头里的说明问号 */
+  .head-help {
+    margin-left: 4px;
+    font-size: 12px;
+    cursor: help;
+  }
+
+  /* 参数表单：每行一组，标签定宽，控件后跟灰色说明 */
+  .form-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .field {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-size: 13px;
+  }
+  .field-label {
+    flex: 0 0 76px;
+    font-weight: 600;
+  }
+  .field-hint {
+    flex: 1 1 100%;
+    margin-left: 84px;
+    font-size: 12px;
+    line-height: 1.7;
+  }
+  /* 字段的第二行控件：与 field-hint 同样从标签右侧对齐 */
+  .field-sub {
+    flex: 1 1 100%;
+    margin-left: 84px;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  /* 同一行里并排几个开关；说明藏进标签的悬停提示，行里只留名字 */
+  .switch-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-right: 18px;
+  }
+  .switch-label {
+    cursor: help;
+    border-bottom: 1px dashed var(--kal-border);
+  }
+  /* 级联选择器自己是 flex:1，外面包一层给它一个确定的宽度 */
+  .client-placeholder {
+    min-height: 300px;
+  }
+  .model-picker {
+    display: flex;
+    min-height: 32px;
+    width: 420px;
+    max-width: 100%;
+  }
+  .field-hint.warn {
+    color: #d48806;
+  }
+  /* 地址 / Key 块里的文字按钮：去掉 link 按钮的内边距，按钮之间用 gap 隔开 */
+  .text-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .text-actions .ant-btn,
+  .text-btn {
+    padding: 0;
+    height: auto;
+  }
+  /* 说明文字里可点击复制的邮箱：沿用说明的颜色，悬停才显示为链接 */
+  /* 下划线用浅色：跟着文字色会是纯黑，太抢眼；悬停时再变成主题色 */
+  .copy-owner {
+    color: inherit;
+    border-bottom: 1px dashed var(--kal-muted);
+  }
+  .copy-owner:hover {
+    color: var(--kal-primary);
+    border-bottom-color: var(--kal-primary);
+  }
+
+  .listen-form {
+    margin-top: 8px;
+  }
+  .listen-hosts {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  /* 普通单选框，每项用圆角边框包成一块、彼此留间隔；选中项边框与底色跟随主题色 */
+  .boxed-radio {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .boxed-radio .ant-radio-wrapper {
+    margin: 0;
+    padding: 3px 12px;
+    border: 1px solid var(--kal-border);
+    border-radius: 6px;
+    transition:
+      border-color 0.2s,
+      background 0.2s;
+  }
+  .boxed-radio .ant-radio-wrapper:hover {
+    border-color: var(--kal-primary);
+  }
+  .boxed-radio .ant-radio-wrapper-checked {
+    border-color: var(--kal-primary);
+    background: color-mix(in srgb, var(--kal-primary) 8%, transparent);
+  }
+
+  /* 弹窗标题：图标与文字并排（启动前的风险确认） */
+  .modal-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  /* 开关的悬停说明：「开启时 / 关闭时」各占一行 */
+  .switch-tip {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    line-height: 1.6;
+  }
+  .switch-tip b {
+    font-weight: 600;
+  }
+  .log-effort {
+    color: var(--kal-primary);
+    font-weight: 600;
+  }
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .credit {
+    color: var(--kal-primary);
+    font-weight: 600;
+  }
+  .bad {
+    color: #ff4d4f;
+  }
+
+  .retry-list {
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: var(--kal-block-bg);
+  }
+  .detail-line {
+    font-size: 12px;
+    line-height: 1.7;
+    word-break: break-all;
+  }
+  .mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  .muted {
+    color: var(--kal-muted);
+  }
+}

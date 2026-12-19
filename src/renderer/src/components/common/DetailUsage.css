@@ -1,0 +1,39 @@
+@scope (.account-detail-drawer, .api-key-detail-drawer) {
+  .drawer-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .footer-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-left: auto;
+  }
+  .usage-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .usage-progress {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+  }
+  .usage-percent {
+    flex: 0 0 auto;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+  }
+  .cell-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+}

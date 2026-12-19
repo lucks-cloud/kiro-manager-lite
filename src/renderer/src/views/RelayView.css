@@ -1,0 +1,221 @@
+@scope (.relay-page, .relay-view-dialog) {
+  /* 卡片外观与 ProxyView 一致：两个页面 来回切，卡片、标题、说明文字的样子不变 */
+  :scope.relay-page {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  /* 无边框 Card 默认带一层阴影，这里去掉，只保留描边 */
+  .tool-card {
+    border: 1px solid var(--kal-border);
+    box-shadow: none;
+  }
+  .tool-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+  }
+  .tool-main {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .tool-title {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 9px;
+    font-size: 16px;
+  }
+  .tool-title .ant-tag {
+    margin: 0;
+  }
+  .tool-desc {
+    margin-top: 8px;
+    font-size: 13px;
+  }
+  .mini-tag {
+    margin: 0;
+    font-size: 11px;
+    line-height: 17px;
+  }
+
+  .client-placeholder {
+    min-height: 300px;
+  }
+  .provider-empty {
+    min-height: 40px;
+  }
+  .provider-empty .ant-empty {
+    margin: 20px 0 8px;
+  }
+
+  .provider-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 350px), 1fr));
+    gap: 12px;
+    margin-top: 12px;
+  }
+  .provider-item {
+    position: relative;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 15px 16px 12px;
+    border: 1px solid var(--kal-border);
+    border-radius: 16px;
+    background: var(--kal-card-bg);
+    cursor: pointer;
+    user-select: none;
+    transition: border-color 0.16s;
+  }
+  .provider-item.current {
+    border-color: #52c41a;
+  }
+  .provider-item:hover {
+    border-color: var(--kal-primary);
+  }
+  .provider-item:hover .pv-name,
+  .pv-name:focus-visible {
+    color: var(--kal-primary);
+  }
+  .ordering .provider-item {
+    transition: transform 0.15s ease;
+  }
+  .ordering .dragging {
+    z-index: 4;
+    border-color: var(--kal-primary);
+    transition: none;
+    cursor: grabbing;
+  }
+  .pv-main {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 9px;
+    min-width: 0;
+  }
+  .pv-url,
+  .pv-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pv-model-count {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--kal-muted);
+    font: inherit;
+    cursor: pointer;
+    transition: color 0.15s ease;
+  }
+  .pv-model-count:is(:hover, :focus-visible) {
+    color: var(--kal-primary);
+  }
+  .pv-url {
+    color: var(--kal-muted);
+    font-size: 12px;
+  }
+  .pv-meta {
+    margin-top: auto;
+  }
+  .pv-head {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    min-width: 0;
+  }
+  .pv-name {
+    font-size: 15px;
+    flex: 1;
+  }
+  .pv-note {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12px;
+  }
+  .pv-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 2px 14px;
+    min-width: 0;
+    font-size: 12px;
+  }
+  .pv-url {
+    min-width: 0;
+    font-weight: 600;
+    word-break: break-all;
+  }
+  /* 官网链接：沿用说明文字的颜色，悬停才显示为链接，和本地反代里可点的说明文字同一种观感 */
+  .pv-site {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--kal-muted);
+    cursor: pointer;
+  }
+  .pv-site:hover {
+    color: var(--kal-primary);
+  }
+  .pv-latency {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    cursor: help;
+  }
+  .pv-latency.good {
+    color: #52c41a;
+  }
+  .pv-latency.slow {
+    color: #d48806;
+  }
+  .pv-latency.bad {
+    color: #ff4d4f;
+  }
+  /* 文字按钮：去掉 link 按钮的内边距，按钮之间用 gap 隔开 */
+  .text-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .text-actions .ant-btn {
+    padding: 0;
+    height: auto;
+  }
+  .mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  /* 本机转发服务那一行：标签、状态点、地址、文字按钮排一行，和说明文字同一字号 */
+  .server-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    margin-top: 8px;
+    font-size: 13px;
+  }
+  .server-row .ant-badge-status-text {
+    font-size: 13px;
+  }
+  .server-url {
+    font-weight: 600;
+  }
+  .server-error {
+    margin-top: 4px;
+    color: #ff4d4f;
+    font-size: 12px;
+  }
+  .port-form {
+    margin-top: 8px;
+  }
+  .port-input {
+    width: 160px;
+  }
+  .muted {
+    color: var(--kal-muted);
+  }
+}

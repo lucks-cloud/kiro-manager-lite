@@ -1,8 +1,8 @@
-// 日本語 · proxy：本地反代页 views/ProxyView.vue
+// 日本語 · proxy：本地反代页 views/ProxyView.tsx
 import type { Namespace } from '../types'
 
 export default {
-  // ---- 通用 ----
+  // 通用
   nounAccount: 'アカウント',
   nounApiKey: 'API Key',
   nounAccounts: 'アカウント',
@@ -17,7 +17,7 @@ export default {
   streaming: 'ストリーミング',
   nonStreaming: '非ストリーミング',
 
-  // ---- 风险提示 ----
+  // 风险提示
   riskTitle: 'リバースプロキシにはリスクがあります。慎重にご利用ください',
   collapse: '折りたたむ',
   expand: '展開',
@@ -37,7 +37,7 @@ export default {
   riskConfig:
     '{title}：ワンクリック書き込みはクライアントのローカル設定ファイルを書き換えます。このアプリは先に完全なバックアップを取り、ワンクリックで復元できますが、ご自身でも控えを残しておくことをおすすめします。',
 
-  // ---- 状态与开关 ----
+  // 状态与开关
   proxyTitle: 'ローカルプロキシ',
   statusRunning: '実行中',
   statusStopped: '停止中',
@@ -58,7 +58,7 @@ export default {
   copyFullKeyTip: 'クリックして API Key 全体をコピー',
   keyNotSet: '未設定です。右上の「再生成」をクリックして作成してください',
 
-  // ---- 监听地址与端口 ----
+  // 监听地址与端口
   portRequired: 'ポートを入力してください',
   savedRestarted: '保存しました。新しいアドレスでサービスを再起動しました',
   listenAddress: '待ち受けアドレス',
@@ -70,7 +70,7 @@ export default {
   portChangedWarn:
     'ポートを変更すると、ワンクリック書き込み済みのクライアントには古いアドレスが残るため、もう一度書き込む必要があります',
 
-  // ---- API Key ----
+  // API Key
   generateFailed: '生成に失敗しました',
   keyRegenerated: 'API Key を再生成しました',
   regenerateConfirmTitle: 'API Key を再生成しますか？',
@@ -78,7 +78,7 @@ export default {
     '古い Key はすぐに無効になります。{clients} には古い Key が書き込まれているため、生成後にもう一度「ワンクリック書き込み」が必要です。',
   regenerateConfirmContent: '古い Key はすぐに無効になります。この Key で接続しているクライアントは新しい Key に変更する必要があります。',
 
-  // ---- 启动前的风险确认 ----
+  // 启动前的风险确认
   startRiskAccount:
     '非公式な使い方です。異常なトラフィックは不正検知に引っかかる可能性があり、アカウントがレート制限や利用停止になることがあります。',
   startRiskCredits:
@@ -87,7 +87,7 @@ export default {
     'クライアントが送る内容（ソースコード、キーなど）はそのままアップストリームに転送されます。API Key の検証はオンのままにしてください。',
   startConfirm: '理解したうえで有効にする',
 
-  // ---- 参数 ----
+  // 参数
   paramsTitle: 'パラメータ',
   accountSource: 'アカウントの取得元',
   sourceAccount: 'アカウント',
@@ -193,7 +193,7 @@ export default {
   requireApiKey: 'API Key の検証を必須にする',
   requireApiKeyWarn: '検証をオフにすると、このコンピューター上のどのプログラムでもあなたのアカウントのクレジットを勝手に使えます',
 
-  // ---- 客户端接入：卡片 ----
+  // 客户端接入：卡片
   clientsTitle: 'デスクトップ agent にワンクリック接続',
   groupCli: 'コマンドライン Agent',
   groupCliHint: 'ターミナルで実行',
@@ -206,7 +206,7 @@ export default {
   clientsHint:
     'カードをクリックすると、設定ファイルの場所と書き込み / 復元の操作を確認できます。その他の OpenAI 互換クライアント（Cherry Studio、Cline、Continue など）は、上の {url} と API Key を手動で入力してください。',
 
-  // ---- 客户端详情弹窗 ----
+  // 客户端详情弹窗
   pointedHere: 'このプロキシを使用中',
   installedPickHint: 'インストール済みの場合は、{link}',
   clickToSet: 'ここをクリックして設定してください',
@@ -233,7 +233,7 @@ export default {
   autoDetectRestored: '自動検出に戻しました',
   revealFailed: 'フォルダを開けませんでした',
 
-  // ---- 写入 / 还原弹窗 ----
+  // 写入 / 还原弹窗
   promptTitleApplyConfirm: '{name} の設定を書き込む',
   promptTitleRestoreConfirm: '{name} の設定を復元する',
   promptTitleApplyRunning: '{name} の設定を書き込んでいます',
@@ -313,7 +313,7 @@ export default {
   restartHintKimi:
     '設定は起動時にのみ読み込まれます。Kimi Code を再起動してから、モデル選択で Kiro で始まるモデルを選んでください。',
 
-  // ---- 请求日志 ----
+  // 请求日志
   logTitle: 'リクエストログ',
   logCount: '（{count} 件、リアルタイム更新）',
   clearLogs: 'ログをクリア',
@@ -357,13 +357,13 @@ export default {
   streamSearchCalls: 'ウェブ検索の代行 {count}',
   streamRequestBody: 'リクエストボディ {size}',
 
-  // ---- 按账号消耗 ----
+  // 按账号消耗
   usageByAccount: 'アカウント別の消費',
   usageRequests: '{count} 件のリクエスト',
   usageFailed: '{count} 件の失敗',
   usageCredits: '{credits} クレジット',
 
-  // ---- 单条日志详情 ----
+  // 单条日志详情
   logDetailTitle: 'リクエストの詳細',
   colClient: 'クライアント',
   clientUnknown: '不明',

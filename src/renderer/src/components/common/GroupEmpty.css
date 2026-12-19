@@ -1,0 +1,21 @@
+@scope (.group-empty) {
+  :scope.group-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    border-radius: 10px;
+    background: var(--kal-block-bg);
+    color: var(--kal-muted);
+  }
+
+  .group-empty-icon {
+    font-size: 32px;
+    opacity: 0.55;
+  }
+
+  .group-empty-text {
+    font-size: 12px;
+  }
+}

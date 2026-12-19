@@ -53,7 +53,7 @@ export interface ShellApproveYamlBackup {
 /** Kiro IDE settings.json 里命令审批相关键的原值 */
 export interface ShellApproveSettingsBackup {
   path: string
-  /** 原本是否存在该键；false 表示关闭时应删除该键而不是写空数组 */
+  /** 记录写入时键是否存在，方便还原时区分删除键与恢复空数组。 */
   hadTrustedCommands: boolean
   trustedCommands?: unknown
   hadCommandDenylist: boolean
@@ -80,7 +80,7 @@ export interface KiroCliEnvBackup {
   writtenAt: number
   /** macOS / Linux：写过的启动文件；created 表示文件是我们新建的，移除后为空就删掉 */
   files: { path: string; created: boolean }[]
-  /** Windows：第一次写入前用户原有的值（没有则为 null），移除时写回 */
+  /** Windows 环境变量快照，null 表示移除时需删除该变量。 */
   previousWindowsValue: string | null
 }
 
@@ -104,7 +104,7 @@ interface Schema {
   machineIdBackup: MachineIdBackup | null
   /** 本地反代配置 */
   proxyConfig: ProxyConfig
-  /** 升级前的反代按账号用量；现存于 proxyUsageStore，这里只在迁移时读一次 */
+  /** 迁入 proxyUsageStore 的账号用量数据。 */
   proxyUsage?: ProxyAccountUsage[]
   /** 从账号拉回的模型列表 */
   proxyModels: ProxyModelCache | null
@@ -116,7 +116,7 @@ interface Schema {
   proxyClientPaths: Record<string, string>
   /** 自定义的反代 API Key（默认 Key 仍在 proxyConfig.apiKey） */
   proxyApiKeys: ProxyApiKey[]
-  /** 升级前的反代按 Key 用量；现存于 proxyUsageStore，这里只在迁移时读一次 */
+  /** 迁入 proxyUsageStore 的 Key 用量数据。 */
   proxyKeyUsage?: Record<string, ProxyKeyUsage>
   /** 一次性迁移标记：载荷上限默认值 900 → 153600，见 migratePayloadDefault */
   proxyPayloadDefault153600: boolean
@@ -240,10 +240,7 @@ function markDirty(key: keyof Schema): void {
   storeFlushTimer = setTimeout(flushInBackground, STORE_FLUSH_MS)
 }
 
-// 兜底：任何退出路径（含 app.exit）在进程结束前都把没写的写掉
-process.on('exit', flushStore)
-
-// ============ 初始化 ============
+// 初始化
 
 /** 主库回到出厂默认值 */
 export function resetStoreData(): void {
@@ -350,17 +347,9 @@ export function getProxyModelField<K extends 'effort' | 'maxInputTokens'>(
   return value && typeof value === 'object' ? structuredClone(value) : value
 }
 
-// ============ 本地反代 ============
+// 本地反代
 
-/**
- * 一次性迁移：磁盘上存的载荷上限若是旧默认值 900，迁到当前默认值 153600。
- *
- * 只靠 DEFAULT_PROXY_CONFIG 不够：saveProxyConfig 每次都把「默认值 + 改动」整份写回，
- * 只要保存过任何一项参数，900 就已经作为实值落了盘，默认值盖不上去。
- * 这里把「恰好等于旧默认值」的存值当成没设置过，删掉让它回落到当前默认。
- *
- * 只跑一次（用标记记住）：迁移之后用户如果自己把它设成 900，那是有意的，不能再被改掉。
- */
+/** 仅首次读取时把存储的载荷上限 900 视为默认值，使其跟随默认配置。后续手动设置 900 仍生效。 */
 let payloadMigrated = false
 
 function migratePayloadDefault(): void {
@@ -378,11 +367,7 @@ function migratePayloadDefault(): void {
   write('proxyPayloadDefault153600', true)
 }
 
-/**
- * 一次性迁移：强制校验 API Key 默认打开。
- * 与载荷上限同理，保存过任何参数后 requireApiKey 已作为实值落盘，默认值盖不上去，
- * 所以对已有配置统一打开一次。之后用户自己关掉是有意的，不再改回来。
- */
+/** 首次迁移启用 API Key 校验，后续尊重用户选择。 */
 function migrateRequireKeyDefault(): void {
   if (read('proxyRequireKeyDefault')) return
   const raw = read('proxyConfig') as Partial<ProxyConfig> | undefined
@@ -402,12 +387,7 @@ export function getProxyConfig(): ProxyConfig {
   return normalizeAccountStrategy(merged)
 }
 
-/**
- * 已存配置里的旧调度字段换算成当前策略，保证选号结果不变：
- *  - single + accountId      → selected + [accountId]
- *  - roundRobin + poolIds 非空 → selected + poolIds（旧字段的含义就是在这几个号里轮询）
- * 换算后删掉旧字段；下次保存时写回的就是新形状，这里不会再命中。
- */
+/** 将 single 的 accountId 和 roundRobin 的非空 poolIds 规范为 selected 的 accountIds，保持选号范围。 */
 function normalizeAccountStrategy(config: ProxyConfig): ProxyConfig {
   const legacy = config as ProxyConfig & { accountId?: string | null; poolIds?: string[] }
   const mode = legacy.accountMode as string
@@ -432,11 +412,7 @@ export function saveProxyConfig(patch: Partial<ProxyConfig>): ProxyConfig {
   return merged
 }
 
-/**
- * 取出主库里残留的反代用量统计并从主库删掉。
- * 统计存在单独的 kiro-proxy-usage 文件（见 proxyUsageStore），这里只在首次载入时调一次，
- * 把主库里残留的数据交过去。
- */
+/** 首次加载将反代用量从主库转入独立的 kiro-proxy-usage 文件。 */
 interface LegacyUsage {
   accounts: ProxyAccountUsage[]
   keys: Record<string, ProxyKeyUsage>
@@ -493,9 +469,9 @@ export function setProxyClientBackup(target: string, backup: ProxyClientBackup |
   write('proxyClientBackups', all)
 }
 
-// ============ API反代 ============
+// API反代
 
-/** 读出来的供应商逐条校验形状：手改过的或旧版本写的坏条目直接丢掉，免得界面和写入时报错 */
+/** 加载时跳过结构无效的供应商配置。 */
 function isRelayProvider(value: unknown): value is RelayProvider {
   const p = value as Partial<RelayProvider> | null
   return (
@@ -536,11 +512,10 @@ export function hasRelayProviders(): boolean {
 /** 普通转发不需要读取模型目录。仅复制请求实际使用的四个字符串。 */
 export function getRelayRoute(id: string): Pick<RelayProvider, 'id' | 'name' | 'baseUrl' | 'apiKey'> | undefined {
   const row = findRelayRow(id)
-  if (row) return { id: row.id, name: row.name, baseUrl: row.baseUrl, apiKey: row.apiKey }
+  return row ? { id: row.id, name: row.name, baseUrl: row.baseUrl, apiKey: row.apiKey } : undefined
 }
 
-// 旧版本的模型可能是纯 ID 字符串。清洗后模型数组和每条记录都是新对象，
-// 其余字段仍要深拷贝，避免调用方修改主库快照。
+// 模型列表兼容纯 ID 字符串。深拷贝其他字段，避免外部修改主库快照。
 function copyRelayProvider({ models, ...fields }: RelayProvider): RelayProvider {
   return { ...structuredClone(fields), models: cleanRelayModels(models) }
 }
@@ -658,25 +633,24 @@ export function setMachineIdBackup(backup: MachineIdBackup | null): void {
 
 /** 权限配置备份：仅在开关开启期间存在，关闭还原后清空 */
 export function getShellApproveBackup(): ShellApproveBackup | null {
-  const raw = read('shellApproveBackup') as Record<string, unknown> | null | undefined
+  const raw = read('shellApproveBackup')
   if (!raw || typeof raw !== 'object') return null
 
-  // 1.0.4 以下版本写的备份只含 permissions.yaml、字段平铺在顶层，读取时换算成当前形状
-  if (typeof raw.content === 'string' && !raw.yaml && !raw.settings) {
+  // 仅读取顶层 content 的备份时，将其规范为 permissions.yaml 快照。
+  if ('content' in raw && typeof raw.content === 'string' && !raw.yaml && !raw.settings) {
     return {
       savedAt: Number(raw.savedAt) || Date.now(),
-      yaml: { existed: raw.existed === true, content: raw.content }
+      yaml: { existed: 'existed' in raw && raw.existed === true, content: raw.content }
     }
   }
-  if (!raw.yaml && !raw.settings) return null
-  return raw as unknown as ShellApproveBackup
+  return raw.yaml || raw.settings ? raw : null
 }
 
 export function setShellApproveBackup(backup: ShellApproveBackup | null): void {
   write('shellApproveBackup', backup)
 }
 
-/** 当前有效的订阅档位，用于识别磁盘上遗留的废弃值 */
+/** 允许持久化的订阅档位。 */
 const VALID_SUBSCRIPTION_TYPES = new Set<string>([
   'Free',
   'Pro',
@@ -687,17 +661,7 @@ const VALID_SUBSCRIPTION_TYPES = new Set<string>([
   'Student'
 ] satisfies SubscriptionType[])
 
-/**
- * 按 title 重新对齐订阅档位，就地改写并落盘。
- *
- * subscription.type 是从 title 派生出来的持久化值。磁盘上可能有 Power 账号存着
- * 'Enterprise'，而 Enterprise 不是订阅档位（它是登录方式）。判定逻辑只作用于新算出的值，
- * 不重新对齐的话已存的值不会变，筛选面板里的 Power 会一直是 0，除非把每个账号的用量都重新刷一遍。
- *
- * 放在这个唯一读取入口上做，比放在渲染进程的 store.load() 里可靠：后者只在 load
- * 时跑一次，热重载或 store 状态被保留时根本不会执行。
- * 幂等；title 缺失时无判据，只把已废弃的档位归到 Free，其余保持原值。
- */
+/** 按 title 校正订阅档位并保存。缺少 title 时仅将无效档位归入 Free。 */
 /**
  * 已对齐过的账号表（按对象身份记）。快照里的账号表只在写入时整体换新，
  * 同一个对象对齐一次就够了；反代每个请求都经 viewAccountData 读一次，
@@ -752,7 +716,8 @@ function acceptAccountFields(changes: AccountChanges) {
   const current = viewAccountData()
   const next = applyAccountChanges(current, changes)
   for (const edit of changes.rows) {
-    if (Object.hasOwn(edit.set, 'subscription')) alignSubscription(next.accounts[edit.index])
+    const row = next.accounts[edit.index]
+    if (row && Object.hasOwn(edit.set, 'subscription')) alignSubscription(row)
   }
   alignedTables.add(next)
   snapshot!.accountData = next
@@ -808,31 +773,19 @@ export function getSettings(): AppSettings {
   const raw = (read('settings') ?? {}) as Partial<Schema['settings']> & { darkMode?: unknown }
   const { darkMode, cloudConsent, ...rest } = raw
   const merged: AppSettings = { ...DEFAULT_SETTINGS, ...rest }
-  /*
-   * 已存设置里可能只有 darkMode 开关而没有 themeMode，此时按 darkMode 换算，明暗保持不变；
-   * 不能直接落到默认的「自动」，否则开着浅色的人会在系统深色时突然变黑。
-   * 旧键在下一次保存时自然被丢掉（rest 里已经没有它）。
-   */
+  /* 缺少 themeMode 时从 darkMode 推导，保留明确的明暗偏好。 */
   if (rest.themeMode === undefined && typeof darkMode === 'boolean') {
     merged.themeMode = darkMode ? 'dark' : 'light'
   }
   // 存值不是十六进制色值（如 system）时回到默认紫
   if (!/^#[0-9a-f]{6}$/i.test(merged.primaryColor)) merged.primaryColor = DEFAULT_PRIMARY_COLOR
-  /*
-   * 界面语言：新装（一项设置都没存过）默认跟随系统；
-   * 从没有这项的旧版本升级上来的，界面原本就是简体中文，保持不变，不因系统是英文就突然换语言。
-   * 存值不是认识的语言（如以后删掉的语言）时按跟随系统处理。
-   */
+  /* 全新配置和无效语言值跟随系统。已有配置缺少语言字段时使用简体中文。 */
   if (rest.language === undefined) {
     merged.language = Object.keys(rest).length > 0 ? 'zh-CN' : 'system'
   } else if (!isLanguageSetting(merged.language)) {
     merged.language = 'system'
   }
-  /*
-   * Kiro UA 请求头版本号的默认值升级：每次保存设置都会把整份合并结果写盘，没动过这项的用户
-   * 存的也是旧默认值。存值恰好等于旧默认组合时视为「没改过」，换成新默认；
-   * 用户自己选过的组合原样保留（旧默认 0.12.333 不在级联可选列表里，只可能来自默认值或恢复默认）。
-   */
+  /* IDE 与 SDK 版本同时匹配迁移条件时应用默认组合，保留其他版本选择。 */
   if (
     merged.kiroIdeVersion === LEGACY_DEFAULT_KIRO_IDE_VERSION &&
     merged.awsSdkVersion === LEGACY_DEFAULT_AWS_SDK_VERSION
@@ -996,7 +949,7 @@ export function getStorePath(): string {
   return store.path
 }
 
-// ============ Key 网关数据 ============
+// Key 网关数据
 
 /** Key 网关数据的独立副本：调用方可以修改，改完经 setKeyData 落盘 */
 export function getKeyData(): KeyGatewayData {
@@ -1053,6 +1006,7 @@ export function updateKeyEntry(
   const index = keyPosition(id, data)
   if (index === undefined) return
   const previous = data.keys[index]
+  if (!previous) return
   const row = structuredClone(previous)
   if (change(row) === false) return
   if (row.id !== previous.id || row.key !== previous.key || row.region !== previous.region) {
@@ -1121,7 +1075,7 @@ function stageGatewaySetting(current: Readonly<KeyGatewayData>, plan: GatewaySet
   return { ...current, keys, region }
 }
 
-/** 校验端点期间若表格被替换，改为返回最新全量数据。 */
+/** 校验期间表格被替换时返回最新全量数据。 */
 export function saveGatewayFields(plan: GatewaySetting): () => GatewayFields | KeyGatewayData {
   const next = stageGatewaySetting(viewKeyData(), plan)
   if (next) {
@@ -1155,13 +1109,13 @@ export function saveGatewaySettingsPath(settingsPath: string): void {
 }
 
 function normalizeKeyData(data: Partial<KeyGatewayData> | undefined): KeyGatewayData {
-  // 用默认值打底，兼容旧数据缺字段
+  // 使用默认值补齐缺失字段。
   const merged: KeyGatewayData = { ...DEFAULT_KEY_GATEWAY_DATA, ...(data ?? {}) }
   if (!Array.isArray(merged.keys)) merged.keys = []
   if (!merged.ports || typeof merged.ports.krs !== 'number' || typeof merged.ports.cps !== 'number') {
     merged.ports = { ...DEFAULT_KEY_GATEWAY_DATA.ports }
   }
-  // 区域按 Key 各存一份；没有 region 的 Key（1.0.6 以下版本写入）沿用顶层的全局区域
+  // 单个 Key 缺少 region 时使用全局区域。
   const fallbackRegion = String(merged.region || DEFAULT_KEY_GATEWAY_DATA.region).trim()
   merged.region = fallbackRegion || DEFAULT_KEY_GATEWAY_DATA.region
   merged.keys = merged.keys.map((entry) =>
@@ -1183,7 +1137,7 @@ export function setKeyData(data: KeyGatewayData): void {
   })
 }
 
-// ============ 备份目录 ============
+// 备份目录
 
 /** 自动备份的 JSON 存放位置；清除全部数据时整个目录一起删 */
 export function getBackupDir(): string {

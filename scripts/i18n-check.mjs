@@ -51,7 +51,7 @@ function stripLineComment(line) {
 const findings = []
 for (const target of targets) {
   for (const file of walk(target)) {
-    if (!/\.(ts|vue|mjs|js)$/.test(file) || file.endsWith('.d.ts')) continue
+    if (!/\.(tsx?|mjs|jsx?)$/.test(file) || file.endsWith('.d.ts')) continue
     const lines = readFileSync(file, 'utf8').split('\n')
     let inBlock = false
     let inHtmlComment = false

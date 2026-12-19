@@ -1,8 +1,8 @@
-// 한국어 · accounts：账户管理页 views/AccountsView.vue、stores/accounts.ts、components/accounts/AccountCard.vue
+// 한국어 · accounts：账户管理页 views/AccountsView.tsx、stores/accounts.ts、components/accounts/AccountCard.tsx
 import type { Namespace } from '../types'
 
 export default {
-  // ============ stores/accounts.ts ============
+  // stores/accounts.ts
   tokenValid: '유효',
   tokenExpired: '만료됨',
   verifyFailed: '검증에 실패했습니다',
@@ -22,7 +22,7 @@ export default {
   taskFullRefresh: '토큰 및 크레딧 일괄 갱신',
   restartIdeFailed: 'Kiro IDE를 재시작하지 못했습니다',
 
-  // ============ 도구 모음 갱신 버튼 ============
+  // 도구 모음 갱신 버튼
   refreshingFull: '토큰과 크레딧을 갱신하는 중...',
   refreshingKeyAndUsage: '토큰, 사용량/크레딧을 갱신하는 중...',
   refreshingKey: '토큰을 갱신하는 중...',
@@ -33,7 +33,7 @@ export default {
   refreshUsageMenu: '사용량 및 크레딧 갱신{suffix}',
   refreshBothMenu: '토큰 및 사용량·크레딧 갱신{suffix}',
 
-  // ============ 검색 범위 ============
+  // 검색 범위
   searchSmart: '스마트 검색',
   searchAllPlaceholder: '이메일 / 닉네임 / 메모 검색',
   searchEmailPlaceholder: '이메일만 검색',
@@ -41,7 +41,7 @@ export default {
   searchNicknamePlaceholder: '닉네임만 검색',
   searchNotePlaceholder: '메모만 검색',
 
-  // ============ 도구 모음과 통계 표시줄 ============
+  // 도구 모음과 통계 표시줄
   batchQuery: '일괄 조회',
   addAccount: '계정 추가',
   importFromFile: '파일에서 가져오기',
@@ -67,7 +67,7 @@ export default {
   removeCount: '삭제({count}개)',
   selectedCount: '{count}개 선택됨',
 
-  // ============ 빈 상태 ============
+  // 빈 상태
   emptyHint: '아직 계정이 없습니다. 먼저 추가하거나 가져오세요',
   trashNoMatch: '휴지통에 조건에 맞는 계정이 없습니다',
   trashEmpty: '휴지통이 비어 있습니다',
@@ -75,11 +75,11 @@ export default {
   addCardSub: '온라인 로그인 또는 자격 증명 붙여넣기',
   noMatch: '필터 조건에 맞는 계정이 없습니다',
 
-  // ============ 일괄 조회 대화상자 ============
+  // 일괄 조회 대화상자
   batchQueryFields: '이메일, 닉네임, 메모',
   batchQueryPlaceholder: 'a@gmail.com\n@outlook.com\n메모의 키워드',
 
-  // ============ 메모, 개별 계정 작업 ============
+  // 메모, 개별 계정 작업
   noteSet: '계정 {count}개에 메모를 설정했습니다',
   noteCleared: '계정 {count}개의 메모를 지웠습니다',
   keyRefreshedSynced: '토큰을 갱신하고 Kiro IDE에 동기화했습니다',
@@ -93,7 +93,7 @@ export default {
   switchFailed: '전환 실패: {error}',
   accountLabelWithNickname: '{nickname} ({email})',
 
-  // ============ Kiro CLI 로그인 / 모두 로그인 ============
+  // Kiro CLI 로그인 / 모두 로그인
   noAccountToLogin: '로그인할 계정이 없습니다',
   cliLoginFailed: 'Kiro CLI 로그인 실패',
   cliLoginFailedLead:
@@ -119,7 +119,7 @@ export default {
     '자격 증명은 이미 기록되었습니다. 터미널에서 kiro-cli whoami를 실행해 직접 확인할 수 있으며, 안 되면 이 계정을 갱신한 후 다시 시도하세요.',
   cliEffectiveTip: '이미 실행 중인 kiro-cli / KiroCrew는 다음에 자격 증명을 읽을 때 적용됩니다.',
 
-  // ============ 휴지통과 삭제 ============
+  // 휴지통과 삭제
   movedToTrash: '계정 {count}개를 휴지통으로 이동했습니다',
   restoredFromTrash: '계정 {count}개를 휴지통에서 복원했습니다',
   accountGone: '계정이 더 이상 존재하지 않습니다',
@@ -136,7 +136,7 @@ export default {
   deleteManyContent:
     '삭제 후에는 복구할 수 없습니다. 먼저 백업을 내보내는 것을 권장하며, 휴지통으로 옮길 수도 있습니다.',
 
-  // ============ 오른쪽 클릭 메뉴 ============
+  // 오른쪽 클릭 메뉴
   menuSetNote: '메모 설정',
   menuSetGroup: '그룹 설정',
   menuCreateApiKey: 'API Key 생성',
@@ -151,7 +151,7 @@ export default {
   menuRemoveSelected: '선택한 계정 삭제({count}개)',
   menuWithCount: '{label}({count}개)',
 
-  // ============ 일괄 갱신 ============
+  // 일괄 갱신
   batchKeyDone: '토큰 갱신 완료',
   batchKeyAborted: '토큰 갱신 중단됨',
   batchUsageDone: '사용량 갱신 완료',
@@ -169,7 +169,7 @@ export default {
   batchResultWithFailed: '{title}: 성공 {success}, 실패 {failed}{skipped}',
   batchResult: '{title}: 성공 {success}{skipped}',
 
-  // ============ 로그아웃 ============
+  // 로그아웃
   logoutIdeTitle: '{email} 로그아웃',
   logoutIdeContent:
     '~/.aws/sso/cache 안의 모든 파일을 삭제하려고 합니다. 이 폴더를 공유하는 다른 앱에서도 로그아웃될 수 있습니다. 이후 IDE에서 다시 로그인하거나 계정을 전환하세요.',
@@ -180,7 +180,7 @@ export default {
     '이 기기의 kiro-cli 자격 증명(키체인과 data.sqlite3)을 정리합니다. Kiro CLI / KiroCrew에서 다시 로그인해야 합니다.',
   logoutCliDone: 'Kiro CLI에서 로그아웃했습니다',
 
-  // ============ components/accounts/AccountCard.vue ============
+  // components/accounts/AccountCard.tsx
   cardUpdatedTitle: '사용량 및 크레딧 업데이트: {time}',
   cardQuotaBase: '기본',
   cardQuotaTrial: '체험',

@@ -2,7 +2,7 @@
 import type { Namespace } from '../types'
 
 export default {
-  // ============ 通用 ============
+  // 通用
   download: '下載',
   downloadFailed: '下載失敗',
   listSeparator: '、',
@@ -17,14 +17,14 @@ export default {
   refetch: '重新取得',
   credits: '點數',
 
-  // ============ 健康檢查請求紀錄（TestOutputPanel / ChatAttemptList） ============
+  // 健康檢查請求紀錄（TestOutputPanel / ChatAttemptList）
   attemptNo: '第 {n} 次',
   attemptViewTip: '檢視第 {n} 次請求的完整回應',
   attemptCancelled: '已中止',
   attemptNoResponse: '無回應',
   attemptNoProfileArn: '不帶 profileArn',
 
-  // ============ 發現新版本（UpdateAvailableModal / stores/update） ============
+  // 發現新版本（UpdateAvailableModal / stores/update）
   updateTitle: '發現新版本',
   updateAvailable: '有新版本可以更新',
   updatePublishedAt: '發布於 {date}',
@@ -65,7 +65,7 @@ export default {
   updateCheckFailed: '檢查更新失敗，請稍後再試',
   updateInstallFailed: '啟動安裝失敗',
 
-  // ============ 批次取得模型（BatchModelsModalBase） ============
+  // 批次取得模型（BatchModelsModalBase）
   batchModelsTitle: '批次取得模型',
   batchConcurrency: '並行數',
   noModelsReturned: '官方沒有回傳任何可用模型',
@@ -81,8 +81,8 @@ export default {
   batchModelsExported: '已匯出 {count} 個{gap}{noun}{gap}的模型清單',
   batchModelsFilename: '{prefix}{count}個-{stamp}.{ext}',
   batchModelsTotal: '共 {count} 個{gap}{noun}',
-  batchModelsOk: '成功 {count}',
-  batchModelsFail: '失敗 {count}',
+  batchOk: '成功 {count}',
+  batchFail: '失敗 {count}',
   batchModelsPending: '未取得 {count}',
   batchModelsProgress: '正在取得 {current}/{total}',
   batchModelsFilterLabel: '依模型數量',
@@ -99,7 +99,7 @@ export default {
   batchModelsAborting: '正在中止',
   batchModelsAbort: '中止',
 
-  // ============ 健康檢查回應（TestOutputPanel） ============
+  // 健康檢查回應（TestOutputPanel）
   testViewBrief: '精簡（只保留前 3 幀文字）',
   testViewAll: '全部事件幀',
   testOmittedFrames: '省略其餘 {count} 幀 {type}（所有文字幀出現過的欄位：{fields}）',
@@ -124,7 +124,7 @@ export default {
   testTruncatedNote: '事件太多，只保留了前面一部分；這不影響上方的回覆文字。',
   testCopyJson: '複製完整 JSON',
 
-  // ============ 群組（GroupGrid / GroupManageModal / GroupPickerModal / GroupPanel） ============
+  // 群組（GroupGrid / GroupManageModal / GroupPickerModal / GroupPanel）
   groupDelete: '刪除群組',
   groupDeleteConfirm: '確認刪除群組「{name}」？',
   groupRename: '編輯群組名稱',
@@ -162,14 +162,14 @@ export default {
   groupMatched: '符合 {count} 個{entity}',
   groupClearFilter: '清除群組篩選',
 
-  // ============ 批次備註（BatchNoteModal） ============
+  // 批次備註（BatchNoteModal）
   noteSet: '設定備註',
   noteBatchSet: '批次設定備註',
   noteSingleTip: '留空則清除該{entity}的備註。',
   noteBatchTip: '將覆寫所選 {count} 個{entity}的備註；留空則清除這些{entity}的備註。',
   notePlaceholder: '例如：主力帳號 / 待觀察 / 某管道',
 
-  // ============ 批次查詢（BatchQueryModal / BatchQueryTag） ============
+  // 批次查詢（BatchQueryModal / BatchQueryTag）
   batchQueryTitle: '批次查詢',
   batchQueryReadClipboardFailed: '讀取剪貼簿失敗',
   batchQueryClipboardEmpty: '剪貼簿是空的',
@@ -186,14 +186,14 @@ export default {
   batchQueryMissingCopied: '已複製 {count} 個未找到的',
   batchQueryCopyMissing: '複製未找到（{count}）',
 
-  // ============ 關閉視窗（CloseConfirmModal） ============
+  // 關閉視窗（CloseConfirmModal）
   closeTitle: '關閉視窗',
   closeQuestion: '關閉視窗後要如何處理？',
   closeHint: '可以在「設定 - 系統匣」中固定這個行為，不再每次詢問。',
   closeQuit: '結束程式',
   closeMinimize: '最小化到系統匣',
 
-  // ============ 篩選面板（ItemFilterPanel / DateRangeFilter） ============
+  // 篩選面板（ItemFilterPanel / DateRangeFilter）
   filterSubscription: '訂閱',
   filterUsage: '用量 (%)',
   filterCredit: '總點數',
@@ -206,12 +206,12 @@ export default {
   dateStart: '開始時間',
   dateEnd: '結束時間',
 
-  // ============ 顯示模式（DisplayModeSelect） ============
+  // 顯示模式（DisplayModeSelect）
   displayCard: '卡片模式',
   displayCompact: '卡片緊湊模式',
   displayList: '清單模式',
 
-  // ============ 模型（ModelListModal / ModelCascader） ============
+  // 模型（ModelListModal / ModelCascader）
   modelListTitle: '可用模型',
   modelListCount: '{count} 個',
   modelListLoading: '正在向 Kiro 官方查詢可用模型…',
@@ -226,24 +226,24 @@ export default {
   modelEffortDefaultLevel: '{level}（預設）',
   modelSelectPlaceholder: '選擇模型',
 
-  // ============ 路徑選單（PathMenu） ============
+  // 路徑選單（PathMenu）
   pathCopied: '已複製路徑',
   pathCopy: '複製路徑',
   pathReveal: '開啟所在資料夾',
 
-  // ============ 隱私遮罩（PrivacyToggleButton） ============
+  // 隱私遮罩（PrivacyToggleButton）
   privacyOn: '隱私遮罩中',
   privacyOff: '隱私遮罩',
   privacyFields: '遮罩內容',
   privacyRestoreDefault: '還原預設',
   privacySettings: '設定遮罩內容',
 
-  // ============ 區域（RegionSelect） ============
+  // 區域（RegionSelect）
   regionCustom: '自訂',
   regionCustomOption: '-- 自訂 --',
   regionCustomPlaceholder: '自訂區域，例如 cn-north-1',
 
-  // ============ 資源回收筒（TrashToggle） ============
+  // 資源回收筒（TrashToggle）
   trashBack: '返回清單',
   trash: '資源回收筒',
   trashAria: '資源回收筒，{count} 項',

@@ -1,12 +1,12 @@
 // 日本語 · service：账号与 API Key 服务、IPC 处理、表格导出、机器码、数据备份、网络检测
 import type { MainNamespace } from '../types'
 export default {
-  // ============ 共通 ============
+  // 共通
   listSeparator: '、',
   errorSeparator: '、',
   unknownError: '不明なエラー',
 
-  // ============ API Key とゲートウェイ（keyService.ts） ============
+  // API Key とゲートウェイ（keyService.ts）
   regionInvalid: 'リージョンの形式が無効です。小文字の英字、数字、ハイフンのみ使用できます',
   regionRequired: 'リージョンを指定してください',
   apiKeyPrefixInvalid: 'API Key は ksk_ で始まる必要があります',
@@ -44,7 +44,7 @@ export default {
   gatewayConfigSaved: 'ゲートウェイの設定を保存しました',
   takeoverRestoreFailed: '前回の API Key 引き継ぎを復元できませんでした：{error}',
 
-  // ============ アカウント：検証・更新・切り替え・Kiro CLI への書き込み（accountService.ts） ============
+  // アカウント：検証・更新・切り替え・Kiro CLI への書き込み（accountService.ts）
   refreshTokenMissing: 'Refresh Token がありません',
   idcClientRequired: 'IdC アカウントには Client ID と Client Secret の両方が必要です',
   oidcCredentialsMissing: 'OIDC の更新用認証情報（clientId / clientSecret）がありません',
@@ -69,7 +69,7 @@ export default {
   cliRefreshFailed:
     'Token の更新に失敗しました。kiro-cli に無効な認証情報が保存されないよう、書き込みを中止しました。原因：{error}',
 
-  // ============ マシン ID（kiroMachineId.ts） ============
+  // マシン ID（kiroMachineId.ts）
   sharedDeviceIdLabel: '共有 deviceid',
   machineIdFileLabel: 'machineid ファイル',
   machineIdWriteFailed: '{label} への書き込みに失敗しました：{error}',
@@ -80,17 +80,17 @@ export default {
   kiroDataDirMissing: 'Kiro のデータフォルダが見つかりません。先に Kiro IDE をインストールして一度起動してください',
   noMachineIdBackup: 'バックアップがないため、復元できません',
 
-  // ============ ネットワーク診断（networkCheck.ts） ============
+  // ネットワーク診断（networkCheck.ts）
   ipResponseUnrecognized: '{source} から認識できない応答が返されました',
   ipQueryFailed: 'IP の照会に失敗しました：{errors}',
   unknownSiteTarget: '不明なテスト対象です',
   siteTimeout: '接続がタイムアウトしました（{seconds}s）',
 
-  // ============ データのインポート（dataBackup.ts） ============
+  // データのインポート（dataBackup.ts）
   backupUnreadable: 'このファイルを読み込めません。有効な JSON ではないか、ファイルが破損しています',
   backupNotOurs: 'このファイルは Kiro Manager Lite でエクスポートしたデータファイルではありません',
 
-  // ============ IPC：ダイアログとエラー（ipc.ts） ============
+  // IPC：ダイアログとエラー（ipc.ts）
   userCancelled: 'ユーザーがキャンセルしました',
   noLocalKiroLogin: 'ローカルに Kiro のログイン状態がありません',
   cliRevealOutOfScope: 'kiro-cli のデータフォルダ内のファイルのみ表示できます',

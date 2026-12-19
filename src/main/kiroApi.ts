@@ -30,7 +30,7 @@ export function setUsageApiType(type: 'rest' | 'cbor'): void {
   usageApiType = type
 }
 
-// ============ Token 刷新 ============
+// Token 刷新
 
 export interface TokenRefreshResult {
   success: boolean
@@ -126,7 +126,7 @@ export async function refreshTokenByMethod(
   return refreshOidcToken(refreshToken, clientId, clientSecret, region)
 }
 
-// ============ CBOR 门户接口 ============
+// CBOR 门户接口
 
 async function cborRequest<T>(
   operation: string,
@@ -181,7 +181,7 @@ export function getUserInfo(accessToken: string, idp = 'BuilderId'): Promise<Use
   return cborRequest<UserInfoResponse>('GetUserInfo', { origin: 'KIRO_IDE' }, accessToken, idp)
 }
 
-// ============ 用量 / 积分 ============
+// 用量 / 积分
 
 interface RawFreeTrial {
   currentUsage?: number
@@ -350,10 +350,10 @@ export function getApiKeyPortalUsage(apiKey: string): Promise<Record<string, unk
   )
 }
 
-export type ProfileOperation = 'usage' | 'models' | 'chat' | 'control'
+export type ProfileOperation = 'usage' | 'models' | 'chat' | 'control' | 'proxyChat'
 
 export function profileRoute(operation?: ProfileOperation) {
-  if (operation === 'control') return undefined
+  if (operation === 'control' || operation === 'proxyChat') return undefined
   if (operation === 'models' || operation === 'chat') return operation
   return importOperation()
 }
@@ -405,7 +405,7 @@ export function isAuthScopeError(message: string): boolean {
   )
 }
 
-// ============ 响应解析 ============
+// 响应解析
 
 interface ParsedUsage {
   email?: string
@@ -450,8 +450,7 @@ export function parseUsageResponse(res: UsageResponse): ParsedUsage {
   let bonusLimit = 0
   let bonusCurrent = 0
   for (const b of credit?.bonuses ?? []) {
-    // 只排除已过期 / 已撤销的奖励；用完的奖励上游常把 status 从 ACTIVE 改成 INACTIVE 等，
-    // 若按「非 ACTIVE 就跳过」会让额度用光后奖励凭空消失、总积分缩回基础额度，这里保留它。
+    // 奖励额度耗尽后仍计入用量统计，不能仅按 ACTIVE 过滤。
     if (isDroppedBonusStatus(b.status)) continue
     const current = b.currentUsageWithPrecision ?? b.currentUsage ?? 0
     const limit = b.usageLimitWithPrecision ?? b.usageLimit ?? 0

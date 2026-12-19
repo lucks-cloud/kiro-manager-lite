@@ -25,11 +25,7 @@ export function generateProxyKey(): string {
   return `sk-${randomBytes(24).toString('hex')}`
 }
 
-/*
- * 「一键写入」写进各客户端的 Key：默认 Key 后面接「-客户端」，如 sk-…-claudeCode。
- * 反代按后缀认出请求来自哪个客户端，记进日志；鉴权、停用、额度和用量统计仍算在默认 Key 名下，
- * 所以换默认 Key、限额这些行为和以前一样。手动配置的客户端用不带后缀的 Key 照样能用，只是日志里认不出是谁。
- */
+/* 客户端后缀仅用于日志归因。鉴权、停用、额度和用量统计都归属默认 Key，并兼容无后缀的手动配置。 */
 export function clientProxyKey(key: string, target: ProxyClientTarget): string {
   return key ? `${key}-${target}` : key
 }
@@ -49,7 +45,7 @@ function emptyUsage(keyId: string): ProxyKeyUsage {
   return { keyId, total: emptyStats(), byModel: {}, byDay: {}, recent: [] }
 }
 
-// ============ 用量 ============
+// 用量
 //
 // 存在 proxyUsageStore：内存累加，和按账号的用量合并成一次落盘。
 
@@ -61,7 +57,7 @@ export function proxyKeyUsage(keyId: string): ProxyKeyUsage {
   return usageMap()[keyId] ?? emptyUsage(keyId)
 }
 
-// ============ Key 列表 ============
+// Key 列表
 
 /**
  * 默认 Key 的名称里用户自己起的那部分：空，或仍是出厂存进配置的名字（DEFAULT_PROXY_CONFIG.defaultKeyName）时
@@ -140,8 +136,9 @@ export function updateProxyKey(
   }
   const keys = getProxyApiKeys()
   const index = keys.findIndex((k) => k.id === id)
-  if (index < 0) throw new Error(t('proxy.keyNotFound'))
-  const next = { ...keys[index] }
+  const current = keys[index]
+  if (!current) throw new Error(t('proxy.keyNotFound'))
+  const next = { ...current }
   if (patch.name !== undefined) next.name = patch.name.trim() || next.name
   if (patch.creditLimit !== undefined) next.creditLimit = normalizeLimit(patch.creditLimit)
   if (patch.enabled !== undefined) next.enabled = !!patch.enabled
@@ -156,15 +153,7 @@ export function deleteProxyKey(id: string): void {
   resetProxyKeyUsage(id)
 }
 
-/**
- * 把一个自定义 Key 设为默认（也就是写进各客户端配置的那一个）。
- *
- * 做法是让两个 Key 互换位置，两串密钥都继续有效，用着它们的客户端不会突然被拒：
- *  - 选中的 Key 成为默认，从自定义列表里移除；
- *  - 原来的默认 Key 变成一个自定义 Key，名为「原默认 Key」。
- * 名称、额度与用量统计都跟着密钥走：默认 Key 的统计挂在固定 id 上，互换时把两边的统计也对调，
- * 否则「默认」这一行会显示另一串密钥攒下的数据。默认 Key 不能停用，所以停用中的不能设为默认。
- */
+/** 切换默认 Key 时交换默认与自定义身份，保留各自的额度和用量统计。 */
 export function setDefaultProxyKey(id: string): void {
   if (id === PROXY_DEFAULT_KEY_ID) return
   const keys = getProxyApiKeys()
@@ -199,7 +188,7 @@ export function setDefaultProxyKey(id: string): void {
   publish()
 }
 
-// ============ 鉴权 ============
+// 鉴权
 
 export type KeyCheck =
   /** client：Key 带了 clientProxyKey 的后缀时认出的客户端 */

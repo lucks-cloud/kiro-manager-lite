@@ -27,7 +27,7 @@ const store = new Store<Schema>({
 let cache: RefreshTaskLog[] | null = null
 let flushTimer: NodeJS.Timeout | null = null
 
-/** 结束时间取最后一条结果的时间，没有结果就用开始时间，耗时才不会被算成「到现在为止」 */
+/** 结束时间取最后一条结果的时间，无结果时取开始时间。 */
 function markAborted(log: RefreshTaskLog): void {
   log.status = 'aborted'
   log.finishedAt ??= log.items?.at(-1)?.at ?? log.startedAt
@@ -74,10 +74,7 @@ export function getRefreshTaskLogs(mode?: 'summary' | 'detail', id?: string): Re
   return list
 }
 
-/**
- * 界面重新加载（强制刷新、热更新）时调用：主进程没重启，内存里仍是「进行中」的残留，
- * 而跑它的那个页面已经没了，同样标成「已中止」。keepIds 是新页面自己刚开的任务，不动。
- */
+/** 页面重载时中止失去执行页面的任务。keepIds 标识当前页面正在运行的任务。 */
 export function abortStaleRefreshTaskLogs(keepIds: string[], mode?: 'cleanup'): RefreshTaskLog[] {
   const list = logs()
   const keep = new Set(keepIds)

@@ -22,8 +22,6 @@ let current: LanguageCode = SOURCE_LANGUAGE
 const listeners = new Set<(lang: LanguageCode) => void>()
 const warned = new Set<string>()
 
-bindSharedLanguage(() => current)
-
 export const t = createTranslator<MainMessageKey>({
   getLanguage: () => current,
   getMessages: (lang) => MESSAGES[lang],
@@ -33,6 +31,7 @@ export const t = createTranslator<MainMessageKey>({
     console.warn(`[i18n] missing main message: ${key}`)
   }
 })
+bindSharedLanguage(t)
 
 /** 当前生效的界面语言 */
 export function currentLanguage(): LanguageCode {

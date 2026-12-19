@@ -4,13 +4,7 @@
 // 需要翻译的文案（重启提示等）留在 ClientSetupPanel 里按 getter 取。
 import type { ProxyClientTarget, RelayProtocol } from '@shared/types'
 
-/**
- * 客户端元信息。
- *
- * 名字、厂商、官网：卡片上只显示「提供商：厂商」，官网放在详情弹窗里点；
- * 改哪些文件在详情弹窗的「配置文件」里一目了然，不用再配一段说明。
- * 命令行版和桌面版同名时靠所在分组区分，桌面版不再挂「桌面版」后缀。
- */
+/** 同名的命令行和桌面客户端通过分组区分。 */
 export const CLIENT_META: Record<ProxyClientTarget, { name: string; vendor: string; site: string }> = {
   claudeCode: {
     name: 'Claude Code CLI',

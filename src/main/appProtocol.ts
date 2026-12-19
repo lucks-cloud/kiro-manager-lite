@@ -1,14 +1,5 @@
-// 应用自有 URL Scheme：kiro-manager-lite:// 与短别名 kml://
-//
-// 与 onlineLogin.ts 里临时接管的 kiro:// 不同，这两个协议属于本应用，
-// 常驻注册，用于从浏览器 / 终端 / 快捷方式快速唤起主窗口。
-//
-// 支持的形式（两个协议等价）：
-//   kiro-manager-lite://  |  kml://              唤起主窗口
-//   kiro-manager-lite://focus  |  kml://focus    同上，回调页「打开应用」按钮的兜底入口
-//   kiro-manager-lite://accounts  |  kml://accounts   唤起并跳转到账户管理
-//   kiro-manager-lite://settings  |  kml://settings   唤起并跳转到设置
-//   kiro-manager-lite://home|about  |  kml://home|about  唤起并跳转到对应页面
+// kiro-manager-lite:// 与 kml:// 常驻注册，支持唤起主窗口和跳转页面。
+// kiro:// 仅用于登录回调，由 onlineLogin 临时接管。
 import { app } from 'electron'
 import type { BrowserWindow } from 'electron'
 import { join } from 'path'
@@ -26,7 +17,8 @@ const ROUTABLE = new Set(['home', 'accounts', 'settings', 'about'])
  */
 function protocolArgs(): string[] | undefined {
   if (!process.defaultApp) return undefined
-  return process.argv.length >= 2 ? [join(process.argv[1])] : undefined
+  const script = process.argv[1]
+  return script === undefined ? undefined : [join(script)]
 }
 
 /**

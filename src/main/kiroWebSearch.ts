@@ -1,14 +1,4 @@
-// Kiro 自带的联网搜索：走它的 MCP 端点，不依赖任何第三方搜索服务
-//
-// 为什么需要这个模块：
-//   Codex 的 web_search 是「托管工具」——按 OpenAI 的设计由 provider 在服务端执行，
-//   客户端只负责把工具挂上去。Kiro 的对话接口（generateAssistantResponse）不执行它，
-//   只会把 toolUse 吐出来，所以必须由反代自己去搜，再把结果回灌给模型。
-//
-//   Kiro 恰好自带搜索能力，挂在 https://q.<region>.amazonaws.com/mcp 上，
-//   用标准 JSON-RPC 的 tools/call 调，工具名就叫 web_search。
-//   这样搜索走的还是用户自己的 Kiro 账号，不用配任何外部 API key，
-//   也不用担心 DuckDuckGo 之类的站点在部分网络环境下不可达。
+// 使用 Kiro 的 MCP 搜索端点获取联网结果。
 import { randomUUID } from 'crypto'
 import { qEndpoint } from './kiroEndpoints'
 import { apiKeyHeaders, authHeaders } from './kiroChat'

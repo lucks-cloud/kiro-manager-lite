@@ -1,0 +1,197 @@
+@scope (.proxy-endpoints-modal) {
+  .title {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  /* 固定高度：左右两栏各自滚动，切换端点、响应长短都不会让弹窗跳 */
+  .body {
+    display: grid;
+    grid-template-columns: 420px minmax(0, 1fr);
+    gap: 16px;
+    /* 108px 是弹窗标题栏加上下内边距；高度同样跟窗口走，封顶 920 */
+    height: clamp(520px, calc(90vh - 108px), 920px);
+  }
+
+  .list {
+    overflow: auto;
+    padding-right: 4px;
+  }
+  .group-title {
+    margin: 4px 0 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--kal-muted);
+  }
+  .group-title:not(:first-child) {
+    margin-top: 14px;
+  }
+
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .row:hover,
+  .row:focus-visible {
+    background: var(--kal-block-bg);
+    outline: none;
+  }
+  .row.active {
+    border-color: var(--kal-primary);
+    background: var(--kal-block-bg);
+  }
+  .row-main {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .path {
+    font-size: 12px;
+    font-weight: 600;
+    word-break: break-all;
+  }
+  .desc {
+    font-size: 11px;
+  }
+  .row-actions {
+    display: inline-flex;
+    gap: 2px;
+  }
+  .row-actions .ant-btn {
+    width: 24px;
+    height: 24px;
+    min-width: 24px;
+    padding: 0;
+  }
+
+  /* 方法徽标定宽：GET / POST 两种长度不一，定宽后路径才对得齐 */
+  .method {
+    flex: 0 0 42px;
+    padding: 1px 0;
+    border-radius: 4px;
+    font-size: 10.5px;
+    font-weight: 700;
+    text-align: center;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  .method.get {
+    background: color-mix(in srgb, #52c41a 16%, transparent);
+    color: #389e0d;
+  }
+  .method.post {
+    background: color-mix(in srgb, #1677ff 16%, transparent);
+    color: #0958d9;
+  }
+
+  .panel {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    padding: 12px;
+    border: 1px solid var(--kal-border);
+    border-radius: 10px;
+  }
+  .placeholder {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-size: 13px;
+  }
+
+  .req-line {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .req-url {
+    flex: 1;
+    min-width: 0;
+    font-size: 12px;
+    word-break: break-all;
+  }
+
+  .section-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 12px 0 6px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .mini-tag {
+    margin: 0;
+    font-size: 11px;
+    line-height: 18px;
+  }
+  .copy-resp {
+    margin-left: auto;
+    width: 24px;
+    height: 24px;
+    min-width: 24px;
+    padding: 0;
+  }
+
+  .editor {
+    font-size: 12px;
+  }
+  .get-hint {
+    margin-top: 12px;
+    font-size: 12px;
+  }
+
+  .response {
+    position: relative;
+    flex: 1;
+    min-height: 120px;
+    overflow: auto;
+    border-radius: 8px;
+    background: var(--kal-code-bg, var(--kal-block-bg));
+  }
+  .resp-body {
+    margin: 0;
+    padding: 10px 12px;
+    font-size: 12px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+  .resp-loading {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    font-size: 13px;
+  }
+  .resp-empty {
+    display: block;
+    padding: 12px;
+    font-size: 12px;
+  }
+  .response .ant-alert {
+    margin: 10px;
+  }
+  .trunc {
+    margin-top: 6px;
+    font-size: 11px;
+  }
+
+  .mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  .muted {
+    color: var(--kal-muted);
+  }
+}

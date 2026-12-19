@@ -1,13 +1,13 @@
 // 简体中文（源语言） · service：账号与 API Key 服务、IPC 处理、表格导出、机器码、数据备份、网络检测
 export default {
-  // ============ 通用 ============
+  // 通用
   /** 把几个端口号等并列项连起来的分隔符 */
   listSeparator: '、',
   /** 把几条失败原因连起来的分隔符 */
   errorSeparator: '；',
   unknownError: '未知错误',
 
-  // ============ API Key 与网关（keyService.ts） ============
+  // API Key 与网关（keyService.ts）
   regionInvalid: 'Region 格式无效，仅支持小写字母、数字和连字符',
   regionRequired: 'Region 不能为空',
   apiKeyPrefixInvalid: 'API Key 必须以 ksk_ 开头',
@@ -46,7 +46,7 @@ export default {
   /** error 是失败原因 */
   takeoverRestoreFailed: '上次的 API Key 接管恢复失败：{error}',
 
-  // ============ 账号：校验、刷新、切号、写入 Kiro CLI（accountService.ts） ============
+  // 账号：校验、刷新、切号、写入 Kiro CLI（accountService.ts）
   refreshTokenMissing: '缺少 Refresh Token',
   idcClientRequired: 'IdC 账号需要同时提供 Client ID 与 Client Secret',
   oidcCredentialsMissing: '缺少 OIDC 刷新凭证（clientId / clientSecret）',
@@ -77,7 +77,7 @@ export default {
   /** error 是刷新失败的原因 */
   cliRefreshFailed: '刷新 Token 失败，已中止写入以避免 kiro-cli 存入作废凭证。原因：{error}',
 
-  // ============ 机器码（kiroMachineId.ts） ============
+  // 机器码（kiroMachineId.ts）
   sharedDeviceIdLabel: '共享 deviceid',
   machineIdFileLabel: 'machineid 文件',
   /** label 是写入位置的名称（machineid 文件、state.vscdb、共享 deviceid），error 是失败原因 */
@@ -89,7 +89,7 @@ export default {
   kiroDataDirMissing: '没有找到 Kiro 数据目录，请先安装并启动一次 Kiro IDE',
   noMachineIdBackup: '还没有备份，无法恢复',
 
-  // ============ 网络检测（networkCheck.ts） ============
+  // 网络检测（networkCheck.ts）
   /** source 是 IP 查询服务名，如 ipinfo.io */
   ipResponseUnrecognized: '{source} 返回内容无法识别',
   /** errors 是用 errorSeparator 连起来的各服务失败原因 */
@@ -98,11 +98,11 @@ export default {
   /** seconds 是超时秒数 */
   siteTimeout: '连接超时（{seconds}s）',
 
-  // ============ 数据导入（dataBackup.ts） ============
+  // 数据导入（dataBackup.ts）
   backupUnreadable: '无法读取该文件：不是有效的 JSON，或文件已损坏',
   backupNotOurs: '该文件不是 Kiro Manager Lite 导出的数据文件',
 
-  // ============ IPC：对话框与错误（ipc.ts） ============
+  // IPC：对话框与错误（ipc.ts）
   userCancelled: '用户取消',
   noLocalKiroLogin: '本地没有 Kiro 登录状态',
   cliRevealOutOfScope: '只能定位 kiro-cli 数据目录下的文件',

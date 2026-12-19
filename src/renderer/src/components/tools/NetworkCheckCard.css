@@ -1,0 +1,155 @@
+@scope (.network-check-card) {
+  :scope.tool-card {
+    border: 1px solid var(--kal-border);
+  }
+  /* 标题区（.kal-tool-row / -main / -title / -desc / -hint）与其它工具卡共用，在 assets/styles.css */
+
+  .ip-box {
+    margin-top: 16px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: var(--kal-block-bg);
+  }
+  .ip-main {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .ip-flag {
+    font-size: 20px;
+    line-height: 1;
+  }
+  .ip-addr {
+    font-size: 18px;
+    font-weight: 700;
+    word-break: break-all;
+  }
+  .ip-main .ant-btn-link {
+    padding: 0 4px;
+    height: 22px;
+  }
+  .ip-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    margin-top: 4px;
+    font-size: 12px;
+  }
+  .ip-error {
+    color: #ff4d4f;
+    font-size: 12px;
+    word-break: break-word;
+  }
+  .ip-placeholder {
+    font-size: 12px;
+  }
+
+  .site-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+    gap: 10px;
+    margin-top: 14px;
+  }
+  .site-tile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 12px 8px 10px;
+    border: 1px solid var(--kal-border);
+    border-radius: 10px;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    transition:
+      border-color 0.16s ease,
+      background 0.16s ease;
+  }
+  .site-tile:hover:not(:disabled) {
+    border-color: var(--kal-primary);
+  }
+  .site-tile:disabled {
+    cursor: progress;
+  }
+  .site-icon {
+    display: inline-flex;
+    width: 28px;
+    height: 28px;
+    margin-bottom: 4px;
+  }
+  .site-icon svg {
+    width: 100%;
+    height: 100%;
+  }
+  .site-name {
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .site-host {
+    font-size: 11px;
+  }
+  .site-result {
+    margin-top: 4px;
+    font-size: 14px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .site-status {
+    font-size: 11px;
+  }
+
+  /* 延迟分档：数值着色 + 很浅的同色底，扫一眼就能看出哪个站点有问题 */
+  .site-tile.good .site-result {
+    color: #52c41a;
+  }
+  .site-tile.fair .site-result {
+    color: #faad14;
+  }
+  .site-tile.poor .site-result,
+  .site-tile.fail .site-result {
+    color: #ff4d4f;
+  }
+  .site-tile.fail {
+    background: color-mix(in srgb, #ff4d4f 6%, transparent);
+  }
+
+  /* 骨架屏尺寸贴近真实内容：IP 一行、地区一行；站点的延迟与状态各一行 */
+  .ip-main .sk-flag.ant-skeleton-element .ant-skeleton-button {
+    width: 20px;
+    min-width: 20px;
+    height: 20px;
+  }
+  .ip-main .sk-ip .ant-skeleton-input {
+    width: 180px;
+    min-width: 180px;
+    height: 22px;
+  }
+  .sk-meta-row {
+    margin-top: 8px;
+  }
+  .ip-meta .sk-meta .ant-skeleton-input {
+    width: 360px;
+    min-width: 0;
+    max-width: 100%;
+    height: 14px;
+  }
+  .site-tile .sk-result {
+    margin-top: 6px;
+  }
+  .site-tile .sk-result .ant-skeleton-input {
+    width: 64px;
+    min-width: 64px;
+    height: 18px;
+  }
+  .site-tile .sk-status .ant-skeleton-input {
+    width: 52px;
+    min-width: 52px;
+    height: 12px;
+  }
+  .mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  .muted {
+    color: var(--kal-muted);
+  }
+}

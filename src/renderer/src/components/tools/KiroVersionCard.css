@@ -1,0 +1,100 @@
+@scope (.kiro-version-card, .kiro-version-card-dialog) {
+  :scope.tool-card {
+    border: 1px solid var(--kal-border);
+    box-shadow: none;
+  }
+  .version-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--kal-border);
+    font-size: 13px;
+  }
+  .version-label {
+    font-weight: 600;
+  }
+  /* 选择框与按钮贴合成一组，宽度按内容收缩 */
+  .version-group {
+    display: inline-flex !important;
+    width: auto !important;
+  }
+  .preview {
+    margin-top: 10px;
+    font-size: 12px;
+  }
+
+  .modal-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .change-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .change-box {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 12px 14px;
+    border: 1px solid var(--kal-border);
+    border-radius: 8px;
+    background: var(--kal-block-bg);
+  }
+  .change-label {
+    font-weight: 600;
+  }
+  .change-from {
+    color: var(--kal-muted);
+    text-decoration: line-through;
+    font-size: 15px;
+  }
+  .change-arrow {
+    color: var(--kal-muted);
+  }
+  .change-to {
+    color: var(--kal-primary);
+    font-weight: 700;
+    font-size: 15px;
+  }
+  .ua-line {
+    margin-top: 8px;
+    font-size: 12px;
+    word-break: break-all;
+  }
+  .modal-points {
+    margin: 0 0 14px;
+    padding-left: 20px;
+    color: var(--kal-muted);
+    font-size: 12.5px;
+    line-height: 1.9;
+  }
+  .modal-points .warn {
+    color: #d48806;
+  }
+  .ack {
+    font-size: 13px;
+  }
+  .mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  .muted {
+    color: var(--kal-muted);
+  }
+}
+
+.kiro-version-cascader-dropdown .ant-cascader-menu {
+  height: 360px;
+  max-height: 360px;
+}
+.kiro-version-cascader-dropdown .ant-cascader-menu:first-child {
+  min-width: 150px;
+}
+.kiro-version-cascader-dropdown .ant-cascader-menu:not(:first-child) {
+  min-width: 170px;
+}

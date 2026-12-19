@@ -79,7 +79,7 @@ export function registerProfileIpc(
     return ok()
   })
 
-  // ============ 在线登录 ============
+  // 在线登录
   handle('login:start-builder-id', async (_e, region?: string, privateMode?: boolean) =>
     ok(await startBuilderIdLogin(region || DEFAULT_REGION, privateMode))
   )
@@ -99,7 +99,7 @@ export function registerProfileIpc(
     return ok()
   })
 
-  // ============ Kiro CLI 环境变量 ============
+  // Kiro CLI 环境变量
   handle('kiroCli:env-status', async () => ok(await kiroCliEnvStatus()))
   handle('kiroCli:env-write', async (_e, key: string) => ok(await writeKiroCliEnv(String(key ?? ''))))
   handle('kiroCli:env-remove', async () => ok(await removeKiroCliEnv()))
@@ -181,7 +181,7 @@ export function registerProfileIpc(
     return ok(proxyUsagePage(proxyKeyUsage(request.id), request))
   })
 
-  // ---- 多 API Key ----
+  // 多 API Key
   handle('proxy:key-create', (_e, input: { name?: string; creditLimit?: number }) =>
     ok(createProxyKey(input ?? {}))
   )
@@ -295,7 +295,7 @@ export function registerProfileIpc(
     return { ...ok(models), profileArn }
   })
 
-  // ============ 订阅 ============
+  // 订阅
   handle('accounts:subscription-entry', async (_e, account: Account) =>
     ok(await getSubscriptionEntry(account))
   )

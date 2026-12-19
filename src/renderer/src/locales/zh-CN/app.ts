@@ -1,6 +1,6 @@
-// 简体中文（源语言） · app：应用外壳与杂项：导航、标题栏、路由标题、主页、关于页、App.vue、utils/、composables/、stores/update 与 refreshLog
+// 简体中文（源语言） · app：应用外壳与杂项：导航、标题栏、路由标题、主页、关于页、App.tsx、utils/、hooks/、stores/update 与 refreshLog
 export default {
-  // ============ 导航与路由标题（useAppNav、router） ============
+  // 导航与路由标题（useAppNav、router）
   navHome: '主页',
   navAccounts: '账户管理',
   /** count 是账号数 */
@@ -23,7 +23,7 @@ export default {
   sidebarExpand: '展开侧栏',
   sidebarCollapse: '收起侧栏',
 
-  // ============ 标题栏：后台任务进度 ============
+  // 标题栏：后台任务进度
   taskImportValidation: '批量导入校验中',
   taskKeyRefresh: '正在刷新账户密钥',
   taskUsageRefresh: '正在刷新账户用量与积分',
@@ -39,7 +39,7 @@ export default {
   /** done / total 是进度 */
   abortKeyRefreshContent: '已完成 {done}/{total}。终止后剩下的 API Key 本轮不再刷新，已刷新的结果会保留。',
 
-  // ============ 标题栏：当前账号 / API Key 状态 ============
+  // 标题栏：当前账号 / API Key 状态
   viewAccountDetail: '点击查看该账号详情',
   /** account 是账号展示名 */
   ideAccount: 'IDE：{account}',
@@ -59,12 +59,12 @@ export default {
   gatewayNotTakenOver: 'API Key 网关已开启，但 IDE 端点未接管',
   gatewayOff: 'API Key 网关未开启',
 
-  // ============ App.vue：退出确认 ============
+  // App.tsx：退出确认
   quitTitle: '退出 Kiro Manager Lite',
   quitContent: '退出后自动刷新与 IDE 主动续期都会停止，托盘图标也会一起关闭。',
   quitOk: '退出',
 
-  // ============ utils/format：状态与时间 ============
+  // utils/format：状态与时间
   never: '从未',
   statusNormal: '正常',
   statusExpired: '已过期',
@@ -72,7 +72,7 @@ export default {
   statusBanned: '已封禁',
   statusUnchecked: '未检查',
 
-  // ============ utils/ui：通用提示与确认框 ============
+  // utils/ui：通用提示与确认框
   /** 「名称：内容」的写法，如「刷新失败：原因」 */
   labelValue: '{label}：{value}',
   confirmDeleteOk: '确认删除',
@@ -82,7 +82,7 @@ export default {
   useApiKeyContent: '确认使用 {label} 并设为当前 API Key？',
   useApiKeyOk: '设为当前',
 
-  // ============ utils/tray：托盘 ============
+  // utils/tray：托盘
   /** count 是剩余分钟数 */
   tokenMinutesLeft: '剩 {count} 分钟',
   /** count 是剩余小时数 */
@@ -96,7 +96,7 @@ export default {
   traySwitched: '已切换到 {email}，重启 Kiro IDE 后生效',
   switchFailed: '切换失败',
 
-  // ============ utils/groups、batchRun、batchQuery、freshAccount ============
+  // utils/groups、batchRun、batchQuery、freshAccount
   groupNameEmpty: '分组名称不能为空',
   /** name 是分组名 */
   groupNameExists: '分组「{name}」已存在',
@@ -109,11 +109,11 @@ export default {
   /** error 是失败原因 */
   refreshTokenFailed: '刷新密钥失败：{error}',
 
-  // ============ utils/appInfo：应用一句话介绍（主页横幅与关于页共用） ============
+  // utils/appInfo：主页横幅简介
   appTagline:
     'Kiro 多账号 / APIKey管理 · 快捷登录 Kiro IDE / CLI / Crew · 本地反代与客户端接入 · 本地网关与调用统计 · 自动刷新密钥/积分 · 常用工具 · 内置隐私浏览器 · 托盘常驻',
 
-  // ============ utils/listSort：列表排序 ============
+  // utils/listSort：列表排序
   sortCreatedAt: '添加时间',
   sortEmail: '邮箱字母',
   sortUsage: '用量占比',
@@ -129,7 +129,7 @@ export default {
   /** 排序按钮上的文字，field 是排序字段、dir 是升序 / 降序，如「用量占比降序」 */
   sortLabel: '{field}{dir}',
 
-  // ============ composables/useChatTest：在线测活 ============
+  // hooks/useChatTest：在线测活
   chatTestDefaultPrompt: '你的具体模型名称，以及当前具体时间，打印出来！',
   chatTestInputRequired: '请输入要发送的内容',
   chatTestModelRequired: '请选择模型',
@@ -142,11 +142,11 @@ export default {
   /** count 是思考内容字数 */
   chatTestThinkingChars: '思考 {count} 字',
 
-  // ============ composables/useListSelection ============
+  // hooks/useListSelection
   /** 接在批量操作按钮文字后面，count 是勾选数 */
   batchScopeSuffix: '（{count}个）',
 
-  // ============ 主页 ============
+  // 主页
   /** greeting 是按时段的问候语 */
   homeWelcome: '{greeting}，欢迎使用 Kiro Manager Lite',
   greetNight: '夜深了',
@@ -207,7 +207,7 @@ export default {
   /** noun 同上 */
   quotaEmpty: '暂无有额度的{noun}',
 
-  // ============ 关于页 ============
+  // 关于页
   /** version 是版本号 */
   aboutVersion: '版本 {version}',
   aboutCheckUpdate: '检查更新',
@@ -220,8 +220,9 @@ export default {
   aboutPlatform: '平台',
   aboutTechStack: '技术栈',
   aboutIntroTitle: '关于本应用',
-  aboutIntroText:
-    '本应用使用 Electron + Vue 3 + TypeScript 开发，支持 Windows、macOS 和 Linux 平台。 所有账号数据均加密保存在本机，不会上传到任何服务器。',
+  aboutSummary: 'Kiro Manager Lite 可集中管理多个 Kiro 账号和 API Key。你可以在 Kiro IDE、CLI 和 Crew 中快速切换账号，查看积分用量和模型调用记录。',
+  aboutIntroText: '桌面应用基于 Electron 构建，界面使用 React、TypeScript 和 Ant Design 开发，支持 Windows、macOS 和 Linux。',
+  aboutDataPrivacy: '账号凭据和 API Key 在本机加密保存。启用云端转发后，请求均加密传输：中继采用双层 TLS，直连用服务器公钥协商 AES-256-GCM 会话密钥。',
   aboutFeatures: '主要功能',
   /** 功能名与说明之间的分隔符 */
   colon: '：',

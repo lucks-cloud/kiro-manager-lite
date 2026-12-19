@@ -65,13 +65,7 @@ interface MappedModel {
   fallback: boolean
 }
 
-/**
- * 把客户端的模型名映射成 Kiro 模型 id。
- *
- * 顺序：去 -thinking 后缀 → 别名表 → 把版本号里的短横改成点号
- * （claude-sonnet-4-5 → claude-sonnet-4.5，日期后缀不动）→ 命中已知 id 就用，
- * 否则回落到 fallbackModel。
- */
+/** 依次处理后缀、别名和版本分隔符，兼容 4-5 与 4.5 等写法。 */
 export function mapProxyModel(
   raw: string,
   fallbackModel: string,
@@ -90,7 +84,7 @@ export function mapProxyModel(
   if (!base) return { modelId: fallbackModel, thinking, fallback: true }
   if (base === 'auto' || base === 'default') return { modelId: 'auto', thinking, fallback: false }
 
-  // 大小写不敏感地查真实列表，命中就用上游原本的写法
+  // 忽略大小写匹配，命中后保留上游拼写。
   const known = new Map(knownIds.map((id) => [id.toLowerCase(), id]))
 
   /*
@@ -130,7 +124,7 @@ export function mapProxyModel(
   return { modelId: fallbackModel, thinking, fallback: true }
 }
 
-// ============ 推理档位 ============
+// 推理档位
 
 /**
  * 档位的强弱顺序，用于「客户端要的档位该模型没有」时就近取值。
@@ -138,10 +132,7 @@ export function mapProxyModel(
  */
 const EFFORT_ORDER = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']
 
-/**
- * Anthropic thinking.budget_tokens → 档位。
- * Claude Code 旧版只发预算不发档位，按预算大小折算，分界与 Claude 官方文档的推荐预算大致对齐。
- */
+/** 客户端仅传思考预算时按预算区间推算档位。 */
 function effortFromBudget(budget: number): string {
   if (budget <= 4_000) return 'low'
   if (budget <= 16_000) return 'medium'
@@ -162,13 +153,18 @@ function nearestEffort(wanted: string, options: readonly string[]): string | und
   if (options.includes(wanted)) return wanted
   const rank = EFFORT_ORDER.indexOf(wanted)
   if (rank < 0) return undefined
-  const ranked = options
-    .map((option) => ({ option, rank: EFFORT_ORDER.indexOf(option) }))
-    .filter((item) => item.rank >= 0)
-    .sort((a, b) => a.rank - b.rank)
-  if (!ranked.length) return undefined
-  const lower = ranked.filter((item) => item.rank <= rank)
-  return (lower.length ? lower[lower.length - 1] : ranked[0]).option
+  // 优先选择不超过目标的最高档位，否则使用可用的最低档位。
+  let best: string | undefined
+  let bestRank = -1
+  for (const option of options) {
+    const candidate = EFFORT_ORDER.indexOf(option)
+    if (candidate < 0) continue
+    if (bestRank < 0 || (bestRank > rank ? candidate < bestRank : candidate <= rank && candidate > bestRank)) {
+      best = option
+      bestRank = candidate
+    }
+  }
+  return best
 }
 
 interface EffortInput {

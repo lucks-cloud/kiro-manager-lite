@@ -1,6 +1,6 @@
-// 简体中文（源语言） · keys：API Key 管理页 views/KeysView.vue 与 stores/keys.ts
+// 简体中文（源语言） · keys：API Key 管理页 views/KeysView.tsx 与 stores/keys.ts
 export default {
-  // ============ stores/keys.ts：接口失败时的兜底文案 ============
+  // stores/keys.ts：接口失败时的兜底文案
   trashFailed: '放入回收站失败',
   restoreFailed: '移出回收站失败',
   addFailed: '添加失败',
@@ -20,7 +20,7 @@ export default {
   saveConfigFailed: '保存配置失败',
   detectFailed: '检测失败',
 
-  // ============ 网关卡片 ============
+  // 网关卡片
   takeoverTitle: 'API Key 接管',
   statusRunning: '运行中',
   statusStarting: '启动中',
@@ -41,7 +41,7 @@ export default {
   autoRetryOn: '网关错误自动续接（已开启）',
   autoRetryOff: '网关错误自动续接（未开启）',
 
-  // ============ 版本不支持本地网关 ============
+  // 版本不支持本地网关
   unsupportedTitle: '当前 Kiro 版本不支持本地网关',
   /** version 是检测到的 Kiro 版本号，未知时为 unknownVersion */
   unsupportedDetected: '检测到 Kiro {version}，当前版本不支持本地网关。',
@@ -53,14 +53,14 @@ export default {
   goDownloadOfficial: '前往 Kiro 官网下载最新版本 →',
   gotIt: '我知道了',
 
-  // ============ 搜索范围 ============
+  // 搜索范围
   scopeAll: '智能搜索',
   scopeAllPlaceholder: '搜索 API Key / 邮箱 / 备注',
   scopeKeyPlaceholder: '只搜 API Key',
   scopeEmailPlaceholder: '只搜邮箱',
   scopeNotePlaceholder: '只搜备注',
 
-  // ============ 工具栏与统计条 ============
+  // 工具栏与统计条
   batchQuery: '批量查询',
   addApiKey: '添加 API Key',
   /** count 是当前列表里的 Key 数 */
@@ -88,14 +88,14 @@ export default {
   removeCount: '删除（{count}个）',
   selectedCount: '已选 {count}',
 
-  // ============ 空状态 ============
+  // 空状态
   trashNoMatch: '回收站里没有符合条件的 Key',
   trashEmpty: '回收站是空的',
   backToList: '返回 API Key 列表',
   noMatch: '没有匹配的 Key',
   noKeys: '还没有 API Key，请先添加',
 
-  // ============ 回收站、备注、删除 ============
+  // 回收站、备注、删除
   /** count 是 Key 数 */
   movedToTrash: '已将 {count} 个 API Key 放入回收站',
   movedOutOfTrash: '已将 {count} 个 API Key 移出回收站',
@@ -124,7 +124,7 @@ export default {
   fullKeyCopied: '完整 API Key 已复制',
   addKeyFirst: '请先添加 API Key',
 
-  // ============ 右键菜单 ============
+  // 右键菜单
   menuSetNote: '设置备注',
   menuSetGroup: '设置分组',
   menuListModels: '查询可用模型',
@@ -139,7 +139,7 @@ export default {
   menuWithCount: '{label}（{count}个）',
   listModelsQueryFailed: '查询可用模型失败',
 
-  // ============ 开关网关、切换 Key ============
+  // 开关网关、切换 Key
   /** 确认弹窗里 Key 的写法：note 是备注，key 是（按隐私设置打码后的）Key */
   keyWithNote: '{note}（{key}）',
   /** error 是失败原因 */
@@ -156,7 +156,7 @@ export default {
   confirmDisableContent: '关闭后会停止接管 Kiro IDE 的 AI 请求，并还原官方端点。',
   enableAndUseKey: '开启网关并使用该 API Key',
 
-  // ============ 重启提示 ============
+  // 重启提示
   takeoverEnabledTitle: 'API Key 接管已开启',
   takeoverDisabledTitle: 'API Key 接管已关闭',
   keySwitchedTitle: '当前 API Key 已切换',
@@ -182,7 +182,7 @@ export default {
   restartNow: '立即重启 Kiro IDE',
   restartIdeFailed: '重启 Kiro IDE 失败',
 
-  // ============ 其它本地网关冲突 ============
+  // 其它本地网关冲突
   conflictTitle: 'Kiro IDE 已被其它本地网关接管',
   conflictLead:
     'Kiro IDE 的 AI 请求端点当前指向下面的本地地址，说明有其它网关或同类工具正在接管：',
@@ -200,7 +200,7 @@ export default {
   forceTakeoverFailed: '强制接管失败：{error}',
   forceTakeoverDone: '已强制接管 Kiro IDE 的 AI 请求端点',
 
-  // ============ 刷新用量 ============
+  // 刷新用量
   syncDone: '订阅与额度已同步',
   /** 全部跳过时的原因片段，count 是 Key 数；多段之间用 clauseSeparator 连接 */
   skipInvalidCount: '{count} 个 API Key 凭证已失效',
@@ -215,7 +215,7 @@ export default {
   refreshDone: '用量刷新完成：成功 {success}，失败 {failed}{skipped}',
   refreshAborted: '用量刷新已终止：成功 {success}，失败 {failed}{skipped}',
 
-  // ============ 弹窗：换区、批量查询、网关配置 ============
+  // 弹窗：换区、批量查询、网关配置
   regionTitle: '修改所属区域',
   region: '区域',
   regionChangeWarning: '换区后该 Key 已缓存的订阅、额度与积分历史会被清空，需要重新同步。',

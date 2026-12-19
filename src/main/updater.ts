@@ -78,7 +78,7 @@ function normalizeVersion(raw: string): string {
  */
 function compareVersions(a: string, b: string): number {
   const split = (v: string): { nums: number[]; pre: string } => {
-    const [core, ...rest] = normalizeVersion(v).split('-')
+    const [core = '', ...rest] = normalizeVersion(v).split('-')
     return {
       nums: core.split('.').map((n) => Number.parseInt(n, 10) || 0),
       pre: rest.join('-')
@@ -236,7 +236,7 @@ async function checkViaReleasePage(current: string): Promise<UpdateCheckResult> 
   let tag = ''
   try {
     const match = new URL(res.url).pathname.match(/\/releases\/tag\/([^/]+)/)
-    tag = match ? decodeURIComponent(match[1]) : ''
+    tag = match?.[1] ? decodeURIComponent(match[1]) : ''
   } catch {
     // URL 异常统一落到下面的可读错误。
   }

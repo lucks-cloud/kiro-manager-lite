@@ -1,0 +1,30 @@
+@scope (.usage-list) {
+  .usage-block {
+    height: calc(var(--count) * 26px);
+  }
+  .usage-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 12.5px;
+    line-height: 20px;
+    padding-bottom: 6px;
+    white-space: nowrap;
+  }
+  .usage-email {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .credit {
+    color: var(--kal-primary);
+    font-weight: 600;
+  }
+  .warn {
+    color: #d48806;
+  }
+  .muted {
+    color: var(--kal-muted);
+  }
+}

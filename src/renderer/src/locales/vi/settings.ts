@@ -1,4 +1,4 @@
-// Tiếng Việt · settings: màn hình cài đặt views/SettingsView.vue
+// Tiếng Việt · settings: màn hình cài đặt views/SettingsView.tsx
 import type { Namespace } from '../types'
 export default {
   appearanceTitle: 'Giao diện và hiển thị',
@@ -7,7 +7,7 @@ export default {
   languageHint:
     'Có hiệu lực ngay. "Theo hệ thống" dùng ngôn ngữ ưu tiên của hệ điều hành, nếu không có trong danh sách sẽ dùng English',
 
-  // ============ Giao diện và hiển thị ============
+  // Giao diện và hiển thị
   themeMode: 'Chủ đề',
   themeAuto: 'Tự động',
   themeLight: 'Sáng',
@@ -34,14 +34,14 @@ export default {
   privacyModeHint: 'Ẩn email, biệt danh, API Key và các thông tin riêng tư khác trong danh sách và chi tiết',
   usagePrecision: 'Credits 2 số lẻ',
 
-  // ============ Lần tự làm mới tiếp theo ============
+  // Lần tự làm mới tiếp theo
   nextRefreshOff: 'Chưa bật, sẽ không tự chạy',
   nextRefreshRunning: 'Đang chạy lượt này…',
   countdownMinutes: 'sau {minutes} phút {seconds} giây',
   countdownSeconds: 'sau {seconds} giây',
   nextRefreshAt: 'Lần làm mới tiếp theo {time} ({countdown})',
 
-  // ============ Dùng chung cho làm mới tài khoản và API Key ============
+  // Dùng chung cho làm mới tài khoản và API Key
   taskManager: 'Quản lý tác vụ',
   autoRefreshUsage: 'Tự làm mới mức sử dụng',
   skipExhausted: 'Bỏ qua khi dùng hết',
@@ -58,7 +58,7 @@ export default {
   throttleHint: 'Đặt thời gian chờ là 0 để không giới hạn',
   confirmBeforeDelete: 'Xác nhận trước khi xóa',
 
-  // ============ Làm mới tài khoản ============
+  // Làm mới tài khoản
   accountRefreshTitle: 'Làm mới tài khoản',
   autoRefreshKey: 'Tự làm mới token',
   autoRefreshKeyHint:
@@ -97,7 +97,7 @@ export default {
   accountTipProactiveRenewal:
     'Gia hạn sớm chỉ duy trì bộ hẹn giờ cho đúng một tài khoản đang kích hoạt trong IDE; gia hạn thành công thì ghi lại xuống đĩa và làm mới giao diện. Khi tài khoản đó không còn là tài khoản hiện tại của IDE, cơ chế này tự dừng và để IDE tự xử lý.',
 
-  // ============ Làm mới API Key ============
+  // Làm mới API Key
   apiKeyRefreshTitle: 'Làm mới API Key',
   apiKeyAutoRefreshUsageHint:
     'Định kỳ đồng bộ loại gói đăng ký và mức sử dụng credits của tất cả API Key, bật theo mặc định',
@@ -121,7 +121,7 @@ export default {
   apiKeyTipFailure:
     'Khi đồng bộ thất bại, gói đăng ký và hạn mức của lần thành công gần nhất được giữ lại, chỉ cập nhật trạng thái lỗi.',
 
-  // ============ Proxy mạng ============
+  // Proxy mạng
   proxyTitle: 'Proxy mạng',
   proxyEnabled: 'Bật proxy',
   proxyUrl: 'Địa chỉ proxy',
@@ -130,7 +130,7 @@ export default {
     'Hỗ trợ http / https / socks5 / socks5h, có thể kèm tên người dùng và mật khẩu, ví dụ socks5h://tên-người-dùng:mật-khẩu@máy-chủ:cổng; không ghi giao thức thì xử lý như http, ví dụ 127.0.0.1:7890.',
   proxyTipProxied:
     'Các yêu cầu đi qua proxy: làm mới token tài khoản, truy vấn mức sử dụng credits và gói đăng ký, đăng nhập trực tuyến, hội thoại kiểm tra hoạt động của tài khoản và API Key, đồng bộ mức sử dụng API Key, đăng ký API Key, proxy cục bộ chuyển tiếp lên upstream, tìm kiếm web, kiểm tra mạng, cũng như kiểm tra và tải bản cập nhật ứng dụng.',
-  proxyTipDirect: 'Khi tắt đám mây, cổng API Key kết nối trực tiếp. Trình duyệt tích hợp dùng proxy hệ thống.',
+  proxyTipDirect: 'Cổng API Key gửi cuộc trò chuyện trực tiếp đến dịch vụ đích. Việc lấy danh sách mô hình tuân theo cài đặt đám mây. Trình duyệt tích hợp dùng proxy hệ thống.',
   proxyTipFallback:
     'Khi tắt công tắc hoặc để trống địa chỉ, ứng dụng dùng biến môi trường hệ thống HTTPS_PROXY / HTTP_PROXY; nếu không có thì kết nối trực tiếp.',
   proxyTipSocks:
@@ -142,7 +142,7 @@ export default {
   cloudEnabled: 'Bật dịch vụ đám mây',
   cloudConfirmTitle: 'Trước khi bật dịch vụ',
   cloudAcknowledge: 'Xác nhận và bật',
-  cloudScope: 'Các thao tác đăng nhập trực tuyến, thêm hoặc nhập tài khoản và API Key, lấy danh sách mô hình và trò chuyện sẽ đi qua địa chỉ sau.',
+  cloudScope: 'Đăng nhập trực tuyến, thêm hoặc nhập tài khoản và API Key, lấy mô hình và gửi tin nhắn kiểm tra hoạt động trong ứng dụng sẽ dùng địa chỉ sau. Các cuộc trò chuyện từ ứng dụng bên ngoài luôn dùng mạng cục bộ.',
   cloudReconfirm: 'Sửa hoặc xóa địa chỉ hiện tại sẽ tắt dịch vụ. Kiểm tra lại địa chỉ và chế độ khi bật lại.',
   cloudToggleFailed: 'Không thể thay đổi cài đặt đám mây. Hãy kiểm tra địa chỉ hiện tại rồi thử lại.',
   cloudUrl: 'Địa chỉ đám mây',
@@ -155,8 +155,8 @@ export default {
   cloudOfficial: 'Chính thức',
   cloudRelay: 'Chuyển tiếp',
   cloudDirect: 'Trực tiếp',
-  cloudRelayHint: 'Dịch vụ chuyển tiếp dùng hai lớp TLS. Ứng dụng kết nối đến máy chủ chuyển tiếp qua HTTPS, sau đó thiết lập kết nối mã hóa đến Kiro hoặc AWS, nên máy chủ không thể giải mã token, API Key hay cuộc trò chuyện.',
-  cloudDirectHint: 'Chế độ trực tiếp để máy chủ giải mã token, API Key và cuộc trò chuyện nhằm chẩn đoán chính xác. Lưu lượng được truyền qua HTTPS và mã hóa đầu cuối.',
+  cloudRelayHint: 'Dịch vụ chuyển tiếp dùng hai lớp TLS. Ứng dụng kết nối đến máy chủ chuyển tiếp qua HTTPS, sau đó thiết lập TLS trực tiếp với Kiro hoặc AWS bên trong đường hầm; máy chủ chuyển tiếp chỉ chuyển dữ liệu đã mã hóa.',
+  cloudDirectHint: 'Chế độ trực tiếp dùng truyền tải mã hóa. Ứng dụng kết nối đến máy chủ trực tiếp qua HTTPS và dùng khóa công khai của máy chủ để thỏa thuận khóa phiên AES-256-GCM, mã hóa yêu cầu và phản hồi; máy chủ trực tiếp sau đó chuyển chúng đến Kiro hoặc AWS qua TLS.',
   cloudCustom: 'Tùy chỉnh',
   cloudAdd: 'Thêm địa chỉ đám mây',
   cloudEdit: 'Chỉnh sửa địa chỉ đám mây',
@@ -169,10 +169,13 @@ export default {
   cloudDuplicate: 'Địa chỉ này đã có trong danh sách. Hãy chọn trực tiếp từ danh sách.',
   cloudTesting: 'Đang kiểm tra kết nối',
   cloudAddHint: 'Địa chỉ được thêm vào danh sách khi kiểm tra kết nối thành công. Hãy chọn địa chỉ trong danh sách và xác nhận để bật.',
+  cloudPurpose:
+    'Khi khó kết nối với Kiro hoặc độ trễ cao, bạn có thể dùng đám mây để đăng nhập, nhập dữ liệu, lấy mô hình và kiểm tra hoạt động trong ứng dụng. Bạn cũng có thể tự triển khai dịch vụ. {guide}',
+  cloudGuide: 'Xem giới thiệu hai chế độ và hướng dẫn triển khai',
   cloudHint: 'Chọn địa chỉ và xác nhận để lưu và bật dịch vụ cùng lúc. Nhấn Thêm cạnh Tùy chỉnh để thêm máy chủ chuyển tiếp của bạn.',
-  cloudPrivacy: 'Cả hai chế độ đều dùng hai lớp TLS. Chỉ dùng chuyển tiếp khi đăng nhập, thêm hoặc nhập tài khoản và API Key, lấy mô hình và trò chuyện. Việc làm mới mã thông báo và kiểm tra mức sử dụng thông thường dùng cấu hình mạng cục bộ.',
+  cloudPrivacy: 'Chế độ chuyển tiếp dùng hai lớp TLS. Chế độ trực tiếp dùng HTTPS và mã hóa phiên AES-256-GCM. Khi bật đám mây, thao tác Proxy cục bộ → Tham số → Làm mới mô hình cũng đi qua đám mây. Các cuộc trò chuyện qua proxy cục bộ hoặc cổng API Key, việc làm mới mã thông báo định kỳ và kiểm tra mức sử dụng luôn dùng mạng cục bộ.',
 
-  // ============ Trình duyệt tích hợp ============
+  // Trình duyệt tích hợp
   browserTitle: 'Trình duyệt tích hợp',
   browserLocale: 'Khu vực trình duyệt',
   browserLocaleCustom: 'Tùy chỉnh…',
@@ -189,7 +192,7 @@ export default {
   browserTipIndependent:
     'Không thay đổi ngôn ngữ giao diện của chính ứng dụng này, cũng không ảnh hưởng đến khu vực AWS của tài khoản.',
 
-  // ============ Nhập hàng loạt ============
+  // Nhập hàng loạt
   importTitle: 'Nhập hàng loạt',
   importConcurrency: 'Số luồng đồng thời',
   importConcurrencyHint: 'Số tài khoản được xác minh cùng lúc; quá lớn có thể bị API giới hạn tốc độ',
@@ -199,7 +202,7 @@ export default {
     'Khi nhập hàng nghìn mục, việc xác minh được chia đợt theo số luồng này, không gửi tất cả yêu cầu cùng lúc.',
   importTipIndependent: 'Độc lập với số luồng đồng thời trong "Làm mới tài khoản", không ảnh hưởng lẫn nhau.',
 
-  // ============ Khay hệ thống ============
+  // Khay hệ thống
   trayTitle: 'Khay hệ thống',
   trayEnabled: 'Bật khay hệ thống',
   trayEnabledHint: 'Hiện biểu tượng trong khay hệ thống',
@@ -212,7 +215,7 @@ export default {
   trayTipRightClick: 'Nhấp chuột phải vào biểu tượng khay để hiện menu',
   trayTipMenu: 'Menu khay cho phép xem thông tin và mức sử dụng của tài khoản hiện tại',
 
-  // ============ Quản lý dữ liệu ============
+  // Quản lý dữ liệu
   dataTitle: 'Quản lý dữ liệu',
   dataDir: 'Thư mục dữ liệu',
   importExport: 'Nhập / Xuất',
@@ -253,7 +256,7 @@ export default {
   resetOk: 'Xác nhận khởi tạo lại',
   resetFailed: 'Khởi tạo lại thất bại',
 
-  // ============ Sao lưu định kỳ ============
+  // Sao lưu định kỳ
   backupTitle: 'Sao lưu định kỳ',
   backupEnabledHint: 'Khi bật, ứng dụng sao lưu ngầm theo chu kỳ bên dưới, nội dung giống hệt "Xuất dữ liệu"',
   backupCycle: 'Chu kỳ',

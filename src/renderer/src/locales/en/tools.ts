@@ -1,15 +1,15 @@
-// English · tools：常用工具 components/tools/* 与 views/ToolDetailView.vue、views/ToolsView.vue
+// English · tools：常用工具 components/tools/* 与 views/ToolDetailView.tsx、views/ToolsView.tsx
 import type { Namespace } from '../types'
 
 export default {
-  // ============ Tools home & detail page ============
+  // Tools home & detail page
   toolsHome: 'Tools',
   notFoundTitle: 'Tool not found',
   notFoundDesc: 'It may have been removed or renamed',
   backToTools: 'Back to Tools',
   openDirFailed: 'Failed to open folder',
 
-  // ============ Tool list: card titles & descriptions (registry.ts) ============
+  // Tool list: card titles & descriptions (registry.ts)
   autoApproveTitle: 'Auto-approve AI actions',
   autoApproveDesc:
     'Kiro runs terminal commands, reads and writes files, and makes web requests and searches without a confirmation prompt each time. Turning it off restores the original config',
@@ -27,7 +27,7 @@ export default {
   creditsDesc:
     "Based on the time left in the current UTC month, calculates this month's cost and credits for upgrading from Free to each plan. Supports a custom time",
 
-  // ============ Auto-approve AI actions ============
+  // Auto-approve AI actions
   autoApproveCardTitle: 'Auto-approve AI actions (commands / files / network)',
   autoApprovePartial: 'Partially active',
   autoApproveCardDesc:
@@ -65,7 +65,7 @@ export default {
   autoApprovePointTrust: 'Only turn it on temporarily in projects you trust, and turn it off when you are done.',
   autoApproveConfirmOk: 'I understand the risks, turn it on',
 
-  // ============ Machine ID reset & restore ============
+  // Machine ID reset & restore
   machineIdStateLoading: 'Loading',
   machineIdStateNoBackup: 'No backup',
   machineIdStateOriginal: 'Original Machine ID',
@@ -105,7 +105,7 @@ export default {
   machineIdChanged: 'Differs from the original backup',
   machineIdRegistry: 'Registry',
 
-  // ============ Kiro UA header version ============
+  // Kiro UA header version
   versionRecommended: '{version} (recommended)',
   versionIdeLabel: 'Kiro IDE version',
   versionSdkLabel: 'AWS SDK version',
@@ -150,7 +150,7 @@ export default {
   versionResetPointDiscard: 'Any unsaved edits in progress will be discarded.',
   versionConfirmReset: 'Confirm restore',
 
-  // ============ Outbound domains ============
+  // Outbound domains
   outboundClearFailed: 'Failed to clear',
   outboundCleared: 'Outbound domain stats cleared',
   outboundDetailTitleHost: 'Outbound details · {host}',
@@ -177,7 +177,7 @@ export default {
   outboundNoDetail: 'No detail records.',
   outboundDownload: 'Download details',
 
-  // ============ Network check ============
+  // Network check
   networkIpFailed: 'Failed to look up IP',
   networkTestFailed: 'Test failed',
   networkNoIpYet: 'No IP looked up yet',
@@ -190,7 +190,7 @@ export default {
   networkRetestSite: 'Click to retest {host}',
   networkUnreachable: 'Unreachable',
 
-  // ============ Plan credits calculator ============
+  // Plan credits calculator
   creditsCurrencyUsd: 'USD',
   creditsCurrencyCny: 'CNY · Rate {rate}',
   creditsZoneLocal: 'Local time ({offset})',

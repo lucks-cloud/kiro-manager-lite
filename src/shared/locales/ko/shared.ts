@@ -1,7 +1,7 @@
 // 한국어 · shared：src/shared 下各模块的展示文案（导出字段、重试状态码、备份周期、隐私字段、门户地区、区域等）
 import type { SharedNamespace } from '../types'
 export default {
-  // ============ exportFields ============
+  // exportFields
   exportFieldEmail: '이메일',
   exportFieldPassword: '비밀번호',
   exportFieldRefreshTokenNote: 'ID / Secret이 있는 계정은 뒤에 자동으로 붙습니다',
@@ -13,16 +13,16 @@ export default {
   exportFieldTotalCredits: '총 크레딧',
   exportFieldStatus: '상태',
 
-  // ============ privacyFields ============
+  // privacyFields
   privacyEmail: '이메일',
   privacyNickname: '닉네임',
   privacyNote: '메모',
   privacyGroup: '그룹 태그',
 
-  // ============ regions ============
+  // regions
   regionCustom: '{region} (사용자 지정)',
 
-  // ============ retryPolicy ============
+  // retryPolicy
   retry429Label: '요청 과다',
   retry429Desc: 'Kiro의 속도 제한으로, "Too many requests" 메시지가 나오는 경우입니다. 잠시 기다리면 보통 회복됩니다',
   retry500Label: '서버 내부 오류',
@@ -44,7 +44,7 @@ export default {
   retry409Label: '리소스 충돌',
   retry409Desc: '동시 실행 충돌 또는 상태 불일치로, 일부 경우에만 다시 시도가 효과 있습니다',
 
-  // ============ backupSchedule ============
+  // backupSchedule
   backupCycleDay: '매일',
   backupCycleNDays: 'N일마다',
   backupCycleHour: '매시간',
@@ -69,7 +69,7 @@ export default {
   backupCycleDescMonth: '매월 {day}일 {time}에 실행',
   backupCycleDescMonthLastDay: '매월 {day}일 {time}에 실행 (해당 날짜가 없는 달은 마지막 날에 실행)',
 
-  // ============ portalLocale ============
+  // portalLocale
   portalLocaleZhCN: '중국 본토 (zh-CN)',
   portalLocaleZhHK: '중국 홍콩 특별행정구 (zh-HK)',
   portalLocaleZhTW: '중국 대만 지역 (zh-TW)',

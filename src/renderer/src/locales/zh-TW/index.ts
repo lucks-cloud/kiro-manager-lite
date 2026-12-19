@@ -1,5 +1,6 @@
 // 繁體中文
 import type { Translation } from '../types'
+import shared from '@shared/locales/zh-TW'
 import common from './common'
 import app from './app'
 import settings from './settings'
@@ -17,6 +18,7 @@ import components from './components'
 import tools from './tools'
 
 export default {
+  ...shared,
   common,
   app,
   settings,

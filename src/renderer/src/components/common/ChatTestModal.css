@@ -1,0 +1,36 @@
+@scope (.account-test-modal, .api-key-test-modal) {
+  .title {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .model-row {
+    display: flex;
+    gap: 8px;
+  }
+
+  /* 三种状态保持相同的最小高度。 */
+  .stage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    min-height: 300px;
+  }
+
+  .stage-text {
+    font-size: 13px;
+  }
+
+  .stage .ant-result {
+    padding: 0;
+  }
+}
+
+@scope (.api-key-test-modal) {
+  .muted {
+    color: var(--kal-muted);
+  }
+}

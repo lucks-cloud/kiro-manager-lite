@@ -1,11 +1,14 @@
 // 托盘桥接：把当前账号摘要同步给主进程菜单，并响应菜单里的动作
-import { computed, onMounted, onUnmounted, watch } from 'vue'
-import { message } from 'ant-design-vue'
-import { useAccountsStore } from '@/stores/accounts'
-import { useSettingsStore } from '@/stores/settings'
+import { errorMessage } from '@shared/errors'
+import { useEffect, useEffectEvent } from 'react'
+import { compareShallow, reaction } from 'mobx'
+import { useDerived, useTaskEffect } from '@/state/hooks'
+import { message } from 'antd'
+import { getAccountsStore } from '@/stores/accounts'
+import { getSettingsStore } from '@/stores/settings'
 import { IDP_META, STATUS_META, formatCredits, subscriptionLabel, tokenLife } from '@/utils/format'
 import { displayEmail } from '@/utils/display'
-import { usePrivacy } from '@/composables/usePrivacy'
+import { getPrivacy } from '@/utils/privacy'
 import { notifyResult } from '@/utils/notify'
 import { t } from '@/i18n'
 import { isTrashed } from '@shared/itemGroups'
@@ -22,33 +25,20 @@ function tokenLifeText(account: Account): string {
 }
 
 export function useTrayBridge(): void {
-  const accountsStore = useAccountsStore()
-  const settingsStore = useSettingsStore()
-  const { maskAccount } = usePrivacy()
+  const accountsStore = getAccountsStore()
+  const settingsStore = getSettingsStore()
+  const { maskAccount } = getPrivacy()
 
   /** 只有「正常」且不在回收站里的账号才允许切换 */
   const isUsable = (a: Account): boolean => a.status === 'active' && !isTrashed(a)
 
-  /** 可切换的账号数（正常且不是当前账号）：只计数，不为每次账号通知分配中间数组 */
-  const switchableCount = computed(() => {
-    if (accountsStore.overview) {
-      const active = accountsStore.activeAccount
-      return accountsStore.overview.normal - (active && isUsable(active) ? 1 : 0)
-    }
-    let count = 0
-    for (const a of accountsStore.accounts) {
-      if (isUsable(a) && !a.isActive) count++
-    }
-    return count
-  })
-
-  const snapshot = computed<TraySnapshot | null>(() => {
+  const snapshot = useDerived<TraySnapshot | null>(() => {
     if (!settingsStore.settings.trayEnabled) return null
     const active = accountsStore.activeAccount
     const base: TraySnapshot = {
       // 与侧栏一致，只数正常列表里的账号，不含回收站
       total: accountsStore.liveCount,
-      switchable: switchableCount.value
+      switchable: accountsStore.switchableCount
     }
     if (!active) return base
 
@@ -72,20 +62,16 @@ export function useTrayBridge(): void {
    * 但托盘菜单只关心这几项摘要。内容没变就不发 IPC，免得主进程反复重建菜单。
    * snapshot 每次都是新的扁平对象，不需要 deep。
    */
-  let lastSent = ''
-  watch(
-    snapshot,
-    (value) => {
-      if (!value) {
-        lastSent = ''
-        return
-      }
-      const text = JSON.stringify(value)
-      if (text === lastSent) return
-      lastSent = text
-      void window.api.syncTray(value)
-    },
-    { immediate: true }
+  useTaskEffect(
+    () =>
+      reaction(
+        () => snapshot.value,
+        (value) => {
+          if (value) void window.api.syncTray(value)
+        },
+        { fireImmediately: true, equals: compareShallow }
+      ),
+    [snapshot]
   )
 
   async function refreshActive(): Promise<void> {
@@ -95,7 +81,7 @@ export function useTrayBridge(): void {
       try {
         await accountsStore.ensureRows()
       } catch (error) {
-        message.error((error as Error).message)
+        message.error(errorMessage(error))
         return
       }
       if (accountsStore.activeAccount?.id !== active.id) return
@@ -109,7 +95,7 @@ export function useTrayBridge(): void {
     try {
       await accountsStore.ensureRows()
     } catch (error) {
-      message.error((error as Error).message)
+      message.error(errorMessage(error))
       return
     }
     // 只在真的要切换时才生成列表
@@ -125,17 +111,9 @@ export function useTrayBridge(): void {
     })
   }
 
-  let unsubscribe: (() => void) | null = null
-
-  onMounted(() => {
-    unsubscribe = window.api.onTrayAction((action: TrayAction) => {
-      if (action === 'refresh') void refreshActive()
-      else if (action === 'switch-next') void switchNext()
-    })
+  const onAction = useEffectEvent((action: TrayAction) => {
+    if (action === 'refresh') void refreshActive()
+    else if (action === 'switch-next') void switchNext()
   })
-
-  onUnmounted(() => {
-    unsubscribe?.()
-    unsubscribe = null
-  })
+  useEffect(() => window.api.onTrayAction((action) => onAction(action)), [])
 }

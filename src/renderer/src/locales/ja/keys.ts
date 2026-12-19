@@ -1,8 +1,8 @@
-// 日本語 · keys：API Key 管理页 views/KeysView.vue 与 stores/keys.ts
+// 日本語 · keys：API Key 管理页 views/KeysView.tsx 与 stores/keys.ts
 import type { Namespace } from '../types'
 
 export default {
-  // ============ stores/keys.ts ============
+  // stores/keys.ts
   trashFailed: 'ゴミ箱への移動に失敗しました',
   restoreFailed: 'ゴミ箱からの復元に失敗しました',
   addFailed: '追加に失敗しました',
@@ -22,7 +22,7 @@ export default {
   saveConfigFailed: '設定の保存に失敗しました',
   detectFailed: '検出に失敗しました',
 
-  // ============ ゲートウェイカード ============
+  // ゲートウェイカード
   takeoverTitle: 'API Key 引き継ぎ',
   statusRunning: '実行中',
   statusStarting: '起動中',
@@ -42,7 +42,7 @@ export default {
   autoRetryOn: 'ゲートウェイエラー時の自動再開（有効）',
   autoRetryOff: 'ゲートウェイエラー時の自動再開（無効）',
 
-  // ============ ローカルゲートウェイ非対応のバージョン ============
+  // ローカルゲートウェイ非対応のバージョン
   unsupportedTitle: '現在の Kiro バージョンはローカルゲートウェイに対応していません',
   unsupportedDetected: 'Kiro {version} を検出しました。このバージョンはローカルゲートウェイに対応していません。',
   unsupportedUpgrade: 'Kiro を 0.12.xxx 以降にアップグレードしてからご利用ください。',
@@ -53,14 +53,14 @@ export default {
   goDownloadOfficial: 'Kiro 公式サイトで最新版をダウンロード →',
   gotIt: '了解しました',
 
-  // ============ 検索範囲 ============
+  // 検索範囲
   scopeAll: 'スマート検索',
   scopeAllPlaceholder: 'API Key / メールアドレス / メモを検索',
   scopeKeyPlaceholder: 'API Key のみ検索',
   scopeEmailPlaceholder: 'メールアドレスのみ検索',
   scopeNotePlaceholder: 'メモのみ検索',
 
-  // ============ ツールバーと集計バー ============
+  // ツールバーと集計バー
   batchQuery: '一括検索',
   addApiKey: 'API Key を追加',
   totalCount: 'API Key {count} 件',
@@ -83,14 +83,14 @@ export default {
   removeCount: '削除（{count} 件）',
   selectedCount: '{count} 件選択中',
 
-  // ============ 空の状態 ============
+  // 空の状態
   trashNoMatch: 'ゴミ箱に条件に一致する Key はありません',
   trashEmpty: 'ゴミ箱は空です',
   backToList: 'API Key 一覧に戻る',
   noMatch: '一致する Key はありません',
   noKeys: 'API Key がまだありません。先に追加してください',
 
-  // ============ ゴミ箱・メモ・削除 ============
+  // ゴミ箱・メモ・削除
   movedToTrash: '{count} 件の API Key をゴミ箱に移動しました',
   movedOutOfTrash: '{count} 件の API Key をゴミ箱から復元しました',
   batchNoteSet: '{count} 件の Key にメモを設定しました',
@@ -115,7 +115,7 @@ export default {
   fullKeyCopied: '完全な API Key をコピーしました',
   addKeyFirst: '先に API Key を追加してください',
 
-  // ============ 右クリックメニュー ============
+  // 右クリックメニュー
   menuSetNote: 'メモを設定',
   menuSetGroup: 'グループを設定',
   menuListModels: '利用可能なモデルを確認',
@@ -128,7 +128,7 @@ export default {
   menuWithCount: '{label}（{count} 件）',
   listModelsQueryFailed: '利用可能なモデルの取得に失敗しました',
 
-  // ============ ゲートウェイの切り替え・Key の切り替え ============
+  // ゲートウェイの切り替え・Key の切り替え
   keyWithNote: '{note}（{key}）',
   enableGatewayFailed: 'ゲートウェイの有効化に失敗しました：{error}',
   gatewayNotEnabledTitle: 'API Key ゲートウェイが無効です',
@@ -142,7 +142,7 @@ export default {
     '無効にすると Kiro IDE の AI リクエストの引き継ぎを停止し、公式エンドポイントに戻します。',
   enableAndUseKey: 'ゲートウェイを有効にしてこの API Key を使用',
 
-  // ============ 再起動の案内 ============
+  // 再起動の案内
   takeoverEnabledTitle: 'API Key 引き継ぎを有効にしました',
   takeoverDisabledTitle: 'API Key 引き継ぎを無効にしました',
   keySwitchedTitle: '現在の API Key を切り替えました',
@@ -170,7 +170,7 @@ export default {
   restartNow: '今すぐ Kiro IDE を再起動',
   restartIdeFailed: 'Kiro IDE の再起動に失敗しました',
 
-  // ============ 他のローカルゲートウェイとの競合 ============
+  // 他のローカルゲートウェイとの競合
   conflictTitle: 'Kiro IDE は別のローカルゲートウェイに引き継がれています',
   conflictLead:
     'Kiro IDE の AI リクエストのエンドポイントは現在以下のローカルアドレスを指しており、別のゲートウェイまたは類似ツールが引き継いでいます：',
@@ -186,7 +186,7 @@ export default {
   forceTakeoverFailed: '強制引き継ぎに失敗しました：{error}',
   forceTakeoverDone: 'Kiro IDE の AI リクエストのエンドポイントを強制的に引き継ぎました',
 
-  // ============ 使用量の更新 ============
+  // 使用量の更新
   syncDone: 'サブスクリプションと上限を同期しました',
   skipInvalidCount: '認証情報が無効な API Key が {count} 件',
   skipExhaustedCount: '上限に達した API Key が {count} 件',
@@ -197,7 +197,7 @@ export default {
   refreshDone: '使用量の更新が完了しました：成功 {success}、失敗 {failed}{skipped}',
   refreshAborted: '使用量の更新を中止しました：成功 {success}、失敗 {failed}{skipped}',
 
-  // ============ ダイアログ：リージョン変更・一括検索・ゲートウェイ設定 ============
+  // ダイアログ：リージョン変更・一括検索・ゲートウェイ設定
   regionTitle: 'リージョンを変更',
   region: 'リージョン',
   regionChangeWarning:

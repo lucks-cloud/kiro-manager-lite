@@ -1,0 +1,112 @@
+@scope (.create-api-key-modal-content) {
+  /*
+   * 弹窗按视口高度固定成 80%：表格行数从 0 到几十条都不会改变弹窗尺寸，
+   * 内部只让表格区域滚动，头部表单与底部按钮始终可见。
+   */
+  .modal-body {
+    display: flex;
+    flex-direction: column;
+    height: calc(80vh - 108px);
+  }
+
+  .create-form .ant-form-item {
+    margin-bottom: 0;
+  }
+
+  .list-head {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: space-between;
+    margin: 16px 0 8px;
+  }
+
+  .list-title {
+    font-weight: 500;
+  }
+
+  /* min-height: 0 是 flex 子项能正常滚动的前提，否则内容会把容器顶高 */
+  .table-area {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    border: 1px solid var(--kal-border);
+    border-radius: 8px;
+  }
+
+  .key-text {
+    color: var(--kal-muted);
+    word-break: break-all;
+  }
+
+  /* 出错占位：与表格区域同高、居中显示结果页，撑住高度让弹窗尺寸稳定；
+     顶掉表格区域的边框与滚动 */
+  .table-area-error {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: auto;
+    margin-top: 16px;
+    border: none;
+  }
+
+  .modal-foot {
+    display: flex;
+    flex: 0 0 auto;
+    justify-content: flex-end;
+    margin-top: 16px;
+  }
+
+  .fresh-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 16px;
+  }
+
+  .fresh-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .fresh-label {
+    flex: 0 0 68px;
+    font-size: 12px;
+  }
+
+  .fresh-value {
+    flex: 1;
+    word-break: break-all;
+  }
+
+  /* 完整 Key 很长且没有空格，必须按字符换行，否则会把弹窗顶宽 */
+  .key-box {
+    flex: 1;
+    min-width: 0;
+    padding: 8px 10px;
+    border: 1px solid var(--kal-border);
+    border-radius: 8px;
+    background: var(--kal-code-bg);
+    font-size: 12px;
+    line-height: 1.6;
+    word-break: break-all;
+  }
+
+  .fresh-footer {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .footer-spacer {
+    flex: 1 1 auto;
+  }
+  /* 表头吸顶：滚动长列表时列名不跟着走 */
+}
+
+.api-key-modal .table-area .ant-table-thead > tr > th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}

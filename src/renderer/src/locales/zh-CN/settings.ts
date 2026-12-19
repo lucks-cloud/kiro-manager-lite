@@ -1,4 +1,4 @@
-// 简体中文（源语言） · settings：设置页 views/SettingsView.vue
+// 简体中文（源语言） · settings：设置页 views/SettingsView.tsx
 export default {
   appearanceTitle: '界面与显示',
   language: '界面语言',
@@ -6,7 +6,7 @@ export default {
   languageSystem: '跟随系统（{name}）',
   languageHint: '切换后立即生效；「跟随系统」按操作系统的首选语言选择，系统语言不在列表里时使用 English',
 
-  // ============ 界面与显示 ============
+  // 界面与显示
   themeMode: '主题风格',
   themeAuto: '自动',
   themeLight: '浅色',
@@ -32,7 +32,7 @@ export default {
   privacyModeHint: '列表与详情中隐藏邮箱、昵称、API Key 等隐私信息',
   usagePrecision: '积分两位小数',
 
-  // ============ 自动刷新的下次执行时间 ============
+  // 自动刷新的下次执行时间
   nextRefreshOff: '未开启，不会自动执行',
   nextRefreshRunning: '本轮正在执行…',
   /** minutes、seconds 是距下次刷新的分钟数与秒数 */
@@ -42,7 +42,7 @@ export default {
   /** time 是下次刷新的时间，countdown 是 countdownMinutes / countdownSeconds 的结果 */
   nextRefreshAt: '下次刷新 {time}（{countdown}）',
 
-  // ============ 账号刷新与 API Key 刷新共用 ============
+  // 账号刷新与 API Key 刷新共用
   taskManager: '任务管理',
   autoRefreshUsage: '自动刷新用量',
   skipExhausted: '用完不再刷新',
@@ -61,7 +61,7 @@ export default {
   throttleHint: '等待填 0 表示不限制',
   confirmBeforeDelete: '删除前确认',
 
-  // ============ 账号刷新 ============
+  // 账号刷新
   accountRefreshTitle: '账号刷新',
   autoRefreshKey: '自动刷新密钥',
   autoRefreshKeyHint: '只刷新 30 分钟内即将过期的账号，避免无谓轮换 Refresh Token',
@@ -93,7 +93,7 @@ export default {
   accountTipProactiveRenewal:
     '主动续期只对 IDE 当前激活的那一个账号维护定时器，续期成功后写回磁盘并刷新界面；该账号一旦不再是 IDE 当前账号就自动停止，交给 IDE 自身兜底。',
 
-  // ============ API Key 刷新 ============
+  // API Key 刷新
   apiKeyRefreshTitle: 'API Key 刷新',
   apiKeyAutoRefreshUsageHint: '定期同步全部 API Key 的订阅类型与积分用量，默认开启',
   apiKeySkipExhaustedHint: '积分已用完的 API Key 不再刷新用量，到额度重置时间自动恢复',
@@ -112,7 +112,7 @@ export default {
   apiKeyTipMissedRounds: '窗口最小化到托盘、电脑睡眠唤醒后，错过的轮次会自动补跑。',
   apiKeyTipFailure: '同步失败会保留上次成功的订阅与额度，仅更新错误状态。',
 
-  // ============ 网络代理 ============
+  // 网络代理
   proxyTitle: '网络代理',
   proxyEnabled: '启用代理',
   proxyUrl: '代理地址',
@@ -121,7 +121,7 @@ export default {
     '支持 http / https / socks5 / socks5h，可带账号密码，如 socks5h://用户名:密码@主机:端口；不写协议按 http 处理，如 127.0.0.1:7890。',
   proxyTipProxied:
     '走代理的请求：账号的令牌刷新、积分用量与订阅查询、在线登录、账号与 API Key 的测活对话、API Key 的用量同步、申请 API Key、本地反代转发到上游、联网搜索、网络检测，以及检查与下载应用更新。',
-  proxyTipDirect: '关闭云端功能时，API Key 网关直连上游。内置浏览器使用系统代理。',
+  proxyTipDirect: 'API Key 网关的对话直连上游，模型列表跟随云端开关。内置浏览器使用系统代理。',
   proxyTipFallback: '关闭开关或地址留空时，回退到系统环境变量 HTTPS_PROXY / HTTP_PROXY，都没有则直连。',
   proxyTipSocks:
     'socks5 与 socks5h 效果相同：目标域名都交给代理解析，本机不做 DNS 查询。账号密码里有 @ : / 等特殊字符时，需要先做 URL 编码（如 @ 写成 %40）。',
@@ -131,7 +131,7 @@ export default {
   cloudEnabled: '启用云端功能',
   cloudConfirmTitle: '温馨提示',
   cloudAcknowledge: '确认启用',
-  cloudScope: '在线登录、添加或导入账号和 API Key、获取模型及对话将通过以下地址。',
+  cloudScope: '在线登录、添加或导入账号和 API Key、获取模型及应用内测活对话将通过以下地址。外部客户端的对话始终使用本机网络。',
   cloudReconfirm: '编辑或删除当前地址会关闭云端功能。重新启用时请核对地址和模式。',
   cloudToggleFailed: '未能更改云端设置，请检查当前地址后重试。',
   cloudUrl: '云端地址',
@@ -144,8 +144,8 @@ export default {
   cloudOfficial: '官方',
   cloudRelay: '中继',
   cloudDirect: '直连',
-  cloudRelayHint: '中继采用双层 TLS。客户端通过 HTTPS 连接中继，再与 Kiro 或 AWS 建立加密连接，后端无法解密令牌、API Key 或对话。',
-  cloudDirectHint: '直连由后端解密令牌、API Key 与对话，便于精准排查；传输经 HTTPS 与端到端加密传输。',
+  cloudRelayHint: '中继采用双层 TLS。客户端通过 HTTPS 连接中继，再在隧道内与 Kiro 或 AWS 直接建立 TLS 连接，中继只转发加密数据。',
+  cloudDirectHint: '直连采用加密传输。客户端通过 HTTPS 连接直连服务，用服务器公钥协商出 AES-256-GCM 会话密钥加密请求与响应，再由直连服务经 TLS 转发给 Kiro 或 AWS。',
   cloudCustom: '自定义',
   cloudAdd: '添加云端地址',
   cloudEdit: '编辑云端地址',
@@ -158,10 +158,14 @@ export default {
   cloudDuplicate: '该地址已在列表中，请直接选择。',
   cloudTesting: '正在测试连接',
   cloudAddHint: '通过连接测试后仅将地址添加到列表。请在列表中选择并确认启用。',
+  /** 云端卡片说明的第一条；guide 是打开 GitHub 上云端说明的链接，文案为 cloudGuide */
+  cloudPurpose:
+    '如果本机访问 Kiro 受限或延迟较高，可通过云端登录、导入账号和 API Key、获取模型及进行应用内测活。也可以自行部署云端服务。{guide}',
+  cloudGuide: '查看两种模式的说明与部署指南',
   cloudHint: '选择地址并确认后，将同时保存地址和启用云端功能。可点击「自定义」旁的「添加」接入自建中继。',
-  cloudPrivacy: '两种模式均使用双层 TLS 加密。仅在线登录、添加或导入账号和 API Key、获取模型及对话使用云端。日常刷新令牌和查询用量仍使用本机网络设置。',
+  cloudPrivacy: '中继采用双层 TLS，直连采用 HTTPS 与 AES-256-GCM 会话加密。开启后，「本地反代 → 参数 → 刷新模型」也走云端。通过本地反代或 API Key 网关接入的客户端对话、日常令牌刷新和用量查询始终走本机网络。',
 
-  // ============ 内置浏览器 ============
+  // 内置浏览器
   browserTitle: '内置浏览器',
   browserLocale: '浏览器地区',
   /** 地区下拉末尾的「自定义」入口 */
@@ -178,7 +182,7 @@ export default {
     'Accept-Language 保存后立即生效；页面内 navigator.language 由 Chromium 启动参数决定，需重启应用。',
   browserTipIndependent: '不改变本应用自身的界面语言，也不影响账号所属的 AWS 区域。',
 
-  // ============ 批量导入 ============
+  // 批量导入
   importTitle: '批量导入',
   importConcurrency: '并发数',
   importConcurrencyHint: '同时验证的账号数量，过大可能导致 API 限流',
@@ -186,7 +190,7 @@ export default {
   importTipBatches: '导入几千条时会按这个并发分批校验，不会一次性发起全部请求。',
   importTipIndependent: '与「账号刷新」里的批量并发相互独立，互不影响。',
 
-  // ============ 系统托盘 ============
+  // 系统托盘
   trayTitle: '系统托盘',
   trayEnabled: '启用系统托盘',
   trayEnabledHint: '在系统托盘显示图标',
@@ -199,7 +203,7 @@ export default {
   trayTipRightClick: '右键托盘图标可以显示菜单',
   trayTipMenu: '托盘菜单可以查看当前账户信息和用量',
 
-  // ============ 数据管理 ============
+  // 数据管理
   dataTitle: '数据管理',
   dataDir: '数据目录',
   importExport: '导入导出',
@@ -245,7 +249,7 @@ export default {
   resetOk: '确认初始化',
   resetFailed: '初始化失败',
 
-  // ============ 备份计划 ============
+  // 备份计划
   backupTitle: '备份计划',
   backupEnabledHint: '开启后按下面的周期静默备份，内容与「导出数据」完全一致',
   backupCycle: '执行周期',

@@ -74,6 +74,8 @@ export function buildModelRequestFields(
   value: string | undefined
 ): Record<string, unknown> | undefined {
   if (!effort || !value || !effort.options.includes(value)) return undefined
+  const field = effort.path.at(-1)
+  if (!field) return undefined
   const root: Record<string, unknown> = {}
   let cursor = root
   for (const key of effort.path.slice(0, -1)) {
@@ -81,6 +83,6 @@ export function buildModelRequestFields(
     cursor[key] = next
     cursor = next
   }
-  cursor[effort.path[effort.path.length - 1]] = value
+  cursor[field] = value
   return root
 }

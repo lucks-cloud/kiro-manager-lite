@@ -1,13 +1,5 @@
-// IDE 主动续期（Proactive Token Renewal）
-//
-// 设计要点：
-//  - 仅对「当前 IDE 激活账号」维护一个 timer（最多 1 个 in-flight timer，开销极小）
-//  - 在 token 剩余 LEAD_MS（15 分钟）时抢先 refresh + 写盘，早于 Kiro IDE 自身的
-//    ~10 分钟阈值，让 IDE 永远拿到剩余时间充足的 token，IDE 内部 refresh loop 不会
-//    被触发，彻底消除 IDE 与账号管理器同时 refresh 撞车导致 refreshToken 作废的可能。
-//  - schedule 之前总是 clear，确保 timer 不会泄漏（切号 / 关闭功能 / 登出都会 clear）
-//  - 续期成功后基于新 token 的 expiresAt 自动调度下一次
-//  - 续期若未能写入 IDE（账号已非当前激活账号）或失败，则停止调度，交给 IDE 自身兜底
+// 仅为 IDE 当前激活账号安排一个续期定时器，提前 LEAD_MS 刷新以减少与 IDE 并发续期的冲突。
+// 成功写入后依据 expiresAt 重新调度。切号、关闭功能、登出或写入失败时停止。
 import type { BrowserWindow } from 'electron'
 import type { Account } from '../shared/types'
 import { refreshAccountToken, syncCredentialsToIde } from './accountService'
@@ -37,16 +29,16 @@ export function initProactiveRenewal(windowGetter: () => BrowserWindow | null): 
 async function applyDirectRenewal(account: Account, previousRefreshToken: string, renewal: DirectRenewal): Promise<void> {
   const expiresAt = Date.now() + renewal.expiresIn * 1000
   // 期间账号被删除、刷新令牌已由其他途径更新，或本地已有更晚到期的令牌，都不覆盖。
-  const outdated = (latest: Account | undefined): boolean =>
-    !latest || latest.credentials?.refreshToken !== previousRefreshToken ||
+  const outdated = (latest: Account): boolean =>
+    latest.credentials?.refreshToken !== previousRefreshToken ||
     (!!latest.credentials.accessToken && (latest.credentials.expiresAt ?? 0) >= expiresAt)
   const current = viewAccountData().accounts.find((a) => a.id === account.id)
-  if (outdated(current)) return
-  const { syncedToIde } = await syncCredentialsToIde(current!, renewal, previousRefreshToken)
+  if (!current || outdated(current)) return
+  const { syncedToIde } = await syncCredentialsToIde(current, renewal, previousRefreshToken)
   const data = viewAccountData()
   const index = data.accounts.findIndex((a) => a.id === account.id)
   const latest = data.accounts[index]
-  if (outdated(latest)) return
+  if (!latest || outdated(latest)) return
   const accounts = data.accounts.slice()
   accounts[index] = {
     ...latest,

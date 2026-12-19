@@ -1,0 +1,95 @@
+@scope (.import-progress) {
+  .summary {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
+    padding-top: 4px;
+    margin-bottom: 10px;
+  }
+
+  .count,
+  .index {
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .import-list {
+    height: min(46vh, var(--list-height));
+    scrollbar-gutter: stable;
+  }
+
+  .empty {
+    display: grid;
+    place-items: center;
+  }
+
+  .import-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 46px;
+    padding: 8px 12px;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    background: var(--kal-block-bg);
+    font-size: 13px;
+  }
+
+  .index {
+    flex: none;
+    min-width: 20px;
+    text-align: center;
+  }
+
+  .identity,
+  .spacer {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .secondary {
+    margin-top: 1px;
+    font-size: 12px;
+  }
+
+  .ellipsis {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .kal-batch-tier-tag {
+    max-width: 20%;
+  }
+  .kal-batch-fail-text {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .muted,
+  .skipped .kal-batch-row-state {
+    color: var(--kal-muted);
+  }
+  .running {
+    border-color: var(--kal-primary);
+  }
+  .running .kal-batch-row-state {
+    color: var(--kal-primary);
+  }
+  .ok {
+    border-color: #52c41a33;
+  }
+  .ok .kal-batch-row-state {
+    color: #389e0d;
+  }
+  .fail {
+    border-color: #ff4d4f33;
+  }
+  .fail .kal-batch-row-state {
+    color: #ff4d4f;
+  }
+}

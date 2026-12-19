@@ -21,7 +21,7 @@ function builder(args) {
 
 builder(['--mac', 'dmg', 'zip', '--arm64', '--x64'])
 
-// 复用上一步打好的 .app，不再重新打包；x64 的输出目录是 dist/mac，arm64 是 dist/mac-arm64
+// 复用已打包的 .app。x64 输出到 dist/mac，arm64 输出到 dist/mac-arm64。
 for (const [arch, dir] of [
   ['--arm64', 'dist/mac-arm64'],
   ['--x64', 'dist/mac']

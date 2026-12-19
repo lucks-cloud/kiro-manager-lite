@@ -5,7 +5,7 @@ import { t } from '@/i18n'
 import type { RelayModel, RelayModelMeta, RelayModelMetaSource } from '@shared/types'
 
 export interface ModelRow {
-  /** 只在表单里用的行标识（v-for 的 key、拖动、默认模型的选中），不存 */
+  /** 只在表单里用的行标识（列表渲染的 key、拖动、默认模型的选中），不存 */
   key: string
   /** 实际请求模型 */
   id: string

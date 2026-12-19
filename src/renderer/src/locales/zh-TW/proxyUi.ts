@@ -2,7 +2,7 @@
 import type { Namespace } from '../types'
 
 export default {
-  // ---- stores/proxy.ts ----
+  // stores/proxy.ts
   fetchModelsFailed: '取得模型失敗',
   fetchModelsDone: '已取得 {count} 個模型',
   saveFailed: '儲存失敗',
@@ -16,7 +16,7 @@ export default {
   applyClientFailed: '寫入失敗',
   restoreClientFailed: '還原失敗',
 
-  // ---- ProxyEndpointsModal ----
+  // ProxyEndpointsModal
   apiEndpoints: 'API 端點',
   adminApi: '管理 API（需要 API Key）',
   samplePrompt: '用一句話介紹你自己',
@@ -47,7 +47,7 @@ export default {
   notSent: '尚未傳送',
   responseTruncated: '回應太長，只顯示前 100 萬個字元；右上角複製的是完整內容。',
 
-  // ---- ProxyKeysModal ----
+  // ProxyKeysModal
   keysTitle: 'API Key 管理',
   loadKeysFailed: '讀取 API Key 失敗',
   addFailed: '新增失敗',

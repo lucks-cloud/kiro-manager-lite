@@ -1,7 +1,7 @@
 // Tiếng Việt · app：主进程的应用外壳：macOS 菜单栏、托盘、主窗口、在线登录回调页、内置浏览器、应用内更新
 import type { MainNamespace } from '../types'
 export default {
-  // ============ Thanh menu macOS và hộp thoại Giới thiệu ============
+  // Thanh menu macOS và hộp thoại Giới thiệu
   dialogOk: 'OK',
   aboutCopy: 'Sao chép',
   aboutVersion: 'Phiên bản: {version}',
@@ -40,7 +40,7 @@ export default {
   menuCloseWindow: 'Đóng cửa sổ',
   menuBringAllToFront: 'Đưa tất cả ra trước',
 
-  // ============ Khay hệ thống ============
+  // Khay hệ thống
   traySignedIn: 'Đã đăng nhập: {email}',
   traySignedOut: 'Chưa đăng nhập Kiro IDE',
   trayCurrentAccount: 'Tài khoản hiện tại',
@@ -56,7 +56,7 @@ export default {
   trayQuit: 'Thoát',
   trayTooltipSignedOut: 'Kiro Manager Lite · Chưa đăng nhập',
 
-  // ============ Hộp thoại đóng cửa sổ ============
+  // Hộp thoại đóng cửa sổ
   closeMinimize: 'Thu nhỏ xuống khay',
   closeQuit: 'Thoát ứng dụng',
   closeCancel: 'Hủy',
@@ -64,7 +64,7 @@ export default {
   closeMessage: 'Bạn muốn làm gì khi đóng cửa sổ?',
   closeDetail: 'Bạn có thể cố định hành vi này trong "Cài đặt - Khay hệ thống" để không bị hỏi lại mỗi lần.',
 
-  // ============ Đăng nhập trực tuyến ============
+  // Đăng nhập trực tuyến
   loginOrgNotEnabled:
     'Ủy quyền thất bại: tổ chức này có thể chưa bật quyền Amazon Q Developer, hãy liên hệ quản trị viên IAM Identity Center',
   loginIdcNotFound:
@@ -91,7 +91,7 @@ export default {
   loginTokenFailed: 'Lấy Token thất bại',
   loginTokenFailedDetail: 'Lấy Token thất bại: {detail}',
 
-  // ============ Trang callback ủy quyền ============
+  // Trang callback ủy quyền
   callbackSuccessTitle: 'Ủy quyền thành công',
   callbackSuccessHint: 'Đang lấy token, bạn có thể đóng trang này và quay lại Kiro Manager Lite.',
   callbackFailedHint: 'Bạn có thể đóng trang này và quay lại ứng dụng để xem chi tiết.',
@@ -100,7 +100,7 @@ export default {
   callbackOpenApp: 'Mở Kiro Manager Lite',
   callbackAppOpened: 'Đã mở Kiro Manager Lite, bạn có thể đóng tab này.',
 
-  // ============ Trình duyệt tích hợp ============
+  // Trình duyệt tích hợp
   browserWindowTitle: 'Trang chủ Kiro',
   browserAccountWindowTitle: 'Trang chủ Kiro - {email}',
   browserRetrying: 'Không kết nối được, đang thử lại ({attempt}/{total})…',
@@ -131,11 +131,11 @@ export default {
   browserHttpOnly: 'Chỉ hỗ trợ liên kết http(s)',
   openUrlHttpOnly: 'Chỉ hỗ trợ liên kết http/https',
 
-  // ============ Mạng ============
+  // Mạng
   cloudUnavailable: 'Không thể kết nối với Kiro qua {origin}. Hãy kiểm tra kết nối hoặc đổi địa chỉ đám mây trong Cài đặt.',
   connectTimeout: 'Hết thời gian kết nối',
 
-  // ============ Kiểm tra cập nhật ============
+  // Kiểm tra cập nhật
   updateConnectTimeout: 'Kết nối GitHub quá thời gian, hãy kiểm tra cài đặt mạng hoặc proxy rồi thử lại',
   updateConnectFailed: 'Không thể kết nối GitHub, hãy kiểm tra cài đặt mạng hoặc proxy',
   updateConnectFailedCode: 'Không thể kết nối GitHub, hãy kiểm tra cài đặt mạng hoặc proxy ({code})',
@@ -150,7 +150,7 @@ export default {
   updateAlreadyLatest: 'Bạn đang dùng phiên bản mới nhất',
   updateNoAsset: 'Phiên bản này không có gói cài đặt cho hệ thống hiện tại, hãy tải thủ công từ GitHub',
 
-  // ============ Tải xuống và cài đặt bản cập nhật ============
+  // Tải xuống và cài đặt bản cập nhật
   updateBadFileName: 'Tên tệp gói cài đặt không hợp lệ',
   updateBadVersion: 'Số phiên bản không hợp lệ',
   updateInstalling: 'Đang cài đặt bản cập nhật',

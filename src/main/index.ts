@@ -54,14 +54,11 @@ import { initBackupScheduler, stopBackupScheduler } from './backupScheduler'
 import { warmKiroMachineId } from './kiroEndpoints'
 import { t } from './i18n'
 
-/*
- * 按设置里的地区指定 Chromium 区域。
- *
- * 会话级的 Accept-Language 只影响请求头，页面内的 navigator.language 跟应用全局
- * locale 走，门户若按前端语言判断就只有这个开关管用。它必须在 app ready 之前设置，
- * ready 之后再调用不生效——所以这里同步读一次设置，也因此改地区需要重启应用。
- */
+/* 在 app 就绪前同步设置 Chromium 语言。navigator.language 读取全局区域，单独设置 Accept-Language 只影响请求头。 */
 app.commandLine.appendSwitch('lang', normalizePortalLocale(getSettings().portalLocale))
+
+// app.exit 等路径可能跳过 will-quit，进程结束时同步写入未保存的修改。
+process.once('exit', flushStore)
 
 let mainWindow: BrowserWindow | null = null
 /** 是否正在真正退出应用（区别于「关闭按钮最小化到托盘」） */
@@ -145,13 +142,12 @@ function createWindow(): void {
    * 打包后的应用没法随手开 DevTools，自动刷新之类的问题只能靠日志定位，
    * 这里只转发本应用自己打的 [Xxx] 前缀日志与错误，避免第三方库的噪音。
    */
-  // level 自 Electron 35 起是字符串（info / warning / error / debug），旧的位置参数已废弃
   mainWindow.webContents.on('console-message', ({ level, message }) => {
     if (typeof message !== 'string') return
     const important = level === 'warning' || level === 'error'
     // 只关心本应用自己打的 [Xxx] 前缀日志与警告以上级别，避免第三方库刷屏
     if (!important && !message.startsWith('[')) return
-    // 直接进日志中心：不走 console 是为了保留渲染层原本的 [Xxx] 分类前缀
+    // 直接写入日志中心，保留渲染层的分类前缀。
     log(level === 'error' ? 'error' : level === 'warning' ? 'warn' : 'info', message)
   })
 

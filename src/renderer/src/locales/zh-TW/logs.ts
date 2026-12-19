@@ -1,4 +1,4 @@
-// 繁體中文 · logs：系统日志页 views/LogsView.vue
+// 繁體中文 · logs：系统日志页 views/LogsView.tsx
 import type { Namespace } from '../types'
 export default {
   rangeAll: '全部時間',

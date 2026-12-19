@@ -1,27 +1,5 @@
-// Kiro IDE 能力探测：判断当前安装的 Kiro 是否支持 API Key 网关接管
-//
-// 要防的是「提示成功但实际无效」：
-// 我们靠写 IDE settings.json 的 codewhisperer.config.krsEndpoints / cpsEndpoints
-// 把 AI 请求引到本地网关，写完之后回读同一个文件做校验。但回读只能证明「文件写对了」，
-// 不能证明「IDE 认这两个键」。于是在旧版 Kiro 上就会出现写入成功、弹窗报成功、
-// 实际请求依然走官方端点的情况。
-//
-// 实测对比（解包 kiro-agent 扩展 dist/extension.js）：
-//
-//   Kiro 0.11.133 / agent 0.3.210
-//     krsEndpoints、cpsEndpoints              → 不存在
-//     runtime.*.kiro.dev、management.*.kiro.dev → 不存在
-//     只有 codewhisperer.config.endpoints，端点是 q.<region>.amazonaws.com
-//
-//   Kiro 0.12.333 / agent 0.3.721
-//     krsEndpoints、cpsEndpoints              → 存在，经 getKrsConfig / getCpsConfig 生效
-//     runtime.*.kiro.dev、management.*.kiro.dev → 存在
-//
-// 也就是说 0.11.x 走的还是旧 CodeWhisperer 协议，既不读这两个键，也不会产生
-// KRS / CPS 请求，本应用的网关在那个版本上没有可接管的对象。
-//
-// 判据用「扩展里有没有这两个键」这个事实，而不是版本号大小比较：
-// 版本号只有两个样本，无法确定引入的确切版本；字符串存在性是可直接验证的。
+// 检查 kiro-agent 是否同时识别 krsEndpoints 和 cpsEndpoints。
+// 只校验 settings.json 无法判断 IDE 是否实际使用这两个端点。
 import { createReadStream } from 'fs'
 import * as fs from 'fs/promises'
 import { existsSync } from 'fs'

@@ -1,5 +1,4 @@
-// 登录 Kiro CLI 前的安装校验：检测调用、各平台安装方法、本次运行内「不再提示 Crew」的标记
-// 界面在 components/accounts/KiroToolsCheckModal.vue
+// 管理工具检测、平台安装方式与本次运行的 Crew 提示状态。
 import { t } from '@/i18n'
 import type { KiroToolsInstallInfo } from '@shared/types'
 
@@ -54,7 +53,7 @@ export interface CliLoginOutcome {
   tip?: string
 }
 
-/** 本次运行期间用户已确认「没装 Crew 也继续」，之后不再追问 */
+/** 记录用户在本次运行中已确认跳过 Crew 安装。 */
 let crewSkipped = false
 
 export function skipCrewPrompt(): void {

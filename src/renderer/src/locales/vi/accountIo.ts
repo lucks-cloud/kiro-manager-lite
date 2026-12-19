@@ -2,7 +2,7 @@
 import type { Namespace } from '../types'
 
 export default {
-  // ============ 两个导入弹窗共用 ============
+  // 两个导入弹窗共用
   kindFullBackup: 'Bản sao lưu đầy đủ',
   kindCredentialItems: 'Mục thông tin xác thực',
   noValidCredentials: 'Không tìm thấy thông tin xác thực hợp lệ, vui lòng kiểm tra định dạng',
@@ -20,7 +20,7 @@ export default {
   noEmail: 'Chưa có email',
   startImport: 'Bắt đầu nhập',
 
-  // ============ ImportAccountsFileModal ============
+  // ImportAccountsFileModal
   importFileTitle: 'Nhập tài khoản từ tệp',
   kindUnparsable: 'Không thể phân tích',
   fileAlreadyAdded: '{name} đã có trong danh sách',
@@ -38,7 +38,7 @@ export default {
     'Các mục thông tin xác thực sẽ được kiểm tra trực tuyến và lấy mức sử dụng khi nhập, số luồng đồng thời {concurrency} (có thể điều chỉnh trong Cài đặt)',
   startImportFiles: 'Bắt đầu nhập ({count} tệp)',
 
-  // ============ ImportAccountsTextModal ============
+  // ImportAccountsTextModal
   importTextTitle: 'Nhập tài khoản bằng cách dán văn bản',
   textPlaceholder:
     'Hỗ trợ một trong các định dạng sau:\n\n' +
@@ -52,7 +52,7 @@ export default {
   textCredentialHint:
     '· Khi nhập sẽ kiểm tra trực tuyến và lấy mức sử dụng, số luồng đồng thời {concurrency} (có thể điều chỉnh trong Cài đặt)',
 
-  // ============ ExportAccountsModal ============
+  // ExportAccountsModal
   exportTitle: 'Xuất tài khoản',
   scopeSelected: 'Đã chọn {count}',
   scopeAll: 'Tất cả {count}',
@@ -80,14 +80,14 @@ export default {
   exportAsZip: 'Xuất thành tệp nén',
   splitExport: 'Xuất riêng từng tài khoản',
 
-  // ============ ExportFieldPicker ============
+  // ExportFieldPicker
   fieldsTitle: 'Trường xuất',
   fieldsHint: 'Đã chọn {count} mục · Nhấp để chọn, nhấn giữ rồi kéo để sắp xếp',
   restoreDefault: 'Khôi phục mặc định',
   fieldViewOnlyTip: 'Chỉ để xem, không được đọc khi nhập',
   fieldViewOnly: 'Chỉ xem',
 
-  // ============ KiroToolsCheckModal / utils/kiroToolsCheck ============
+  // KiroToolsCheckModal / utils/kiroToolsCheck
   shellTerminal: 'Terminal',
   cliWinNote: 'Lệnh curl … | bash trên trang chủ Kiro dành cho macOS / Linux, trên Windows hãy dùng lệnh ở trên.',
   crewWinNote: 'Tải trình cài đặt Kiro Crew cho Windows từ trang tải xuống của Kiro rồi cài đặt.',
@@ -127,7 +127,7 @@ export default {
   continueLoginAll: 'Tiếp tục đăng nhập tất cả',
   continueLoginCli: 'Tiếp tục đăng nhập Kiro CLI',
 
-  // ============ BatchCreateApiKeyModal ============
+  // BatchCreateApiKeyModal
   batchApiKeyTitle: 'Tạo API Key hàng loạt',
   batchApiKeyAlert:
     'Lần lượt tạo một API Key cho mỗi tài khoản theo thứ tự trong danh sách, một tài khoản thất bại không ảnh hưởng đến các tài khoản sau. Key đầy đủ chỉ hiển thị lần này, sau khi tạo hãy sao chép hoặc thêm vào Quản lý API Key.',
@@ -140,8 +140,6 @@ export default {
     'Sau khi đóng sẽ không thể lấy lại API Key đầy đủ. Bạn có thể sao chép tất cả trước, hoặc thêm vào Quản lý API Key.',
   closeAnyway: 'Vẫn đóng',
   totalAccounts: 'Tổng {count} tài khoản',
-  statOk: 'Thành công {count}',
-  statFail: 'Thất bại {count}',
   statPending: 'Chưa tạo {count}',
   generatingProgress: 'Đang tạo {current}/{total}',
   rowPending: 'Chờ tạo',
