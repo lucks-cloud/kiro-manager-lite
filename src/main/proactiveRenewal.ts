@@ -9,21 +9,66 @@
 //  - 续期成功后基于新 token 的 expiresAt 自动调度下一次
 //  - 续期若未能写入 IDE（账号已非当前激活账号）或失败，则停止调度，交给 IDE 自身兜底
 import type { BrowserWindow } from 'electron'
-import { refreshAccountToken } from './accountService'
-import { getAccountData, getSettings, setAccountData } from './store'
+import type { Account } from '../shared/types'
+import { refreshAccountToken, syncCredentialsToIde } from './accountService'
+import { onDirectRenewal, type DirectRenewal } from './directRenewal'
+import { getSettings, setAccountData, viewAccountData } from './store'
 import { sendToRenderer } from './utils'
 
 /** token 剩余多久时触发续期，15 分钟 > Kiro IDE 的 ~10 分钟阈值，确保抢先 */
 const LEAD_MS = 15 * 60 * 1000
 
+// 旧的续期请求完成后，不能覆盖新的计划或注销操作。
+let scheduleRevision = 0
 let timer: NodeJS.Timeout | null = null
 let getWindow: () => BrowserWindow | null = () => null
 
 export function initProactiveRenewal(windowGetter: () => BrowserWindow | null): void {
   getWindow = windowGetter
+  onDirectRenewal(applyDirectRenewal)
+}
+
+/**
+ * 直连服务端代为刷新后回传的新凭证，与本地刷新同样处理：
+ * 同步 Kiro IDE、落盘、通知渲染进程，IDE 激活账号继续安排主动续期。
+ * 同一账号的多个请求可能同时由服务端刷新，各自拿到的访问令牌都有效，
+ * 只保留有效期最晚的一份，避免较早签发的令牌覆盖较新的，使过期时间倒退。
+ */
+async function applyDirectRenewal(account: Account, previousRefreshToken: string, renewal: DirectRenewal): Promise<void> {
+  const expiresAt = Date.now() + renewal.expiresIn * 1000
+  // 期间账号被删除、刷新令牌已由其他途径更新，或本地已有更晚到期的令牌，都不覆盖。
+  const outdated = (latest: Account | undefined): boolean =>
+    !latest || latest.credentials?.refreshToken !== previousRefreshToken ||
+    (!!latest.credentials.accessToken && (latest.credentials.expiresAt ?? 0) >= expiresAt)
+  const current = viewAccountData().accounts.find((a) => a.id === account.id)
+  if (outdated(current)) return
+  const { syncedToIde } = await syncCredentialsToIde(current!, renewal, previousRefreshToken)
+  const data = viewAccountData()
+  const index = data.accounts.findIndex((a) => a.id === account.id)
+  const latest = data.accounts[index]
+  if (outdated(latest)) return
+  const accounts = data.accounts.slice()
+  accounts[index] = {
+    ...latest,
+    credentials: { ...latest.credentials, accessToken: renewal.accessToken, refreshToken: renewal.refreshToken, expiresAt },
+    isActive: syncedToIde ? latest.isActive : false,
+    status: 'active',
+    lastError: undefined
+  }
+  await setAccountData({ ...data, accounts })
+  sendToRenderer(getWindow(), 'proactive-renewal:done', {
+    accountId: account.id,
+    accessToken: renewal.accessToken,
+    refreshToken: renewal.refreshToken,
+    expiresIn: renewal.expiresIn,
+    syncedToIde
+  })
+  if (syncedToIde) scheduleProactiveRenewal(account.id, expiresAt)
+  console.log(`[DirectRenewal] Saved credentials renewed by the direct backend for ${latest.email || account.id}`)
 }
 
 export function clearProactiveRenewal(reason?: string): void {
+  scheduleRevision++
   if (timer) {
     clearTimeout(timer)
     timer = null
@@ -56,7 +101,7 @@ export function scheduleProactiveRenewal(accountId: string, expiresAtMs: number)
 export function scheduleForActiveAccount(): void {
   clearProactiveRenewal()
   if (!getSettings().proactiveRenewalEnabled) return
-  const data = getAccountData()
+  const data = viewAccountData()
   const activeId = data.activeAccountId
   if (!activeId) {
     console.log('[ProactiveRenewal] No active account recorded, will schedule after next switch')
@@ -79,14 +124,13 @@ export function scheduleForActiveAccount(): void {
 async function runProactiveRenewal(accountId: string): Promise<void> {
   if (!getSettings().proactiveRenewalEnabled) return
 
-  const data = getAccountData()
-  const index = data.accounts.findIndex((a) => a.id === accountId)
-  if (index === -1) {
+  const revision = scheduleRevision
+  const account = viewAccountData().accounts.find((a) => a.id === accountId)
+  if (!account) {
     console.log(`[ProactiveRenewal] Account ${accountId} no longer exists, stop`)
     return
   }
-  const account = data.accounts[index]
-  if (!account.credentials.refreshToken) {
+  if (!account.credentials?.refreshToken) {
     console.log(`[ProactiveRenewal] Account ${accountId} has no refreshToken, stop`)
     return
   }
@@ -113,20 +157,27 @@ async function runProactiveRenewal(accountId: string): Promise<void> {
    * 交回给渲染进程的自动刷新覆盖，避免出现「主动续期已停、自动刷新又排除它」
    * 两头都不管的空档。
    */
-  data.accounts[index] = {
-    ...account,
+  // Other edits can land during the request. Never write an old snapshot
+  // over a deletion, another refresh, the current selection or a new note.
+  const data = viewAccountData()
+  const index = data.accounts.findIndex((a) => a.id === accountId)
+  const latest = data.accounts[index]
+  if (!latest || latest.credentials?.refreshToken !== account.credentials.refreshToken) return
+  const accounts = data.accounts.slice()
+  accounts[index] = {
+    ...latest,
     credentials: {
-      ...account.credentials,
+      ...latest.credentials,
       accessToken: result.accessToken,
       refreshToken: result.refreshToken,
       expiresAt: newExpiresAt
     },
-    isActive: result.syncedToIde ? account.isActive : false,
+    isActive: result.syncedToIde ? latest.isActive : false,
     status: 'active',
     lastError: undefined
   }
   try {
-    await setAccountData(data)
+    await setAccountData({ ...data, accounts })
   } catch (e) {
     console.warn('[ProactiveRenewal] Failed to persist renewed credentials:', e)
   }
@@ -153,6 +204,5 @@ async function runProactiveRenewal(accountId: string): Promise<void> {
       `next in ${Math.round((result.expiresIn - LEAD_MS / 1000) / 60)}min`
   )
 
-  // 调度下一次
-  scheduleProactiveRenewal(accountId, newExpiresAt)
+  if (revision === scheduleRevision) scheduleProactiveRenewal(accountId, newExpiresAt)
 }

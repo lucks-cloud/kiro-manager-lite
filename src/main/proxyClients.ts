@@ -6,6 +6,23 @@
 //
 // 写之前把原文件整份存进本应用的 store，「还原」时原样写回；
 // 原本不存在的文件在还原时删除，不留下一个空壳配置。
+//
+// 同一套写入也给「API反代」用：地址写本机转发服务（relayServer）、Key 写这个客户端专用的本机 Key，
+// 模型列表写供应商的；转发服务认出是哪个客户端后换上供应商的真实地址与 Key 转出去，并记下每次请求。
+// 两种接入共用同一个写入位置与同一份原始备份，后写的覆盖先写的；区别都收在 ProxyTargetInfo 里，
+// 供应商那边没有的东西（Kiro 的模型改名、反代代为执行的联网搜索）在接供应商时一律不写；
+// 模型的显示名、上下文窗口、输出上限、图片与思考等级按供应商模型列表里填的写，没填的按缺省值。
+import { relayDisplayName, RELAY_PROTOCOLS } from '../shared/relayModels'
+import { PROXY_CLIENT_TARGETS } from '../shared/types'
+import {
+  cursorProxyPath, cursorSettingsPath, cursorProxyApplied, installCursorProxy, writeCursorProxy, restoreCursorProxy,
+  cursorModelId, type CursorProvider
+} from './cursorProxy'
+import { CLIENT_ORDER, TARGET_PROTOCOLS, installHints } from './clientList'
+import { applyIde, ideApplied, restoreIde } from './kiroIde'
+import { kiroSettingsPath } from './kiroSettings'
+import { isKiroRunning } from './kiroProcess'
+import { assertKeyGatewaySupported } from './kiroCapability'
 import { execFile, spawn } from 'child_process'
 import { existsSync } from 'fs'
 import * as http from 'http'
@@ -13,17 +30,31 @@ import * as fs from 'fs/promises'
 import * as os from 'os'
 import * as path from 'path'
 import { log } from './logger'
+import { t } from './i18n'
 import { cleanChildEnv } from './childEnv'
 import { readTextIfExists, sleep, writeFileAtomic } from './utils'
-import { findBinary, installLabel, locateCliSync, locateClient } from './proxyClientInstall'
+import { installLabel, locateCliSync, locateClient } from './proxyClientInstall'
+import { resetRunningCache, winProcessPaths } from './winRunning'
 import {
   getProxyClientBackup,
+  getProxyClientConnection,
   getProxyCodexTemplate,
   setProxyClientBackup,
+  setProxyClientConnection,
   setProxyCodexTemplate,
   type ProxyClientBackupFile
 } from './store'
-import type { KiroModelInfo, ProxyClientState, ProxyClientTarget } from '../shared/types'
+import { RELAY_PROTOCOL_LABELS } from './relayProviders'
+import { clientProxyKey } from './proxyKeys'
+import type {
+  KiroModelInfo,
+  ProxyClientState,
+  ProxyClientTarget,
+  RelayModel,
+  RelayProtocol,
+  RelayProvider,
+  RelayState
+} from '../shared/types'
 
 /**
  * Codex 里我们用的 provider 与 profile 名，同时决定文件名
@@ -45,7 +76,7 @@ function home(): string {
 /** 代为启动前先定位应用；手动指定过位置的按指定的来，别的地方也有一份时不会开错 */
 async function requireApp(target: ProxyClientTarget): Promise<string> {
   const found = (await locateClient(target)).path
-  if (!found) throw new Error(`没有找到 ${installLabel(target)}`)
+  if (!found) throw new Error(t('proxy.appNotFound', { name: installLabel(target) }))
   return found
 }
 
@@ -92,6 +123,23 @@ function codexCatalogPath(): string {
   return path.join(codexHome(), `${CODEX_PROVIDER}.models.json`)
 }
 
+/**
+ * 接供应商时的模型目录，两个 Codex 各一份。
+ *
+ * 不和本地反代共用 codexCatalogPath：本地反代的目录由反代经 /v1/models 现拼、这份文件只是留底，
+ * 刷新模型时还会被 syncCodexCatalogFile 改写；而接供应商时 Codex 真的要读这份文件
+ * （第三方供应商不提供 Codex 那种 /v1/models?client_version 目录）。
+ * 两个 Codex 也可能一个接本地反代、一个接供应商，或接的是两个不同的供应商，共用一份会互相覆盖。
+ */
+function codexRelayCatalogPath(target: 'codex' | 'codexApp'): string {
+  return path.join(codexHome(), `${CODEX_PROVIDER}.relay-${target === 'codexApp' ? 'app' : 'cli'}.models.json`)
+}
+
+/** 这个 Codex 目标当前接的是不是供应商（决定展示哪份目录、启动命令带不带目录参数） */
+function codexOnRelay(target: 'codex' | 'codexApp'): boolean {
+  return getProxyClientConnection(target)?.kind === 'relay'
+}
+
 function legacyCodexFiles(): string[] {
   return LEGACY_CODEX_NAMES.flatMap((name) => [
     path.join(codexHome(), `${name}.config.toml`),
@@ -100,6 +148,7 @@ function legacyCodexFiles(): string[] {
 }
 
 function clientFiles(target: ProxyClientTarget): string[] {
+  if (target === 'kiroIde') return [kiroSettingsPath()]
   /*
    * 各目标要备份的文件：
    *  - claudeCode：settings.json
@@ -111,9 +160,9 @@ function clientFiles(target: ProxyClientTarget): string[] {
    * auth.json 一律不碰——那是 Codex 桌面版的 OAuth 登录态。
    */
   if (target === 'claudeCode') return [claudeSettingsPath()]
-  if (target === 'codexApp') return [codexConfigPath(), codexCatalogPath()]
-  // Cursor：providers 是我们写的，settings.json 只改一个键，但也要备份才能还原
-  if (target === 'cursor') return [ccursorProvidersPath(), cursorSettingsPath()]
+  // 接供应商时用的目录（见 codexRelayCatalogPath）也进备份：原本没有，还原时删掉
+  if (target === 'codexApp') return [codexConfigPath(), codexCatalogPath(), codexRelayCatalogPath('codexApp')]
+  if (target === 'cursor') return [cursorProxyPath(), cursorSettingsPath()]
   if (target === 'claudeApp') return [claude3pModePath(), claude3pConfigPath(), claude3pMetaPath()]
   // dsh：我们自己的 profile 一定归我们；默认 profile 只在是我们写的时候才参与还原
   if (target === 'deepseek') return [dshProfilePath(DSH_PROFILE), dshProfilePath('web')]
@@ -129,14 +178,20 @@ function clientFiles(target: ProxyClientTarget): string[] {
   if (target === 'zcode') return [zcodeConfigPath()]
   // Kimi Code：config.toml 里还有它自己的托管供应商、权限、钩子，还原只摘我们那几张表，见 restoreKimi
   if (target === 'kimi') return [kimiConfigPath()]
-  return [codexProfilePath(), codexCatalogPath(), ...legacyCodexFiles()]
+  return [codexProfilePath(), codexCatalogPath(), codexRelayCatalogPath('codex'), ...legacyCodexFiles()]
 }
 
-/** 界面上展示的文件：旧名字的残留文件只参与备份，不展示。「打开目录」也按这份下标取 */
+/**
+ * 界面上展示的文件：旧名字的残留文件只参与备份，不展示。「打开目录」也按这份下标取。
+ * Codex 接供应商时第二项换成 codexRelayCatalogPath 那份目录，条数不变，下标照样对得上。
+ */
 export function displayFiles(target: ProxyClientTarget): string[] {
+  if (target === 'kiroIde') return [kiroSettingsPath()]
   if (target === 'claudeCode') return [claudeSettingsPath()]
-  if (target === 'codexApp') return [codexConfigPath(), codexCatalogPath()]
-  if (target === 'cursor') return [ccursorProvidersPath(), cursorSettingsPath()]
+  if (target === 'codexApp') {
+    return [codexConfigPath(), codexOnRelay('codexApp') ? codexRelayCatalogPath('codexApp') : codexCatalogPath()]
+  }
+  if (target === 'cursor') return clientFiles(target)
   if (target === 'claudeApp') return [claude3pConfigPath()]
   if (target === 'deepseek') return [dshProfilePath(DSH_PROFILE)]
   if (target === 'deepseekApp') return [dshProfilePath(DSH_DESKTOP_PROFILE)]
@@ -145,7 +200,7 @@ export function displayFiles(target: ProxyClientTarget): string[] {
   if (target === 'qoder') return [qoderSettingsPath()]
   if (target === 'zcode') return [zcodeConfigPath()]
   if (target === 'kimi') return [kimiConfigPath()]
-  return [codexProfilePath(), codexCatalogPath()]
+  return [codexProfilePath(), codexOnRelay('codex') ? codexRelayCatalogPath('codex') : codexCatalogPath()]
 }
 
 /** 是不是普通对象（排除 null 与数组） */
@@ -161,7 +216,7 @@ async function readJsonObject(file: string): Promise<Record<string, unknown>> {
     if (isPlainObject(parsed)) return parsed
   } catch {
     // 解析失败时不能覆盖：里面可能是用户手写的带注释配置
-    throw new Error(`${file} 不是合法的 JSON，请先手动检查`)
+    throw new Error(t('proxy.invalidJsonFile', { file }))
   }
   return {}
 }
@@ -207,16 +262,131 @@ async function snapshot(target: ProxyClientTarget): Promise<void> {
 
 // ============ Claude Code ============
 
-interface ProxyTargetInfo {
-  /** 反代根地址，如 http://127.0.0.1:8990 */
+/**
+ * 写进客户端的目标：本地反代，或某个 API反代供应商。
+ * 各写入函数只认这里的地址：Anthropic 系用 anthropicBaseUrl（不带 /v1，客户端自己拼 /v1/messages），
+ * OpenAI 系用 openaiBaseUrl（带 /v1）。本地反代两者就是 baseUrl 与 baseUrl/v1，写出来的内容和以前一字不差。
+ */
+export interface ProxyTargetInfo {
+  gateway: 'local' | 'relay'
+  /** 接供应商时是供应商 id */
+  providerId?: string
+  /** 写进客户端的提供方显示名：本地反代是 Kiro Manager Lite，接供应商时是供应商名 */
+  providerName: string
+  /**
+   * 本机服务的根地址（系统代理检测用）：本地反代如 http://127.0.0.1:8990，
+   * 接供应商时是本机转发服务如 http://127.0.0.1:8991，都等于 anthropicBaseUrl
+   */
   baseUrl: string
+  anthropicBaseUrl: string
+  openaiBaseUrl: string
+  /** 目标支持的协议：本地反代三种都有，接供应商时以供应商勾选的为准 */
+  protocols: RelayProtocol[]
+  /** 本地反代是反代的 Key；接供应商时是这个客户端专用的本机 Key（不是供应商的 Key） */
   apiKey: string
   /** 写进配置的默认模型 */
   model: string
   /** 默认模型的推理档位；空串表示用上游默认 */
   effort: string
-  /** 当前账号可用的模型（刷新模型拉回的列表），用于 Codex 目录与 Claude Code 的档位 */
+  /**
+   * 可用的模型。本地反代是账号拉回的列表（含上下文、档位等元数据）；
+   * 接供应商时来自供应商的模型列表：显示名、上下文窗口、输出上限、图片、思考等级是表单里填的（或按 models.dev 补的），
+   * 没填的一律缺省，各写入函数按缺省值处理（显示名用 id、上下文与输出按 FALLBACK_*_TOKENS、能收图片、不出档位菜单）。
+   */
   models: KiroModelInfo[]
+}
+
+/** Kiro 本地反代的写入目标 */
+export function localTargetInfo(input: {
+  port: number
+  apiKey: string
+  model: string
+  effort: string
+  models: KiroModelInfo[]
+}): ProxyTargetInfo {
+  const baseUrl = `http://127.0.0.1:${input.port}`
+  return {
+    gateway: 'local',
+    providerName: 'Kiro Manager Lite',
+    baseUrl,
+    anthropicBaseUrl: baseUrl,
+    openaiBaseUrl: `${baseUrl}/v1`,
+    protocols: [...RELAY_PROTOCOLS],
+    apiKey: input.apiKey,
+    model: input.model,
+    effort: input.effort,
+    models: input.models
+  }
+}
+
+/** 某个客户端实际写入的本地反代目标：Key 换成带这个客户端后缀的那把（见 proxyKeys.clientProxyKey） */
+function localClientInfo(info: ProxyTargetInfo, target: ProxyClientTarget): ProxyTargetInfo {
+  return { ...info, apiKey: clientProxyKey(info.apiKey, target) }
+}
+
+/**
+ * 供应商模型列表里的一行换成写入函数用的模型信息。
+ * 思考等级借 KiroModelInfo.effort 传给各写入函数：它们本来就按 effort.options 出档位菜单，
+ * 客户端按各自协议的标准写法发出档位，本机转发服务原样转给供应商（path 只有本地反代转换协议时用，这里留空）。
+ */
+function relayModelInfo(m: RelayModel): KiroModelInfo {
+  return {
+    modelId: m.id,
+    ...(m.name ? { modelName: m.name } : {}),
+    ...(m.contextWindow ? { maxInputTokens: m.contextWindow } : {}),
+    ...(m.maxOutputTokens ? { maxOutputTokens: m.maxOutputTokens } : {}),
+    // 没填按能收图片处理（modelTakesImages 对没有 inputTypes 的模型就是这么算的）
+    ...(typeof m.images === 'boolean' ? { inputTypes: m.images ? ['TEXT', 'IMAGE'] : ['TEXT'] } : {}),
+    ...(m.efforts?.length ? { effort: { path: [], options: [...m.efforts] } } : {})
+  }
+}
+
+/** 本机转发服务的地址与某个客户端专用的 Key，见 relayServer */
+interface RelayLocalEndpoint {
+  port: number
+  apiKey: string
+}
+
+/**
+ * API反代供应商的写入目标：地址是本机转发服务，Key 是这个客户端专用的本机 Key，
+ * 模型、协议、显示名来自供应商；供应商的真实地址与 Key 只在转发服务里用，不写进客户端。
+ * 没设默认模型时取列表第一个。
+ */
+export function relayTargetInfo(provider: RelayProvider, local: RelayLocalEndpoint): ProxyTargetInfo {
+  const preferred = provider.defaultModel
+  const model =
+    preferred && provider.models.some((m) => m.id === preferred) ? preferred : (provider.models[0]?.id ?? '')
+  const baseUrl = `http://127.0.0.1:${local.port}`
+  return {
+    gateway: 'relay',
+    providerId: provider.id,
+    providerName: provider.name,
+    baseUrl,
+    anthropicBaseUrl: baseUrl,
+    openaiBaseUrl: `${baseUrl}/v1`,
+    protocols: [...provider.protocols],
+    apiKey: local.apiKey,
+    model,
+    effort: '',
+    models: provider.models.map(relayModelInfo)
+  }
+}
+
+const isRelay = (info: ProxyTargetInfo): boolean => info.gateway === 'relay'
+
+/** 这个目标在给定协议集合下走哪个协议；一个都对不上时为 null */
+function targetProtocol(target: ProxyClientTarget, protocols: RelayProtocol[]): RelayProtocol | null {
+  return TARGET_PROTOCOLS[target].find((p) => protocols.includes(p)) ?? null
+}
+
+/** 写给模型选择器的展示名：本地反代统一加 Kiro 前缀；API 反代给供应商的显示名或模型 id 加 kml 前缀 */
+function modelLabel(info: ProxyTargetInfo, m: { modelId: string; modelName?: string }): string {
+  return isRelay(info) ? relayDisplayName(m.modelId, m.modelName) : kiroLabel(m)
+}
+
+/** 接供应商时写进模型描述的一句话：只说明经哪个供应商，不带 Kiro 的积分倍率之类 */
+function relayDescription(info: ProxyTargetInfo): string {
+  return `via ${info.providerName}`
 }
 
 /*
@@ -248,6 +418,14 @@ function pickFamily(models: KiroModelInfo[], family: string, fallback: string): 
 }
 
 /**
+ * 接供应商时的同一件事：供应商的模型名五花八门（anthropic/claude-opus-4.5、claude-3-5-haiku…），
+ * 只要名字里带这个系列名就算；挑不到时回到默认模型，而不是一个供应商未必有的固定名字。
+ */
+function pickRelayFamily(models: KiroModelInfo[], family: string, fallback: string): string {
+  return models.find((m) => m.modelId.toLowerCase().includes(family))?.modelId ?? fallback
+}
+
+/**
  * 给 Claude Code 借用能力的型号（modelPicker 条目的 behavesAs）。
  *
  * Claude Code 按模型 ID 认能力：认得的才开 /effort 与思考，Kiro 的 ID 用点号（claude-opus-4.7），
@@ -270,8 +448,9 @@ function claudeBehavesAs(m: KiroModelInfo): string | undefined {
  * 写进 Claude Code 的模型名。上下文到 1M 的加 [1m]：走网关时 Claude Code 核实不了 1M，
  * 默认按 200K 算、过早压缩；带上后缀它按 1M 算，发请求前会自己去掉后缀，反代收到的还是原名。
  */
-function claudeCodeModel(m: KiroModelInfo): string {
-  const id = claudeCodeId(m.modelId)
+function claudeCodeModel(m: KiroModelInfo, relay = false): string {
+  // 接供应商时原样用供应商的 id：改名是给反代还原用的，供应商不认 kiro- 开头的名字
+  const id = relay ? m.modelId : claudeCodeId(m.modelId)
   return modelInputTokens(m) >= 1_000_000 ? `${id}[1m]` : id
 }
 
@@ -310,29 +489,33 @@ async function applyClaudeCode(info: ProxyTargetInfo): Promise<void> {
   const models: KiroModelInfo[] = info.models.length ? info.models : [{ modelId: info.model }]
   const byId = (id: string): KiroModelInfo => models.find((m) => m.modelId === id) ?? { modelId: id }
   const main = byId(info.model)
+  const relay = isRelay(info)
 
-  env.ANTHROPIC_BASE_URL = info.baseUrl
+  env.ANTHROPIC_BASE_URL = info.anthropicBaseUrl
   /*
    * 只写 AUTH_TOKEN，不写 ANTHROPIC_API_KEY：
    * 两个都设置时 Claude Code 会提示凭证冲突，而 AUTH_TOKEN 才是自定义端点该用的那个。
    */
   env.ANTHROPIC_AUTH_TOKEN = info.apiKey
   // 和选择器里那一行写成同一个字符串（含 [1m]），启动后选择器才会把它标成当前模型
-  env.ANTHROPIC_MODEL = claudeCodeModel(main)
+  env.ANTHROPIC_MODEL = claudeCodeModel(main, relay)
 
   /*
    * opus / sonnet / haiku 三个别名各指到对应系列里最新的那个：子代理、后台任务（haiku）
    * 和 opusplan 都按别名取模型。名字与能力一并声明，否则别名那一行显示成裸 ID、没有档位。
+   * 接供应商时供应商不一定有 haiku，挑不到就落回默认模型：Claude Code 的后台任务照样能跑，
+   * 不会去请求一个供应商没有的官方型号。
    */
+  const pick = relay ? pickRelayFamily : pickFamily
   const pins: [string, KiroModelInfo][] = [
-    ['OPUS', byId(pickFamily(models, 'opus', info.model))],
-    ['SONNET', byId(pickFamily(models, 'sonnet', info.model))],
-    ['HAIKU', byId(pickFamily(models, 'haiku', 'claude-haiku-4.5'))]
+    ['OPUS', byId(pick(models, 'opus', info.model))],
+    ['SONNET', byId(pick(models, 'sonnet', info.model))],
+    ['HAIKU', byId(pick(models, 'haiku', relay ? info.model : 'claude-haiku-4.5'))]
   ]
   for (const [family, m] of pins) {
     const key = `ANTHROPIC_DEFAULT_${family}_MODEL`
-    env[key] = claudeCodeModel(m)
-    env[`${key}_NAME`] = kiroLabel(m)
+    env[key] = claudeCodeModel(m, relay)
+    env[`${key}_NAME`] = modelLabel(info, m)
     const caps = claudeCapabilities(m)
     if (caps) env[`${key}_SUPPORTED_CAPABILITIES`] = caps
     else delete env[`${key}_SUPPORTED_CAPABILITIES`]
@@ -348,12 +531,25 @@ async function applyClaudeCode(info: ProxyTargetInfo): Promise<void> {
   config.modelPicker = {
     replaceBuiltInOptions: true,
     options: models.map((m) => {
+      /*
+       * 接供应商时只有在模型列表里选了思考等级的模型才借能力（behavesAs），Claude Code 才出档位滑块；
+       * 没选的不借：真 Claude 型号它自己认得出，别的模型就当成没有档位。
+       */
+      if (relay) {
+        const behavesAs = claudeBehavesAs(m)
+        return {
+          model: claudeCodeModel(m, true),
+          label: modelLabel(info, m),
+          description: relayDescription(info),
+          ...(behavesAs ? { behavesAs } : {})
+        }
+      }
       const behavesAs = claudeBehavesAs(m)
-      const rate = typeof m.rate === 'number' ? ` · ${m.rate}x 积分` : ''
+      const rate = typeof m.rate === 'number' ? ` · ${m.rate}x 积分` : '' // i18n-ignore：写进 Claude Code 的 settings.json，保持原样
       return {
         model: claudeCodeModel(m),
         label: kiroLabel(m),
-        description: m.modelId === 'auto' ? '由 Kiro 按任务自动选择模型' : `经 Kiro 本地反代${rate}`,
+        description: m.modelId === 'auto' ? '由 Kiro 按任务自动选择模型' : `经 Kiro 本地反代${rate}`, // i18n-ignore：写进 Claude Code 的 settings.json，保持原样
         ...(behavesAs ? { behavesAs } : {})
       }
     })
@@ -365,7 +561,9 @@ async function applyClaudeCode(info: ProxyTargetInfo): Promise<void> {
 async function claudeCodeApplied(info: ProxyTargetInfo): Promise<boolean> {
   const config: Record<string, unknown> = await readJsonObject(claudeSettingsPath()).catch(() => ({}))
   const env = config.env as Record<string, unknown> | undefined
-  return typeof env?.ANTHROPIC_BASE_URL === 'string' && env.ANTHROPIC_BASE_URL === info.baseUrl
+  const urlMatches = typeof env?.ANTHROPIC_BASE_URL === 'string' && env.ANTHROPIC_BASE_URL === info.anthropicBaseUrl
+  // 接供应商时连 Key 一起比：Key 是这个客户端专用的本机 Key，重新生成过就要提示重新写入
+  return isRelay(info) ? urlMatches && env?.ANTHROPIC_AUTH_TOKEN === info.apiKey : urlMatches
 }
 
 // ============ DeepSeek Harness (dsh) ============
@@ -393,7 +591,7 @@ const DSH_PROFILE = 'kiro'
 const DSH_PROVIDER = 'kiro-manager-lite'
 
 /** 文件归属标记：还原时据此确认这份文件确实是我们写的 */
-const DSH_MARKER = '# 由 Kiro Manager Lite 写入'
+const DSH_MARKER = '# 由 Kiro Manager Lite 写入' // i18n-ignore：写进 dsh 配置文件，还原时靠它认领文件，不能随语言变
 
 function dshHome(): string {
   return process.env.DSH_HOME?.trim() || path.join(home(), '.dsh')
@@ -527,10 +725,23 @@ async function setDshSearchKey(value: string | null): Promise<void> {
   await fs.chmod(file, 0o600).catch(() => undefined)
 }
 
-/** 两个 dsh 目标共用这一个引用：另一个还处于写入状态时还原不能删 */
+/**
+ * 目标当前是不是接着本地反代。没有接入记录的（升级前写入的）按有没有备份判断：
+ * 那时只有本地反代一种接入，有备份就是接着本地反代。
+ */
+function connectedLocally(target: ProxyClientTarget): boolean {
+  const connection = getProxyClientConnection(target)
+  return connection ? connection.kind === 'local' : getProxyClientBackup(target) !== null
+}
+
+/**
+ * 两个 dsh 目标共用这一个引用：另一个还接着本地反代时不能删。
+ * 搜索 Key 只给本地反代用（接供应商时搜索走 dsh 自己的默认后端），
+ * 所以改接 API反代、或还原时，只要两个都不再接本地反代就删掉。
+ */
 async function releaseDshSearchKey(target: ProxyClientTarget): Promise<void> {
   const other: ProxyClientTarget = target === 'deepseek' ? 'deepseekApp' : 'deepseek'
-  if (getProxyClientBackup(other) !== null) return
+  if (connectedLocally(other)) return
   await setDshSearchKey(null)
 }
 
@@ -578,7 +789,7 @@ function buildDshConfig(info: ProxyTargetInfo, profile: string, existing?: strin
   const modelLines = models.flatMap((m) => {
     const lines = [
       `          - id: ${yamlString(m.modelId)}`,
-      `            name: ${yamlString(kiroLabel(m))}`,
+      `            name: ${yamlString(modelLabel(info, m))}`,
       /*
        * 逐个模型声明，否则全都套用 provider 级的 defaultContextWindow / defaultMaxTokens。
        * maxTokens 在 dsh 里有个副作用（官方字段注释写明）：显式配了它，
@@ -627,10 +838,12 @@ function buildDshConfig(info: ProxyTargetInfo, profile: string, existing?: strin
   const defaultEffort = defaultEfforts.find((e) => e.wire === info.effort)?.key
 
   return [
-    `${DSH_MARKER}，在「本地反代」页面点「还原」即可撤销`,
+    isRelay(info)
+      ? `${DSH_MARKER}（API反代：${info.providerName}），在「API反代」页面点「还原」即可撤销` // i18n-ignore：写进 dsh 配置文件的注释，保持原样
+      : `${DSH_MARKER}，在「本地反代」页面点「还原」即可撤销`, // i18n-ignore：写进 dsh 配置文件的注释，保持原样
     profile === DSH_DESKTOP_PROFILE
-      ? '# 这是 DeepSeek Harness 桌面版读的 profile，改动会被它热重载，一般不用重启'
-      : `# 启动：dsh web --profile ${profile}`,
+      ? '# 这是 DeepSeek Harness 桌面版读的 profile，改动会被它热重载，一般不用重启' // i18n-ignore：写进 dsh 配置文件的注释，保持原样
+      : `# 启动：dsh web --profile ${profile}`, // i18n-ignore：写进 dsh 配置文件的注释，保持原样
     '- id: agent-default-model',
     '  config:',
     `    provider: ${yamlString(DSH_PROVIDER)}`,
@@ -640,10 +853,10 @@ function buildDshConfig(info: ProxyTargetInfo, profile: string, existing?: strin
     '  config:',
     '    providers:',
     `      ${DSH_PROVIDER}:`,
-    '        displayName: "Kiro Manager Lite"',
-    // 反代提供的是 /v1/chat/completions
+    `        displayName: ${yamlString(info.providerName)}`,
+    // 反代（以及本机转发服务）提供的是 /v1/chat/completions
     '        api: openai-completions',
-    `        baseURL: ${yamlString(`${info.baseUrl}/v1`)}`,
+    `        baseURL: ${yamlString(info.openaiBaseUrl)}`,
     /*
      * 凭证走 headers：dsh 的 apiKeyEnv 只是个引用，值要从凭证库或环境变量里取，
      * 我们没法替用户写进那两处；官方对本地服务给的就是 Authorization 这条路。
@@ -663,11 +876,19 @@ function buildDshConfig(info: ProxyTargetInfo, profile: string, existing?: strin
     `        defaultMaxTokens: ${FALLBACK_OUTPUT_TOKENS}`,
     '        models:',
     ...modelLines,
-    // 联网搜索后端指到反代，原因见 DSH_SEARCH_KEY_REF
-    '- id: web-search-deepseek',
-    '  config:',
-    `    apiKeyEnv: ${DSH_SEARCH_KEY_REF}`,
-    `    baseURL: ${yamlString(`${info.baseUrl}/v1`)}`,
+    /*
+     * 联网搜索后端指到反代，原因见 DSH_SEARCH_KEY_REF。
+     * 接供应商时不写：供应商不会替 dsh 执行搜索，这一行归我们（DSH_OWNED_IDS），
+     * 不写就等于把之前本地反代写的那行摘掉，dsh 回到它自己的默认搜索后端。
+     */
+    ...(isRelay(info)
+      ? []
+      : [
+          '- id: web-search-deepseek',
+          '  config:',
+          `    apiKeyEnv: ${DSH_SEARCH_KEY_REF}`,
+          `    baseURL: ${yamlString(info.openaiBaseUrl)}`
+        ]),
     // dsh 自己写进来的行原样接在后面，不能整份覆盖掉用户在它界面里改的设置
     ...foreignDshRows(existing ?? ''),
     ''
@@ -695,8 +916,8 @@ async function applyDeepseek(info: ProxyTargetInfo): Promise<void> {
 async function writeDshProfile(info: ProxyTargetInfo, profile: string): Promise<void> {
   const file = dshProfilePath(profile)
   const existing = await readTextIfExists(file)
-  // 先写凭证再写 profile：profile 一落地就热重载，那时引用要已经能解析
-  await setDshSearchKey(info.apiKey)
+  // 先写凭证再写 profile：profile 一落地就热重载，那时引用要已经能解析。接供应商时不用搜索 Key（见 buildDshConfig）
+  if (!isRelay(info)) await setDshSearchKey(info.apiKey)
   await writeFileAtomic(file, buildDshConfig(info, profile, existing))
 }
 
@@ -717,7 +938,12 @@ async function applyDeepseekApp(info: ProxyTargetInfo): Promise<void> {
 
 async function dshProfileApplied(profile: string, info: ProxyTargetInfo): Promise<boolean> {
   const content = (await readTextIfExists(dshProfilePath(profile))) ?? ''
-  return content.includes(DSH_MARKER) && content.includes(info.baseUrl)
+  if (!isRelay(info)) return content.includes(DSH_MARKER) && content.includes(info.baseUrl)
+  /*
+   * 接供应商时地址与 Key 都要对得上：地址是本机转发服务，Key 是这个客户端专用的本机 Key。
+   * 不按整行比：dsh 在自己的设置页改到这一行时会用它的 YAML 库重排引号与缩进。
+   */
+  return content.includes(DSH_MARKER) && content.includes(info.openaiBaseUrl) && content.includes(info.apiKey)
 }
 
 const deepseekApplied = (info: ProxyTargetInfo): Promise<boolean> =>
@@ -735,8 +961,8 @@ const deepseekAppRunning = appProbe('deepseekApp', ['-x', 'DeepSeek Harness'])
  */
 function restartDeepseekApp(): Promise<void> {
   return restartMacApp('DeepSeek Harness', 'deepseekApp', { name: 'DeepSeek Harness' }, deepseekAppRunning, {
-    unsupported: '代为重启目前只支持 macOS 和 Windows，请手动退出后重新打开 DeepSeek Harness',
-    done: '[Proxy] 已重启 DeepSeek Harness 桌面版'
+    unsupported: t('proxy.restartUnsupportedDeepseek'),
+    done: '[Proxy] 已重启 DeepSeek Harness 桌面版' // i18n-ignore：日志（restartMacApp 用它写 log）
   })
 }
 
@@ -891,7 +1117,7 @@ async function readWorkbuddyDoc(): Promise<WorkbuddyDoc> {
   try {
     parsed = JSON.parse(text)
   } catch {
-    throw new Error(`${file} 不是标准 JSON，为了不覆盖你的自定义模型已停止写入，请先检查这个文件`)
+    throw new Error(t('proxy.workbuddyInvalidJson', { file }))
   }
   if (Array.isArray(parsed)) {
     return { shape: 'array', root: {}, models: parsed.filter((m) => m && typeof m === 'object') }
@@ -903,7 +1129,7 @@ async function readWorkbuddyDoc(): Promise<WorkbuddyDoc> {
       : []
     return { shape: 'object', root, models }
   }
-  throw new Error(`${file} 的格式不认识（应为数组或 { models: [...] }）`)
+  throw new Error(t('proxy.workbuddyUnknownFormat', { file }))
 }
 
 async function writeWorkbuddyDoc(doc: WorkbuddyDoc): Promise<void> {
@@ -919,9 +1145,10 @@ function workbuddyModels(info: ProxyTargetInfo): Record<string, unknown>[] {
     return {
       id: m.modelId,
       // 加前缀：WorkBuddy 自带同名的 Claude 模型，选择器里得分得清是哪一个
-      name: kiroLabel(m),
+      name: modelLabel(info, m),
+      // vendor 是还原时认领条目的依据，接供应商时也不能换成供应商名
       vendor: WORKBUDDY_VENDOR,
-      url: `${info.baseUrl}/v1/chat/completions`,
+      url: `${info.openaiBaseUrl}/chat/completions`,
       apiKey: info.apiKey,
       maxInputTokens: modelInputTokens(m),
       maxOutputTokens: modelOutputTokens(m),
@@ -952,13 +1179,34 @@ async function applyWorkbuddy(info: ProxyTargetInfo): Promise<void> {
    * 用户自己加过同 id 的条目（比如也叫 claude-sonnet-4.5）也保留：
    * 它会和我们的在选择器里各占一行，名字前缀能分清。
    */
+  const previousIds = new Set(doc.models.filter(isWorkbuddyOurs).map((m) => String(m.id)))
   doc.models = [...doc.models.filter((m) => !isWorkbuddyOurs(m)), ...ours]
   // 有白名单就把我们的 id 补进去，原因见本段开头
   if (doc.shape === 'object' && Array.isArray(doc.root.availableModels)) {
-    const list = doc.root.availableModels.filter((id): id is string => typeof id === 'string')
+    let list = doc.root.availableModels.filter((id): id is string => typeof id === 'string')
+    /*
+     * 在本地反代与供应商之间切换时，上一方写进白名单的 id 这次不在了，摘掉，
+     * 否则还原时只认得出当时那一方的 id，另一方的会一直留在用户的白名单里。用户原本就有的 id 不动。
+     */
+    if (isRelay(info) || getProxyClientConnection('workbuddy')?.kind === 'relay') {
+      const before = workbuddyOriginalWhitelist(getProxyClientBackup('workbuddy')?.files[0])
+      list = list.filter((id) => !previousIds.has(id) || oursIds.has(id) || before.has(id))
+    }
     doc.root.availableModels = [...list, ...[...oursIds].filter((id) => !list.includes(id))]
   }
   await writeWorkbuddyDoc(doc)
+}
+
+/** 写入前快照里用户自己的白名单；快照不是 JSON（空文件）或没有白名单时为空 */
+function workbuddyOriginalWhitelist(backup: ProxyClientBackupFile | undefined): Set<string> {
+  const before = new Set<string>()
+  try {
+    const old = JSON.parse(backup?.content ?? '') as Record<string, unknown>
+    if (Array.isArray(old?.availableModels)) old.availableModels.forEach((id) => before.add(String(id)))
+  } catch {
+    // 快照不是 JSON（空文件）就说明原来没有白名单
+  }
+  return before
 }
 
 /**
@@ -966,19 +1214,13 @@ async function applyWorkbuddy(info: ProxyTargetInfo): Promise<void> {
  * 文件原本不存在（或是它建的空文件）、摘完又空了，就恢复成原来的样子。
  */
 async function restoreWorkbuddy(backup: ProxyClientBackupFile): Promise<void> {
-  const doc = await readWorkbuddyDoc().catch(() => null)
-  if (!doc) return
+  const doc = await readWorkbuddyDoc()
+  if (!doc.models.some(isWorkbuddyOurs)) return
   const oursIds = new Set(doc.models.filter(isWorkbuddyOurs).map((m) => String(m.id)))
   doc.models = doc.models.filter((m) => !isWorkbuddyOurs(m))
   if (doc.shape === 'object' && Array.isArray(doc.root.availableModels)) {
     // 用户原本就列过的 id 不能摘：以写入前的快照为准
-    const before = new Set<string>()
-    try {
-      const old = JSON.parse(backup.content) as Record<string, unknown>
-      if (Array.isArray(old?.availableModels)) old.availableModels.forEach((id) => before.add(String(id)))
-    } catch {
-      // 快照不是 JSON（空文件）就说明原来没有白名单
-    }
+    const before = workbuddyOriginalWhitelist(backup)
     doc.root.availableModels = doc.root.availableModels.filter(
       (id) => !oursIds.has(String(id)) || before.has(String(id))
     )
@@ -986,7 +1228,7 @@ async function restoreWorkbuddy(backup: ProxyClientBackupFile): Promise<void> {
   const untouched = !doc.models.length && Object.keys(doc.root).every((k) => k === 'models')
   if (untouched && !backup.content.trim()) {
     if (backup.existed) await writeFileAtomic(workbuddyModelsPath(), backup.content)
-    else await fs.unlink(workbuddyModelsPath()).catch(() => undefined)
+    else await fs.rm(workbuddyModelsPath(), { force: true })
     return
   }
   await writeWorkbuddyDoc(doc)
@@ -995,10 +1237,13 @@ async function restoreWorkbuddy(backup: ProxyClientBackupFile): Promise<void> {
 async function workbuddyApplied(info: ProxyTargetInfo): Promise<boolean> {
   const doc = await readWorkbuddyDoc().catch(() => null)
   const ours = doc?.models.filter(isWorkbuddyOurs) ?? []
+  // 接供应商时地址按整串比：本机转发服务与本地反代都在 127.0.0.1，只是端口不同
+  const urlMatches = (url: string): boolean =>
+    isRelay(info) ? url === `${info.openaiBaseUrl}/chat/completions` : url.startsWith(info.baseUrl)
   // 地址和 Key 都对得上才算接入；Key 被它加密成 WBEV1 密文后没法比对，只看地址
   return (
     ours.length > 0 &&
-    ours.every((m) => String(m.url ?? '').startsWith(info.baseUrl)) &&
+    ours.every((m) => urlMatches(String(m.url ?? ''))) &&
     ours.some((m) => m.apiKey === info.apiKey || String(m.apiKey ?? '').startsWith('WBEV1'))
   )
 }
@@ -1039,7 +1284,7 @@ function qoderModels(info: ProxyTargetInfo): Record<string, unknown>[] {
     return {
       model: m.modelId,
       // 加前缀：Qoder 自带同名的 Claude 模型，选择器里得分得清
-      displayName: kiroLabel(m),
+      displayName: modelLabel(info, m),
       contextWindow: modelInputTokens(m),
       maxOutputTokens: modelOutputTokens(m),
       capabilities: {
@@ -1072,11 +1317,15 @@ async function applyQoder(info: ProxyTargetInfo): Promise<void> {
   const settings = await readJsonObject(file)
   const providers = isPlainObject(settings.providers) ? settings.providers : {}
   providers[QODER_PROVIDER_ID] = {
-    baseUrl: info.baseUrl,
+    // 两种协议都写不带 /v1 的根地址：它按协议自己拼路径
+    baseUrl: info.anthropicBaseUrl,
     apiKey: info.apiKey,
     type: 'openai-compatible',
-    // 走 Anthropic 协议：Kiro 的模型以 Claude 为主，推理档位、工具调用这条路最完整；GPT 等模型反代照样能转
-    protocol: 'anthropic',
+    /*
+     * 走 Anthropic 协议：Kiro 的模型以 Claude 为主，推理档位、工具调用这条路最完整；GPT 等模型反代照样能转。
+     * 接供应商时供应商不支持 Anthropic 才退到 OpenAI。
+     */
+    protocol: targetProtocol('qoder', info.protocols) === 'openai' ? 'openai' : 'anthropic',
     authType: 'api-key',
     model: info.model,
     models: qoderModels(info)
@@ -1089,7 +1338,7 @@ async function applyQoder(info: ProxyTargetInfo): Promise<void> {
 /** 只摘我们那一条；摘完 providers 空了就连键一起删，回到它没加过自定义模型时的样子 */
 async function restoreQoder(): Promise<void> {
   const file = qoderSettingsPath()
-  const settings = await readJsonObject(file).catch(() => null)
+  const settings = await readJsonObject(file)
   const providers = settings?.providers as Record<string, unknown> | undefined
   if (!settings || !providers || typeof providers !== 'object' || !(QODER_PROVIDER_ID in providers)) return
   delete providers[QODER_PROVIDER_ID]
@@ -1100,7 +1349,7 @@ async function restoreQoder(): Promise<void> {
 async function qoderApplied(info: ProxyTargetInfo): Promise<boolean> {
   const settings = await readJsonObject(qoderSettingsPath()).catch(() => null)
   const ours = (settings?.providers as Record<string, Record<string, unknown>> | undefined)?.[QODER_PROVIDER_ID]
-  return !!ours && ours.baseUrl === info.baseUrl && ours.apiKey === info.apiKey
+  return !!ours && ours.baseUrl === info.anthropicBaseUrl && ours.apiKey === info.apiKey
 }
 
 /** 可执行文件名同样没改（Electron 默认名），按 .app 里的路径匹配 */
@@ -1221,12 +1470,13 @@ async function applyZcode(info: ProxyTargetInfo): Promise<void> {
   order.push(ZCODE_PROVIDER_ID)
   providers.push({
     providerId: ZCODE_PROVIDER_ID,
-    providerName: 'Kiro Manager Lite',
+    // ZCode 只有模型 ID，API 反代在供应商名上标识来源。
+    providerName: isRelay(info) ? relayDisplayName(info.providerName) : info.providerName,
     config: {
       group: 'standard-personal',
       access: { type: 'api-key', apiKey: info.apiKey },
       // Anthropic 协议：Kiro 的模型以 Claude 为主，推理档位、工具调用这条路最完整；GPT 等模型反代照样能转
-      api: { type: 'anthropic-messages', baseUrl: info.baseUrl },
+      api: { type: 'anthropic-messages', baseUrl: info.anthropicBaseUrl },
       personalModelIds: models.map((m) => m.modelId),
       modelOrder: models.map((m) => m.modelId)
     }
@@ -1238,7 +1488,7 @@ async function applyZcode(info: ProxyTargetInfo): Promise<void> {
 
 async function restoreZcode(): Promise<void> {
   const file = zcodeConfigPath()
-  const doc = await readJsonObject(file).catch(() => null)
+  const doc = await readJsonObject(file)
   if (!doc || !dropZcodeEntries(doc)) return
   await writeJsonFile(file, doc, { mode600: true })
 }
@@ -1248,7 +1498,7 @@ async function zcodeApplied(info: ProxyTargetInfo): Promise<boolean> {
   if (!doc) return false
   const ours = zcodeSections(doc).providers.find((r) => r?.providerId === ZCODE_PROVIDER_ID)
   const cfg = ours?.config as { access?: { apiKey?: string }; api?: { baseUrl?: string } } | undefined
-  return !!cfg && cfg.api?.baseUrl === info.baseUrl && cfg.access?.apiKey === info.apiKey
+  return !!cfg && cfg.api?.baseUrl === info.anthropicBaseUrl && cfg.access?.apiKey === info.apiKey
 }
 
 const zcodeRunning = appProbe('zcode', ['-f', 'ZCode.app/Contents/MacOS/ZCode'])
@@ -1331,17 +1581,35 @@ function tomlStringArray(values: string[]): string {
   return `[ ${values.map((v) => `"${tomlString(v)}"`).join(', ')} ]`
 }
 
+/**
+ * 我们那张 provider 表的 type 与地址。
+ * 本地反代固定走 anthropic；接供应商时按供应商支持的协议依次选 anthropic → openai_responses → openai，
+ * 后两种用官方 OpenAI SDK，base_url 要带 /v1。
+ */
+function kimiProvider(info: ProxyTargetInfo): { type: string; baseUrl: string } {
+  const protocol = isRelay(info) ? targetProtocol('kimi', info.protocols) : 'anthropic'
+  if (protocol === 'responses') return { type: 'openai_responses', baseUrl: info.openaiBaseUrl }
+  if (protocol === 'openai') return { type: 'openai', baseUrl: info.openaiBaseUrl }
+  return { type: 'anthropic', baseUrl: info.anthropicBaseUrl }
+}
+
 function kimiSections(info: ProxyTargetInfo): string {
+  const provider = kimiProvider(info)
   const lines: string[] = [
     `[providers."${KIMI_PROVIDER_ID}"]`,
-    'type = "anthropic"',
-    `base_url = "${tomlString(info.baseUrl)}"`,
-    `api_key = "${tomlString(info.apiKey)}"`,
-    '',
-    KIMI_SEARCH_HEADER,
-    `base_url = "${tomlString(`${info.baseUrl}/kimi/search`)}"`,
+    `type = "${provider.type}"`,
+    `base_url = "${tomlString(provider.baseUrl)}"`,
     `api_key = "${tomlString(info.apiKey)}"`
   ]
+  // 联网搜索由反代代为执行（见本段开头）；接供应商时不接管，用户原来的设置留着（见 applyKimi）
+  if (!isRelay(info)) {
+    lines.push(
+      '',
+      KIMI_SEARCH_HEADER,
+      `base_url = "${tomlString(`${info.baseUrl}/kimi/search`)}"`,
+      `api_key = "${tomlString(info.apiKey)}"`
+    )
+  }
   for (const m of orderedModels(info)) {
     // 只写它界面上认的 CLIENT_EFFORTS 这几档
     const efforts = clientEfforts(m)
@@ -1358,7 +1626,7 @@ function kimiSections(info: ProxyTargetInfo): string {
       `provider = "${KIMI_PROVIDER_ID}"`,
       `model = "${tomlString(m.modelId)}"`,
       // 加前缀：它自带 Kimi 的模型，选择器里得分得清哪些走反代
-      `display_name = "${tomlString(kiroLabel(m))}"`,
+      `display_name = "${tomlString(modelLabel(info, m))}"`,
       `max_context_size = ${modelInputTokens(m)}`,
       `max_output_size = ${modelOutputTokens(m)}`,
       `capabilities = ${tomlStringArray(capabilities)}`
@@ -1374,9 +1642,24 @@ function kimiSections(info: ProxyTargetInfo): string {
   return lines.join('\n')
 }
 
-async function applyKimi(info: ProxyTargetInfo): Promise<void> {
+/**
+ * 接供应商时搜索服务那张表该是什么样：当前文件里是用户自己的（不指向 /kimi/search）就原样留着；
+ * 是本地反代写的，就换回写入前快照里用户原来的那段（和 restoreKimi 同一套规则），都没有就不要这张表。
+ */
+function kimiUserSearch(current: string, original: string | null): string {
+  const now = kimiSearchSection(current)
+  if (now && !now.includes('/kimi/search')) return now
+  const saved = original ? kimiSearchSection(original) : ''
+  return saved.includes('/kimi/search') ? '' : saved
+}
+
+async function applyKimi(info: ProxyTargetInfo, original: string | null): Promise<void> {
   const file = kimiConfigPath()
-  const kept = dropKimiSections((await readTextIfExists(file)) ?? '')
+  const current = (await readTextIfExists(file)) ?? ''
+  // dropKimiSections 连搜索服务那张表一起摘掉；接供应商时再把用户自己的那段放回来
+  const kept = [dropKimiSections(current), isRelay(info) ? kimiUserSearch(current, original) : '']
+    .filter(Boolean)
+    .join('\n\n')
   const content = `${kept ? `${kept}\n\n` : ''}${kimiSections(info)}\n`
   await writeFileAtomic(file, content)
   // 文件里有 API Key，只给本人读写
@@ -1415,7 +1698,7 @@ async function kimiApplied(info: ProxyTargetInfo): Promise<boolean> {
     const pattern = new RegExp(`^\\s*${key}\\s*=\\s*["']([^"']*)["']`)
     return body.map((l) => l.match(pattern)?.[1]).find((v) => v !== undefined)
   }
-  return value('base_url') === info.baseUrl && value('api_key') === info.apiKey
+  return value('base_url') === kimiProvider(info).baseUrl && value('api_key') === info.apiKey
 }
 
 // 同一台机器上常常还装着 Kimi.app（聊天版），按完整路径匹配，别认错
@@ -1443,28 +1726,6 @@ function winInstallRoot(exe: string): string {
   if (base === 'app' || base.startsWith('app-')) dir = path.dirname(dir)
   if (path.basename(path.dirname(dir)).toLowerCase() === '.qoder-versions') dir = path.dirname(path.dirname(dir))
   return dir
-}
-
-/**
- * 当前所有进程的可执行文件路径。
- * 一次 PowerShell 查完再在这边逐个比对：刷新客户端列表时九个桌面应用各起一次 PowerShell，
- * 每次冷启动约一秒，列表要多等近十秒。结果缓存 3 秒，重启后会清掉缓存。
- *
- * 缓存的是 Promise：各目标并行检查时，查询还没结束的那一次也直接复用，不会同时起好几个 PowerShell。
- * 3 秒从查完那一刻起算；查询失败按空列表处理，同样缓存。
- */
-let winProcCache: { at: number; paths: Promise<string[]> } | null = null
-
-function winProcessPaths(): Promise<string[]> {
-  if (winProcCache && Date.now() - winProcCache.at < 3_000) return winProcCache.paths
-  const paths = queryWinProcessPaths()
-  // 查询中：at 记成无穷大，期间一律复用
-  winProcCache = { at: Infinity, paths }
-  // 查完按完成时刻重新写一次，3 秒从这里起算
-  void paths.then(() => {
-    winProcCache = { at: Date.now(), paths }
-  })
-  return paths
 }
 
 /** 跑一次 PowerShell 列出进程路径；失败返回空列表，不抛错 */
@@ -1505,7 +1766,7 @@ function isWinAppProcess(procPath: string, exe: string): boolean {
 async function winAppRunning(target: ProxyClientTarget): Promise<boolean> {
   const exe = (await locateClient(target)).path
   if (!exe) return false
-  return (await winProcessPaths()).some((p) => isWinAppProcess(p, exe))
+  return (await winProcessPaths(queryWinProcessPaths)).some((p) => isWinAppProcess(p, exe))
 }
 
 /**
@@ -1590,16 +1851,16 @@ async function restartWinApp(label: string, target: ProxyClientTarget): Promise<
   const exe = await requireApp(target)
   const result = await quitWinApp(exe)
   if (result === 'failed') {
-    throw new Error(`${label} 没能自动退出，请手动完全退出（含托盘图标）后再打开`)
+    throw new Error(t('proxy.quitFailedTray', { name: label }))
   }
   if (result === 'killed') log('info', `[Proxy] ${label} 关闭窗口后仍在托盘运行，已结束其进程`)
   // 退出后清除进程缓存，下次查要拿最新的
-  winProcCache = null
+  resetRunningCache()
   // 脱离父进程：关掉本应用不会把它带走；环境变量要清掉本应用的 Electron 变量（见 childEnv）
   // 等 spawn 事件确认真的拉起来了再报成功；ChildProcess 的 error 不监听会变成主进程未捕获异常
   await new Promise<void>((resolve, reject) => {
     const child = spawn(exe, [], { detached: true, stdio: 'ignore', env: cleanChildEnv(), cwd: path.dirname(exe) })
-    child.once('error', (err) => reject(new Error(`无法启动 ${label}：${err.message}`)))
+    child.once('error', (err) => reject(new Error(t('proxy.launchFailed', { name: label, error: err.message }))))
     child.once('spawn', () => {
       child.unref()
       resolve()
@@ -1624,7 +1885,7 @@ async function restartMacApp(
 ): Promise<void> {
   if (process.platform === 'win32') return restartWinApp(label, target)
   if (process.platform !== 'darwin') {
-    throw new Error(texts.unsupported ?? `代为重启目前只支持 macOS 和 Windows，请手动退出 ${label} 后重新打开`)
+    throw new Error(texts.unsupported ?? t('proxy.restartUnsupported', { name: label }))
   }
   const appPath = await requireApp(target)
   if (await running()) {
@@ -1634,7 +1895,7 @@ async function restartMacApp(
       if (!(await running())) break
       await sleep(500)
     }
-    if (await running()) throw new Error(texts.stuck ?? `${label} 没能自动退出，请手动退出后再打开`)
+    if (await running()) throw new Error(texts.stuck ?? t('proxy.quitFailed', { name: label }))
   }
   await run('open', [appPath])
   log('info', texts.done ?? `[Proxy] 已重启 ${label}`)
@@ -1689,11 +1950,9 @@ async function readVscodeGroups(): Promise<Record<string, unknown>[]> {
   try {
     parsed = JSON.parse(text)
   } catch {
-    throw new Error(
-      `${vscodeModelsPath()} 不是标准 JSON（可能手动加了注释或尾逗号），为了不覆盖你的配置已停止写入，请先检查这个文件`
-    )
+    throw new Error(t('proxy.vscodeInvalidJson', { file: vscodeModelsPath() }))
   }
-  if (!Array.isArray(parsed)) throw new Error(`${vscodeModelsPath()} 应该是一个数组`)
+  if (!Array.isArray(parsed)) throw new Error(t('proxy.vscodeNotArray', { file: vscodeModelsPath() }))
   return parsed.filter((item) => item && typeof item === 'object') as Record<string, unknown>[]
 }
 
@@ -1710,8 +1969,8 @@ function vscodeModels(info: ProxyTargetInfo): Record<string, unknown>[] {
     const inputTypes = 'inputTypes' in m ? m.inputTypes : undefined
     return {
       id: m.modelId,
-      name: kiroLabel(m),
-      url: `${info.baseUrl}/v1/chat/completions`,
+      name: modelLabel(info, m),
+      url: `${info.openaiBaseUrl}/chat/completions`,
       // 固定走 Chat Completions：反代这条路最成熟，Cursor、Cherry Studio 等都在用
       apiType: 'chat-completions',
       toolCalling: true,
@@ -1750,12 +2009,12 @@ async function applyVscode(info: ProxyTargetInfo): Promise<void> {
 
 /** 还原：只摘掉我们那一组。VS Code 自己也会改这个文件，整份覆盖会丢掉用户后来加的分组 */
 async function restoreVscode(existedBefore: boolean): Promise<void> {
-  const groups = await readVscodeGroups().catch(() => null)
-  if (!groups) return
+  const groups = await readVscodeGroups()
+  if (!groups.some(g => g.name === VSCODE_GROUP && g.vendor === 'customendpoint')) return
   const rest = groups.filter((g) => !(g.name === VSCODE_GROUP && g.vendor === 'customendpoint'))
   // 原本就没有这个文件、摘完又空了：删掉，不留一个 [] 的空壳
   if (!rest.length && !existedBefore) {
-    await fs.unlink(vscodeModelsPath()).catch(() => undefined)
+    await fs.rm(vscodeModelsPath(), { force: true })
     return
   }
   await writeVscodeGroups(rest)
@@ -1765,10 +2024,13 @@ async function vscodeApplied(info: ProxyTargetInfo): Promise<boolean> {
   const groups = await readVscodeGroups().catch(() => [])
   const ours = groups.find((g) => g.name === VSCODE_GROUP && g.vendor === 'customendpoint')
   const models = Array.isArray(ours?.models) ? (ours.models as Record<string, unknown>[]) : []
+  // 接供应商时地址按整串比：本机转发服务与本地反代都在 127.0.0.1，只是端口不同
+  const urlMatches = (url: string): boolean =>
+    isRelay(info) ? url === `${info.openaiBaseUrl}/chat/completions` : url.startsWith(info.baseUrl)
   // 地址和 Key 都对得上才算接入：换过端口或重新生成过 Key，都要提示重新写入
   return (
     models.length > 0 &&
-    models.every((m) => String(m.url ?? '').startsWith(info.baseUrl)) &&
+    models.every((m) => urlMatches(String(m.url ?? ''))) &&
     models.some(
       (m) =>
         (m.requestHeaders as Record<string, unknown> | undefined)?.Authorization ===
@@ -1789,7 +2051,7 @@ const vscodeRunning = appProbe('vscode', ['-x', 'Code'])
  */
 function restartVscode(): Promise<void> {
   return restartMacApp('VS Code', 'vscode', { id: VSCODE_BUNDLE_ID }, vscodeRunning, {
-    stuck: 'VS Code 没能自动退出（可能有未保存的文件在等你确认），请手动退出后再打开'
+    stuck: t('proxy.quitFailedUnsaved', { name: 'VS Code' })
   })
 }
 
@@ -1874,13 +2136,15 @@ async function applyClaudeApp(info: ProxyTargetInfo): Promise<void> {
    * auto 紧随其后，见 orderedModels。
    */
   const ordered = orderedModels(info)
+  // 点号换短横是给反代的 mapProxyModel 还原用的，接供应商时供应商只认它自己的写法
+  const appModelName = (id: string): string => (isRelay(info) ? id : claudeAppModelName(id))
 
   const models = ordered.map((m, index) => {
     const supports1m = modelInputTokens(m) >= 1_000_000
     const cap = claudeMaxEffort('effort' in m ? m.effort?.options : undefined)
     return {
-      name: claudeAppModelName(m.modelId),
-      labelOverride: kiroLabel(m),
+      name: appModelName(m.modelId),
+      labelOverride: modelLabel(info, m),
       /*
        * 桌面版没有「填上下文大小」这种字段（条目 schema 就 7 个字段，没有数值项），
        * 只有 supports1m 这个开关：打开后选择器多出一行 1M 上下文的变体，选它才按 1M 走。
@@ -1904,25 +2168,30 @@ async function applyClaudeApp(info: ProxyTargetInfo): Promise<void> {
   await writeJsonFile(claude3pConfigPath(), {
     inferenceProvider: 'gateway',
     inferenceCredentialKind: 'static',
-    inferenceGatewayBaseUrl: info.baseUrl,
+    inferenceGatewayBaseUrl: info.anthropicBaseUrl,
     inferenceGatewayApiKey: info.apiKey,
     inferenceGatewayAuthScheme: 'bearer',
-    inferenceModels: models.length ? models : [{ name: claudeAppModelName(info.model) }],
+    inferenceModels: models.length ? models : [{ name: appModelName(info.model) }],
     ...(defaultEffort ? { defaultModelEffort: defaultEffort } : {})
   })
 
-  // 3. 注册表：告诉它当前生效的是哪一份
+  // 3. 注册表：告诉它当前生效的是哪一份（名字在接供应商时写供应商名，它的配置列表里认得出是哪家）
   await writeJsonFile(claude3pMetaPath(), {
     appliedId: CLAUDE_3P_CONFIG_ID,
-    entries: [{ id: CLAUDE_3P_CONFIG_ID, name: 'Kiro Manager Lite' }]
+    entries: [{ id: CLAUDE_3P_CONFIG_ID, name: info.providerName }]
   })
 }
 
 async function claudeAppApplied(info: ProxyTargetInfo): Promise<boolean> {
   const mode = await readJsonObject(claude3pModePath()).catch(() => ({}) as Record<string, unknown>)
   if (mode.deploymentMode !== '3p') return false
-  const content = (await readTextIfExists(claude3pConfigPath())) ?? ''
-  return content.includes(info.baseUrl)
+  if (!isRelay(info)) {
+    const content = (await readTextIfExists(claude3pConfigPath())) ?? ''
+    return content.includes(info.baseUrl)
+  }
+  // 接供应商时地址与 Key 逐字段比：Key 是这个客户端专用的本机 Key
+  const config = await readJsonObject(claude3pConfigPath()).catch(() => ({}) as Record<string, unknown>)
+  return config.inferenceGatewayBaseUrl === info.anthropicBaseUrl && config.inferenceGatewayApiKey === info.apiKey
 }
 
 /** Claude 桌面版是否在运行 */
@@ -1931,76 +2200,58 @@ const claudeAppRunning = appProbe('claudeApp', ['-x', 'Claude'])
 /** 退出并重新打开 Claude 桌面版：3P 配置只在启动时读一次 */
 function restartClaudeApp(): Promise<void> {
   return restartMacApp('Claude', 'claudeApp', { name: 'Claude' }, claudeAppRunning, {
-    unsupported: '代为重启目前只支持 macOS 和 Windows，请手动完全退出后重新打开 Claude',
-    done: '[Proxy] 已重启 Claude 桌面版'
+    unsupported: t('proxy.restartUnsupportedClaude'),
+    done: '[Proxy] 已重启 Claude 桌面版' // i18n-ignore：日志（restartMacApp 用它写 log）
   })
 }
 
-// ============ Cursor (CCursor BYOK) ============
+// ============ Cursor · Cursor++ ============
+type ProgressFn = (line: string) => void
 
-/**
- * CCursor（Cursor++）的配置目录和文件。
- *
- * CCursor 是一个给 Cursor 注入 BYOK hook 的开源工具（github.com/CometixSpace/CCursor），
- * 它通过修改 Cursor 的 workbench 文件来拦截请求，让免费版也能用自定义 provider。
- * 配置放在 ~/.ccursor/providers.json，纯 JSON，格式和 Codex 的 config.toml 一样好改。
- */
-function ccursorDir(): string {
-  return path.join(home(), '.ccursor')
-}
-
-function ccursorProvidersPath(): string {
-  return path.join(ccursorDir(), 'providers.json')
-}
-
-/**
- * Cursor 的程序根目录（CCursor 叫它 appRoot，product.json 所在的那一层）。
- * macOS 是 .app 里的 Contents/Resources/app，Windows 是 exe 旁边的 resources/app。
- */
-function cursorAppRoot(installPath: string): string {
-  return process.platform === 'darwin'
-    ? path.join(installPath, 'Contents', 'Resources', 'app')
-    : path.join(path.dirname(installPath), 'resources', 'app')
-}
-
-/** CCursor 注入进 workbench 的标记，出自它自己的 status 检查（HOOK_SOURCE_MARKER） */
-const CCURSOR_HOOK_MARKER = '/* CURSOR-BYOK-HOOK-START */'
-
-/**
- * Cursor 本体当前是否打着 CCursor 的补丁。
- *
- * 不能拿 ~/.ccursor/routes.json 判断：那是 CCursor 的配置，Cursor 自动更新会整份替换程序文件、
- * 把补丁冲掉，配置却还在。按它判断的话，更新后界面照样显示「已指向本反代」，
- * 一键写入也会因为「已安装」跳过重新打补丁，Cursor 里只剩官方模型。
- * 这里按 CCursor 自己 status 命令的口径查：扩展目录在，且 workbench 头部有注入标记。
- * 标记只会出现在文件开头（它只扫前 12 万字符），所以只读这一段，不把 38MB 的文件整个读进来。
- */
-async function cursorPatched(installPath: string | null): Promise<boolean> {
-  if (!installPath) return false
-  const root = cursorAppRoot(installPath)
-  if (!existsSync(path.join(root, 'extensions', 'cursor2plus', 'package.json'))) return false
-  const workbench = path.join(root, 'out', 'vs', 'workbench', 'workbench.desktop.main.js')
-  let handle: fs.FileHandle | null = null
-  try {
-    handle = await fs.open(workbench, 'r')
-    const buffer = Buffer.alloc(120_000)
-    const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0)
-    return buffer.subarray(0, bytesRead).toString('utf8').includes(CCURSOR_HOOK_MARKER)
-  } catch {
-    return false
-  } finally {
-    await handle?.close()
+function cursorProvider(info: ProxyTargetInfo): CursorProvider {
+  const protocol = targetProtocol('cursor', info.protocols)
+  const anthropic = protocol === 'anthropic'
+  return {
+    name: info.providerName,
+    type: anthropic ? 'anthropic' : protocol === 'responses' ? 'openai-responses' : 'openai-chat',
+    baseUrl: anthropic ? info.anthropicBaseUrl : info.openaiBaseUrl,
+    auth: { kind: 'apiKey', value: info.apiKey },
+    models: orderedModels(info).map(m => {
+      const effort = m.effort?.options ?? []
+      const preferred = m.modelId === info.model && info.effort ? info.effort : m.effort?.default
+      return {
+        id: cursorModelId(m.modelId),
+        apiModel: m.modelId,
+        displayName: modelLabel(info, m),
+        contextTokenLimit: modelInputTokens(m),
+        maxOutputTokens: modelOutputTokens(m),
+        defaultOn: true,
+        thinking: effort.length > 0,
+        ...(preferred && effort.includes(preferred) ? { thinkingLevel: preferred } : {}),
+        ...(effort.length ? { parameters: { thinking: true as const, effort } } : {})
+      }
+    })
   }
 }
 
-async function cursorInstallPath(): Promise<string | null> {
-  return (await locateClient('cursor')).path
+async function applyCursor(info: ProxyTargetInfo, onProgress?: ProgressFn): Promise<void> {
+  await installCursorProxy(await requireApp('cursor'), onProgress)
+  await snapshot('cursor')
+  await writeCursorProxy(cursorProvider(info))
+  onProgress?.(t('proxy.cursorApplyDone'))
 }
 
-/** 写入过程中的进度回调，用来把安装日志实时显示在界面上 */
-type ProgressFn = (line: string) => void
+const cursorRunning = appProbe('cursor', ['-x', 'Cursor'])
+function restartCursorApp(): Promise<void> {
+  return restartMacApp('Cursor', 'cursor', { id: 'com.todesktop.230313mzl4w4u92' }, cursorRunning, {
+    unsupported: t('proxy.restartUnsupportedCursor'),
+    stuck: t('proxy.quitFailedUnsaved', { name: 'Cursor' })
+  })
+}
 
-const findNodeBin = (name: 'node' | 'npx'): string | null => findBinary(name)
+async function cursorApplied(info: ProxyTargetInfo): Promise<boolean> {
+  return cursorProxyApplied(cursorProvider(info), (await locateClient('cursor')).path)
+}
 
 /**
  * 把「可执行文件 + 参数」换成 Windows 上能直接 spawn 的形式。
@@ -2020,383 +2271,6 @@ function winSpawnable(file: string, args: string[]): { file: string; args: strin
     args: ['/d', '/s', '/c', `"${[file, ...args].map(quote).join(' ')}"`],
     verbatim: true
   }
-}
-
-/**
- * 跑 CCursor 的安装 / 卸载命令，把输出逐行回调出去。
- *
- * 用 npx 而不是把 CCursor 打进我们的安装包：它是 AGPL-3.0 且解包后 33MB，
- * 随包再分发会把 AGPL 传染到本项目，而且内置的版本很快就会落后于 Cursor 的更新。
- */
-function runCcursor(
-  action: 'install' | 'uninstall',
-  onProgress?: ProgressFn,
-  /** Cursor 的 appRoot；装在非默认位置（手动指定）时 CCursor 自己找不到，要显式告诉它 */
-  appRoot?: string
-): Promise<void> {
-  const npx = findNodeBin('npx')
-  if (!npx) {
-    return Promise.reject(
-      new Error(
-        '没有找到 Node.js（需要 npx 来安装 CCursor）。请先安装 Node.js 18 以上版本：https://nodejs.org'
-      )
-    )
-  }
-  // node 所在目录要进 PATH，否则 npx 拉起的脚本找不到 node
-  const nodeDir = path.dirname(findNodeBin('node') ?? npx)
-
-  return new Promise((resolve, reject) => {
-    const cmd = winSpawnable(npx, ['-y', '@cometix/ccursor@latest', action])
-    const child = spawn(cmd.file, cmd.args, {
-      windowsVerbatimArguments: cmd.verbatim,
-      env: {
-        ...cleanChildEnv(),
-        PATH: `${nodeDir}${path.delimiter}${process.env.PATH ?? ''}`,
-        // 装完不要交互提问
-        CI: '1',
-        ...(appRoot ? { CCURSOR_CURSOR_ROOT: appRoot } : {})
-      },
-      windowsHide: true
-    })
-
-    const emit = (chunk: Buffer): void => {
-      for (const line of chunk.toString().split(/\r?\n/)) {
-        const text = line.replace(/\u001b\[[0-9;]*m/g, '').trim() // 去掉颜色转义
-        if (text) onProgress?.(text)
-      }
-    }
-    child.stdout?.on('data', emit)
-    child.stderr?.on('data', emit)
-
-    // 安装要解包 33MB 并给 Cursor 的大文件打补丁，给足时间
-    const timer = setTimeout(() => {
-      child.kill()
-      reject(new Error('CCursor 安装超时（5 分钟），请检查网络后重试'))
-    }, 300_000)
-
-    child.on('error', (error) => {
-      clearTimeout(timer)
-      reject(new Error(`无法启动 npx：${error.message}`))
-    })
-    child.on('close', (code) => {
-      clearTimeout(timer)
-      if (code === 0) resolve()
-      else reject(new Error(`CCursor ${action} 失败（退出码 ${code}），详见上面的日志`))
-    })
-  })
-}
-
-/**
- * Kiro 的模型名转成 CCursor 目录里的写法。
- *
- * CCursor 的内置目录（~/.ccursor/models-catalog.json）里 Claude 系用短横
- * （claude-opus-4-8），Kiro 用点号（claude-opus-4.8）。对齐后面板里能搜到同一个模型。
- * 反代的 mapProxyModel 两种格式都认，所以 apiModel 保持 Kiro 的原始格式。
- */
-function kiroIdToCcursorId(kiroId: string): string {
-  // claude-sonnet-4.5 → claude-sonnet-4-5（只转 Claude 系的点号）
-  return kiroId.replace(
-    /^(claude-(?:sonnet|haiku|opus|fable))-(\d+)\.(\d+)/,
-    '$1-$2-$3'
-  )
-}
-
-/**
- * 把我们的模型补进 CCursor 的模型目录。
- *
- * 这份目录只喂 Cursor++ 面板的模型名自动补全，不参与 providers.json 的校验
- * （读的时候只取 limit.context / limit.output / reasoning / tool_call / modalities，
- * 且 limit.context 不是数字的条目会被直接丢掉）。
- * 所以条目必须用 models.dev 那套结构，contextLength/supportsImages 这类字段它不认。
- */
-async function ensureCcursorCatalog(models: KiroModelInfo[]): Promise<void> {
-  const catalogPath = path.join(ccursorDir(), 'models-catalog.json')
-  const raw = await readTextIfExists(catalogPath)
-  if (!raw) return
-  try {
-    const catalog = JSON.parse(raw) as Record<string, { models?: Record<string, unknown> }>
-    let changed = false
-
-    for (const m of models) {
-      // auto 不属于任何厂商的模型目录，目录只喂面板的名称补全，跳过即可
-      if (m.modelId === 'auto') continue
-      const ccId = kiroIdToCcursorId(m.modelId)
-
-      // Claude 系放 anthropic provider，其余放 openai
-      const providerKey = m.modelId.startsWith('claude') ? 'anthropic' : 'openai'
-      if (!catalog[providerKey]) continue
-      if (!catalog[providerKey].models) catalog[providerKey].models = {}
-      if (catalog[providerKey].models![ccId]) continue
-
-      catalog[providerKey].models![ccId] = {
-        id: ccId,
-        name: kiroLabel(m),
-        limit: { context: modelInputTokens(m), output: modelOutputTokens(m) },
-        reasoning: !!m.effort?.options?.length,
-        tool_call: true,
-        modalities: { input: ['text', 'image'], output: ['text'] }
-      }
-      changed = true
-    }
-
-    if (changed) {
-      await writeFileAtomic(catalogPath, `${JSON.stringify(catalog)}\n`)
-    }
-  } catch {
-    // 目录文件解析失败不影响主流程
-  }
-}
-
-/**
- * 推理档位在 CCursor 里的写法。
- *
- * 只写 thinkingLevel 是不够的（读自 CCursor 扩展源码）：每次请求的档位取
- * 「Cursor 模型选择器里带来的档位参数 ?? providers.json 的 thinkingLevel」，
- * 而选择器里那一档是 Cursor 自己记住的——在 Cursor++ 面板里把 thinkingLevel 从 medium 改成 max，
- * 选择器还停在当初那个「Medium」上，请求照样发 medium，看起来就是「改了不生效」。
- *
- * 所以同时声明 parameters.effort（面板里的 QuickSwitch → Effort Levels 就是它）：
- * Cursor 的选择器会给这个模型出一个 Effort 下拉（快捷键也能循环切），选中的档位随每个请求发出，
- * 以 reasoning_effort 到达反代，反代再按该模型的 schema 取值。thinkingLevel 只作为默认档。
- *
- * Kiro GPT 系的 none 不放进去：CCursor 对 openai-chat 的 effort 列表不做 none 的特殊处理，
- * 选了会被当成「开着推理、档位是 none」；要关推理，在选择器里关 Thinking 即可。
- */
-function ccursorEffort(m: KiroModelInfo): Record<string, unknown> {
-  const levels = (m.effort?.options ?? []).filter((level) => level !== 'none')
-  if (!levels.length) return { thinking: false }
-  const fallback = levels.includes('medium') ? 'medium' : levels[Math.floor(levels.length / 2)]
-  const level = m.effort?.default && levels.includes(m.effort.default) ? m.effort.default : fallback
-  return { thinking: true, thinkingLevel: level, parameters: { thinking: true, effort: levels } }
-}
-
-function buildCcursorProviders(info: ProxyTargetInfo): Record<string, unknown> {
-  const models = orderedModels(info)
-    .map((m) => ({
-      /*
-       * auto 的 id 带 kiro- 前缀：Cursor 自己有一个叫 Auto 的内置选项，
-       * 裸的 auto 可能和它混在一起；apiModel 仍是 auto，反代按它交给 Kiro 选模型。
-       */
-      id: m.modelId === 'auto' ? 'kiro-auto' : kiroIdToCcursorId(m.modelId),
-      apiModel: m.modelId, // 发给反代的真实名字，mapProxyModel 会处理
-      // 统一加 Kiro 前缀：Cursor 的模型选择器里混着官方模型，一眼能分出哪些走反代
-      displayName: kiroLabel(m),
-      ...ccursorEffort(m),
-      /*
-       * 这两个字段 CCursor 都当必填校验（webview 的校验器：缺了报
-       * "Context token limit is required" / "Max output tokens is required"）。
-       * maxOutputTokens 尤其不能漏：运行时是 `model.maxOutputTokens ?? 8192`，
-       * 不写就被压到 8K，长回答会被硬截断。
-       * contextTokenLimit 还决定对话框的上下文进度条与自动压缩阈值。
-       */
-      contextTokenLimit: modelInputTokens(m),
-      maxOutputTokens: modelOutputTokens(m),
-      defaultOn: true
-    }))
-
-  return {
-    $schemaVersion: 1,
-    providers: [
-      {
-        id: CCURSOR_PROVIDER_ID,
-        name: 'Kiro Manager Lite',
-        /*
-         * 必须是 openai-chat，不能写成 openai / openai-compatible。
-         * CCursor 内部按 type 做 switch 分发（case "anthropic" / "openai-chat" /
-         * "openai-responses" / "gemini"），写了它不认识的值就一个分支都匹配不上：
-         * 模型列表变成 0 条（日志里 availableModels count:0），
-         * 界面上一发消息就报「Cannot read properties of undefined (reading 'name')」
-         * —— 因为选中的模型在 provider 里查不到。
-         * 我们的反代提供的是 /v1/chat/completions，所以是 openai-chat。
-         */
-        type: 'openai-chat',
-        baseUrl: `${info.baseUrl}/v1`,
-        auth: { kind: 'apiKey', value: info.apiKey },
-        models
-      }
-    ]
-  }
-}
-
-/**
- * Cursor 的用户设置文件，和 VS Code 同一套目录约定（Cursor 是 VS Code 的分支）：
- *  - macOS：~/Library/Application Support/Cursor/User
- *  - Windows：%APPDATA%\Cursor\User
- *  - Linux：~/.config/Cursor/User
- *
- * 必须按平台区分：在 Windows 上套用 macOS 的路径会拼成
- * C:\Users\<用户>\Library\Application Support\Cursor\User\settings.json——一个 Cursor 根本不读的位置。
- * 关 HTTP/2 的那一项（cursor.general.disableHttp2）就不生效，Cursor 照旧用 HTTP/2，
- * 绕开 CCursor 只认 HTTP/1.1 的路由器，Agent 一直显示 Reconnecting；
- * 而 WorkBuddy、VS Code 不经过 CCursor，所以只有 Cursor 连不上。
- */
-function cursorSettingsPath(): string {
-  if (process.platform === 'win32') {
-    const roaming = process.env.APPDATA || path.join(home(), 'AppData', 'Roaming')
-    return path.join(roaming, 'Cursor', 'User', 'settings.json')
-  }
-  if (process.platform === 'darwin') {
-    return path.join(home(), 'Library', 'Application Support', 'Cursor', 'User', 'settings.json')
-  }
-  return path.join(process.env.XDG_CONFIG_HOME || path.join(home(), '.config'), 'Cursor', 'User', 'settings.json')
-}
-
-/**
- * 关掉 Cursor 的 HTTP/2。
- *
- * 这一步是必须的，实测踩出来的：CCursor 注入的是 **HTTP/1.1** 白名单路由器，
- * Cursor 默认用 HTTP/2 发请求时那个路由器拦不到，对话请求会直连 Cursor 官方后端，
- * 于是报「An unexpected error occurred on our servers」（带 Request ID，说明是官方返回的）。
- * 表现很容易误判：模型列表能正常显示（走 renderer 的 ConnectRPC dispatcher，已被 hook），
- * 但一发消息就失败，而且 CCursor 的日志里连一条对话请求都看不到。
- */
-async function disableCursorHttp2(): Promise<void> {
-  const file = cursorSettingsPath()
-  const settings = await readJsonObject(file).catch(() => ({}) as Record<string, unknown>)
-  if (settings['cursor.general.disableHttp2'] === true) return
-  settings['cursor.general.disableHttp2'] = true
-  await writeJsonFile(file, settings, { indent: 4 })
-  log('info', '[Proxy] 已为 Cursor 关闭 HTTP/2（CCursor 的路由器只认 HTTP/1.1）')
-}
-
-/**
- * 写入 Cursor 配置，一步到位：没装 CCursor 就先装，再写 provider，再关 HTTP/2。
- * 用户只需要点一次「一键写入」，然后按弹窗提示重启 Cursor。
- */
-async function applyCursor(info: ProxyTargetInfo, onProgress?: ProgressFn): Promise<void> {
-  const installPath = await cursorInstallPath()
-  if (!(await cursorPatched(installPath))) {
-    onProgress?.('Cursor 上没有 CCursor 补丁（首次使用，或 Cursor 更新后被还原），开始安装…')
-    await runCcursor('install', onProgress, installPath ? cursorAppRoot(installPath) : undefined)
-    // install 退出码为 0 也不代表补丁真打上了（比如 Cursor 版本太新、锚点没找到），再按实际文件核对一遍
-    if (!(await cursorPatched(installPath))) {
-      throw new Error('CCursor 安装结束，但 Cursor 上仍检测不到补丁。可能是当前 Cursor 版本还不受支持，详见上面的日志')
-    }
-    onProgress?.('CCursor 补丁已就绪')
-  }
-  // 还原时关掉的 BYOK 在这里重新打开；补丁还在就不用重装，几秒完成
-  await setCcursorByokMode(1)
-  onProgress?.('写入模型目录与 provider 配置…')
-  // 先确保目录里有我们的模型，再写 providers
-  await ensureCcursorCatalog(info.models)
-  await writeJsonFile(ccursorProvidersPath(), buildCcursorProviders(info))
-  // 没这一步 CCursor 拦不到对话请求，原因见 disableCursorHttp2
-  onProgress?.('关闭 Cursor 的 HTTP/2…')
-  await disableCursorHttp2()
-  onProgress?.('完成，请完全退出并重新打开 Cursor')
-}
-
-/** 我们在 providers.json 里的 provider id，也是还原时认领的依据 */
-const CCURSOR_PROVIDER_ID = 'kiro-proxy'
-
-function ccursorRoutesPath(): string {
-  return path.join(ccursorDir(), 'routes.json')
-}
-
-/**
- * 切换 CCursor 的 BYOK 模式（routes.json 的 byokMode）。
- *
- * 读自 CCursor 扩展源码：0 = 请求直通 Cursor 官方后端，1 = 用 providers.json 里的 provider。
- * 扩展每 2 秒轮询一次这个文件，改完即时生效，不用重启 Cursor。
- * redirect 列表是跟着模式走的（BYOK 下要多拦一批账号类接口），扩展读到空的 redirect 会按模式补默认值，
- * 所以切模式时把它删掉交给扩展重算；照旧留着的话，关掉 BYOK 后它还会继续拦那批接口。
- * 文件不存在（CCursor 没装过）就什么都不做。
- */
-async function setCcursorByokMode(mode: 0 | 1): Promise<void> {
-  const file = ccursorRoutesPath()
-  const routes = await readJsonObject(file).catch(() => null)
-  if (!routes || !Object.keys(routes).length) return
-  if (routes.byokMode === mode) return
-  routes.byokMode = mode
-  delete routes.redirect
-  await writeJsonFile(file, routes)
-  log('info', `[Proxy] CCursor BYOK 模式已${mode ? '开启' : '关闭'}`)
-}
-
-async function ccursorByokOn(): Promise<boolean> {
-  const routes = await readJsonObject(ccursorRoutesPath()).catch(() => null)
-  // 扩展的解析口径：0 / false / "off" 是关，其余都算开
-  const mode = routes?.byokMode
-  return !!routes && mode !== 0 && mode !== false && mode !== 'off'
-}
-
-/**
- * 还原 Cursor：摘掉我们的 provider、关掉 BYOK、回滚 HTTP/2 开关，CCursor 补丁保留。
- *
- * 为什么不卸补丁：卸了下次写入又要联网拉 33MB、给 Cursor 重新打补丁，一两分钟；
- * 关掉 BYOK 后补丁只是把请求原样直通官方后端，Cursor 用起来和没装一样。要彻底卸，
- * 在终端跑 npx @cometix/ccursor uninstall（写入确认里有说明）。
- *
- * 为什么不像别的目标那样整份写回快照：
- *  - providers.json 里可能还有用户自己在 Cursor++ 面板加的 provider；快照也可能早就不准了
- *    （补丁被 Cursor 更新冲掉后重装、或者备份是在我们的 provider 已经在文件里时才补记的），
- *    整份写回会把我们的 provider 原样写回去，表现就是「点了还原，卡片还是已接入」。所以按 id 摘；
- *  - settings.json 是 Cursor 自己一直在写的文件，整份盖回会丢掉这期间用户改过的设置，只回滚我们动过的那一个键。
- */
-async function restoreCursor(files: ProxyClientBackupFile[], onProgress?: ProgressFn): Promise<void> {
-  onProgress?.('移除 Cursor++ 里的 Kiro provider…')
-  const providersFile = ccursorProvidersPath()
-  const doc = await readJsonObject(providersFile).catch(() => null)
-  let others = 0
-  if (doc && Array.isArray(doc.providers)) {
-    const rest = (doc.providers as Record<string, unknown>[]).filter((p) => p?.id !== CCURSOR_PROVIDER_ID)
-    others = rest.length
-    await writeJsonFile(providersFile, { ...doc, providers: rest })
-  }
-
-  // 还有用户自己的 provider 就别关：关了他那些也一起用不了
-  if (!others) {
-    onProgress?.('关闭 CCursor 的 BYOK 模式，Cursor 回到官方后端…')
-    await setCcursorByokMode(0)
-  }
-
-  onProgress?.('恢复 Cursor 的 HTTP/2 设置…')
-  const settingsFile = cursorSettingsPath()
-  const settingsBackup = files.find((f) => f.path === settingsFile)
-  let original: Record<string, unknown> = {}
-  try {
-    original = settingsBackup?.existed ? (JSON.parse(settingsBackup.content) as Record<string, unknown>) : {}
-  } catch {
-    // 原文带注释解析不了：按「原本没有这个键」处理，删掉我们加的就是最稳的
-  }
-  const settings = await readJsonObject(settingsFile).catch(() => null)
-  const key = 'cursor.general.disableHttp2'
-  if (settings && key in settings) {
-    if (key in original) settings[key] = original[key]
-    else delete settings[key]
-    await writeJsonFile(settingsFile, settings, { indent: 4 })
-  }
-  onProgress?.('完成，重启 Cursor 后 HTTP/2 设置生效')
-}
-
-/** Cursor 的 bundle id：它用 ToDesktop 打包，所以是这么一串看着像乱码的东西 */
-const CURSOR_BUNDLE_ID = 'com.todesktop.230313mzl4w4u92'
-
-const cursorRunning = appProbe('cursor', ['-x', 'Cursor'])
-
-/**
- * 代为重启 Cursor。
- *
- * 写入后必须重启才生效：`cursor.general.disableHttp2` 和 CCursor 注入的 hook
- * 都只在启动时读一次。
- *
- * 请求由 CCursor 在进程内接管后转发到本机反代。
- * 用 AppleScript 正常退出，给它保存工作区的机会（有未保存文件时它会自己弹确认框）。
- */
-function restartCursorApp(): Promise<void> {
-  return restartMacApp('Cursor', 'cursor', { id: CURSOR_BUNDLE_ID }, cursorRunning, {
-    unsupported: '代为重启目前只支持 macOS 和 Windows，请手动完全退出 Cursor 后重新打开',
-    stuck: 'Cursor 没能自动退出（可能有未保存的文件在等你确认），请手动退出后再打开'
-  })
-}
-
-/** provider 写了、Cursor 本体也打着补丁，才算真的指向本反代；缺补丁时 Cursor 根本不读 providers.json */
-async function cursorApplied(info: ProxyTargetInfo): Promise<boolean> {
-  const content = (await readTextIfExists(ccursorProvidersPath())) ?? ''
-  if (!content.includes(info.baseUrl) || !content.includes(CCURSOR_PROVIDER_ID)) return false
-  // BYOK 关着时 Cursor 走官方后端，provider 写着也不会被用到
-  if (!(await ccursorByokOn())) return false
-  return cursorPatched(await cursorInstallPath())
 }
 
 // ============ Codex CLI ============
@@ -2567,13 +2441,13 @@ function rewriteIdentity(text: unknown, id: string, name: string): unknown {
  */
 /** Codex 档位菜单里每一档的说明 */
 const EFFORT_DESCRIPTIONS: Record<string, string> = {
-  none: '不推理，最快',
-  minimal: '极少推理',
-  low: '轻量推理，响应快',
-  medium: '均衡',
-  high: '深入推理',
-  xhigh: '更深入的推理',
-  max: '最强推理，最慢、消耗最多'
+  none: '不推理，最快', // i18n-ignore：写进 Codex 模型目录文件 / 经 /v1/models 发给 Codex，保持原样
+  minimal: '极少推理', // i18n-ignore：写进 Codex 模型目录文件 / 经 /v1/models 发给 Codex，保持原样
+  low: '轻量推理，响应快', // i18n-ignore：写进 Codex 模型目录文件 / 经 /v1/models 发给 Codex，保持原样
+  medium: '均衡', // i18n-ignore：写进 Codex 模型目录文件 / 经 /v1/models 发给 Codex，保持原样
+  high: '深入推理', // i18n-ignore：写进 Codex 模型目录文件 / 经 /v1/models 发给 Codex，保持原样
+  xhigh: '更深入的推理', // i18n-ignore：写进 Codex 模型目录文件 / 经 /v1/models 发给 Codex，保持原样
+  max: '最强推理，最慢、消耗最多' // i18n-ignore：写进 Codex 模型目录文件 / 经 /v1/models 发给 Codex，保持原样
 }
 
 /**
@@ -2592,7 +2466,7 @@ function codexEffort(
 ): { levels: { effort: string; description: string }[]; level: string; updatable: boolean } {
   const options = model.effort?.options ?? []
   if (!options.length) {
-    return { levels: [{ effort: 'medium', description: '该模型没有可调档位' }], level: 'medium', updatable: false }
+    return { levels: [{ effort: 'medium', description: '该模型没有可调档位' }], level: 'medium', updatable: false } // i18n-ignore：写进 Codex 模型目录文件 / 经 /v1/models 发给 Codex，保持原样
   }
   const configured =
     defaults && defaults.model === model.modelId && options.includes(defaults.effort)
@@ -2603,38 +2477,72 @@ function codexEffort(
     levels: options.map((effort) => ({
       effort,
       description:
-        (EFFORT_DESCRIPTIONS[effort] ?? effort) + (effort === model.effort?.default ? '（上游默认）' : '')
+        (EFFORT_DESCRIPTIONS[effort] ?? effort) + (effort === model.effort?.default ? '（上游默认）' : '') // i18n-ignore：写进 Codex 模型目录文件 / 经 /v1/models 发给 Codex，保持原样
     })),
     level: configured ?? fallback,
     updatable: true
   }
 }
 
+/**
+ * 接供应商时的系统提示改写：同样把「based on GPT-x」换成真实模型，但不提 Kiro
+ * （供应商的模型和 Kiro 没有关系）。
+ */
+function rewriteRelayIdentity(text: unknown, name: string): unknown {
+  if (typeof text !== 'string') return text
+  return text.replace(/based on GPT-\d+(?:\.\d+)*(?:-[A-Za-z]+)?/g, `powered by ${name}`)
+}
+
+/** 接供应商时目录的不同之处：不写 Kiro 的身份与积分说明，档位只写用户选了的，见 buildCodexCatalog */
+interface CodexCatalogOptions {
+  relay?: { providerName: string }
+}
+
 export function buildCodexCatalog(
   template: Record<string, unknown>,
-  list: KiroModelInfo[],
+  list: readonly KiroModelInfo[],
   /** 界面里设的默认模型与档位：该模型在 Codex 里的默认档位跟随它 */
-  defaults?: { model: string; effort: string }
+  defaults?: { model: string; effort: string },
+  options: CodexCatalogOptions = {}
 ): Record<string, unknown> {
+  const relay = options.relay
   const models = list.map((model, index) => {
     const effort = codexEffort(model, defaults)
     const id = model.modelId
-    const name = model.modelName || kiroDisplayName(id)
+    const name = relay ? (model.modelName || id).trim() : model.modelName || kiroDisplayName(id)
+    const identity = (text: unknown): unknown => (relay ? rewriteRelayIdentity(text, name) : rewriteIdentity(text, id, name))
     const messages =
       template.model_messages && typeof template.model_messages === 'object'
         ? { ...(template.model_messages as Record<string, unknown>) }
         : undefined
     if (messages) {
-      messages.instructions_template = rewriteIdentity(messages.instructions_template, id, name)
+      messages.instructions_template = identity(messages.instructions_template)
     }
-    const rate = typeof model.rate === 'number' ? `，${model.rate}x 积分` : ''
+    const rate = typeof model.rate === 'number' ? `，${model.rate}x 积分` : '' // i18n-ignore：写进 Codex 模型目录文件 / 经 /v1/models 发给 Codex，保持原样
+    /*
+     * 档位：Kiro 的模型按各自的 schema 给（codexEffort）。接供应商时用户在模型列表里选了思考等级的，
+     * 同样按选的档位给；没选的沿用模板（本机 Codex 自带的 GPT 条目）的档位菜单：
+     * 中转站给的多是 OpenAI 系模型，不认 reasoning 参数的也大多直接忽略；模板里没有时才退回「没有可调档位」。
+     */
+    const templateLevels = Array.isArray(template.supported_reasoning_levels) && template.supported_reasoning_levels.length
+    const reasoning =
+      relay && templateLevels && !model.effort?.options.length
+        ? {}
+        : {
+            supported_reasoning_levels: effort.levels,
+            default_reasoning_level: effort.level,
+            supports_reasoning_effort_updates: effort.updatable
+          }
 
     return {
       ...template,
       slug: id,
-      display_name: kiroLabel(model),
-      description:
-        id === 'auto' ? '由 Kiro 按任务自动选择模型' : `经 Kiro Manager Lite 本地反代${rate}`,
+      display_name: relay ? relayDisplayName(id, name) : kiroLabel(model),
+      description: relay
+        ? `via ${relay.providerName}`
+        : id === 'auto'
+          ? '由 Kiro 按任务自动选择模型' // i18n-ignore：写进 Codex 模型目录文件 / 经 /v1/models 发给 Codex，保持原样
+          : `经 Kiro Manager Lite 本地反代${rate}`, // i18n-ignore：写进 Codex 模型目录文件 / 经 /v1/models 发给 Codex，保持原样
       visibility: 'list',
       priority: index + 1,
       /*
@@ -2646,16 +2554,14 @@ export function buildCodexCatalog(
       // 注：Codex 的模型目录里没有输出上限字段（实测 codex debug models 的键里没有），
       // 别自作聪明加 max_output_tokens，它用的是 serde 反序列化，多余的键没好处
       auto_compact_token_limit: null,
-      base_instructions: rewriteIdentity(template.base_instructions, id, name),
+      base_instructions: identity(template.base_instructions),
       ...(messages ? { model_messages: messages } : {}),
       /*
        * 推理档位：来自该模型的 schema，Codex 的 /model 会把它显示成第二步选择。
        * Codex 把选中的档位放在 reasoning.effort 里发来，反代再转成
-       * Kiro 的 additionalModelRequestFields。
+       * Kiro 的 additionalModelRequestFields。接供应商时见上面 reasoning 的说明。
        */
-      supported_reasoning_levels: effort.levels,
-      default_reasoning_level: effort.level,
-      supports_reasoning_effort_updates: effort.updatable,
+      ...reasoning,
       /*
        * 与 OpenAI 专有能力相关的字段一律关掉：
        *  - websocket：本反代只有 HTTP SSE
@@ -2689,14 +2595,6 @@ export function buildCodexCatalog(
   for (const model of models) delete (model as Record<string, unknown>).tool_mode
 
   return { models }
-}
-
-/**
- * Codex 目录模板：写入时从本机 Codex 取的那一条，存进应用 store。
- * 反代每次拼目录都要用它，放在 store 里比每次都去跑 codex 可靠也快得多。
- */
-export async function readCodexTemplate(): Promise<Record<string, unknown> | null> {
-  return getProxyCodexTemplate()
 }
 
 /**
@@ -2740,16 +2638,49 @@ async function writeCodexCatalog(
 }
 
 /**
+ * 接供应商时写这个 Codex 目标自己的模型目录，返回文件路径；写不成（找不到本机 Codex 当模板、
+ * Codex 不接受生成的目录）时返回 null，调用方照常写配置，只是 /model 里只有默认模型那一个。
+ *
+ * 和 writeCodexCatalog 的区别：不动反代用的模板（setProxyCodexTemplate），那是本地反代的东西；
+ * 本机找不到 Codex 时退一步用反代存下的模板，它当初已经校验过。
+ */
+async function writeRelayCodexCatalog(target: 'codex' | 'codexApp', info: ProxyTargetInfo): Promise<string | null> {
+  const file = codexRelayCatalogPath(target)
+  const found = await codexTemplateModel()
+  const template = found?.model ?? getProxyCodexTemplate()
+  if (!template || !info.models.length) return null
+  const catalog = buildCodexCatalog(template, orderedModels(info), undefined, {
+    relay: { providerName: info.providerName }
+  })
+  await writeJsonFile(file, catalog)
+  if (!found) return file
+  try {
+    const rendered = JSON.parse(
+      await runCodex(found.binary, ['debug', 'models', '-c', `model_catalog_json="${tomlString(file)}"`, '-c', 'model_provider="openai"'])
+    ) as { models?: { slug?: string }[] }
+    if (rendered.models?.some((m) => m.slug === info.model)) return file
+  } catch (error) {
+    log('warn', `[Relay] Codex 不接受生成的模型目录，只写默认模型：${(error as Error).message}`)
+  }
+  await fs.unlink(file).catch(() => undefined)
+  return null
+}
+
+/**
  * 模型列表刷新后同步更新目录文件。
  * 反代的 /v1/models 本来就是现拼的，这份文件只是给用户看、给 Codex 校验用；
  * 没写入过 Codex（没有模板）时什么也不做。
  */
 export async function syncCodexCatalogFile(
+  template: Record<string, unknown>,
   models: KiroModelInfo[],
   defaults: { model: string; effort: string }
 ): Promise<void> {
-  const template = getProxyCodexTemplate()
-  if (!template || !existsSync(codexCatalogPath())) return
+  /*
+   * 只动本地反代那份目录。接着供应商的 Codex 读的是各自的 codexRelayCatalogPath，
+   * 不会被这里换成 Kiro 的模型。
+   */
+  if (!existsSync(codexCatalogPath())) return
   await writeJsonFile(codexCatalogPath(), buildCodexCatalog(template, models, defaults))
 }
 
@@ -2765,7 +2696,7 @@ export async function syncCodexCatalogFile(
 // startup-requirements），配置解析不了就会弹那个框。env_key 指向一个没设置的
 // 环境变量就会触发，所以 Key 走 http_headers，不依赖环境变量。
 
-const MANAGED_BEGIN = '# >>> Kiro Manager Lite（本地反代）'
+const MANAGED_BEGIN = '# >>> Kiro Manager Lite（本地反代）' // i18n-ignore：写进 config.toml 的标记，摘除时靠它匹配，不能随语言变
 const MANAGED_END = '# <<< Kiro Manager Lite'
 
 /**
@@ -2775,7 +2706,27 @@ const MANAGED_END = '# <<< Kiro Manager Lite'
  * 位置正好落在我们的标记块里（根键都排在第一个 [表] 之前），
  * 光靠摘标记块清不干净，必须逐个键删。
  */
-const MANAGED_ROOT_KEYS = ['model', 'model_provider', 'web_search'] as const
+const MANAGED_ROOT_KEYS = ['model', 'model_provider', 'web_search', 'model_catalog_json'] as const
+
+/**
+ * model_catalog_json 只有接供应商时才由我们写（指向 codexRelayCatalogPath）。用户自己也可能配过它，
+ * 所以接本地反代与还原时只摘指向我们目录的那一行，用户自己的原样留着；
+ * 接供应商时整个替换（同一个根键不能出现两次），用户原来的那行在还原时从快照放回。
+ */
+function isOurCatalogLine(line: string): boolean {
+  return line.includes(`${CODEX_PROVIDER}.relay-`)
+}
+
+/** 摘掉我们管的根键；ownedOnly 时 model_catalog_json 只摘我们写的那一行 */
+function removeManagedRootKeys(content: string, ownedOnly: boolean): string {
+  for (const key of MANAGED_ROOT_KEYS) {
+    content =
+      key === 'model_catalog_json' && ownedOnly
+        ? removeRootKey(content, key, isOurCatalogLine)
+        : removeRootKey(content, key)
+  }
+  return content
+}
 
 /** 取根级某个键的整行（含注释），用于记录改之前的值 */
 function rootKeyLine(content: string, key: string): string | undefined {
@@ -2800,21 +2751,24 @@ function stripManagedBlock(content: string): string {
 
 /** 标记块开头的两行说明，与 applyCodexApp 写入的保持一致 */
 const MANAGED_COMMENTS = [
-  '# 桌面版只认全局默认 provider，所以这几行是全局生效的；',
-  '# 命令行版可以用 --profile 覆盖。在「本地反代」页面点「还原」即可撤销。'
+  '# 桌面版只认全局默认 provider，所以这几行是全局生效的；', // i18n-ignore：写进 config.toml 的注释，摘除时按原文匹配
+  '# 命令行版可以用 --profile 覆盖。在「本地反代」页面点「还原」即可撤销。' // i18n-ignore：写进 config.toml 的注释，摘除时按原文匹配
 ]
 
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
-/** 删掉根级某个键（只在第一个 [section] 之前找，不碰表内的同名键） */
-function removeRootKey(content: string, key: string): string {
+/**
+ * 删掉根级某个键（只在第一个 [section] 之前找，不碰表内的同名键）。
+ * 传了 only 时只删它认可的那几行。
+ */
+function removeRootKey(content: string, key: string, only?: (line: string) => boolean): string {
   const lines = content.split(/\r?\n/)
   const sectionIndex = lines.findIndex((line) => /^\s*\[/.test(line))
   const end = sectionIndex === -1 ? lines.length : sectionIndex
   const pattern = new RegExp(`^\\s*${key}\\s*=`)
-  const kept = lines.filter((line, index) => index >= end || !pattern.test(line))
+  const kept = lines.filter((line, index) => index >= end || !pattern.test(line) || (only ? !only(line) : false))
   return kept.join(eolOf(content))
 }
 
@@ -2834,29 +2788,36 @@ function insertBeforeSections(content: string, middle: string, newline: string):
  * Codex 的 provider 定义，两个 Codex 目标共用；连接符与前后包裹由调用方决定
  * （桌面版用原文件的换行符并包在标记块里，命令行版的 profile 文件用 \n）。
  */
-function codexProviderLines(info: ProxyTargetInfo): string[] {
+function codexProviderLines(
+  info: ProxyTargetInfo,
+  /** 接供应商时桌面版的模型目录（见 applyCodexApp）；命令行版的 profile 不认这个键，不传 */
+  catalogPath?: string | null
+): string[] {
+  const relay = isRelay(info)
   return [
     `model = "${tomlString(info.model)}"`,
     `model_provider = "${CODEX_PROVIDER}"`,
+    ...(catalogPath ? [`model_catalog_json = "${tomlString(catalogPath)}"`] : []),
     /*
      * 联网搜索开关。WebSearchMode 的合法值是 live / cached。
      * 开了它 Codex 才会把 web_search 工具挂上去。这个工具是 OpenAI 设计成服务端执行的托管工具，
      * Kiro 上游不执行它：proxyConvert 会跳过客户端挂上来的这一个，
      * 改由反代注入同名工具、拦下调用后自己去搜（见下面 supports_standalone_web_search 的说明）。
+     * 接供应商时不开：没有人替它执行这个托管工具，第三方供应商收到多半直接报错。
      */
-    'web_search = "live"',
+    ...(relay ? [] : ['web_search = "live"']),
     '',
     `[model_providers.${CODEX_PROVIDER}]`,
-    'name = "Kiro Manager Lite"',
-    `base_url = "${tomlString(info.baseUrl)}/v1"`,
+    `name = "${tomlString(info.providerName)}"`,
+    `base_url = "${tomlString(info.openaiBaseUrl)}"`,
     'wire_api = "responses"',
     /*
      * 声明这个 provider 支持联网搜索，Codex 才会把 web_search 工具挂进请求。
      * 少了这一行，即使 web_search = "live" 也不会发工具过来，
      * 模型于是回答「这个会话没有联网搜索工具」。
-     * 搜索实际由反代执行（打 Kiro 的 MCP 端点），见 kiroWebSearch.ts。
+     * 搜索实际由反代执行（打 Kiro 的 MCP 端点），见 kiroWebSearch.ts。接供应商时同样不写。
      */
-    'supports_standalone_web_search = true',
+    ...(relay ? [] : ['supports_standalone_web_search = true']),
     `http_headers = { Authorization = "Bearer ${tomlString(info.apiKey)}" }`
   ]
 }
@@ -2866,19 +2827,27 @@ async function applyCodexApp(info: ProxyTargetInfo): Promise<void> {
   const existing = (await readTextIfExists(file)) ?? ''
   const newline = eolOf(existing)
 
+  const relay = isRelay(info)
+
   // 先摘掉上一次写的那段与我们设过的根键，再整段重写，避免重复累积
   let content = stripManagedBlock(existing)
-  for (const key of MANAGED_ROOT_KEYS) content = removeRootKey(content, key)
+  content = removeManagedRootKeys(content, !relay)
   content = removeSection(content, `model_providers.${CODEX_PROVIDER}`)
 
-  const block = [MANAGED_BEGIN, ...MANAGED_COMMENTS, ...codexProviderLines(info), MANAGED_END].join(newline)
+  /*
+   * 接供应商时模型目录要先写好：配置里要引用它（model_catalog_json），
+   * 第三方供应商不提供 Codex 那种目录接口，不引用的话 /model 里只有默认模型一个。写不成就不引用。
+   */
+  const catalog = relay ? await writeRelayCodexCatalog('codexApp', info) : null
+
+  const block = [MANAGED_BEGIN, ...MANAGED_COMMENTS, ...codexProviderLines(info, catalog), MANAGED_END].join(newline)
 
   // 根级键必须排在所有 [表] 之前，所以这一段整体插到第一个 [section] 之前
   const body = insertBeforeSections(content, block, newline)
   await writeFileAtomic(file, `${body}${newline}`)
 
   // 目录文件也写一份：桌面版的模型选择器与命令行版共用同一份元数据
-  await writeCodexCatalog(info.models, { model: info.model, effort: info.effort })
+  if (!relay) await writeCodexCatalog(info.models, { model: info.model, effort: info.effort })
 }
 
 /**
@@ -2897,12 +2866,17 @@ async function restoreCodexApp(): Promise<void> {
   const newline = eolOf(current)
 
   let content = stripManagedBlock(current)
-  for (const key of MANAGED_ROOT_KEYS) content = removeRootKey(content, key)
+  // model_catalog_json 只摘我们写的：接本地反代期间用户自己那行一直留在文件里（见 isOurCatalogLine）
+  content = removeManagedRootKeys(content, true)
   content = removeSection(content, `model_providers.${CODEX_PROVIDER}`)
 
-  // 把写入前的根键原样放回（用户原本可能指向别的反代，也可能自己开过 web_search）
+  /*
+   * 把写入前的根键原样放回（用户原本可能指向别的反代，也可能自己开过 web_search）。
+   * 文件里已经有的键不再放：用户自己的 model_catalog_json 没被摘掉时，再放一行就成了重复的键。
+   */
   const previous = snapshot?.existed
-    ? MANAGED_ROOT_KEYS.map((key) => rootKeyLine(snapshot.content, key))
+    ? MANAGED_ROOT_KEYS.filter((key) => !rootKeyLine(content, key))
+        .map((key) => rootKeyLine(snapshot.content, key))
         .filter((line): line is string => !!line)
         .join(newline)
     : ''
@@ -2923,7 +2897,28 @@ async function codexAppApplied(info: ProxyTargetInfo): Promise<boolean> {
   const content = (await readTextIfExists(codexConfigPath())) ?? ''
   if (!content) return false
   const root = stripSections(content)
-  return CODEX_OUR_PROVIDER_LINE.test(root) && content.includes(`${info.baseUrl}/v1`)
+  if (!CODEX_OUR_PROVIDER_LINE.test(root)) return false
+  if (!isRelay(info)) return content.includes(info.openaiBaseUrl)
+  return codexProviderMatches(sectionBody(content, `model_providers.${CODEX_PROVIDER}`), info)
+}
+
+/** 取某张表下的键（到下一个表头为止）；没有这张表时为空串 */
+function sectionBody(content: string, section: string): string {
+  const lines = content.split(/\r?\n/)
+  const header = new RegExp(`^\\s*\\[(${escapeRegExp(section)}|"${escapeRegExp(section)}")\\]\\s*$`)
+  const start = lines.findIndex((line) => header.test(line))
+  if (start < 0) return ''
+  const end = lines.findIndex((line, index) => index > start && /^\s*\[/.test(line))
+  return lines.slice(start + 1, end < 0 ? undefined : end).join('\n')
+}
+
+/**
+ * 接供应商时核对我们那张 provider 表：base_url 整串相等、Key 对得上。
+ * 只看子串的话，端口互为前缀（如 899 与 8991）时会认错。
+ */
+function codexProviderMatches(body: string, info: ProxyTargetInfo): boolean {
+  const baseUrl = /^\s*base_url\s*=\s*"([^"]*)"/m.exec(body)?.[1]
+  return baseUrl === tomlString(info.openaiBaseUrl) && body.includes(`Bearer ${tomlString(info.apiKey)}`)
 }
 
 /**
@@ -2933,7 +2928,7 @@ async function codexAppApplied(info: ProxyTargetInfo): Promise<boolean> {
 const CODEX_OUR_PROVIDER_LINE = new RegExp(`^\\s*model_provider\\s*=\\s*"${escapeRegExp(CODEX_PROVIDER)}"`, 'm')
 
 /** 本应用早期版本写进 config.toml 的那一行注释，清理时一并去掉 */
-const LEGACY_MARKER = /^# 以下两段由 Kiro Manager Lite 写入.*$\r?\n?/m
+const LEGACY_MARKER = /^# 以下两段由 Kiro Manager Lite 写入.*$\r?\n?/m // i18n-ignore：匹配旧版写进 config.toml 的注释
 
 async function applyCodex(info: ProxyTargetInfo): Promise<void> {
   /*
@@ -2975,7 +2970,7 @@ async function applyCodex(info: ProxyTargetInfo): Promise<void> {
     const text = await readTextIfExists(file)
     if (text === null) continue
     const ours = file.endsWith('.json')
-      ? text.includes('经 Kiro Manager Lite 本地反代')
+      ? text.includes('经 Kiro Manager Lite 本地反代') // i18n-ignore：按旧版写进模型目录的原文认领文件
       : text.includes('Kiro Manager Lite')
     if (ours) await fs.unlink(file).catch(() => undefined)
   }
@@ -2987,13 +2982,20 @@ async function applyCodex(info: ProxyTargetInfo): Promise<void> {
    *    忽略这个键（只认 config.toml 或命令行 -c），照样报「Model metadata not found」，
    *    模型也照着默认系统提示自称 GPT。所以由反代的 /v1/models 直接返回这份目录——
    *    Codex 本来就会向 provider 要 /v1/models?client_version=…，这条路不需要任何额外参数。
+   *
+   *    接供应商时这条路走不通（供应商不给 Codex 的目录），另写一份目录，
+   *    由启动命令的 -c model_catalog_json 引用（见 codexCommand）。写不成就只有默认模型。
    */
-  await writeCodexCatalog(info.models, { model: info.model, effort: info.effort })
+  const relay = isRelay(info)
+  if (relay) await writeRelayCodexCatalog('codex', info)
+  else await writeCodexCatalog(info.models, { model: info.model, effort: info.effort })
 
   // provider 定义与桌面版同一份（联网搜索两行的说明见 codexProviderLines）
   const content = [
-    `# 由 Kiro Manager Lite 写入，使用：codex --profile ${CODEX_PROVIDER}`,
-    `# 在「本地反代」页面点「还原」即可撤销`,
+    `# 由 Kiro Manager Lite 写入，使用：codex --profile ${CODEX_PROVIDER}`, // i18n-ignore：写进 Codex config.toml 的注释，保持原样
+    relay
+      ? `# API反代：${info.providerName}，在「API反代」页面点「还原」即可撤销` // i18n-ignore：写进 Codex config.toml 的注释，保持原样
+      : `# 在「本地反代」页面点「还原」即可撤销`, // i18n-ignore：写进 Codex config.toml 的注释，保持原样
     ...codexProviderLines(info),
     ''
   ].join('\n')
@@ -3002,16 +3004,15 @@ async function applyCodex(info: ProxyTargetInfo): Promise<void> {
 
 async function codexApplied(info: ProxyTargetInfo): Promise<boolean> {
   const content = (await readTextIfExists(codexProfilePath())) ?? ''
-  return (
-    content.includes(`[model_providers.${CODEX_PROVIDER}]`) &&
-    content.includes(`${info.baseUrl}/v1`) &&
-    content.includes('wire_api = "responses"')
-  )
+  const ours = content.includes(`[model_providers.${CODEX_PROVIDER}]`) && content.includes('wire_api = "responses"')
+  if (!ours) return false
+  if (!isRelay(info)) return content.includes(info.openaiBaseUrl)
+  return codexProviderMatches(sectionBody(content, `model_providers.${CODEX_PROVIDER}`), info)
 }
 
 // ============ 系统代理 ============
 //
-// Codex / Cursor 的 HTTP 栈（Rust reqwest、Electron）会读操作系统的代理设置，
+// Codex 的 HTTP 栈（Rust reqwest）会读操作系统的代理设置，
 // 但不认系统里「忽略这些主机」的例外列表。于是 http://127.0.0.1:<端口> 也被交给代理，
 // 代理再按自己的规则把这条连接转发到远端节点，远端当然到不了用户的 localhost，
 // 最终拿到 502。表现是反复 Reconnecting、模型列表为空（模型目录也是 HTTP 拉的）。
@@ -3021,9 +3022,15 @@ async function codexApplied(info: ProxyTargetInfo): Promise<boolean> {
 // 下面的检测就是替用户确认这条规则到底生效了没有——经系统代理去访问一次
 // 本机反代的 /health，通了说明回环流量能到达我们，不通就提示他去加规则。
 
-/** 命令行版的启动命令 */
+/**
+ * 命令行版的启动命令。
+ * 接的是供应商时带上 -c model_catalog_json：profile 文件里写这个键 Codex 不认（见 applyCodex），只能走命令行。
+ * 值两边的双引号会被 shell 去掉，Codex 解析 TOML 失败时把它当原始字符串，路径照样生效（cmd 下也一样）。
+ */
 function codexCommand(): string {
-  return `${cliInvoke('codex', 'codex')} --profile ${CODEX_PROVIDER}`
+  const base = `${cliInvoke('codex', 'codex')} --profile ${CODEX_PROVIDER}`
+  const catalog = codexRelayCatalogPath('codex')
+  return codexOnRelay('codex') && existsSync(catalog) ? `${base} -c model_catalog_json="${catalog}"` : base
 }
 
 /** Codex 桌面版（ChatGPT.app）的可执行文件；找不到返回 null */
@@ -3066,7 +3073,7 @@ async function quitCodexApp(): Promise<boolean> {
     if (!(await codexAppRunning())) return true
     await sleep(500)
   }
-  throw new Error('Codex 桌面版没能自动退出，请手动完全退出（Cmd+Q）后重试')
+  throw new Error(t('proxy.codexAppQuitFailed'))
 }
 
 /**
@@ -3081,8 +3088,8 @@ async function launchCodexApp(): Promise<void> {
   if (!binary) {
     throw new Error(
       process.platform === 'darwin'
-        ? '没有找到 ChatGPT.app（Codex 桌面版），请确认它安装在「应用程序」里'
-        : '代为启动目前只支持 macOS，请手动完全退出后重新打开 Codex 桌面版'
+        ? t('proxy.codexAppNotFound')
+        : t('proxy.codexAppLaunchUnsupported')
     )
   }
   // 已经在跑的话必须先退出：macOS 对同一个 bundle 只会激活现有实例，新配置读不进去
@@ -3129,7 +3136,7 @@ async function systemProxy(): Promise<SystemProxy | null> {
  * 经系统代理访问一次本机反代，确认回环流量能不能到达我们。
  *
  * 用绝对形式的 GET（代理协议里访问 http:// 就是这么发的），
- * 拿到 200 说明代理把这条连接直连回本机了，Codex / Cursor 就能正常工作；
+ * 拿到 200 说明代理把这条连接直连回本机了，Codex 就能正常工作；
  * 超时或非 200 说明被转发到远端了，需要用户加 127.0.0.1/8 → DIRECT 规则。
  */
 function loopbackReachableVia(proxy: SystemProxy, baseUrl: string): Promise<boolean> {
@@ -3201,9 +3208,7 @@ async function proxyLoopbackWarning(baseUrl: string): Promise<string | undefined
   }
   let value: string | undefined
   if ((await proxyAliveDirect(baseUrl)) && !(await loopbackReachableVia(proxy, baseUrl))) {
-    value =
-      `系统代理（${proxy.host}:${proxy.port}）把本机请求转发到了远端，客户端会连不上反代。` +
-      '请在代理工具的规则里把 127.0.0.1/8 设为 DIRECT（直连）后重试。'
+    value = t('proxy.systemProxyLoopback', { host: proxy.host, port: proxy.port })
   }
   loopbackCache = { key, at: Date.now(), value }
   return value
@@ -3240,7 +3245,7 @@ async function openInTerminal(command: string): Promise<void> {
     child.unref()
     return
   }
-  throw new Error(`请手动在终端运行：${command}`)
+  throw new Error(t('proxy.runInTerminalManually', { command }))
 }
 
 /**
@@ -3252,6 +3257,7 @@ export async function openProxyClient(target: ProxyClientTarget): Promise<void> 
   if (target === 'codexApp') return launchCodexApp()
   if (target === 'cursor') return restartCursorApp()
   if (target === 'deepseekApp') return restartDeepseekApp()
+  if (target === 'kiroIde') return restartMacApp('Kiro IDE', target, { name: 'Kiro' }, isKiroRunning)
   if (target === 'vscode') return restartVscode()
   if (target === 'workbuddy') {
     return restartMacApp('WorkBuddy', 'workbuddy', { id: WORKBUDDY_BUNDLE_ID }, workbuddyRunning)
@@ -3263,7 +3269,7 @@ export async function openProxyClient(target: ProxyClientTarget): Promise<void> 
   if (target === 'claudeCode') return openInTerminal(cliInvoke('claudeCode', 'claude'))
   if (target === 'codex') return openInTerminal(codexCommand())
   if (target === 'deepseek') return openInTerminal(await dshCommand())
-  throw new Error('这个客户端不支持代为启动')
+  throw new Error(t('proxy.launchNotSupported'))
 }
 
 // ============ 安装检测 ============
@@ -3282,21 +3288,7 @@ interface ClientInstall {
   customPath: boolean
 }
 
-/** 找不到时的安装指引；手动指定的位置失效（被卸载或挪走）也会走到这里 */
-const INSTALL_HINTS: Record<ProxyClientTarget, string> = {
-  claudeCode: '没有找到 claude 命令。安装：npm i -g @anthropic-ai/claude-code。',
-  codex: '没有找到 codex 命令。安装：npm i -g @openai/codex。',
-  claudeApp: '没有找到 Claude 桌面版，可点击上方链接快捷安装。',
-  codexApp: '没有找到 Codex 桌面版（ChatGPT），可点击上方链接快捷安装。',
-  cursor: '没有找到 Cursor，可点击上方链接快捷安装。',
-  vscode: '没有找到 VS Code，可点击上方链接快捷安装。',
-  workbuddy: '没有找到 WorkBuddy，可点击上方链接快捷安装。',
-  qoder: '没有找到 Qoder CN，可点击上方链接快捷安装。',
-  zcode: '没有找到 ZCode，可点击上方链接快捷安装。',
-  kimi: '没有找到 Kimi Code，可点击上方链接快捷安装。',
-  deepseek: '没有找到 dsh。安装：npm i -g @deepseek-ai/dsh，或先跑一次 npx @deepseek-ai/dsh web。',
-  deepseekApp: '没有找到 DeepSeek Harness 桌面版，可点击上方链接快捷安装。'
-}
+const INSTALL_HINTS = installHints(t)
 
 async function detectInstall(target: ProxyClientTarget): Promise<ClientInstall> {
   const location = await locateClient(target)
@@ -3312,7 +3304,7 @@ async function detectInstall(target: ProxyClientTarget): Promise<ClientInstall> 
    * 我们光放一个 patch 文件不会生效。
    */
   if (target === 'deepseekApp' && !dshDesktopReady()) {
-    return { installed: false, hint: '请先把 DeepSeek Harness 桌面版打开一次，让它生成 profile 目录', ...base }
+    return { installed: false, hint: t('proxy.deepseekAppNotLaunched'), ...base }
   }
   return { installed: true, ...base }
 }
@@ -3320,18 +3312,51 @@ async function detectInstall(target: ProxyClientTarget): Promise<ClientInstall> 
 /** 没装就抛错，错误文案直接是给用户看的安装指引 */
 async function ensureClientInstalled(target: ProxyClientTarget): Promise<void> {
   const result = await detectInstall(target)
-  if (!result.installed) throw new Error(result.hint ?? `没有检测到 ${target} 的安装`)
+  if (!result.installed) throw new Error(result.hint ?? t('proxy.installNotDetected', { target }))
 }
 
 // ============ 对外接口 ============
 
+/**
+ * 算客户端状态要用的上下文：本地反代的写入目标，加上全部 API反代供应商。
+ * 每个客户端接的是哪一方要两边都比对过才知道（见 resolveConnection）。
+ */
+export interface ClientContext {
+  local: ProxyTargetInfo
+  relay: RelayState
+  /**
+   * API反代本机转发服务的端口，与按客户端取它已有的本机 Key（还没接入过的客户端为空串）。
+   * 判断接入状态时只读不生成：生成 Key 是写入时的事。
+   */
+  relayLocal: { port: number; keyOf: (target: ProxyClientTarget) => string }
+}
+
+/** 这个目标能不能接这个供应商；不能时抛出给用户看的原因 */
+function assertRelayUsable(target: ProxyClientTarget, info: ProxyTargetInfo): void {
+  if (!targetProtocol(target, info.protocols)) {
+    throw new Error(
+      t('relay.protocolUnsupported', {
+        name: info.providerName,
+        client: installLabel(target),
+        protocols: TARGET_PROTOCOLS[target].map((p) => RELAY_PROTOCOL_LABELS[p]).join(' / ')
+      })
+    )
+  }
+  if (!info.models.length || !info.model) throw new Error(t('relay.noModels', { name: info.providerName }))
+}
+
 export async function applyProxyClient(
   target: ProxyClientTarget,
   info: ProxyTargetInfo,
-  /** Cursor 可能要先装 CCursor，过程较慢，逐行回传给界面显示 */
+  context: ClientContext,
+  /** 首次接入 Cursor 时运行随包的 Cursor++ 离线安装器 */
   onProgress?: ProgressFn
 ): Promise<ProxyClientState[]> {
-  if (!info.apiKey.trim()) throw new Error('请先设置反代的 API Key，再写入客户端配置')
+  const relay = isRelay(info)
+  if (!info.apiKey.trim()) throw new Error(t(relay ? 'relay.apiKeyRequired' : 'proxy.apiKeyRequiredForApply'))
+  if (relay) assertRelayUsable(target, info)
+  // 本地反代写的是带这个客户端后缀的 Key，反代据此在日志里认出客户端（API反代本来就是每个客户端一把 Key）
+  info = relay ? info : localClientInfo(info, target)
   // 排在最前面：没装的话后面每一步都是在给不存在的客户端造配置文件
   await ensureClientInstalled(target)
 
@@ -3342,8 +3367,11 @@ export async function applyProxyClient(
    */
   if (target === 'codexApp') await quitCodexApp()
 
-  await snapshot(target)
-  if (target === 'claudeCode') await applyClaudeCode(info)
+  if (target !== 'kiroIde' && target !== 'cursor') await snapshot(target)
+  if (target === 'kiroIde') {
+    await assertKeyGatewaySupported()
+    applyIde(info.gateway)
+  } else if (target === 'claudeCode') await applyClaudeCode(info)
   else if (target === 'claudeApp') await applyClaudeApp(info)
   else if (target === 'codexApp') await applyCodexApp(info)
   else if (target === 'deepseek') await applyDeepseek(info)
@@ -3352,40 +3380,84 @@ export async function applyProxyClient(
   else if (target === 'workbuddy') await applyWorkbuddy(info)
   else if (target === 'qoder') await applyQoder(info)
   else if (target === 'zcode') await applyZcode(info)
-  else if (target === 'kimi') await applyKimi(info)
+  else if (target === 'kimi') await applyKimi(info, originalContent(target, kimiConfigPath()))
   else if (target === 'cursor') await applyCursor(info, onProgress)
   else await applyCodex(info)
-  log('info', `[Proxy] 已写入 ${target} 配置：${clientFiles(target).join('、')}`)
+
+  // 写成功才记接入方：日志归属、界面上的接入状态都以它为准
+  setProxyClientConnection(
+    target,
+    relay ? { kind: 'relay', providerId: info.providerId ?? '' } : { kind: 'local' }
+  )
+  // 改接供应商后，dsh 的搜索 Key 只在另一个 dsh 目标还接着本地反代时才留着（见 releaseDshSearchKey）
+  if (relay && (target === 'deepseek' || target === 'deepseekApp')) await releaseDshSearchKey(target)
+
+  if (relay) log('info', `[Relay] 已把 ${target} 接到 ${info.providerName}：${clientFiles(target).join('、')}`)
+  else log('info', `[Proxy] 已写入 ${target} 配置：${clientFiles(target).join('、')}`)
 
   /*
    * 不自动把桌面版启回来：用户可能只是想先改配置，突然弹出一个应用很打扰。
    * 弹窗里会按当前是否在运行给出「重启 / 打开」按钮，由用户决定什么时候起。
    */
-  return proxyClientStates(info)
+  return proxyClientStates(context)
+}
+
+/** 备份里某个文件写入前的原文；原本不存在时为 null */
+function originalContent(target: ProxyClientTarget, file: string): string | null {
+  const entry = getProxyClientBackup(target)?.files.find((f) => f.path === file)
+  return entry?.existed ? entry.content : null
 }
 
 /** 还原成写入前的样子；原本不存在的文件会被删除 */
 export async function restoreProxyClient(
   target: ProxyClientTarget,
-  info: ProxyTargetInfo,
-  /** Cursor 要跑 CCursor 的卸载，过程较慢，逐行回传给界面显示 */
+  /** 还原本身不看它，只用来算还原后的状态 */
+  context: ClientContext,
+  /** 回传还原进度 */
   onProgress?: ProgressFn
 ): Promise<ProxyClientState[]> {
-  const backup = getProxyClientBackup(target)
-  if (!backup) throw new Error('没有备份，无法还原')
+  await restoreClientFiles(target, onProgress)
+  return proxyClientStates(context)
+}
 
-  // Cursor 的配置和补丁都要按条摘（原因见 restoreCursor），不走下面的整份写回
+// Only recorded API relay bindings count. Even deleted providers or changed ports
+// can leave client files behind. Keep failed backups for the next attempt.
+export async function restoreRelayClients(): Promise<{ restored: ProxyClientTarget[]; failures: string[] }> {
+  const restored: ProxyClientTarget[] = []
+  const failures: string[] = []
+  for (const target of PROXY_CLIENT_TARGETS) {
+    if (getProxyClientConnection(target)?.kind !== 'relay') continue
+    try {
+      await restoreClientFiles(target)
+      restored.push(target)
+    } catch (error) {
+      failures.push(`${installLabel(target)} · ${error instanceof Error ? error.message : String(error)}`)
+    }
+  }
+  return { restored, failures }
+}
+
+async function restoreClientFiles(target: ProxyClientTarget, onProgress?: ProgressFn): Promise<void> {
+  const backup = getProxyClientBackup(target)
+  if (!backup) throw new Error(t('proxy.noBackup'))
+
   if (target === 'cursor') {
-    await restoreCursor(backup.files, onProgress)
+    await restoreCursorProxy(backup.files)
+    onProgress?.(t('proxy.cursorRestoreDone'))
     setProxyClientBackup(target, null)
+    setProxyClientConnection(target, null)
     log('info', '[Proxy] 已还原 cursor 写入前的配置')
-    return proxyClientStates(info)
+    return
   }
 
   // 同样要先退出，否则还原完几秒后它又把 model_provider 写回来（原因见 quitCodexApp）
   if (target === 'codexApp') await quitCodexApp()
 
   for (const file of backup.files) {
+    if (target === 'kiroIde') {
+      restoreIde()
+      break
+    }
     /*
      * config.toml 是共用、且桌面版自己也在写的文件，只摘掉我们那段（原因见 restoreCodexApp），
      * 绝不能用快照整份盖回去。
@@ -3393,6 +3465,12 @@ export async function restoreProxyClient(
     if (target === 'codexApp' && file.path === codexConfigPath()) {
       await restoreCodexApp()
       continue
+    }
+    // The optional web profile may have been skipped on apply, edited by
+    // its owner or deleted later. Restore only a file we still manage.
+    if (target === 'deepseek' && file.path === dshProfilePath('web')) {
+      const current = await readTextIfExists(file.path)
+      if (!current?.includes(DSH_MARKER)) continue
     }
     // 同理：VS Code 自己也写这个文件，只摘掉我们那一组
     if (target === 'vscode' && file.path === vscodeModelsPath()) {
@@ -3437,12 +3515,11 @@ export async function restoreProxyClient(
   }
   if (target === 'deepseek' || target === 'deepseekApp') await releaseDshSearchKey(target)
   setProxyClientBackup(target, null)
+  setProxyClientConnection(target, null)
   log('info', `[Proxy] 已还原 ${target} 写入前的配置`)
-
-  return proxyClientStates(info)
 }
 
-/** 各目标「是否已写入」的判定。Cursor 走单独分支，不在表里 */
+/** 各目标「是否已写入」的判定 */
 const APPLIED_CHECKS: Record<ProxyClientTarget, (info: ProxyTargetInfo) => Promise<boolean>> = {
   claudeCode: claudeCodeApplied,
   claudeApp: claudeAppApplied,
@@ -3451,6 +3528,7 @@ const APPLIED_CHECKS: Record<ProxyClientTarget, (info: ProxyTargetInfo) => Promi
   cursor: cursorApplied,
   deepseek: deepseekApplied,
   deepseekApp: deepseekAppApplied,
+  kiroIde: ideApplied,
   vscode: vscodeApplied,
   workbuddy: workbuddyApplied,
   qoder: qoderApplied,
@@ -3464,6 +3542,7 @@ const APP_RUNNING_CHECKS: Partial<Record<ProxyClientTarget, () => Promise<boolea
   codexApp: codexAppRunning,
   cursor: cursorRunning,
   deepseekApp: deepseekAppRunning,
+  kiroIde: isKiroRunning,
   vscode: vscodeRunning,
   workbuddy: workbuddyRunning,
   qoder: qoderRunning,
@@ -3479,21 +3558,45 @@ const CLIENT_COMMANDS: Partial<Record<ProxyClientTarget, () => Promise<string>>>
   deepseek: dshCommand
 }
 
-export async function proxyClientStates(info: ProxyTargetInfo): Promise<ProxyClientState[]> {
-  const targets: ProxyClientTarget[] = [
-    'claudeCode',
-    'codex',
-    'claudeApp',
-    'codexApp',
-    'cursor',
-    'deepseek',
-    'deepseekApp',
-    'vscode',
-    'workbuddy',
-    'qoder',
-    'zcode',
-    'kimi'
+export type ConnectedTo = NonNullable<ProxyClientState['connectedTo']>
+
+/**
+ * 判断一个客户端现在接的是哪一方。
+ *
+ * 记下的是某个供应商时先按它比对，对不上（文件被改过、换过端口或本机 Key）再试本地反代；
+ * 两个都对不上就算未接入。
+ */
+export async function resolveConnection(target: ProxyClientTarget, context: ClientContext): Promise<ConnectedTo | undefined> {
+  const check = APPLIED_CHECKS[target]
+  const providers = context.relay.providers
+  const recorded = getProxyClientConnection(target)
+  const recordedProvider = recorded?.kind === 'relay' ? providers.find((p) => p.id === recorded.providerId) : undefined
+  /*
+   * API反代写进客户端的是本机转发地址 + 这个客户端的本机 Key，与接的是哪个供应商无关，
+   * 光看配置文件分不出是哪家；接的是谁以接入记录为准（转发服务也是按它转的），所以只试记录里的那家。
+   */
+  const key = context.relayLocal.keyOf(target)
+  const relayCandidate = (p: RelayProvider): { connectedTo: ConnectedTo; info: () => ProxyTargetInfo } => ({
+    connectedTo: { kind: 'relay', providerId: p.id, providerName: p.name },
+    info: () => relayTargetInfo(p, { port: context.relayLocal.port, apiKey: key })
+  })
+  const local = { kind: 'local' } as ConnectedTo
+  const candidates = [
+    ...(recordedProvider && key ? [relayCandidate(recordedProvider)] : []),
+    { connectedTo: local, info: () => localClientInfo(context.local, target) },
+    // 升级前写入的是不带客户端后缀的默认 Key：照样算接着本地反代，只是日志里认不出客户端，重新写入一次就好
+    { connectedTo: local, info: () => context.local }
   ]
+  for (const candidate of candidates) {
+    if (await check(candidate.info()).catch(() => false)) return candidate.connectedTo
+  }
+  return undefined
+}
+
+export async function proxyClientStates(context: ClientContext): Promise<ProxyClientState[]> {
+  const info = context.local
+  const currentProvider = context.relay.providers.find((p) => p.id === context.relay.currentId) ?? null
+  const targets = CLIENT_ORDER
   const proxyIssue = await proxyLoopbackWarning(info.baseUrl).catch(() => undefined)
   /*
    * 安装检测：Windows 上各目标共用 proxyClientInstall 里「查完才写」的注册表缓存，
@@ -3510,41 +3613,20 @@ export async function proxyClientStates(info: ProxyTargetInfo): Promise<ProxyCli
   const settled = await Promise.allSettled(
     targets.map(async (target): Promise<ProxyClientState> => {
       /*
-       * Cursor 不写入任何文件（API Key 在它的 UI 里填，存进了钥匙串加密项），
-       * 所以没有 applied / hasBackup 状态，卡片只展示复制信息。
+       * applied 保持原来的含义（接的是本地反代），本地反代页面照旧按它显示；
+       * 接的是哪个供应商看 connectedTo。
        */
-      if (target === 'cursor') {
-        const cursorInstall = await installOf('cursor')
-        const applied = await cursorApplied(info).catch(() => false)
-        return {
-          target: 'cursor',
-          paths: displayFiles(target),
-          appRunning: await cursorRunning().catch(() => false),
-          installed: cursorInstall.installed,
-          installPath: cursorInstall.installPath,
-          customPath: cursorInstall.customPath,
-          applied,
-          hasBackup: getProxyClientBackup(target) !== null,
-          command: undefined,
-          /*
-           * 没装 Cursor 本体是硬前提，优先提示。
-           * 没装 CCursor 不算隐患：点写入时会自动装，这里只说明一下会多花点时间。
-           */
-          warning:
-            cursorInstall.hint ??
-            ((await cursorPatched(cursorInstall.installPath ?? null))
-              ? undefined
-              : existsSync(ccursorProvidersPath())
-                ? 'Cursor 更新后 CCursor 补丁被还原了，Cursor 里只剩官方模型。点「一键写入」会重新打补丁（约一两分钟）'
-                : '首次写入会自动下载安装 CCursor（约 33MB，需要 Node.js 与网络），耗时一两分钟')
-        }
-      }
+      const connectedTo = await resolveConnection(target, context)
+      const applied = connectedTo?.kind === 'local'
+      // 当前选中的供应商有没有这个客户端能走的协议
+      const relaySupported = !!currentProvider && !!targetProtocol(target, currentProvider.protocols)
       const install = await installOf(target)
-      const applied = await APPLIED_CHECKS[target](info).catch(() => false)
       // 只有图形界面客户端才探测进程，命令行版由用户自己开终端，不显示「重启」
       const probe = APP_RUNNING_CHECKS[target]
       // Claude Code 与各桌面版直接读默认配置；命令行版走 profile，必须显式带参数
       const command = CLIENT_COMMANDS[target]
+      // 系统代理拦回环：本地反代与 API反代都是连 127.0.0.1，两边都要提示
+      const loopbackIssue = proxyIssue
       return {
         target,
         paths: displayFiles(target),
@@ -3553,10 +3635,12 @@ export async function proxyClientStates(info: ProxyTargetInfo): Promise<ProxyCli
         installPath: install.installPath,
         customPath: install.customPath,
         applied,
+        connectedTo,
+        relaySupported,
         hasBackup: getProxyClientBackup(target) !== null,
         command: command ? await command().catch(() => undefined) : undefined,
         // 没装是最根本的问题，优先于系统代理等其它提示
-        warning: install.hint ?? (await clientWarning(target, proxyIssue).catch(() => undefined))
+        warning: install.hint ?? (await clientWarning(target, loopbackIssue).catch(() => undefined))
       }
     })
   )
@@ -3588,7 +3672,7 @@ async function codexWarning(): Promise<string | undefined> {
   if (!content) return undefined
   const provider = /^\s*model_provider\s*=\s*"([^"]+)"/m.exec(stripSections(content))?.[1]
   if (!provider || provider === 'openai' || provider === CODEX_PROVIDER) return undefined
-  return `config.toml 里全局 model_provider = "${provider}"，不带 --profile 时会走它而不是本反代。`
+  return t('proxy.codexGlobalProvider', { provider })
 }
 
 /**
@@ -3600,6 +3684,8 @@ async function clientWarning(
   /** 系统代理的结论对所有卡片都一样，由调用方查一次传进来 */
   proxyIssue: string | undefined
 ): Promise<string | undefined> {
+  // Cursor 走内置 Cursor++ 补丁 + 本机回环网关，与系统代理无关，无特殊告警。
+  if (target === 'cursor') return undefined
   if (proxyIssue) return proxyIssue
 
   // 命令行版：全局默认 provider 被指到第三方时，不带 --profile 会走错地方

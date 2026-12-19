@@ -26,19 +26,16 @@ protocols:
   - name: Kiro Auth Callback
     schemes:
       - kiro
+# 仅打包运行时。开发目录、云服务源码、旧 dist 和编译缓存都不进入应用。
+# electron-builder 会自动带上 package.json 和生产依赖。
 files:
-  - '!**/.vscode/*'
-  - '!src/*'
-  - '!electron.vite.config.{js,ts,mjs,cjs}'
-  - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
-  - '!{.eslintrc,.prettierrc,.prettierignore,.editorconfig}'
-  # README 用的截图、设计源文件与 CI 配置不进安装包
-  - '!docs'
-  - '!sourcefile'
-  - '!.github'
-  # 构建期脚本（清理产物、生成图标与 DMG 背景），运行时用不到
-  - '!scripts'
-  - '!*.md'
+  - 'out/**/*'
+  - 'resources/**/*'
+  - 'LICENSE'
+  # 保留 cbor-x 的运行时入口与授权，排除第三方测试、构建配置和调试映射。
+  - '!node_modules/cbor-x/dist/*.map'
+  - '!node_modules/cbor-x/dist/test.js'
+  - '!node_modules/cbor-x/{rollup.config.js,webpack.config.js,benchmark.md}'
 asarUnpack:
   - resources/**
 # 产物统一命名：${name}-${version}-${平台}-${arch}.${ext}，避免默认名里带空格

@@ -42,7 +42,7 @@ function onChange(value: unknown): void {
     allow-clear
     :show-time="showTime"
     format="YYYY-MM-DD HH:mm:ss"
-    :placeholder="['开始时间', '结束时间']"
+    :placeholder="[$t('components.dateStart'), $t('components.dateEnd')]"
     style="width: 100%"
     @change="onChange"
   />

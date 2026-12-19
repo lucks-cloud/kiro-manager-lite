@@ -21,10 +21,14 @@ const AUTO_PREFIX = 'auto-'
  * 设置会被导出进备份、导入时整体替换，把「上次备份时间」也带过去会让新机器以为刚备份过。
  * 清除全部数据时这份文件在 userData 里，随 wipeLocalData 一起清掉（见 clearBackupState）。
  */
-const stateStore = new Store<{ lastAt: number | null; lastError: string | null; anchor: number | null }>({
-  name: 'kiro-backup-state',
-  defaults: { lastAt: null, lastError: null, anchor: null }
-})
+type ScheduleState = { lastAt: number | null; lastError: string | null; anchor: number | null }
+let store: Store<ScheduleState> | undefined
+function stateStore(): Store<ScheduleState> {
+  return store ??= new Store<ScheduleState>({
+    name: 'kiro-backup-state',
+    defaults: { lastAt: null, lastError: null, anchor: null }
+  })
+}
 
 let timer: NodeJS.Timeout | null = null
 let running = false
@@ -35,7 +39,7 @@ const MAX_WAIT_MS = 6 * 60 * 60 * 1000
 
 /** 起算点：上次执行和上次改设置，取较晚的那个 */
 function anchor(): number {
-  return Math.max(stateStore.get('lastAt') ?? 0, stateStore.get('anchor') ?? 0) || Date.now()
+  return Math.max(stateStore().get('lastAt') ?? 0, stateStore().get('anchor') ?? 0) || Date.now()
 }
 
 function computeNext(): number | null {
@@ -55,8 +59,8 @@ async function autoFiles(): Promise<string[]> {
 
 export async function backupStatus(): Promise<BackupScheduleStatus> {
   return {
-    lastAt: stateStore.get('lastAt'),
-    lastError: stateStore.get('lastError'),
+    lastAt: stateStore().get('lastAt'),
+    lastError: stateStore().get('lastError'),
     nextAt: computeNext(),
     count: (await autoFiles()).length
   }
@@ -89,13 +93,13 @@ export async function runBackupNow(): Promise<BackupScheduleStatus> {
     const dir = getBackupDir()
     await mkdir(dir, { recursive: true })
     const file = path.join(dir, `${AUTO_PREFIX}kiro-manager-lite-${stamp(at)}.json`)
-    await writeFile(file, buildBackup(), 'utf8')
+    await writeFile(file, await buildBackup(), 'utf8')
     await prune(normalizeBackupKeep(getSettings().backupKeep))
-    stateStore.set({ lastAt: at, lastError: null })
+    stateStore().set({ lastAt: at, lastError: null })
     log('info', `[Backup] 自动备份完成：${path.basename(file)}（${((await stat(file)).size / 1024).toFixed(0)} KB）`)
   } catch (error) {
     // 失败也记下时间：否则磁盘满之类的持续性错误会让定时器每次一到点就重试、刷屏
-    stateStore.set({ lastAt: at, lastError: errorMessage(error) })
+    stateStore().set({ lastAt: at, lastError: errorMessage(error) })
     log('warn', `[Backup] 自动备份失败：${errorMessage(error)}`)
   } finally {
     running = false
@@ -125,7 +129,7 @@ function schedule(): void {
  * 一保存就立刻跑一次，用户只是在调设置。
  */
 export function onBackupSettingsChanged(): void {
-  stateStore.set('anchor', Date.now())
+  stateStore().set('anchor', Date.now())
   schedule()
   void notify()
 }
@@ -133,7 +137,7 @@ export function onBackupSettingsChanged(): void {
 export function initBackupScheduler(push: (status: BackupScheduleStatus) => void): void {
   onChange = push
   ensureBackupDir()
-  if (stateStore.get('anchor') === null) stateStore.set('anchor', Date.now())
+  if (stateStore().get('anchor') === null) stateStore().set('anchor', Date.now())
   schedule()
   // 睡眠唤醒后定时器可能已经错过，重新对一次时
   powerMonitor.on('resume', schedule)
@@ -147,5 +151,5 @@ export function stopBackupScheduler(): void {
 /** 清除全部数据时调用：上次备份时间等状态一起回到初始 */
 export function clearBackupState(): void {
   stopBackupScheduler()
-  stateStore.clear()
+  stateStore().clear()
 }

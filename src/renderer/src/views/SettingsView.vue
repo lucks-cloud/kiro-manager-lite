@@ -22,6 +22,7 @@ import {
   type BackupCycle
 } from '@shared/backupSchedule'
 import { DEFAULT_SETTINGS } from '@shared/types'
+import CloudSettings from '@/components/common/CloudSettings.vue'
 import type {
   AppSettings,
   BackupScheduleStatus,
@@ -37,40 +38,56 @@ import {
   isPresetPortalLocale,
   normalizePortalLocale
 } from '@shared/portalLocale'
+import {
+  LANGUAGES,
+  SYSTEM_FALLBACK_LANGUAGE,
+  languageMeta,
+  type LanguageSetting
+} from '@shared/i18n'
+import { I18nT, locale, t } from '@/i18n'
 import { useSettingsStore } from '@/stores/settings'
 import SettingSwitch from '@/components/common/SettingSwitch.vue'
 import PathMenu from '@/components/common/PathMenu.vue'
 import { useAccountsStore } from '@/stores/accounts'
 import { useKeysStore } from '@/stores/keys'
 import { formatCheckedAt } from '@/utils/format'
-import { now } from '@/utils/now'
+import { now, useClock } from '@/utils/now'
 import { bodyPopupContainer, confirmDanger } from '@/utils/ui'
 
 const settingsStore = useSettingsStore()
 const accountsStore = useAccountsStore()
 const keysStore = useKeysStore()
+useClock(() => accountsStore.nextKeyRefreshAt || accountsStore.nextUsageRefreshAt || keysStore.nextUsageRefreshAt
+  ? 'countdown' : 'calendar')
 
 const settings = computed(() => settingsStore.settings)
 const proxyDraft = ref(settingsStore.settings.proxyUrl)
 
-/** 各设置卡片共用的表单栅格：左侧固定标签宽度，右侧自适应 */
-const FORM_LAYOUT = {
-  layout: 'horizontal',
-  labelCol: { flex: '0 0 130px' },
+/**
+ * 各设置卡片共用的表单栅格：左侧固定标签宽度，右侧自适应。
+ * 中日文标签短，130px 够用；英文、韩文、越南文的标签长得多，放宽到 200px，再长的允许折行，
+ * 不会盖到右侧的开关上。
+ */
+const FORM_LAYOUT = computed(() => ({
+  layout: 'horizontal' as const,
+  labelWrap: true,
+  labelCol: { flex: `0 0 ${['zh-CN', 'zh-TW', 'ja'].includes(locale.value) ? 130 : 200}px` },
   wrapperCol: { flex: '1 1 auto' }
-} as const
+}))
 
 
 /** 下次刷新的时间与倒计时，跟着共享时钟每 5 秒重算 */
 function nextRefreshText(at: number | null): string {
-  if (!at) return '未开启，不会自动执行'
+  if (!at) return t('settings.nextRefreshOff')
   const remain = at - now.value
   // 到期后到期时间会被立刻往后推，这里还没推说明本轮正在执行或在等手动任务让路
-  if (remain <= 0) return '本轮正在执行…'
+  if (remain <= 0) return t('settings.nextRefreshRunning')
   const minutes = Math.floor(remain / 60_000)
   const seconds = Math.floor((remain % 60_000) / 1000)
-  const countdown = minutes ? `${minutes} 分 ${seconds} 秒后` : `${seconds} 秒后`
-  return `下次刷新 ${formatCheckedAt(at, now.value)}（${countdown}）`
+  const countdown = minutes
+    ? t('settings.countdownMinutes', { minutes, seconds })
+    : t('settings.countdownSeconds', { seconds })
+  return t('settings.nextRefreshAt', { time: formatCheckedAt(at, now.value), countdown })
 }
 
 const nextKeyRefreshText = computed(() => nextRefreshText(accountsStore.nextKeyRefreshAt))
@@ -84,44 +101,56 @@ watch(
   }
 )
 
-const themeModeOptions: { value: ThemeMode; label: string }[] = [
-  { value: 'auto', label: '自动' },
-  { value: 'light', label: '浅色' },
-  { value: 'dark', label: '深色' }
-]
+/**
+ * 界面语言选项：语言名一律用该语言自己的写法（English、日本語……），切错了也认得出来；
+ * 「跟随系统」后面带上系统语言实际对应的那一种。
+ */
+const languageOptions = computed<{ value: LanguageSetting; label: string }[]>(() => {
+  const system = languageMeta(settingsStore.appInfo?.systemLanguage ?? SYSTEM_FALLBACK_LANGUAGE)
+  return [
+    { value: 'system', label: t('settings.languageSystem', { name: system.nativeName }) },
+    ...LANGUAGES.map((item) => ({ value: item.code, label: item.nativeName }))
+  ]
+})
 
-const layoutModeOptions: { value: LayoutMode; label: string }[] = [
-  { value: 'side', label: '左右布局' },
-  { value: 'top', label: '上下布局' }
-]
+const themeModeOptions = computed<{ value: ThemeMode; label: string }[]>(() => [
+  { value: 'auto', label: t('settings.themeAuto') },
+  { value: 'light', label: t('settings.themeLight') },
+  { value: 'dark', label: t('settings.themeDark') }
+])
+
+const layoutModeOptions = computed<{ value: LayoutMode; label: string }[]>(() => [
+  { value: 'side', label: t('settings.layoutSide') },
+  { value: 'top', label: t('settings.layoutTop') }
+])
 
 /** 主题色预设 */
-const colorOptions: { value: string; label: string }[] = [
-  { value: '#7c3aed', label: '紫罗兰' },
-  { value: '#1677ff', label: '天空蓝' },
-  { value: '#13c2c2', label: '青碧色' },
-  { value: '#52c41a', label: '翡翠绿' },
-  { value: '#fa8c16', label: '琥珀橙' },
-  { value: '#eb2f96', label: '樱花粉' },
-  { value: '#f5222d', label: '朱砂红' }
-]
+const colorOptions = computed<{ value: string; label: string }[]>(() => [
+  { value: '#7c3aed', label: t('settings.colorViolet') },
+  { value: '#1677ff', label: t('settings.colorSkyBlue') },
+  { value: '#13c2c2', label: t('settings.colorCyan') },
+  { value: '#52c41a', label: t('settings.colorEmerald') },
+  { value: '#fa8c16', label: t('settings.colorAmber') },
+  { value: '#eb2f96', label: t('settings.colorSakura') },
+  { value: '#f5222d', label: t('settings.colorVermilion') }
+])
 
 
-const closeActionOptions: { value: AppSettings['closeAction']; label: string }[] = [
-  { value: 'ask', label: '每次询问' },
-  { value: 'minimize', label: '最小化到托盘' },
-  { value: 'quit', label: '退出程序' }
-]
+const closeActionOptions = computed<{ value: AppSettings['closeAction']; label: string }[]>(() => [
+  { value: 'ask', label: t('settings.closeAsk') },
+  { value: 'minimize', label: t('settings.closeMinimize') },
+  { value: 'quit', label: t('settings.closeQuit') }
+])
 
 const portalLocale = computed(
   () => settings.value.portalLocale ?? DEFAULT_SETTINGS.portalLocale
 )
 
 /** 预设与主进程共用同一份，末尾追加「自定义」入口 */
-const localeSelectOptions = [
-  ...PORTAL_LOCALE_PRESETS,
-  { value: PORTAL_LOCALE_CUSTOM, label: '自定义…' }
-]
+const localeSelectOptions = computed(() => [
+  ...PORTAL_LOCALE_PRESETS.map((item) => ({ value: item.value, label: item.label })),
+  { value: PORTAL_LOCALE_CUSTOM, label: t('settings.browserLocaleCustom') }
+])
 
 /**
  * 是否处于自定义模式。
@@ -260,7 +289,7 @@ const keyTaskLogOpen = ref(false)
 
 async function saveProxy(): Promise<void> {
   await settingsStore.update({ proxyUrl: proxyDraft.value.trim() })
-  message.success('代理地址已保存')
+  message.success(t('settings.proxySaved'))
 }
 
 function openPath(target: 'store' | 'backup'): void {
@@ -268,14 +297,18 @@ function openPath(target: 'store' | 'backup'): void {
 }
 
 /** 备份范围说明，和主进程 dataBackup 里实际打包的内容一致 */
-const BACKUP_SCOPE = '账号、Kiro API Key、账号与 API Key 的用量记录、本地反代的 API Key'
+const backupScope = computed(() => t('settings.backupScope'))
 
 // ============ 备份计划 ============
 
 const cycle = computed(() => normalizeBackupCycle(settings.value.backupCycle))
-const cycleOptions = BACKUP_CYCLE_OPTIONS
-const weekdayOptions = WEEKDAY_LABELS.map((label, value) => ({ value, label }))
-const monthDayOptions = Array.from({ length: 31 }, (_, i) => ({ value: i + 1, label: `${i + 1} 号` }))
+const cycleOptions = computed(() =>
+  BACKUP_CYCLE_OPTIONS.map((item) => ({ value: item.value, label: item.label }))
+)
+const weekdayOptions = computed(() => WEEKDAY_LABELS.map((label, value) => ({ value, label })))
+const monthDayOptions = computed(() =>
+  Array.from({ length: 31 }, (_, i) => ({ value: i + 1, label: t('settings.monthDay', { day: i + 1 }) }))
+)
 
 /** 每种周期需要填哪几项，和图示一致：选了类型后右侧只出现相关的输入框 */
 const cycleFields = computed(() => {
@@ -289,7 +322,12 @@ const cycleFields = computed(() => {
   }
 })
 
-const nUnit = computed(() => ({ nDays: '天', nHours: '小时', nMinutes: '分钟' })[cycle.value.type as 'nDays'] ?? '')
+const nUnit = computed(
+  () =>
+    ({ nDays: t('common.days'), nHours: t('common.hours'), nMinutes: t('common.minutes') })[
+      cycle.value.type as 'nDays'
+    ] ?? ''
+)
 const nMin = computed(() => (cycle.value.type === 'nMinutes' ? BACKUP_MIN_INTERVAL_MINUTES : 1))
 
 function updateCycle(patch: Partial<BackupCycle>): void {
@@ -323,24 +361,25 @@ watch(
 
 const backupNextText = computed(() => {
   const next = backupState.value?.nextAt
-  if (!settings.value.backupEnabled || !next) return '未开启'
+  if (!settings.value.backupEnabled || !next) return t('common.disabled')
   return formatCheckedAt(next, now.value)
 })
 
 const backupLastText = computed(() => {
   const s = backupState.value
-  if (!s?.lastAt) return '还没有备份过'
-  return `${formatCheckedAt(s.lastAt, now.value)}${s.lastError ? '（失败）' : ''}`
+  if (!s?.lastAt) return t('settings.backupNever')
+  const time = formatCheckedAt(s.lastAt, now.value)
+  return s.lastError ? t('settings.backupLastFailed', { time }) : time
 })
 
 async function backupNow(): Promise<void> {
   backingUp.value = true
   try {
     const res = await window.api.runBackupNow()
-    if (!res.success) return void message.error(res.error || '备份失败')
+    if (!res.success) return void message.error(res.error || t('settings.backupFailed'))
     backupState.value = res.data ?? backupState.value
-    if (res.data?.lastError) message.error(`备份失败：${res.data.lastError}`)
-    else message.success('已备份到备份目录')
+    if (res.data?.lastError) message.error(t('settings.backupFailedReason', { error: res.data.lastError }))
+    else message.success(t('settings.backupDone'))
   } finally {
     backingUp.value = false
   }
@@ -355,8 +394,8 @@ async function exportAll(): Promise<void> {
   exporting.value = true
   try {
     const res = await window.api.exportAllData()
-    if (!res.success) return void message.error(res.error || '导出失败')
-    if (res.data?.saved) message.success('已导出数据')
+    if (!res.success) return void message.error(res.error || t('settings.exportFailed'))
+    if (res.data?.saved) message.success(t('settings.exported'))
   } finally {
     exporting.value = false
   }
@@ -375,34 +414,39 @@ async function importAll(): Promise<void> {
   let summary: DataBackupSummary | null | undefined
   try {
     const res = await window.api.pickImportData()
-    if (!res.success) return void message.error(res.error || '读取备份失败')
+    if (!res.success) return void message.error(res.error || t('settings.readBackupFailed'))
     summary = res.data
   } finally {
     importing.value = false
   }
   if (!summary) return
   const parts: string[] = []
-  if (summary.accounts !== null) parts.push(`${summary.accounts} 个账号`)
-  if (summary.apiKeys !== null) parts.push(`${summary.apiKeys} 个 Kiro API Key`)
-  if (summary.proxyKeys !== null) parts.push(`${summary.proxyKeys} 个反代 API Key`)
-  if (summary.usageHistory) parts.push('用量记录')
+  if (summary.accounts !== null) parts.push(t('settings.importAccounts', { count: summary.accounts }))
+  if (summary.apiKeys !== null) parts.push(t('settings.importApiKeys', { count: summary.apiKeys }))
+  if (summary.proxyKeys !== null) parts.push(t('settings.importProxyKeys', { count: summary.proxyKeys }))
+  if (summary.usageHistory) parts.push(t('settings.importUsageHistory'))
+  const exportedAt = summary.exportedAt ? formatBackupTime(summary.exportedAt) : t('common.unknown')
   const lines = [
-    `导出时间：${summary.exportedAt ? formatBackupTime(summary.exportedAt) : '未知'}${summary.appVersion ? `（v${summary.appVersion}）` : ''}`,
-    `包含：${parts.join('、') || '无可导入的内容'}`,
-    '文件里带了的部分会替换本机对应的数据，没带的部分和设置等其他数据保持不变；完成后应用自动重启。'
+    summary.appVersion
+      ? t('settings.importExportedAtVersion', { time: exportedAt, version: summary.appVersion })
+      : t('settings.importExportedAt', { time: exportedAt }),
+    t('settings.importIncludes', {
+      items: parts.join(t('settings.listSeparator')) || t('settings.importNothing')
+    }),
+    t('settings.importReplaceNote')
   ]
   if (summary.newerSchema) {
-    lines.push('该文件来自更新版本的应用，本版本认识的部分会照常导入，其余部分会被忽略。')
+    lines.push(t('settings.importNewerSchema'))
   }
   confirmDanger({
-    title: '导入数据',
+    title: t('settings.importData'),
     content: h('div', lines.map((line) => h('p', { style: CONFIRM_LINE }, line))),
-    okText: '导入并重启',
+    okText: t('settings.importOk'),
     okButtonProps: { type: 'primary', danger: true },
     onOk: async () => {
       const res = await window.api.applyImportData()
       // 成功时应用已经重启，走不到这里；能拿到结果就是失败了
-      if (!res.success) message.error(res.error || '导入失败')
+      if (!res.success) message.error(res.error || t('settings.importFailed'))
     }
   })
 }
@@ -413,18 +457,18 @@ async function importAll(): Promise<void> {
  */
 function resetAll(): void {
   confirmDanger({
-    title: '初始化',
+    title: t('settings.resetData'),
     content: h('div', [
-      h('p', { style: CONFIRM_LINE }, '删除全部账号、API Key、设置、本地反代配置与反代 API Key、日志、历史记录和备份目录里的所有备份，和初次安装时一样。'),
-      h('p', { style: CONFIRM_LINE }, '该操作不可撤销，完成后应用自动重启。')
+      h('p', { style: CONFIRM_LINE }, t('settings.resetContent')),
+      h('p', { style: CONFIRM_LINE }, t('settings.resetIrreversible'))
     ]),
-    okText: '确认初始化',
+    okText: t('settings.resetOk'),
     okButtonProps: { type: 'primary', danger: true },
     onOk: async () => {
       resetting.value = true
       const res = await window.api.resetAllData()
       resetting.value = false
-      if (!res.success) message.error(res.error || '初始化失败')
+      if (!res.success) message.error(res.error || t('settings.resetFailed'))
     }
   })
 }
@@ -432,10 +476,19 @@ function resetAll(): void {
 
 <template>
   <div>
-    <a-card size="small" title="外观" style="margin-bottom: 16px">
+    <a-card size="small" :title="$t('settings.appearanceTitle')" style="margin-bottom: 16px">
       <a-form v-bind="FORM_LAYOUT">
-        <a-form-item label="主题风格">
-          <div class="choice-group" role="radiogroup" aria-label="主题风格">
+        <a-form-item :label="$t('settings.language')">
+          <a-select
+            :value="settings.language"
+            :options="languageOptions"
+            style="width: 240px"
+            @change="(value: unknown) => update({ language: value as LanguageSetting })"
+          />
+          <div class="choice-hint">{{ $t('settings.languageHint') }}</div>
+        </a-form-item>
+        <a-form-item :label="$t('settings.themeMode')">
+          <div class="choice-group" role="radiogroup" :aria-label="$t('settings.themeMode')">
             <button
               v-for="opt in themeModeOptions"
               :key="opt.value"
@@ -450,10 +503,10 @@ function resetAll(): void {
               <span class="choice-label">{{ opt.label }}</span>
             </button>
           </div>
-          <div class="choice-hint">选择界面主题风格，「自动」跟随系统的浅色 / 深色切换</div>
+          <div class="choice-hint">{{ $t('settings.themeModeHint') }}</div>
         </a-form-item>
-        <a-form-item label="主题色">
-          <div class="choice-group" role="radiogroup" aria-label="主题色">
+        <a-form-item :label="$t('settings.primaryColor')">
+          <div class="choice-group" role="radiogroup" :aria-label="$t('settings.primaryColor')">
             <button
               v-for="opt in colorOptions"
               :key="opt.value"
@@ -468,10 +521,10 @@ function resetAll(): void {
               <span class="choice-label">{{ opt.label }}</span>
             </button>
           </div>
-          <div class="choice-hint">选择界面的强调色，用于按钮、链接与选中态</div>
+          <div class="choice-hint">{{ $t('settings.primaryColorHint') }}</div>
         </a-form-item>
-        <a-form-item label="布局风格">
-          <div class="choice-group" role="radiogroup" aria-label="布局风格">
+        <a-form-item :label="$t('settings.layoutMode')">
+          <div class="choice-group" role="radiogroup" :aria-label="$t('settings.layoutMode')">
             <button
               v-for="opt in layoutModeOptions"
               :key="opt.value"
@@ -486,60 +539,85 @@ function resetAll(): void {
               <span class="choice-label">{{ opt.label }}</span>
             </button>
           </div>
-          <div class="choice-hint">左右布局把导航放在左侧，上下布局把导航放到窗口顶部，内容区更宽</div>
+          <div class="choice-hint">{{ $t('settings.layoutModeHint') }}</div>
         </a-form-item>
-        <a-form-item label="控件尺寸">
+        <a-form-item :label="$t('settings.componentSize')">
           <a-radio-group
             :value="settings.componentSize"
             @change="(e: any) => update({ componentSize: e.target.value })"
           >
-            <a-radio value="default">默认尺寸</a-radio>
-            <a-radio value="large">大尺寸</a-radio>
+            <a-radio value="default">{{ $t('settings.sizeDefault') }}</a-radio>
+            <a-radio value="large">{{ $t('settings.sizeLarge') }}</a-radio>
           </a-radio-group>
         </a-form-item>
-        <a-form-item label="隐私打码" class="field-inline">
+        <a-form-item :label="$t('settings.privacyMode')" class="field-inline">
           <SettingSwitch field="privacyMode" />
-          <span class="muted">列表与详情中隐藏邮箱、昵称、API Key 等隐私信息</span>
+          <span class="muted">{{ $t('settings.privacyModeHint') }}</span>
         </a-form-item>
-        <a-form-item label="积分两位小数">
+        <a-form-item :label="$t('settings.usagePrecision')">
           <SettingSwitch field="usagePrecision" />
         </a-form-item>
       </a-form>
     </a-card>
 
-    <a-card size="small" title="账号刷新" style="margin-bottom: 16px">
+    <a-card size="small" :title="$t('settings.accountRefreshTitle')" style="margin-bottom: 16px">
       <template #extra>
         <a-button type="link" size="small" @click="taskLogOpen = true">
           <template #icon><ProfileOutlined /></template>
-          任务管理
+          {{ $t('settings.taskManager') }}
         </a-button>
       </template>
       <a-form v-bind="FORM_LAYOUT">
-        <a-form-item label="自动刷新密钥" class="field-inline">
+        <a-form-item :label="$t('settings.autoRefreshKey')" class="field-inline">
           <SettingSwitch field="autoRefresh" />
           <span class="muted">
-            只刷新 30 分钟内即将过期的账号，避免无谓轮换 Refresh Token
+            {{ $t('settings.autoRefreshKeyHint') }}
           </span>
         </a-form-item>
-        <a-form-item label="IDE 主动续期" class="field-inline">
+        <a-form-item :label="$t('settings.proactiveRenewal')" class="field-inline">
           <SettingSwitch field="proactiveRenewalEnabled" />
           <span class="muted">
-            在 IDE 激活账号的 token 剩 ~15 分钟时抢先 refresh，让 Kiro IDE 永远不自己 refresh
+            {{ $t('settings.proactiveRenewalHint') }}
           </span>
         </a-form-item>
-        <a-form-item label="自动刷新用量" class="field-inline">
+        <a-form-item :label="$t('settings.autoRefreshUsage')" class="field-inline">
           <SettingSwitch field="autoRefreshUsage" />
           <span class="muted">
-            按下面的用量刷新间隔与批量并发，定期拉取账号的积分用量与订阅信息
+            {{ $t('settings.autoRefreshUsageHint') }}
           </span>
         </a-form-item>
-        <a-form-item label="密钥刷新间隔" class="field-inline">
+        <a-form-item :label="$t('settings.skipExhausted')" class="field-inline">
+          <!-- 两个开关放在同一行，各自带名字；点名字也能切换 -->
+          <span class="switch-pair">
+            <label class="switch-item">
+              <SettingSwitch field="skipExhaustedAccountKey" />
+              {{ $t('settings.skipExhaustedKey') }}
+            </label>
+            <label class="switch-item">
+              <SettingSwitch field="skipExhaustedAccountUsage" />
+              {{ $t('settings.skipExhaustedCredits') }}
+            </label>
+          </span>
+          <span class="muted">
+            {{ $t('settings.skipExhaustedHint') }}
+          </span>
+        </a-form-item>
+        <a-form-item :label="$t('settings.usageApi')">
+          <a-radio-group
+            :value="settings.usageApiType"
+            @change="(e: any) => update({ usageApiType: e.target.value })"
+          >
+            <a-radio value="rest">{{ $t('settings.usageApiRestRecommended') }}</a-radio>
+            <a-radio value="cbor">{{ $t('settings.usageApiCbor') }}</a-radio>
+          </a-radio-group>
+        </a-form-item>
+        <a-form-item :label="$t('settings.keyRefreshInterval')" class="field-inline">
           <a-input-number
             :value="intDraft.keyRefreshInterval"
             :min="1"
             :max="600"
             :step="5"
-            addon-after="分钟"
+            :addon-after="$t('common.minutes')"
             style="width: 180px"
             :disabled="!settings.autoRefresh"
             :precision="0"
@@ -547,17 +625,17 @@ function resetAll(): void {
             @blur="onIntBlur('keyRefreshInterval')"
           />
           <span class="muted">
-            多久检查一次即将过期的密钥
+            {{ $t('settings.keyRefreshIntervalHint') }}
             <span class="next-refresh">{{ nextKeyRefreshText }}</span>
           </span>
         </a-form-item>
-        <a-form-item label="用量刷新间隔" class="field-inline">
+        <a-form-item :label="$t('settings.usageRefreshInterval')" class="field-inline">
           <a-input-number
             :value="intDraft.usageRefreshInterval"
             :min="1"
             :max="600"
             :step="5"
-            addon-after="分钟"
+            :addon-after="$t('common.minutes')"
             style="width: 180px"
             :disabled="!settings.autoRefreshUsage"
             :precision="0"
@@ -565,11 +643,11 @@ function resetAll(): void {
             @blur="onIntBlur('usageRefreshInterval')"
           />
           <span class="muted">
-            多久拉取一次积分用量与订阅信息
+            {{ $t('settings.usageRefreshIntervalHint') }}
             <span class="next-refresh">{{ nextUsageRefreshText }}</span>
           </span>
         </a-form-item>
-        <a-form-item label="批量并发" class="field-inline">
+        <a-form-item :label="$t('settings.concurrency')" class="field-inline">
           <a-input-number
             :value="intDraft.concurrency"
             :min="1"
@@ -579,82 +657,93 @@ function resetAll(): void {
             @change="(v: unknown) => onIntChange('concurrency', v)"
             @blur="onIntBlur('concurrency')"
           />
-          <span class="muted">并发过高容易被限流</span>
+          <span class="muted">{{ $t('settings.concurrencyHint') }}</span>
         </a-form-item>
-        <a-form-item label="频率限制" class="field-inline">
-          <span class="throttle-fields">
-            每刷新
-            <a-input-number
-              :value="intDraft.refreshThrottleEvery"
-              :min="1"
-              :max="10000"
-              :precision="0"
-              addon-after="个"
-              style="width: 130px"
-              @change="(v: unknown) => onIntChange('refreshThrottleEvery', v)"
-              @blur="onIntBlur('refreshThrottleEvery')"
-            />
-            等待
-            <a-input-number
-              :value="intDraft.refreshThrottleWaitSeconds"
-              :min="0"
-              :max="3600"
-              :precision="0"
-              addon-after="秒"
-              style="width: 130px"
-              @change="(v: unknown) => onIntChange('refreshThrottleWaitSeconds', v)"
-              @blur="onIntBlur('refreshThrottleWaitSeconds')"
-            />
-            再继续
-          </span>
-          <span class="muted">等待填 0 表示不限制</span>
+        <a-form-item :label="$t('settings.throttle')" class="field-inline">
+          <I18nT keypath="settings.throttleRule" class="throttle-fields">
+            <template #count>
+              <a-input-number
+                :value="intDraft.refreshThrottleEvery"
+                :min="1"
+                :max="10000"
+                :precision="0"
+                :addon-after="$t('settings.throttleCountUnit')"
+                style="width: 130px"
+                @change="(v: unknown) => onIntChange('refreshThrottleEvery', v)"
+                @blur="onIntBlur('refreshThrottleEvery')"
+              />
+            </template>
+            <template #wait>
+              <a-input-number
+                :value="intDraft.refreshThrottleWaitSeconds"
+                :min="0"
+                :max="3600"
+                :precision="0"
+                :addon-after="$t('common.seconds')"
+                style="width: 130px"
+                @change="(v: unknown) => onIntChange('refreshThrottleWaitSeconds', v)"
+                @blur="onIntBlur('refreshThrottleWaitSeconds')"
+              />
+            </template>
+          </I18nT>
+          <span class="muted">{{ $t('settings.throttleHint') }}</span>
         </a-form-item>
-        <a-form-item label="删除前确认">
+        <a-form-item :label="$t('settings.confirmBeforeDelete')">
           <SettingSwitch field="confirmBeforeDelete" />
         </a-form-item>
       </a-form>
       <ul class="tips">
-        <li>
-          自动刷新密钥只处理 30 分钟内即将过期的账号，自动刷新用量覆盖全部非封禁、凭证未失效的账号，
-          都从最久未检查的账号开始往下刷；刷新节奏只由批量并发与上面的频率限制决定。
-        </li>
-        <li>密钥刷新与用量刷新各走一条通道、各自计时，可以同时进行；同一个账号不会同时被两边刷新。</li>
-        <li>账号很多时建议把用量刷新间隔调大一些，全量拉取用量的请求量随账号数线性增长。</li>
-        <li>启动时若距上次刷新已超过间隔，会立刻开始刷新；进度与频率限制的等待倒计时显示在顶部进度条上，可随时终止。</li>
-        <li>用量刷新到期时上一轮用量刷新（自动或手动）还没结束，这一轮直接跳过、顺延到下一个间隔，两轮不会重叠；密钥刷新到期时上一轮密钥刷新还没结束，则等它结束后立即补跑。</li>
-        <li>
-          频率限制对手动和自动的密钥、用量刷新都生效，与批量并发无关：累计刷满设定个数后，
-          等手上的请求全部返回再暂停。每轮任务单独计数。
-        </li>
-        <li>窗口最小化到托盘、电脑睡眠唤醒后错过的轮次都会自动补跑，不需要重开窗口。</li>
-        <li>
-          主动续期只对 IDE 当前激活的那一个账号维护定时器，续期成功后写回磁盘并刷新界面；
-          该账号一旦不再是 IDE 当前账号就自动停止，交给 IDE 自身兜底。
-        </li>
+        <li>{{ $t('settings.accountTipScope') }}</li>
+        <li>{{ $t('settings.accountTipSkipExhausted') }}</li>
+        <li>{{ $t('settings.accountTipIdeAccount') }}</li>
+        <li>{{ $t('settings.accountTipLanes') }}</li>
+        <li>{{ $t('settings.accountTipManyAccounts') }}</li>
+        <li>{{ $t('settings.accountTipStartup') }}</li>
+        <li>{{ $t('settings.accountTipOverlap') }}</li>
+        <li>{{ $t('settings.accountTipThrottle') }}</li>
+        <li>{{ $t('settings.accountTipMissedRounds') }}</li>
+        <li>{{ $t('settings.accountTipProactiveRenewal') }}</li>
       </ul>
     </a-card>
 
-    <a-card size="small" title="API Key 刷新" style="margin-bottom: 16px">
+    <a-card size="small" :title="$t('settings.apiKeyRefreshTitle')" style="margin-bottom: 16px">
       <template #extra>
         <a-button type="link" size="small" @click="keyTaskLogOpen = true">
           <template #icon><ProfileOutlined /></template>
-          任务管理
+          {{ $t('settings.taskManager') }}
         </a-button>
       </template>
       <a-form v-bind="FORM_LAYOUT">
-        <a-form-item label="自动刷新用量" class="field-inline">
+        <a-form-item :label="$t('settings.autoRefreshUsage')" class="field-inline">
           <SettingSwitch field="autoRefreshApiKeyUsage" />
           <span class="muted">
-            定期同步全部 API Key 的订阅类型与积分用量，默认开启
+            {{ $t('settings.apiKeyAutoRefreshUsageHint') }}
           </span>
         </a-form-item>
-        <a-form-item label="用量刷新间隔" class="field-inline">
+        <a-form-item :label="$t('settings.skipExhausted')" class="field-inline">
+          <SettingSwitch field="skipExhaustedKeyUsage" />
+          <span class="muted">
+            {{ $t('settings.apiKeySkipExhaustedHint') }}
+          </span>
+        </a-form-item>
+        <!-- 与账号的用量接口互相独立；三个接口实测都认 ksk_，REST / CBOR 失败时主进程回退管理接口 -->
+        <a-form-item :label="$t('settings.usageApi')">
+          <a-radio-group
+            :value="settings.keyUsageApiType"
+            @change="(e: any) => update({ keyUsageApiType: e.target.value })"
+          >
+            <a-radio value="management">{{ $t('settings.usageApiManagementRecommended') }}</a-radio>
+            <a-radio value="rest">{{ $t('settings.usageApiRest') }}</a-radio>
+            <a-radio value="cbor">{{ $t('settings.usageApiCbor') }}</a-radio>
+          </a-radio-group>
+        </a-form-item>
+        <a-form-item :label="$t('settings.usageRefreshInterval')" class="field-inline">
           <a-input-number
             :value="intDraft.apiKeyUsageRefreshInterval"
             :min="1"
             :max="600"
             :step="5"
-            addon-after="分钟"
+            :addon-after="$t('common.minutes')"
             style="width: 180px"
             :disabled="!settings.autoRefreshApiKeyUsage"
             :precision="0"
@@ -662,11 +751,11 @@ function resetAll(): void {
             @blur="onIntBlur('apiKeyUsageRefreshInterval')"
           />
           <span class="muted">
-            默认每 5 分钟同步一次
+            {{ $t('settings.apiKeyUsageRefreshIntervalHint') }}
             <span class="next-refresh">{{ nextApiKeyUsageRefreshText }}</span>
           </span>
         </a-form-item>
-        <a-form-item label="批量并发" class="field-inline">
+        <a-form-item :label="$t('settings.concurrency')" class="field-inline">
           <a-input-number
             :value="intDraft.apiKeyRefreshConcurrency"
             :min="1"
@@ -676,86 +765,93 @@ function resetAll(): void {
             @change="(v: unknown) => onIntChange('apiKeyRefreshConcurrency', v)"
             @blur="onIntBlur('apiKeyRefreshConcurrency')"
           />
-          <span class="muted">每批同时同步的 API Key 数量，并发过高容易被限流</span>
+          <span class="muted">{{ $t('settings.apiKeyConcurrencyHint') }}</span>
         </a-form-item>
-        <a-form-item label="频率限制" class="field-inline">
-          <span class="throttle-fields">
-            每刷新
-            <a-input-number
-              :value="intDraft.apiKeyThrottleEvery"
-              :min="1"
-              :max="10000"
-              :precision="0"
-              addon-after="个"
-              style="width: 130px"
-              @change="(v: unknown) => onIntChange('apiKeyThrottleEvery', v)"
-              @blur="onIntBlur('apiKeyThrottleEvery')"
-            />
-            等待
-            <a-input-number
-              :value="intDraft.apiKeyThrottleWaitSeconds"
-              :min="0"
-              :max="3600"
-              :precision="0"
-              addon-after="秒"
-              style="width: 130px"
-              @change="(v: unknown) => onIntChange('apiKeyThrottleWaitSeconds', v)"
-              @blur="onIntBlur('apiKeyThrottleWaitSeconds')"
-            />
-            再继续
-          </span>
-          <span class="muted">等待填 0 表示不限制</span>
+        <a-form-item :label="$t('settings.throttle')" class="field-inline">
+          <I18nT keypath="settings.throttleRule" class="throttle-fields">
+            <template #count>
+              <a-input-number
+                :value="intDraft.apiKeyThrottleEvery"
+                :min="1"
+                :max="10000"
+                :precision="0"
+                :addon-after="$t('settings.throttleCountUnit')"
+                style="width: 130px"
+                @change="(v: unknown) => onIntChange('apiKeyThrottleEvery', v)"
+                @blur="onIntBlur('apiKeyThrottleEvery')"
+              />
+            </template>
+            <template #wait>
+              <a-input-number
+                :value="intDraft.apiKeyThrottleWaitSeconds"
+                :min="0"
+                :max="3600"
+                :precision="0"
+                :addon-after="$t('common.seconds')"
+                style="width: 130px"
+                @change="(v: unknown) => onIntChange('apiKeyThrottleWaitSeconds', v)"
+                @blur="onIntBlur('apiKeyThrottleWaitSeconds')"
+              />
+            </template>
+          </I18nT>
+          <span class="muted">{{ $t('settings.throttleHint') }}</span>
         </a-form-item>
-        <a-form-item label="删除前确认" class="field-inline">
+        <a-form-item :label="$t('settings.confirmBeforeDelete')" class="field-inline">
           <SettingSwitch field="confirmBeforeDeleteApiKey" />
-          <span class="muted">删除 API Key 前弹出二次确认</span>
+          <span class="muted">{{ $t('settings.apiKeyConfirmBeforeDeleteHint') }}</span>
         </a-form-item>
       </a-form>
       <ul class="tips">
-        <li>首次开启或距离上次同步已超过间隔时，会在应用启动后自动补跑一轮；进度与等待倒计时显示在顶部进度条上，可随时终止。</li>
-        <li>自动同步从最久未检查的 Key 开始往下刷，凭证失效的会跳过。</li>
-        <li>
-          频率限制对手动和自动同步都生效，与批量并发无关：累计刷满设定个数后，等手上的请求全部返回再暂停。
-          到期时上一轮还没结束，这一轮直接跳过，顺延到下一个间隔。
-        </li>
-        <li>窗口最小化到托盘、电脑睡眠唤醒后，错过的轮次会自动补跑。</li>
-        <li>同步失败会保留上次成功的订阅与额度，仅更新错误状态。</li>
+        <li>{{ $t('settings.apiKeyTipStartup') }}</li>
+        <li>{{ $t('settings.apiKeyTipOrder') }}</li>
+        <li>{{ $t('settings.apiKeyTipUsageApi') }}</li>
+        <li>{{ $t('settings.apiKeyTipSkipExhausted') }}</li>
+        <li>{{ $t('settings.apiKeyTipThrottle') }}</li>
+        <li>{{ $t('settings.apiKeyTipMissedRounds') }}</li>
+        <li>{{ $t('settings.apiKeyTipFailure') }}</li>
       </ul>
     </a-card>
 
-    <a-card size="small" title="网络" style="margin-bottom: 16px">
+    <a-card size="small" :title="$t('settings.proxyTitle')" style="margin-bottom: 16px">
       <a-form v-bind="FORM_LAYOUT">
-        <a-form-item label="用量接口">
-          <a-radio-group
-            :value="settings.usageApiType"
-            @change="(e: any) => update({ usageApiType: e.target.value })"
-          >
-            <a-radio value="rest">REST（q.*.amazonaws.com，推荐）</a-radio>
-            <a-radio value="cbor">CBOR（app.kiro.dev 门户）</a-radio>
-          </a-radio-group>
-        </a-form-item>
-        <a-form-item label="启用代理">
+        <a-form-item :label="$t('settings.proxyEnabled')">
           <SettingSwitch field="proxyEnabled" />
         </a-form-item>
-        <a-form-item label="代理地址">
+        <a-form-item :label="$t('settings.proxyUrl')">
           <a-input-group compact>
             <a-input
               v-model:value="proxyDraft"
               placeholder="http://127.0.0.1:7890"
               style="width: 300px"
             />
-            <a-button type="primary" @click="saveProxy">保存</a-button>
+            <a-button type="primary" @click="saveProxy">{{ $t('common.save') }}</a-button>
           </a-input-group>
-          <div class="muted" style="font-size: 12px">
-            留空则回退到系统环境变量 HTTPS_PROXY / HTTP_PROXY
-          </div>
         </a-form-item>
       </a-form>
+      <ul class="tips">
+        <li>{{ $t('settings.proxyTipFormat') }}</li>
+        <li>{{ $t('settings.proxyTipProxied') }}</li>
+        <li>{{ $t('settings.proxyTipDirect') }}</li>
+        <li>{{ $t('settings.proxyTipFallback') }}</li>
+        <li>{{ $t('settings.proxyTipSocks') }}</li>
+        <li>{{ $t('settings.proxyTipApply') }}</li>
+      </ul>
     </a-card>
 
-    <a-card size="small" title="内置浏览器" style="margin-bottom: 16px">
+    <a-card size="small" :title="$t('settings.cloudTitle')" style="margin-bottom: 16px">
       <a-form v-bind="FORM_LAYOUT">
-        <a-form-item label="浏览器地区" class="field-inline">
+        <CloudSettings />
+      </a-form>
+      <ul class="tips">
+        <li>{{ $t('settings.cloudHint') }}</li>
+        <li>{{ $t('settings.cloudReconfirm') }}</li>
+        <li>{{ $t('settings.cloudPrivacy') }}</li>
+      </ul>
+    </a-card>
+
+    <a-card size="small" :title="$t('settings.browserTitle')" style="margin-bottom: 16px">
+      <a-form v-bind="FORM_LAYOUT">
+        <a-form-item :label="$t('settings.browserLocale')" class="field-inline">
           <a-select
             :value="localeSelectValue"
             :options="localeSelectOptions"
@@ -765,32 +861,32 @@ function resetAll(): void {
             style="width: 260px"
             @change="(v: unknown) => onLocaleSelect(String(v))"
           />
-          <span class="restart-hint">修改地区后需要重启应用才能完全生效</span>
+          <span class="restart-hint">{{ $t('settings.browserLocaleRestartHint') }}</span>
         </a-form-item>
-        <a-form-item v-if="localeCustomMode" label="自定义标签" class="field-inline">
+        <a-form-item v-if="localeCustomMode" :label="$t('settings.customLocaleTag')" class="field-inline">
           <a-input-group compact>
             <a-input
               v-model:value="localeDraft"
-              placeholder="例如 zh-Hant-HK"
+              :placeholder="$t('settings.customLocalePlaceholder')"
               style="width: 180px"
               @press-enter="savePortalLocale"
             />
-            <a-button type="primary" @click="savePortalLocale">保存</a-button>
+            <a-button type="primary" @click="savePortalLocale">{{ $t('common.save') }}</a-button>
           </a-input-group>
-          <span class="muted">当前生效：{{ portalLocale }}</span>
+          <span class="muted">{{ $t('settings.customLocaleCurrent', { locale: portalLocale }) }}</span>
         </a-form-item>
       </a-form>
       <ul class="tips">
-        <li>作用于应用内打开的所有网页（含「前往官网」及其弹出的窗口），决定 Accept-Language 与页面区域，影响显示的语言与价格币种。</li>
-        <li>下拉支持搜索，可按地区名或语言标签筛选；选「自定义」后可填任意 BCP 47 标签。</li>
-        <li>Accept-Language 保存后立即生效；页面内 navigator.language 由 Chromium 启动参数决定，需重启应用。</li>
-        <li>不改变本应用自身的界面语言，也不影响账号所属的 AWS 区域。</li>
+        <li>{{ $t('settings.browserTipScope') }}</li>
+        <li>{{ $t('settings.browserTipSearch') }}</li>
+        <li>{{ $t('settings.browserTipApply') }}</li>
+        <li>{{ $t('settings.browserTipIndependent') }}</li>
       </ul>
     </a-card>
 
-    <a-card size="small" title="批量导入" style="margin-bottom: 16px">
+    <a-card size="small" :title="$t('settings.importTitle')" style="margin-bottom: 16px">
       <a-form v-bind="FORM_LAYOUT">
-        <a-form-item label="并发数" class="field-inline">
+        <a-form-item :label="$t('settings.importConcurrency')" class="field-inline">
           <a-input-number
             :value="intDraft.importConcurrency"
             :min="1"
@@ -802,24 +898,24 @@ function resetAll(): void {
             @blur="onIntBlur('importConcurrency')"
           />
           <span class="muted">
-            同时验证的账号数量，过大可能导致 API 限流
+            {{ $t('settings.importConcurrencyHint') }}
           </span>
         </a-form-item>
       </a-form>
       <ul class="tips">
-        <li>建议范围 10-100。设置过大可能导致大量「验证失败」，设置过小则导入速度较慢。</li>
-        <li>导入几千条时会按这个并发分批校验，不会一次性发起全部请求。</li>
-        <li>与「账号刷新」里的批量并发相互独立，互不影响。</li>
+        <li>{{ $t('settings.importTipRange') }}</li>
+        <li>{{ $t('settings.importTipBatches') }}</li>
+        <li>{{ $t('settings.importTipIndependent') }}</li>
       </ul>
     </a-card>
 
-    <a-card size="small" title="系统托盘" style="margin-bottom: 16px">
+    <a-card size="small" :title="$t('settings.trayTitle')" style="margin-bottom: 16px">
       <a-form v-bind="FORM_LAYOUT">
-        <a-form-item label="启用系统托盘" class="field-inline">
+        <a-form-item :label="$t('settings.trayEnabled')" class="field-inline">
           <SettingSwitch field="trayEnabled" />
-          <span class="muted">在系统托盘显示图标</span>
+          <span class="muted">{{ $t('settings.trayEnabledHint') }}</span>
         </a-form-item>
-        <a-form-item label="关闭按钮行为" class="field-inline">
+        <a-form-item :label="$t('settings.closeAction')" class="field-inline">
           <a-select
             :value="closeAction"
             :options="closeActionOptions"
@@ -828,19 +924,19 @@ function resetAll(): void {
             style="width: 180px"
             @change="(v: unknown) => update({ closeAction: v as AppSettings['closeAction'] })"
           />
-          <span class="muted">点击关闭按钮时的行为</span>
+          <span class="muted">{{ $t('settings.closeActionHint') }}</span>
         </a-form-item>
       </a-form>
       <ul class="tips">
-        <li>双击托盘图标可以显示主窗口</li>
-        <li>右键托盘图标可以显示菜单</li>
-        <li>托盘菜单可以查看当前账户信息和用量</li>
+        <li>{{ $t('settings.trayTipDoubleClick') }}</li>
+        <li>{{ $t('settings.trayTipRightClick') }}</li>
+        <li>{{ $t('settings.trayTipMenu') }}</li>
       </ul>
     </a-card>
 
-    <a-card size="small" title="数据管理" style="margin-bottom: 16px">
+    <a-card size="small" :title="$t('settings.dataTitle')" style="margin-bottom: 16px">
       <a-form v-bind="FORM_LAYOUT">
-        <a-form-item label="数据目录">
+        <a-form-item :label="$t('settings.dataDir')">
           <PathMenu
             v-if="settingsStore.appInfo?.dataDir"
             :path="settingsStore.appInfo.dataDir"
@@ -848,42 +944,39 @@ function resetAll(): void {
           />
           <span v-else class="muted">-</span>
         </a-form-item>
-        <a-form-item label="导入导出">
+        <a-form-item :label="$t('settings.importExport')">
           <a-space wrap>
             <a-button :loading="exporting" @click="exportAll">
               <template #icon><UploadOutlined /></template>
-              导出数据
+              {{ $t('settings.exportData') }}
             </a-button>
             <a-button :loading="importing" @click="importAll">
               <template #icon><DownloadOutlined /></template>
-              导入数据
+              {{ $t('settings.importData') }}
             </a-button>
             <a-button danger :loading="resetting" @click="resetAll">
               <template #icon><ReloadOutlined /></template>
-              初始化
+              {{ $t('settings.resetData') }}
             </a-button>
           </a-space>
         </a-form-item>
 
       </a-form>
       <ul class="tips">
-        <li>导出内容：{{ BACKUP_SCOPE }}。设置项、反代监听配置等不在其中。</li>
-        <li>导出为明文 .json 文件，包含账号凭证与各类 API Key，请妥善保管，不要发给他人。</li>
-        <li>导入只接受本应用导出的 .json 文件，替换本机对应的账号、API Key、用量记录与反代 API Key，其余数据保持不变；完成后应用自动重启。备份目录里的文件也可以直接导入。</li>
-        <li>
-          初始化会先还原本应用改过的外部配置（机器码、Kiro IDE 端点、自动同意 AI 操作、已写入的桌面 agent），
-          再清掉全部数据、日志、历史记录和备份目录，和初次安装时一样，完成后应用自动重启。
-        </li>
+        <li>{{ $t('settings.dataTipExportScope', { scope: backupScope }) }}</li>
+        <li>{{ $t('settings.dataTipPlaintext') }}</li>
+        <li>{{ $t('settings.dataTipImport') }}</li>
+        <li>{{ $t('settings.dataTipReset') }}</li>
       </ul>
     </a-card>
 
-    <a-card size="small" title="备份计划">
+    <a-card size="small" :title="$t('settings.backupTitle')">
       <a-form v-bind="FORM_LAYOUT">
-        <a-form-item label="备份计划" class="field-inline">
+        <a-form-item :label="$t('settings.backupTitle')" class="field-inline">
           <SettingSwitch field="backupEnabled" />
-          <span class="muted">开启后按下面的周期静默备份，内容与「导出数据」完全一致</span>
+          <span class="muted">{{ $t('settings.backupEnabledHint') }}</span>
         </a-form-item>
-        <a-form-item label="执行周期">
+        <a-form-item :label="$t('settings.backupCycle')">
           <div class="cycle-row">
             <a-select
               :value="cycle.type"
@@ -927,7 +1020,7 @@ function resetAll(): void {
               :min="0"
               :max="23"
               :precision="0"
-              addon-after="时"
+              :addon-after="$t('settings.backupHourUnit')"
               :disabled="!settings.backupEnabled"
               style="width: 130px"
               @change="(v: unknown) => updateCycle({ hour: Number(v) || 0 })"
@@ -938,7 +1031,7 @@ function resetAll(): void {
               :min="0"
               :max="59"
               :precision="0"
-              addon-after="分"
+              :addon-after="$t('settings.backupMinuteUnit')"
               :disabled="!settings.backupEnabled"
               style="width: 130px"
               @change="(v: unknown) => updateCycle({ minute: Number(v) || 0 })"
@@ -946,50 +1039,52 @@ function resetAll(): void {
           </div>
           <div class="choice-hint">
             {{ describeBackupCycle(cycle) }}
-            <template v-if="settings.backupEnabled">· 下次执行 {{ backupNextText }}</template>
+            <template v-if="settings.backupEnabled">{{ $t('settings.backupNextRun', { time: backupNextText }) }}</template>
           </div>
         </a-form-item>
-        <a-form-item label="保留份数" class="field-inline">
+        <a-form-item :label="$t('settings.backupKeep')" class="field-inline">
           <a-input-number
             :value="settings.backupKeep"
             :min="BACKUP_KEEP_MIN"
             :max="BACKUP_KEEP_MAX"
             :precision="0"
-            addon-before="最新"
-            addon-after="份"
+            :addon-before="$t('settings.backupKeepPrefix')"
+            :addon-after="$t('settings.backupKeepSuffix')"
             :disabled="!settings.backupEnabled"
             style="width: 180px"
             @change="(v: unknown) => update({ backupKeep: normalizeBackupKeep(v) })"
           />
-          <span class="muted">超出的旧备份在下次备份后自动删除</span>
+          <span class="muted">{{ $t('settings.backupKeepHint') }}</span>
         </a-form-item>
-        <a-form-item label="备份目录">
+        <a-form-item :label="$t('settings.backupDir')">
           <PathMenu
             v-if="settingsStore.appInfo?.backupDir"
             :path="settingsStore.appInfo.backupDir"
             @reveal="openPath('backup')"
           />
           <div class="choice-hint">
-            上次备份：{{ backupLastText }} · 现有 {{ backupState?.count ?? 0 }} 份
-            <span v-if="backupState?.lastError" class="restart-hint">（{{ backupState.lastError }}）</span>
+            {{ $t('settings.backupStatus', { last: backupLastText, count: backupState?.count ?? 0 }) }}
+            <span v-if="backupState?.lastError" class="restart-hint">{{
+              $t('settings.backupLastError', { error: backupState.lastError })
+            }}</span>
           </div>
         </a-form-item>
         <a-form-item label=" " :colon="false">
           <a-space wrap>
             <a-button :loading="backingUp" @click="backupNow">
               <template #icon><CloudUploadOutlined /></template>
-              立即备份
+              {{ $t('settings.backupNow') }}
             </a-button>
             <a-button @click="openPath('backup')">
               <template #icon><FolderOpenOutlined /></template>
-              打开备份目录
+              {{ $t('settings.openBackupDir') }}
             </a-button>
           </a-space>
         </a-form-item>
       </a-form>
       <ul class="tips">
-        <li>备份文件与「导出数据」完全一致（明文 .json），同样包含凭证，请妥善保管。</li>
-        <li>应用没开或电脑睡眠时错过的备份，下次启动或唤醒后补一次，不按错过的次数重复补。</li>
+        <li>{{ $t('settings.backupTipContent') }}</li>
+        <li>{{ $t('settings.backupTipMissed') }}</li>
       </ul>
     </a-card>
 
@@ -1104,6 +1199,21 @@ function resetAll(): void {
 .field-inline :deep(.ant-form-item-control-input-content) > .restart-hint {
   min-width: 0;
   margin-left: 10px;
+}
+
+/* 一个设置项里并排的几个开关：每个开关后面跟它的名字 */
+.switch-pair {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 16px;
+}
+.switch-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  white-space: nowrap;
 }
 
 /* 需要重启才完全生效的设置，用红色把代价说在前面 */

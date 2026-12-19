@@ -1,12 +1,18 @@
+import type { KeyChanges, KeyEditResult } from '../shared/rowChanges'
 // API Key 管理与网关编排层
+import { withCloudImport } from './cloud'
+import { assertIdeFree } from './kiroIde'
 import { randomUUID } from 'crypto'
-import { getKeyData, setKeyData, viewKeyData } from './store'
-import { appendUsagePoint, clearUsageHistory, pruneKeyUsageHistory } from './usageHistory'
+import {
+  getKeyData, saveGatewayFields, saveGatewaySettingsPath, saveKeyFields,
+  setKeyData, updateKeyEntry, viewKeyData, viewKeyEntry
+} from './store'
+import { appendUsagePoint, clearUsageHistories, clearUsageHistory, pruneKeyUsageHistory } from './usageHistory'
 import { clearGatewayHistory, pruneGatewayHistory } from './gatewayHistory'
-import { discardGatewayStats } from './gatewayStats'
+import { discardGatewayStats, discardGatewayStatsBatch } from './gatewayStats'
 import {
   fetchAccountInfo,
-  fetchModels,
+  getKeyUsageApiType,
   gatewayRunning,
   getGatewayObservation,
   startGateway,
@@ -24,14 +30,21 @@ import {
 } from './kiroSettings'
 import { assertKeyGatewaySupported } from './kiroCapability'
 import { listApiKeyModels } from './kiroChat'
+import { keyRequestId, sharePendingQueries } from './keyRequests'
 import { releasePorts } from './localPorts'
 import { log } from './logger'
+import { t } from './i18n'
 import { errorMessage } from '../shared/errors'
-import { groupIdsOf, isTrashed, withGroupIds } from '../shared/itemGroups'
+import { groupIdsOf, isTrashed, withGroupIds, type Groupable } from '../shared/itemGroups'
 import type {
   AccountGroup,
   AccountUsage,
+  GatewaySettingResult,
+  KeyAppendFields,
+  KeyDeleteResult,
+  KeyRemovalFields,
   KeyEntry,
+  KeyImportResult,
   KeyGatewayConflict,
   KeyGatewayData,
   KeyGatewayStatus,
@@ -40,6 +53,21 @@ import type {
 } from '../shared/types'
 
 let notify: ((status: KeyGatewayStatus) => void) | null = null
+
+// 启动、还原和改配置都可能等待 IDE。让它们按请求顺序执行，避免监听了旧端口、
+// 保存的却是新端口。查询与用量更新无需等待。失败只影响当前调用。
+let pendingGateway: Promise<void> | undefined
+function orderedGateway<A extends unknown[], R>(action: (...args: A) => Promise<R>) {
+  return (...args: A): Promise<R> => {
+    const result = pendingGateway ? pendingGateway.then(() => action(...args)) : action(...args)
+    const release = () => {
+      if (pendingGateway === tail) pendingGateway = undefined
+    }
+    const tail = result.then(release, release)
+    pendingGateway = tail
+    return result
+  }
+}
 
 /** 接管期间的端点守护，关闭接管 / 退出时必须摘掉 */
 let stopEndpointWatch: (() => void) | null = null
@@ -76,7 +104,7 @@ function normalizeRegion(value: unknown, fallback: string): string {
   const next = String(value ?? '').trim()
   if (!next) return fallback
   if (next.length > 63 || !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(next)) {
-    throw new Error('Region 格式无效，仅支持小写字母、数字和连字符')
+    throw new Error(t('service.regionInvalid'))
   }
   return next
 }
@@ -100,7 +128,14 @@ function recordKeyUsage(entry: KeyEntry): boolean {
     current: entry.usedCredits,
     limit: entry.totalCredits,
     percentUsed: entry.totalCredits > 0 ? entry.usedCredits / entry.totalCredits : 0,
-    lastUpdated: entry.lastCheckedAt ?? Date.now()
+    lastUpdated: entry.lastCheckedAt ?? Date.now(),
+    /*
+     * 额度构成与详情抽屉同源：基础额度 + 各条奖励（试用赠送等在 Key 的接口里也算奖励）。
+     * 不带的话积分变化弹窗的「额度构成」列只能显示「—」。
+     */
+    baseCurrent: entry.baseUsedCredits,
+    baseLimit: entry.baseTotalCredits,
+    bonuses: entry.bonuses
   }
   return appendUsagePoint(historySubjectId(entry.id), usage)
 }
@@ -111,22 +146,22 @@ function originalSnapshot(data: KeyGatewayData): EndpointSnapshot {
 
 function validateKey(value: string): string {
   const key = String(value || '').trim()
-  if (!key.startsWith('ksk_')) throw new Error('API Key 必须以 ksk_ 开头')
-  if (key.length <= 4) throw new Error('API Key 格式不正确')
+  if (!key.startsWith('ksk_')) throw new Error(t('service.apiKeyPrefixInvalid'))
+  if (key.length <= 4) throw new Error(t('service.apiKeyFormatInvalid'))
   return key
 }
 
 function validatePorts(krs: number, cps: number): void {
   for (const [name, value] of [['KRS', krs], ['CPS', cps]] as const) {
     if (!Number.isInteger(value) || value < 1024 || value > 65535) {
-      throw new Error(`${name} 端口必须是 1024–65535 的整数`)
+      throw new Error(t('service.portInvalid', { name }))
     }
   }
-  if (krs === cps) throw new Error('KRS 与 CPS 端口不能相同')
+  if (krs === cps) throw new Error(t('service.portsMustDiffer'))
 }
 
 export async function getGatewayStatus(message?: string, needRestart = false): Promise<KeyGatewayStatus> {
-  const data = getKeyData()
+  const data = viewKeyData()
   const running = gatewayRunning()
   // 端点映射按区域生成，这里必须用与写入时相同的区域（当前 Key 的区域）来比对
   const endpointsBound = data.enabled
@@ -193,11 +228,9 @@ function startEndpointWatch(ports: { krs: number; cps: number }): void {
     onRepair: ({ settingsPath }) => {
       // 只更新路径。originalEndpoints 必须保持首次接管时记下的官方值：
       // 此刻磁盘上的端点已被清空，重新记录会把还原依据一起清掉。
-      const latest = getKeyData()
-      latest.settingsPath = settingsPath
-      setKeyData(latest)
+      saveGatewaySettingsPath(settingsPath)
       log('warn', `[KeyGateway] Kiro 端点被外部改写，已自动改回本地网关：${settingsPath}`)
-      emitStatusAsync('检测到 Kiro IDE 端点被改写，已自动恢复为本地网关')
+      emitStatusAsync(t('service.endpointRepaired'))
     },
     onError: (message) => log('warn', `[KeyGateway] 端点守护异常：${message}`)
   })
@@ -208,8 +241,10 @@ function stopEndpointWatcher(): void {
   stopEndpointWatch = null
 }
 
-export function loadKeys(): KeyGatewayData {
-  const data = getKeyData()
+export function loadKeys(maintainHistory = true): Readonly<KeyGatewayData> {
+  // IPC 会复制返回值。按需读取明细时，首页请求已经维护过历史。
+  const data = viewKeyData()
+  if (!maintainHistory) return data
   const keyIds = data.keys.map((entry) => entry.id)
   // 启动时顺手裁掉旧版本或异常退出遗留的孤儿记录。
   pruneKeyUsageHistory(keyIds)
@@ -219,11 +254,44 @@ export function loadKeys(): KeyGatewayData {
   return data
 }
 
-export function addKey(value: string, note = '', region?: string): KeyGatewayData {
+function hasKeyHeader(data: Readonly<KeyGatewayData>): boolean {
+  return Number.isSafeInteger(data.version) && typeof data.enabled === 'boolean' &&
+    (data.activeKeyId === null || (data.enabled && typeof data.activeKeyId === 'string')) &&
+    typeof data.region === 'string' && !!data.region && data.region.trim() === data.region &&
+    Number.isFinite(data.ports?.krs) && Number.isFinite(data.ports?.cps)
+}
+
+function appendTarget(lines: string[], mode?: string) {
+  const current = mode === 'appendFields' ? viewKeyData() : getKeyData()
+  let compact = mode === 'appendFields' && hasKeyHeader(current)
+  let activeFound = current.activeKeyId === null
+  // 只索引输入涉及的 Key。旧表中同一 Key 出现多次时，最后一条决定跳过的 ID。
+  const wanted = new Set(lines)
+  const existing = new Map<string, string>()
+  for (const row of current.keys) {
+    if (compact) {
+      if (typeof row.id !== 'string' || !row.id || typeof row.key !== 'string' || !row.key ||
+          typeof row.region !== 'string' || !row.region) compact = false
+      if (row.id === current.activeKeyId) activeFound = true
+    }
+    if (wanted.has(row.key)) existing.set(row.key, row.id)
+  }
+  return { current, existing, compact: compact && activeFound }
+}
+
+function commitAppend(
+  { current, compact }: ReturnType<typeof appendTarget>, rows: KeyEntry[], region: string
+): KeyGatewayData | KeyAppendFields {
+  const data = rows.length ? { ...current, region, keys: current.keys.concat(rows) } : current
+  if (rows.length || !compact) setKeyData(data)
+  return compact ? { kind: 'appendFields', size: current.keys.length, rows, region: data.region } : data
+}
+
+export function addKey(value: string, note = '', region?: string, mode?: string): KeyGatewayData | KeyAppendFields {
   const key = validateKey(value)
-  const data = getKeyData()
-  if (data.keys.some((entry) => entry.key === key)) throw new Error('该 API Key 已存在')
-  const entryRegion = normalizeRegion(region, data.region)
+  const target = appendTarget([key], mode)
+  if (target.existing.has(key)) throw new Error(t('service.apiKeyExists'))
+  const entryRegion = normalizeRegion(region, target.current.region)
   const entry: KeyEntry = {
     id: randomUUID(),
     key,
@@ -231,138 +299,116 @@ export function addKey(value: string, note = '', region?: string): KeyGatewayDat
     region: entryRegion,
     createdAt: Date.now()
   }
-  data.keys.push(entry)
-  // 记住本次选择，作为下次添加 / 导入的预填值
-  data.region = entryRegion
-  setKeyData(data)
-  return data
+  return commitAppend(target, [entry], entryRegion)
 }
 
-interface ImportKeysResult {
-  data: KeyGatewayData
-  added: number
-  skipped: number
-  invalid: number
-}
-
-export function importKeys(text: string, region?: string): ImportKeysResult {
-  const data = getKeyData()
-  const existing = new Set(data.keys.map((entry) => entry.key))
-  const entryRegion = normalizeRegion(region, data.region)
-  let added = 0
+export function importKeys(text: string, region?: string, mode?: string): KeyImportResult<KeyGatewayData | KeyAppendFields> {
+  const lines = String(text || '').split(/\r?\n/).map(line => line.trim()).filter(Boolean)
+  const target = appendTarget(lines, mode)
+  const { existing } = target
+  const rows: KeyEntry[] = []
+  const outcomes: KeyImportResult['outcomes'] = []
+  const entryRegion = normalizeRegion(region, target.current.region)
   let skipped = 0
   let invalid = 0
-  for (const raw of String(text || '').split(/\r?\n/)) {
-    const key = raw.trim()
-    if (!key) continue
-    if (!key.startsWith('ksk_') || key.length <= 4) {
+  for (const key of lines) {
+    try {
+      validateKey(key)
+    } catch (e) {
+      outcomes.push({ status: 'invalid', error: e instanceof Error ? e.message : String(e) })
       invalid++
       continue
     }
-    if (existing.has(key)) {
+    const id = existing.get(key)
+    if (id) {
+      outcomes.push({ status: 'skipped', id })
       skipped++
       continue
     }
-    existing.add(key)
     // 本批导入的 Key 共用同一个区域，后续可在卡片上逐个换区
     const entry: KeyEntry = { id: randomUUID(), key, region: entryRegion, createdAt: Date.now() }
-    data.keys.push(entry)
-    added++
+    rows.push(entry)
+    existing.set(key, entry.id)
+    outcomes.push({ status: 'added', id: entry.id })
   }
-  if (added) data.region = entryRegion
-  setKeyData(data)
-  return { data, added, skipped, invalid }
+  const data = commitAppend(target, rows, entryRegion)
+  return { data, added: rows.length, skipped, invalid, outcomes }
 }
 
-export function updateKey(id: string, note: string): KeyGatewayData {
-  const data = getKeyData()
-  const entry = data.keys.find((item) => item.id === id)
-  if (!entry) throw new Error('未找到该 API Key')
-  entry.note = note.trim() || undefined
-  setKeyData(data)
-  return data
-}
+type KeyEdit =
+  | { kind: 'update'; id: string; note: string }
+  | { kind: 'note'; ids: string[]; note: string }
+  | { kind: 'group'; ids: string[]; groupIds: string[] }
+  | { kind: 'groups'; groups: AccountGroup[] }
+  | { kind: 'trash'; ids: string[]; trashed: boolean }
 
-/**
- * 整表替换分组定义（新建 / 改名 / 删除 / 排序都走这一个入口）。
- *
- * 只给一个「整表替换」而不是四个细粒度接口：渲染层本来就持有完整分组列表，
- * 一次提交省掉四套 IPC，也不会出现「删了分组但键上还留着 id」的中间态 ——
- * 这里会顺手把落在已删分组上的 groupId 清掉。
- */
-export function setKeyGroups(groups: AccountGroup[]): KeyGatewayData {
-  const data = getKeyData()
-  const seen = new Set<string>()
-  const next: AccountGroup[] = []
-  for (const raw of groups ?? []) {
-    const name = (raw?.name ?? '').trim()
-    const id = raw?.id
-    if (!id || !name || seen.has(id)) continue
-    seen.add(id)
-    // order 一律按下标重排，避免删掉中间项后留下空洞
-    next.push({ id, name, order: next.length })
+/** 只比较可编辑的字段。目标是同一行时保留并发更新过的其他字段。 */
+export function editKeyFields(action: KeyEdit, mode?: string): Promise<KeyEditResult> {
+  const data = viewKeyData()
+  const changes: KeyChanges = { kind: 'keyFields', size: data.keys.length, rows: [], fields: {} }
+  const ids = new Set('ids' in action ? action.ids.filter(Boolean) : [])
+  const groupIds = new Set<string>()
+  if (action.kind === 'groups') {
+    const groups: AccountGroup[] = []
+    for (const raw of action.groups ?? []) {
+      const name = (raw?.name ?? '').trim()
+      const id = raw?.id
+      if (!id || !name || groupIds.has(id)) continue
+      groupIds.add(id)
+      groups.push({ id, name, order: groups.length })
+    }
+    changes.fields.groups = groups
   }
-  data.groups = next
-  // 只摘掉已删除的那几个分组，其余分组保持不变
-  data.keys = data.keys.map((entry) => {
-    const ids = groupIdsOf(entry)
-    const kept = ids.filter((id) => seen.has(id))
-    return kept.length === ids.length && entry.groupIds ? entry : withGroupIds(entry, kept)
-  })
-  setKeyData(data)
-  return data
-}
-
-/**
- * 批量覆盖备注，留空即清空。
- * 单独开一个批量入口而不是让渲染层循环调 updateKey：那样每条都要落一次盘，
- * 几百个 Key 会把界面卡住。
- */
-export function setKeysNote(ids: string[], note: string): KeyGatewayData {
-  const data = getKeyData()
-  const target = new Set(ids.filter(Boolean))
-  const value = note.trim() || undefined
-  for (const entry of data.keys) {
-    if (target.has(entry.id)) entry.note = value
+  if (action.kind === 'group') {
+    const existing = new Set((data.groups ?? []).map(group => group.id))
+    for (const id of Array.isArray(action.groupIds) ? action.groupIds : []) {
+      if (!existing.has(id)) throw new Error(t('service.groupNotFound'))
+      groupIds.add(id)
+    }
   }
-  setKeyData(data)
-  return data
-}
-
-/**
- * 批量设置分组：把所选 Key 的分组整体替换成 groupIds，空数组表示移出全部分组。
- * 有任何一个分组不存在时直接报错，避免把悬空 id 写进存档。
- */
-export function setKeysGroup(ids: string[], groupIds: string[]): KeyGatewayData {
-  const data = getKeyData()
-  const wanted = Array.isArray(groupIds) ? groupIds : []
-  const existing = new Set((data.groups ?? []).map((group) => group.id))
-  if (wanted.some((id) => !existing.has(id))) throw new Error('未找到该分组')
-  const target = new Set(ids.filter(Boolean))
-  data.keys = data.keys.map((entry) => (target.has(entry.id) ? withGroupIds(entry, wanted) : entry))
-  setKeyData(data)
-  return data
-}
-
-/**
- * 放入 / 移出回收站。
- * 接管中正在使用的当前 Key 不允许放入：放进去后界面上就找不到它，网关却还在用它转发请求。
- */
-export function setKeysTrashed(ids: string[], trashed: boolean): KeyGatewayData {
-  const data = getKeyData()
-  const target = new Set(ids.filter(Boolean))
-  if (trashed && data.enabled && data.activeKeyId && target.has(data.activeKeyId)) {
-    throw new Error('当前接管中使用的 Key 不能放入回收站，请先选择其它 Key 或关闭接管')
+  if (action.kind === 'trash' && action.trashed && data.enabled && data.activeKeyId && ids.has(data.activeKeyId)) {
+    throw new Error(t('service.activeKeyCannotTrash'))
   }
+  const wanted = [...groupIds]
   const now = Date.now()
-  data.keys = data.keys.map((entry) => {
-    if (!target.has(entry.id)) return entry
-    if (trashed) return isTrashed(entry) ? entry : { ...entry, trashedAt: now }
-    const { trashedAt: _drop, ...rest } = entry
-    return rest as KeyEntry
-  })
-  setKeyData(data)
-  return data
+  let matched = false
+  for (let index = 0; index < data.keys.length; index++) {
+    const entry = data.keys[index]
+    if (action.kind === 'update') {
+      if (entry.id !== action.id) continue
+      matched = true
+    } else if (action.kind !== 'groups' && !ids.has(entry.id)) continue
+    const set: Record<string, unknown> = {}
+    const remove: string[] = []
+    function field(key: 'note' | 'groupId' | 'groupIds' | 'trashedAt', value: unknown): void {
+      const prev = entry[key]
+      if (prev === value || (Array.isArray(prev) && Array.isArray(value) &&
+          prev.length === value.length && prev.every((item,i) => item === value[i]))) return
+      if (value === undefined) remove.push(key)
+      else set[key] = value
+    }
+    if (action.kind === 'note' || action.kind === 'update') {
+      field('note', action.note.trim() || undefined)
+    } else if (action.kind === 'trash') {
+      if (!action.trashed) field('trashedAt', undefined)
+      else if (!isTrashed(entry)) field('trashedAt', now)
+    } else {
+      let groups = wanted
+      if (action.kind === 'groups') {
+        const current = groupIdsOf(entry)
+        groups = current.filter(id => groupIds.has(id))
+        if (groups.length === current.length && (Array.isArray(entry.groupIds) ||
+          (entry.groupId === undefined && entry.groupIds === undefined))) continue
+      }
+      const updated = withGroupIds<Groupable>({}, groups)
+      field('groupId', updated.groupId)
+      field('groupIds', updated.groupIds)
+    }
+    if (remove.length || Object.keys(set).length) changes.rows.push({ index, id: entry.id, set, remove })
+    if (action.kind === 'update') break
+  }
+  if (action.kind === 'update' && !matched) throw new Error(t('service.apiKeyNotFound'))
+  return saveKeyFields(changes, mode)
 }
 
 /**
@@ -370,71 +416,100 @@ export function setKeysTrashed(ids: string[], trashed: boolean): KeyGatewayData 
  * 网关正在使用该 Key 时无需重启：转发前会重新读取当前 Key 的区域。
  * 已缓存的额度按旧区域查得，换区后置为待同步，避免展示跨区的陈旧数据。
  */
-export async function updateKeyRegion(
-  id: string,
-  region: string
-): Promise<{ data: KeyGatewayData; status: KeyGatewayStatus }> {
-  const data = getKeyData()
-  const entry = data.keys.find((item) => item.id === id)
-  if (!entry) throw new Error('未找到该 API Key')
-  const next = normalizeRegion(region, '')
-  if (!next) throw new Error('Region 不能为空')
-  if (entry.region === next) {
-    return { data, status: await getGatewayStatus() }
-  }
+export const updateKeyRegion = /* @__PURE__ */ orderedGateway(updateKeyRegionNow)
 
-  entry.region = next
-  entry.subscription = undefined
-  entry.tier = undefined
-  entry.usedCredits = undefined
-  entry.totalCredits = undefined
-  entry.baseUsedCredits = undefined
-  entry.baseTotalCredits = undefined
-  entry.bonusUsedCredits = undefined
-  entry.bonusTotalCredits = undefined
-  entry.bonuses = undefined
-  entry.nextResetAt = undefined
-  entry.email = undefined
-  entry.userId = undefined
-  entry.lastCheckedAt = undefined
-  entry.lastError = undefined
-  // 换区后一切重新检测，上一区查出来的测活结论同样作废
-  entry.lastChatError = undefined
-  entry.lastChatCheckedAt = undefined
-  data.region = next
-  setKeyData(data)
+async function updateKeyRegionNow(
+  id: string,
+  region: string,
+  mode?: string
+): Promise<GatewaySettingResult> {
+  const data = viewKeyData()
+  const index = data.keys.findIndex((item) => item.id === id)
+  const entry = data.keys[index]
+  if (!entry) throw new Error(t('service.apiKeyNotFound'))
+  const next = normalizeRegion(region, '')
+  if (!next) throw new Error(t('service.regionRequired'))
+  const fields = saveGatewayFields({ kind: 'region', index, id, previous: entry.region, region: next })
+  const compact = mode === 'gatewayFields'
+  if (entry.region === next) {
+    const full = compact ? undefined : getKeyData()
+    const status = await getGatewayStatus()
+    return { data: full ?? fields(), status }
+  }
   clearUsageHistory(historySubjectId(id))
   clearGatewayHistory(id)
-  log('info', `[KeyGateway] Key ${id} 区域已改为 ${next}`)
-
   const isActive = data.enabled && data.activeKeyId === id
-  // 改的正是当前 Key 时，端点映射要补上新区域
-  const changed = isActive ? await rebindEndpointsForRegion(next) : false
-  return {
-    data: getKeyData(),
-    status: await emitStatus(
-      isActive
-        ? `当前 Key 区域已改为 ${next}，后续网关请求立即生效，请重新同步额度`
-        : `区域已改为 ${next}，请重新同步该 Key 的额度`,
-      changed
-    )
-  }
+  const rebind = regionChanged(id, next, isActive)
+  const changed = rebind ? await rebind : false
+  const full = compact ? undefined : getKeyData()
+  const status = await emitRegionStatus(next, isActive, changed)
+  return { data: full ?? fields(), status }
 }
 
-export function deleteKey(id: string): KeyGatewayData {
-  const data = getKeyData()
-  if (data.enabled && data.activeKeyId === id) {
-    throw new Error('该 Key 已被选为接管 Key，请先选择其它 Key 或关闭接管')
+function regionChanged(id: string, next: string, active: boolean): Promise<boolean> | undefined {
+  log('info', `[KeyGateway] Key ${id} 区域已改为 ${next}`)
+  // 改的正是当前 Key 时，端点映射要补上新区域
+  return active ? rebindEndpointsForRegion(next) : undefined
+}
+
+function emitRegionStatus(region: string, active: boolean, changed: boolean): Promise<KeyGatewayStatus> {
+  return emitStatus(
+    active ? t('service.activeKeyRegionChanged', { region }) : t('service.keyRegionChanged', { region }),
+    changed
+  )
+}
+
+/** 单删保留原错误，批删允许部分成功。按请求顺序报告 ID，重复记录全部删除。 */
+export function deleteKeys(ids: string | string[], mode?: string): KeyGatewayData | KeyDeleteResult | KeyRemovalFields {
+  const current = viewKeyData()
+  const batch = Array.isArray(ids)
+  const active = current.enabled ? current.activeKeyId : null
+  const wanted = new Set<string>()
+  if (batch) {
+    for (const id of ids) {
+      if (typeof id === 'string' && id.trim() && active !== id) wanted.add(id)
+    }
+  } else {
+    if (current.enabled && active === ids) throw new Error(t('service.activeKeyCannotDelete'))
+    wanted.add(ids)
   }
-  const before = data.keys.length
-  data.keys = data.keys.filter((entry) => entry.id !== id)
-  if (data.keys.length === before) throw new Error('未找到该 API Key')
-  if (data.activeKeyId === id) data.activeKeyId = null
-  setKeyData(data)
-  clearUsageHistory(historySubjectId(id))
-  // 同时清持久化累计/曲线、RPM 内存窗口，并阻止未结束请求在删除后重新回写。
-  discardGatewayStats(id)
-  return data
+
+  // 与删除共用一次扫描。需要修正旧字段时仍交回整表。
+  let compact = mode === 'removalFields' && hasKeyHeader(current)
+  if (!wanted.size && !compact) return { data: current, deletedIds: [] }
+  let activeFound = active === null
+  const removed = new Set<string>()
+  const keys = current.keys.filter(({ id, region }) => {
+    if (compact) {
+      if (typeof id !== 'string' || !id || typeof region !== 'string' || !region) compact = false
+      if (id === active) activeFound = true
+    }
+    if (!wanted.has(id)) return true
+    removed.add(id)
+    return false
+  })
+  if (!batch && !removed.size) throw new Error(t('service.apiKeyNotFound'))
+  const deletedIds = [...wanted].filter(id => removed.has(id))
+  const data = removed.size ? { ...current, keys, activeKeyId: active } : current
+  if (removed.size) {
+    setKeyData(data)
+    if (batch) {
+      try {
+        clearUsageHistories(deletedIds.map(historySubjectId))
+      } finally {
+        // 主表已经提交，即使用量文件写入失败，也要阻止延迟响应恢复已删除的统计。
+        discardGatewayStatsBatch(deletedIds)
+      }
+    } else {
+      clearUsageHistory(historySubjectId(ids))
+      discardGatewayStats(ids)
+    }
+  }
+  if (compact && activeFound) {
+    const size = current.keys.length
+    return { kind: 'removalFields', size, deletedIds, removed: size - keys.length, clearActive: false }
+  }
+  return batch ? { data, deletedIds } : data
 }
 
 /**
@@ -446,112 +521,116 @@ export function deleteKey(id: string): KeyGatewayData {
  * 这里不覆盖 originalEndpoints：首次接管记下的官方端点才是还原依据。
  */
 async function rebindEndpointsForRegion(nextRegion: string): Promise<boolean> {
-  const data = getKeyData()
+  const data = viewKeyData()
   if (!data.enabled) return false
   if (await isEndpointBound(data.ports.krs, data.ports.cps, nextRegion).catch(() => false)) {
     return false
   }
   const applied = await applyEndpointOverride(data.ports.krs, data.ports.cps, nextRegion)
-  const latest = getKeyData()
-  latest.settingsPath = applied.settingsPath
-  setKeyData(latest)
+  saveGatewaySettingsPath(applied.settingsPath)
   log('info', `[KeyGateway] 端点映射已按区域 ${nextRegion} 重写`)
   return applied.changed
 }
 
 /** 网关开启时切换当前 Key；关闭状态不允许保留当前 Key。 */
-export async function selectKey(id: string): Promise<{ data: KeyGatewayData; status: KeyGatewayStatus }> {
-  const data = getKeyData()
-  if (!data.enabled) throw new Error('API Key 网关未开启，请开启网关后再切换')
-  const target = data.keys.find((entry) => entry.id === id)
-  if (!target) throw new Error('未找到该 API Key')
-  data.activeKeyId = id
-  setKeyData(data)
+export const selectKey = /* @__PURE__ */ orderedGateway(selectKeyNow)
+
+async function selectKeyNow(id: string, mode?: string): Promise<GatewaySettingResult> {
+  const data = viewKeyData()
+  if (!data.enabled) throw new Error(t('service.gatewayNotEnabled'))
+  const index = data.keys.findIndex(entry => entry.id === id)
+  const target = data.keys[index]
+  if (!target) throw new Error(t('service.apiKeyNotFound'))
+  const fields = saveGatewayFields({
+    kind: 'select', index, id, previous: data.activeKeyId ?? null, region: target.region
+  })
+  const changed = await selectionChanged(id, target.region)
+  const full = mode === 'gatewayFields' ? undefined : getKeyData()
+  const status = await emitStatus(t('service.activeKeyUpdated'), changed)
+  return { data: full ?? fields(), status }
+}
+
+function selectionChanged(id: string, region: string): Promise<boolean> {
   log('info', `[KeyGateway] 接管 Key 已选择为 ${id}`)
   // 新 Key 可能在另一个区域，端点映射要跟着补上该区域
-  const changed = await rebindEndpointsForRegion(target.region)
-  return {
-    data: getKeyData(),
-    status: await emitStatus('接管 Key 已更新，下一次网关请求使用新 Key', changed)
-  }
+  return rebindEndpointsForRegion(region)
 }
 
-export async function listKeyModels(id: string): Promise<KeyModelInfo[]> {
-  const data = getKeyData()
-  const entry = data.keys.find((item) => item.id === id)
-  if (!entry) throw new Error('未找到该 API Key')
-  const result = await fetchModels(entry.region, entry.key)
-  return result.models
+function keyEntry(id: string): KeyEntry {
+  const entry = viewKeyEntry(id)
+  if (!entry) throw new Error(t('service.apiKeyNotFound'))
+  return entry
 }
 
-/**
- * 该 Key 可用模型的完整信息（上下文 / 输出上限、倍率、推理档位等），供「查询可用模型」弹窗用。
- * 按 id 在主进程里取 Key，明文不经渲染进程来回传。只读，用 viewKeyData 免一次整表深拷贝。
- */
+/** 测活选择器与模型详情使用同一份模型信息。只有自动打开弹窗时允许使用近期结果。 */
+export async function listKeyModels(id: string, useRecent = false): Promise<KeyModelInfo[]> {
+  const entry = keyEntry(id)
+  const models = await listApiKeyModels(entry.key, entry.region, useRecent)
+  return models.map(({ modelId, modelName, rate, effort }) => ({ id: modelId, name: modelName, rate, effort }))
+}
+
 export async function listKeyModelDetails(id: string): Promise<KiroModelInfo[]> {
-  const entry = viewKeyData().keys.find((item) => item.id === id)
-  if (!entry) throw new Error('未找到该 API Key')
+  const entry = keyEntry(id)
   return listApiKeyModels(entry.key, entry.region)
 }
 
 /**
  * 记录一次真实对话测活的结论。
  * 单独存在 lastChatError 里，不与管理面同步的 lastError 混用，
- * 否则下一轮 syncKey 成功就会把这里查出来的 403 清掉。
+ * 否则下一轮用量同步成功就会把这里查出来的 403 清掉。
  */
-export function recordChatTestResult(id: string, error?: string): KeyGatewayData {
-  const data = getKeyData()
-  const entry = data.keys.find((item) => item.id === id)
-  if (!entry) return data
-  entry.lastChatError = error ? String(error).slice(0, 500) : undefined
-  entry.lastChatCheckedAt = Date.now()
-  setKeyData(data)
-  return data
+export function recordChatTestResult(id: string, error?: string): void {
+  updateKeyEntry(id, entry => {
+    entry.lastChatError = error ? String(error).slice(0, 500) : undefined
+    entry.lastChatCheckedAt = Date.now()
+  })
 }
 
-export async function syncKey(id: string): Promise<KeyGatewayData> {
-  // 网络请求使用不可变快照；提交时重新读取最新数据，避免并发同步整表互相覆盖。
-  const snapshot = getKeyData()
-  const source = snapshot.keys.find((item) => item.id === id)
-  if (!source) throw new Error('未找到该 API Key')
+const queryKeyUsage = sharePendingQueries<void>()
 
+async function refreshEntry(id: string, importing: boolean): Promise<void> {
+  const source = keyEntry(id)
+  // 同一轮只拉取、写入和记账一次。导入和本地刷新走不同路径，切换用量接口后也要独立查询。
+  const request = keyRequestId(source.key, source.region, id, importing, getKeyUsageApiType())
+  return queryKeyUsage(request, () => performKeySync(source, importing))
+}
+
+async function performKeySync(source: KeyEntry, importing: boolean): Promise<void> {
+  const { id } = source
   let info: Awaited<ReturnType<typeof fetchAccountInfo>>
   try {
-    info = await fetchAccountInfo(source.region, source.key)
+    const loadInfo = () => fetchAccountInfo(source.region, source.key)
+    info = await (importing ? withCloudImport(loadInfo) : loadInfo())
   } catch (error) {
-    const latest = getKeyData()
-    const current = latest.keys.find((item) => item.id === id)
-    if (current && current.key === source.key) {
+    updateKeyEntry(id, current => {
+      if (current.key !== source.key || current.region !== source.region) return false
       current.lastError = errorMessage(error)
-      // 失败也算检查过：自动刷新按「最久未检查」排队，失败的沉到队尾，不会每轮都卡在队首
+      // 失败也算检查过，避免自动刷新每轮都卡在同一条记录。
       current.lastCheckedAt = Date.now()
-      setKeyData(latest)
-    }
+    })
     throw error
   }
 
-  const latest = getKeyData()
-  const current = latest.keys.find((item) => item.id === id)
-  if (!current || current.key !== source.key) throw new Error('API Key 已被删除或替换')
-  current.subscription = info.subscriptionTitle
-  current.tier = info.tier
-  current.usedCredits = info.used ?? undefined
-  current.totalCredits = info.total ?? undefined
-  current.baseUsedCredits = info.baseUsed ?? undefined
-  current.baseTotalCredits = info.baseLimit ?? undefined
-  current.bonusUsedCredits = info.bonusUsed ?? undefined
-  current.bonusTotalCredits = info.bonusLimit ?? undefined
-  current.bonuses = info.bonuses.length ? info.bonuses : undefined
-  current.nextResetAt = info.nextResetAt ?? undefined
-  // 上游按 isEmailRequired=true 返回的账号信息；查不到时保留旧值，不用 undefined 覆盖
-  if (info.email) current.email = info.email
-  if (info.userId) current.userId = info.userId
-  current.lastCheckedAt = Date.now()
-  current.lastError = undefined
-  setKeyData(latest)
-  // 与额度提交处于同一主进程调用链；首条自动成为 delta=0 的添加基线。
-  recordKeyUsage(current)
-  return latest
+  const entry = updateKeyEntry(id, current => {
+    if (current.key !== source.key || current.region !== source.region) return false
+    current.subscription = info.subscriptionTitle
+    current.tier = info.tier
+    current.usedCredits = info.used ?? undefined
+    current.totalCredits = info.total ?? undefined
+    current.baseUsedCredits = info.baseUsed ?? undefined
+    current.baseTotalCredits = info.baseLimit ?? undefined
+    current.bonusUsedCredits = info.bonusUsed ?? undefined
+    current.bonusTotalCredits = info.bonusLimit ?? undefined
+    current.bonuses = info.bonuses.length ? info.bonuses : undefined
+    current.nextResetAt = info.nextResetAt ?? undefined
+    // 上游按 isEmailRequired=true 返回的账号信息；查不到时保留旧值，不用 undefined 覆盖
+    if (info.email) current.email = info.email
+    if (info.userId) current.userId = info.userId
+    current.lastCheckedAt = Date.now()
+    current.lastError = undefined
+  })
+  if (!entry) throw new Error(t('service.apiKeyReplaced'))
+  recordKeyUsage(entry)
 }
 
 /**
@@ -560,23 +639,24 @@ export async function syncKey(id: string): Promise<KeyGatewayData> {
  * 失败时同样回传（带上 lastError），让界面能就地更新状态。
  */
 export async function syncKeyEntry(
-  id: string
+  id: string, importing = false
 ): Promise<{ ok: boolean; error?: string; entry?: KeyEntry }> {
   try {
-    await syncKey(id)
-    return { ok: true, entry: viewKeyData().keys.find((k) => k.id === id) }
+    await refreshEntry(id, importing)
+    return { ok: true, entry: viewKeyEntry(id) }
   } catch (error) {
     return {
       ok: false,
       error: error instanceof Error ? error.message : String(error),
-      entry: viewKeyData().keys.find((k) => k.id === id)
+      entry: viewKeyEntry(id)
     }
   }
 }
 
 /** 查询当前是否被其它本地网关接管；未安装 IDE 时无从判断，按无冲突处理。 */
 export async function inspectGatewayConflict(): Promise<KeyGatewayConflict | null> {
-  const data = getKeyData()
+  assertIdeFree()
+  const data = viewKeyData()
   if (!isKiroInstalled()) return null
   return endpointConflict(data.ports.krs, data.ports.cps, region())
 }
@@ -589,29 +669,33 @@ async function releaseConflictingGateways(conflict: KeyGatewayConflict): Promise
   log('warn', `[KeyGateway] 强制接管：原接管端点 ${conflict.endpoints.join('、')}`)
   const results = conflict.ports.length ? await releasePorts(conflict.ports) : []
   const failed = results.filter((item) => !item.stopped)
+  const separator = t('service.listSeparator')
   if (failed.length) {
-    return `已强制接管 Kiro IDE 端点，但 ${failed.map((item) => item.port).join('、')} 端口仍被占用，请手动关闭对应程序`
+    return t('service.forcedPortsStillBusy', { ports: failed.map((item) => item.port).join(separator) })
   }
   const stoppedPorts = results.filter((item) => item.pids.length).map((item) => item.port)
   return stoppedPorts.length
-    ? `已关闭其它本地网关（端口 ${stoppedPorts.join('、')}）并强制接管 Kiro IDE 端点`
-    : '已强制接管 Kiro IDE 端点，未发现仍在运行的其它本地网关进程'
+    ? t('service.forcedStoppedGateways', { ports: stoppedPorts.join(separator) })
+    : t('service.forcedNoOtherGateway')
 }
 
-export async function enableGateway(
+export const enableGateway = /* @__PURE__ */ orderedGateway(enableGatewayNow)
+
+async function enableGatewayNow(
   keyId?: string,
   options: { force?: boolean } = {}
 ): Promise<KeyGatewayStatus> {
-  const data = getKeyData()
+  const data = viewKeyData()
   validatePorts(data.ports.krs, data.ports.cps)
-  if (!data.keys.length) throw new Error('请先添加 API Key，再开启网关')
+  if (!data.keys.length) throw new Error(t('service.addKeyBeforeEnable'))
   const selectedId = keyId ?? data.activeKeyId
   const selected = data.keys.find((entry) => entry.id === selectedId)
-  if (!selected) throw new Error('请先选择一个 API Key，再开启网关')
-  if (!isKiroInstalled()) throw new Error('未找到 Kiro IDE 用户数据目录，请先安装并启动一次 Kiro IDE')
+  if (!selected) throw new Error(t('service.selectKeyBeforeEnable'))
+  if (!isKiroInstalled()) throw new Error(t('service.kiroIdeNotInstalled'))
   // 旧版 Kiro 不读端点覆盖，写进去只会得到一个「配置写对了但请求照旧」的假成功
   await assertKeyGatewaySupported()
 
+  assertIdeFree()
   const conflict = await endpointConflict(data.ports.krs, data.ports.cps, selected.region)
   if (conflict && !options.force) throw new Error(conflict.message)
   // 强制接管是用户在弹窗里显式确认的操作，会终止其它本地网关进程。
@@ -631,21 +715,26 @@ export async function enableGateway(
     applied = await applyEndpointOverride(data.ports.krs, data.ports.cps, selected.region)
 
     // 异步启动期间 Key 可能被删除，提交前重新读取并复验。
-    const latest = getKeyData()
+    const latest = viewKeyData()
     const latestSelected = latest.keys.find((entry) => entry.id === selected.id)
     if (!latestSelected || latestSelected.key !== selected.key) {
-      throw new Error('所选 API Key 已被删除或替换，请重新选择')
+      throw new Error(t('service.selectedKeyReplaced'))
     }
-    latest.activeKeyId = selected.id
-    latest.enabled = true
-    if (!latest.originalEndpoints) latest.originalEndpoints = applied.original
-    latest.settingsPath = applied.settingsPath
-    setKeyData(latest)
+    setKeyData({
+      ...latest,
+      activeKeyId: selected.id,
+      enabled: true,
+      originalEndpoints: latest.originalEndpoints ?? applied.original,
+      settingsPath: applied.settingsPath
+    })
     // 端点刚写好就挂守护：Kiro IDE 启动时会把这两个键按自身内存回写清空
     startEndpointWatch(data.ports)
     log('info', `[KeyGateway] 已开启接管，settings=${applied.settingsPath}`)
-    const opened = 'API Key 接管已开启，请重启 Kiro IDE 使端点生效'
-    return await emitStatus(forcedNote ? `${forcedNote}；${opened}` : opened, applied.changed)
+    const opened = t('service.takeoverEnabled')
+    return await emitStatus(
+      forcedNote ? t('service.forcedNoteWithEnabled', { note: forcedNote, opened }) : opened,
+      applied.changed
+    )
   } catch (error) {
     // 先摘守护再还原，否则还原写入会被守护判为「端点被改」又改回本地端点
     stopEndpointWatcher()
@@ -655,18 +744,27 @@ export async function enableGateway(
     } else if (data.enabled) {
       await restoreEndpointOverride(originalSnapshot(data), data.settingsPath).catch(() => undefined)
     }
-    const failed = getKeyData()
-    failed.enabled = false
-    failed.activeKeyId = null
-    failed.originalEndpoints = undefined
-    failed.settingsPath = undefined
-    setKeyData(failed)
+    clearGatewayBinding()
     throw error
   }
 }
 
-export async function disableGateway(): Promise<KeyGatewayStatus> {
-  const snapshot = getKeyData()
+// Only replace the binding fields. The asynchronous work may have overlapped
+// with a newer row update. setKeyData already takes an independent snapshot.
+function clearGatewayBinding(): void {
+  setKeyData({
+    ...viewKeyData(),
+    enabled: false,
+    activeKeyId: null,
+    originalEndpoints: undefined,
+    settingsPath: undefined
+  })
+}
+
+export const disableGateway = /* @__PURE__ */ orderedGateway(disableGatewayNow)
+
+async function disableGatewayNow(): Promise<KeyGatewayStatus> {
+  const snapshot = viewKeyData()
   // 必须先摘守护：否则还原官方端点的写入会被守护判为「端点被改」，立刻又改回本地网关，网关根本关不掉
   stopEndpointWatcher()
   const original = originalSnapshot(snapshot)
@@ -679,27 +777,25 @@ export async function disableGateway(): Promise<KeyGatewayStatus> {
     await restoreEndpointOverride(original, snapshot.settingsPath).catch(() => undefined)
   }
   // 恢复端点期间其它 Key 数据可能更新，提交时只修改网关相关字段。
-  const latest = getKeyData()
-  latest.enabled = false
-  latest.activeKeyId = null
-  latest.originalEndpoints = undefined
-  latest.settingsPath = undefined
-  setKeyData(latest)
+  clearGatewayBinding()
   log('info', '[KeyGateway] 已关闭接管、清除当前 Key 并恢复 Kiro 官方端点')
-  return await emitStatus('API Key 接管已关闭，当前 Key 已清除；请重启 Kiro IDE 恢复官方服务', result.changed)
+  return await emitStatus(t('service.takeoverDisabled'), result.changed)
 }
 
 /** 网关配置只剩本地端口；区域由每个 Key 自己带 */
-export async function configureGateway(input: {
+export const configureGateway = /* @__PURE__ */ orderedGateway(configureGatewayNow)
+
+async function configureGatewayNow(input: {
   ports?: { krs: number; cps: number }
-}): Promise<{ data: KeyGatewayData; status: KeyGatewayStatus }> {
-  const data = getKeyData()
+}, mode?: string): Promise<GatewaySettingResult> {
+  const data = viewKeyData()
   const nextPorts = input.ports ?? data.ports
   validatePorts(Number(nextPorts.krs), Number(nextPorts.cps))
-  if (data.enabled) throw new Error('请先关闭接管，再修改端口')
-  data.ports = { krs: Number(nextPorts.krs), cps: Number(nextPorts.cps) }
-  setKeyData(data)
-  return { data, status: await emitStatus('网关配置已保存') }
+  if (data.enabled) throw new Error(t('service.disableBeforePortChange'))
+  const fields = saveGatewayFields({ kind: 'ports', ports: { krs: Number(nextPorts.krs), cps: Number(nextPorts.cps) } })
+  const full = mode === 'gatewayFields' ? undefined : getKeyData()
+  const status = await emitStatus(t('service.gatewayConfigSaved'))
+  return { data: full ?? fields(), status }
 }
 
 /** 应用启动时恢复上次的接管状态；启动失败则安全还原并关闭开关。 */
@@ -707,32 +803,35 @@ export async function initializeKeyService(
   onStatus?: (status: KeyGatewayStatus) => void
 ): Promise<void> {
   notify = onStatus ?? null
-  const data = getKeyData()
-  if (!data.enabled) {
+  if (!viewKeyData().enabled) {
     await emitStatus()
     return
   }
+  await restoreGateway()
+}
+
+const restoreGateway = orderedGateway(async () => {
+  const data = viewKeyData()
+  if (!data.enabled) return
   try {
-    await enableGateway()
+    await enableGatewayNow()
   } catch (error) {
     stopEndpointWatcher()
     stopGateway()
     await restoreEndpointOverride(originalSnapshot(data), data.settingsPath).catch(() => undefined)
-    data.enabled = false
-    data.originalEndpoints = undefined
-    data.settingsPath = undefined
-    setKeyData(data)
+    // Preserve region changes and usage results received during startup.
+    clearGatewayBinding()
     const message = errorMessage(error)
     log('error', `[KeyGateway] 启动恢复失败：${message}`)
-    await emitStatus(`上次的 API Key 接管恢复失败：${message}`)
+    await emitStatus(t('service.takeoverRestoreFailed', { error: message }))
   }
-}
+})
 
 /** 退出前同步还原端点，避免 IDE 永久指向已经停止的本地端口。 */
 export function shutdownKeyServiceSync(): void {
   // 同上：守护还挂着的话，同步还原写入会被它改回本地端点，IDE 就会永久指向已停止的端口
   stopEndpointWatcher()
-  const data = getKeyData()
+  const data = viewKeyData()
   if (data.enabled) {
     restoreEndpointOverrideSync(originalSnapshot(data), data.settingsPath)
   }

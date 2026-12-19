@@ -149,7 +149,7 @@ function setCreated(from: number | undefined, to: number | undefined): void {
 <template>
   <div class="filter-panel">
     <div class="filter-row">
-      <span class="filter-label">订阅</span>
+      <span class="filter-label">{{ $t('components.filterSubscription') }}</span>
       <div class="chips">
         <button
           v-for="item in subscriptionChips"
@@ -164,7 +164,7 @@ function setCreated(from: number | undefined, to: number | undefined): void {
     </div>
 
     <div class="filter-row">
-      <span class="filter-label">状态</span>
+      <span class="filter-label">{{ $t('common.status') }}</span>
       <div class="chips">
         <button
           v-for="item in statusChips"
@@ -181,7 +181,7 @@ function setCreated(from: number | undefined, to: number | undefined): void {
     <slot name="extra" />
 
     <div class="filter-row">
-      <span class="filter-label">使用量 (%)</span>
+      <span class="filter-label">{{ $t('components.filterUsage') }}</span>
       <div class="range">
         <a-input-number
           v-model:value="usageMinPercent"
@@ -208,8 +208,8 @@ function setCreated(from: number | undefined, to: number | undefined): void {
     <div class="filter-row">
       <span
         class="filter-label"
-        title="按总积分筛选：基础额度 + 奖励额度的上限合计，不是剩余积分，也不是已用积分"
-      >总积分</span>
+        :title="$t('components.filterCreditTip')"
+      >{{ $t('components.filterCredit') }}</span>
       <div class="range">
         <a-input-number
           v-model:value="creditMin"
@@ -226,13 +226,13 @@ function setCreated(from: number | undefined, to: number | undefined): void {
           size="small"
           style="width: 88px"
         />
-        <span class="muted">积分</span>
+        <span class="muted">{{ $t('components.credits') }}</span>
       </div>
     </div>
 
     <!-- 按剩余积分（总积分 − 已用积分）筛选，找还有余量的号用这个 -->
     <div class="filter-row">
-      <span class="filter-label" title="按剩余积分筛选：总积分 − 已用积分">剩余积分</span>
+      <span class="filter-label" :title="$t('components.filterRemainingTip')">{{ $t('components.filterRemaining') }}</span>
       <div class="range">
         <a-input-number
           v-model:value="remainingMin"
@@ -249,12 +249,12 @@ function setCreated(from: number | undefined, to: number | undefined): void {
           size="small"
           style="width: 88px"
         />
-        <span class="muted">积分</span>
+        <span class="muted">{{ $t('components.credits') }}</span>
       </div>
     </div>
 
     <div class="filter-row">
-      <span class="filter-label">重置剩余</span>
+      <span class="filter-label">{{ $t('components.filterResetDays') }}</span>
       <div class="range">
         <a-input-number
           v-model:value="daysRemainingMin"
@@ -271,12 +271,12 @@ function setCreated(from: number | undefined, to: number | undefined): void {
           size="small"
           style="width: 88px"
         />
-        <span class="muted">天</span>
+        <span class="muted">{{ $t('common.days') }}</span>
       </div>
     </div>
 
     <div class="filter-row">
-      <span class="filter-label">导入时间</span>
+      <span class="filter-label">{{ $t('components.filterCreatedAt') }}</span>
       <div class="range grow">
         <DateRangeFilter :from="filter.createdFrom" :to="filter.createdTo" @change="setCreated" />
       </div>
@@ -284,7 +284,7 @@ function setCreated(from: number | undefined, to: number | undefined): void {
 
     <div class="filter-footer">
       <span class="muted">{{ props.matchedText }}</span>
-      <a-button type="link" size="small" @click="emit('reset')">重置筛选</a-button>
+      <a-button type="link" size="small" @click="emit('reset')">{{ $t('components.filterReset') }}</a-button>
     </div>
   </div>
 </template>

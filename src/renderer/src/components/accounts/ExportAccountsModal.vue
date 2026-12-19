@@ -33,6 +33,7 @@ import {
   type FieldExportFormat
 } from '@shared/exportFields'
 import { copyText } from '@/utils/ui'
+import { t } from '@/i18n'
 import type { ExportBundle } from '@shared/types'
 
 /**
@@ -80,7 +81,7 @@ const checkedFields = computed(() => currentFields.value?.filter((f) => f.on) ??
 /** 卡片上的说明：按当前字段配置拼成的一行示例，如「邮箱----密码----RefreshToken----登录方式」 */
 function fieldDesc(target: FieldExportFormat): string {
   const parts = fieldConfig.value[target].filter((f) => f.on).map((f) => EXPORT_FIELD_META[f.key].label)
-  if (!parts.length) return '未勾选任何字段'
+  if (!parts.length) return t('accountIo.noFieldsChecked')
   return parts.join(EXPORT_FIELD_SEPARATOR[target])
 }
 const includeCredentials = ref(true)
@@ -97,25 +98,36 @@ const selected = computed(() => accountsStore.accounts.filter((a) => selectedSet
 const targets = computed(() => (selected.value.length ? selected.value : accountsStore.accounts))
 
 /** 按钮上的数量：多个时显示「（x个）」，单个导出不显示 */
-const countSuffix = computed(() => (targets.value.length > 1 ? `（${targets.value.length}个）` : ''))
+const copyButtonText = computed(() =>
+  targets.value.length > 1
+    ? t('accountIo.copyToClipboardCount', { count: targets.value.length })
+    : t('accountIo.copyToClipboard')
+)
+const exportButtonText = computed(() =>
+  targets.value.length > 1
+    ? t('accountIo.exportCount', { count: targets.value.length })
+    : t('common.export')
+)
 
 /** 标题上只说明这次会导出什么，不提供切换 */
-const scopeText = computed(
-  () => `${selected.value.length ? '已选' : '全部'} ${targets.value.length} 个`
+const scopeText = computed(() =>
+  t(selected.value.length ? 'accountIo.scopeSelected' : 'accountIo.scopeAll', {
+    count: targets.value.length
+  })
 )
 
 const formats = computed<{ value: ExportFormat; label: string; icon: Component; desc: string }[]>(() => [
-  { value: 'json', label: 'JSON', icon: FileOutlined, desc: '完整数据，可用于导入，完美适配Kiro Manager Lite。' },
+  { value: 'json', label: 'JSON', icon: FileOutlined, desc: t('accountIo.formatJsonDesc') },
   {
     value: 'oidc',
-    label: '精简 JSON（兼容性高）',
+    label: t('accountIo.formatOidc'),
     icon: CodeOutlined,
-    desc: '兼容各大主流 Kiro 账号管理器，也可粘贴到批量添加。'
+    desc: t('accountIo.formatOidcDesc')
   },
-  { value: 'kami', label: '卡密', icon: KeyOutlined, desc: fieldDesc('kami') },
+  { value: 'kami', label: t('accountIo.formatKami'), icon: KeyOutlined, desc: fieldDesc('kami') },
   { value: 'txt', label: 'TXT', icon: FileTextOutlined, desc: fieldDesc('txt') },
-  { value: 'csv', label: 'CSV', icon: TableOutlined, desc: `${fieldDesc('csv')}，Excel 兼容` },
-  { value: 'clipboard', label: '剪贴板', icon: SnippetsOutlined, desc: fieldDesc('clipboard') }
+  { value: 'csv', label: 'CSV', icon: TableOutlined, desc: t('accountIo.formatCsvDesc', { fields: fieldDesc('csv') }) },
+  { value: 'clipboard', label: t('accountIo.formatClipboard'), icon: SnippetsOutlined, desc: fieldDesc('clipboard') }
 ])
 
 /** 卡密 / TXT / CSV / 剪贴板只有 JSON 才有「是否带凭证」的开关，其余按字段决定 */
@@ -174,43 +186,43 @@ function close(): void {
 /** 字段类格式至少要勾一个字段，否则导出的全是空行 */
 function ensureFields(): boolean {
   if (currentFields.value && !checkedFields.value.length) {
-    message.warning('请至少勾选一个导出字段')
+    message.warning(t('accountIo.checkAtLeastOneField'))
     return false
   }
   return true
 }
 
 function copy(): void {
-  if (targets.value.length === 0) return void message.warning('没有可导出的账号')
+  if (targets.value.length === 0) return void message.warning(t('accountIo.noAccountsToExport'))
   if (!ensureFields()) return
-  copyText(content(), `已复制 ${targets.value.length} 个账号到剪贴板`)
+  copyText(content(), t('accountIo.copiedAccounts', { count: targets.value.length }))
   close()
 }
 
 async function saveFile(): Promise<void> {
-  if (targets.value.length === 0) return void message.warning('没有可导出的账号')
+  if (targets.value.length === 0) return void message.warning(t('accountIo.noAccountsToExport'))
   if (!ensureFields()) return
   const filename = exportFilename(format.value, targets.value)
   const res = await window.api.exportToFile(content(), filename)
-  if (!res.success) return void message.error(res.error || '导出失败')
+  if (!res.success) return void message.error(res.error || t('accountIo.exportFailed'))
   if (!res.data?.saved) return
-  message.success(`已导出 ${targets.value.length} 个账号`)
+  message.success(t('accountIo.exportedAccounts', { count: targets.value.length }))
   close()
 }
 
 /** 多账号时才有意义：把当前格式的单个文件压成 zip */
 async function saveZip(): Promise<void> {
-  if (targets.value.length === 0) return void message.warning('没有可导出的账号')
+  if (targets.value.length === 0) return void message.warning(t('accountIo.noAccountsToExport'))
   if (!ensureFields()) return
   const bundle: ExportBundle = {
     files: [{ name: exportFilename(format.value, targets.value), content: content() }]
   }
-  await sendZip(bundle, `已打包导出 ${targets.value.length} 个账号`)
+  await sendZip(bundle, t('accountIo.zipExported', { count: targets.value.length }))
 }
 
 /** 逐个分割：每账号一个 JSON，再加 all.json / all.txt / all.xlsx，一起压成 zip */
 async function saveSplitZip(): Promise<void> {
-  if (targets.value.length === 0) return void message.warning('没有可导出的账号')
+  if (targets.value.length === 0) return void message.warning(t('accountIo.noAccountsToExport'))
   if (!ensureFields()) return
   const bundle = buildSplitBundle(format.value, targets.value, {
     includeCredentials: effectiveCredentials.value,
@@ -218,7 +230,7 @@ async function saveSplitZip(): Promise<void> {
     groups: accountsStore.groups,
     fields: currentFields.value ?? undefined
   })
-  await sendZip(bundle, `已分割导出 ${targets.value.length} 个账号`)
+  await sendZip(bundle, t('accountIo.splitExported', { count: targets.value.length }))
 }
 
 async function sendZip(bundle: ExportBundle, successText: string): Promise<void> {
@@ -226,9 +238,9 @@ async function sendZip(bundle: ExportBundle, successText: string): Promise<void>
   try {
     // 响应式代理无法结构化克隆，过 IPC 前先剥成普通对象
     const res = await window.api.exportToZip(toPlain(bundle), bundleFilename(targets.value))
-    if (!res.success) return void message.error(res.error || '导出失败')
+    if (!res.success) return void message.error(res.error || t('accountIo.exportFailed'))
     if (!res.data?.saved) return
-    message.success(`${successText}（共 ${res.data.count ?? 0} 个文件）`)
+    message.success(t('accountIo.zipDoneWithFiles', { text: successText, count: res.data.count ?? 0 }))
     close()
   } finally {
     zipping.value = false
@@ -246,7 +258,7 @@ function submit(): void {
     <template #title>
       <span class="kal-export-title">
         <UploadOutlined />
-        导出账号
+        {{ $t('accountIo.exportTitle') }}
         <a-tag style="margin: 0">{{ scopeText }}</a-tag>
       </span>
     </template>
@@ -277,27 +289,27 @@ function submit(): void {
     />
     <div v-else-if="supportsCredentialToggle" class="kal-export-credential">
       <a-checkbox v-model:checked="includeCredentials">
-        <span class="credential-title">包含凭证信息</span>
+        <span class="credential-title">{{ $t('accountIo.includeCredentials') }}</span>
         <div class="muted" style="font-size: 12px">
-          包含 Token 等敏感数据，可用于完整导入
+          {{ $t('accountIo.includeCredentialsHint') }}
         </div>
       </a-checkbox>
     </div>
     <div v-else class="kal-export-credential muted" style="font-size: 12px">
-      该格式固定包含 Token 等凭证，导出后请妥善保管，不要上传到公开位置。
+      {{ $t('accountIo.fixedCredentialsWarning') }}
     </div>
 
     <a-space style="width: 100%; justify-content: flex-end; margin-top: 16px">
-      <a-button @click="close">取消</a-button>
+      <a-button @click="close">{{ $t('common.cancel') }}</a-button>
       <a-button v-if="showCopyButton" @click="copy">
         <template #icon><CopyOutlined /></template>
-        复制到剪贴板{{ countSuffix }}
+        {{ copyButtonText }}
       </a-button>
       <!-- 多账号时导出按钮右侧挂一个下拉，提供打包与分割两种方式 -->
       <a-button-group v-if="canBundle">
         <a-button type="primary" :loading="zipping" @click="submit">
           <template #icon><UploadOutlined /></template>
-          导出{{ countSuffix }}
+          {{ exportButtonText }}
         </a-button>
         <a-dropdown placement="topRight">
           <a-button type="primary" :loading="zipping">
@@ -307,11 +319,11 @@ function submit(): void {
             <a-menu>
               <a-menu-item key="zip" @click="saveZip">
                 <FileZipOutlined />
-                导出为压缩包
+                {{ $t('accountIo.exportAsZip') }}
               </a-menu-item>
               <a-menu-item key="split" @click="saveSplitZip">
                 <SnippetsOutlined />
-                逐个分割导出
+                {{ $t('accountIo.splitExport') }}
               </a-menu-item>
             </a-menu>
           </template>
@@ -323,7 +335,7 @@ function submit(): void {
           <SnippetsOutlined v-if="format === 'clipboard'" />
           <UploadOutlined v-else />
         </template>
-        {{ format === 'clipboard' ? '复制到剪贴板' : '导出' }}{{ countSuffix }}
+        {{ format === 'clipboard' ? copyButtonText : exportButtonText }}
       </a-button>
     </a-space>
   </a-modal>

@@ -1,6 +1,7 @@
 import { acceptHMRUpdate, defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import type { UpdateCheckResult, UpdateProgress } from '@shared/types'
+import { t } from '@/i18n'
 
 const CACHE_KEY = 'kal:update-check:v1'
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000
@@ -84,13 +85,13 @@ export const useUpdateStore = defineStore('update', () => {
       try {
         const response = await window.api.checkUpdate()
         if (!response.success || !response.data) {
-          return { error: response.error || '检查更新失败，请稍后再试' }
+          return { error: response.error || t('components.updateCheckFailed') }
         }
         result.value = response.data
         writeCache(response.data)
         return { data: response.data }
       } catch (error) {
-        return { error: error instanceof Error ? error.message : '检查更新失败，请稍后再试' }
+        return { error: error instanceof Error ? error.message : t('components.updateCheckFailed') }
       } finally {
         checking.value = false
         request = null
@@ -107,6 +108,8 @@ export const useUpdateStore = defineStore('update', () => {
   async function initialize(currentVersion: string): Promise<void> {
     if (initialized || !currentVersion) return
     initialized = true
+    const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined
+    if (navigation?.type === 'reload') void resumeProgress()
     const cache = readCache(currentVersion)
     if (cache) {
       result.value = cache.result
@@ -153,8 +156,20 @@ export const useUpdateStore = defineStore('update', () => {
     if (unsubscribe) return
     unsubscribe = window.api.onUpdateProgress((next) => {
       progress.value = next
-      if (next.phase === 'canceled') overlayOpen.value = false
+      overlayOpen.value = next.phase !== 'idle' && next.phase !== 'canceled'
     })
+  }
+
+  // Subscribe before asking for a snapshot. A newer push or an explicit
+  // user action during the round trip always wins over the older response.
+  async function resumeProgress(): Promise<void> {
+    listen()
+    const snapshot = await window.api.getUpdateProgress().catch(() => undefined)
+    if (progress.value || !snapshot?.success || !snapshot.data) return
+    const { phase } = snapshot.data
+    if (phase === 'idle' || phase === 'canceled') return
+    progress.value = snapshot.data
+    overlayOpen.value = true
   }
 
   async function startUpdate(): Promise<void> {
@@ -172,7 +187,7 @@ export const useUpdateStore = defineStore('update', () => {
     }
     const res = await window.api.downloadUpdate(version)
     if (res.success && res.data) progress.value = res.data
-    else progress.value = { ...progress.value, phase: 'error', error: res.error || '下载失败' }
+    else progress.value = { ...progress.value, phase: 'error', error: res.error || t('components.downloadFailed') }
     if (progress.value?.phase === 'canceled') overlayOpen.value = false
   }
 
@@ -186,7 +201,7 @@ export const useUpdateStore = defineStore('update', () => {
 
   async function installUpdate(): Promise<{ error?: string; quitting?: boolean }> {
     const res = await window.api.installUpdate()
-    if (!res.success) return { error: res.error || '启动安装失败' }
+    if (!res.success) return { error: res.error || t('components.updateInstallFailed') }
     return { quitting: res.data?.quitting === true }
   }
 

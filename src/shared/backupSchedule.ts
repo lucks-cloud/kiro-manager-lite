@@ -1,4 +1,6 @@
 // 备份计划的周期定义与「下次执行时间」计算；主进程排程和设置页展示共用这一份
+import { t } from './i18n'
+import type { SharedMessageKey } from './locales/types'
 
 /**
  * 周期类型，对应设置页下拉里的几项：
@@ -10,7 +12,7 @@
  *  - week：每周 weekday 的 hour:minute
  *  - month：每月 day 号的 hour:minute（当月没有这一天时取当月最后一天）
  */
-export type BackupCycleType = 'day' | 'nDays' | 'hour' | 'nHours' | 'nMinutes' | 'week' | 'month'
+type BackupCycleType = 'day' | 'nDays' | 'hour' | 'nHours' | 'nMinutes' | 'week' | 'month'
 
 export interface BackupCycle {
   type: BackupCycleType
@@ -34,17 +36,41 @@ export const DEFAULT_BACKUP_CYCLE: BackupCycle = {
   minute: 0
 }
 
+// label 写成 getter：每次读取都取当前语言的文案
 export const BACKUP_CYCLE_OPTIONS: { value: BackupCycleType; label: string }[] = [
-  { value: 'day', label: '每天' },
-  { value: 'nDays', label: 'N天' },
-  { value: 'hour', label: '每小时' },
-  { value: 'nHours', label: 'N小时' },
-  { value: 'nMinutes', label: 'N分钟' },
-  { value: 'week', label: '每周' },
-  { value: 'month', label: '每月' }
+  { value: 'day', get label() { return t('shared.backupCycleDay') } },
+  { value: 'nDays', get label() { return t('shared.backupCycleNDays') } },
+  { value: 'hour', get label() { return t('shared.backupCycleHour') } },
+  { value: 'nHours', get label() { return t('shared.backupCycleNHours') } },
+  { value: 'nMinutes', get label() { return t('shared.backupCycleNMinutes') } },
+  { value: 'week', get label() { return t('shared.backupCycleWeek') } },
+  { value: 'month', get label() { return t('shared.backupCycleMonth') } }
 ]
 
-export const WEEKDAY_LABELS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
+/** 周日 … 周六的文案 key，下标与 Date.getDay 一致 */
+const WEEKDAY_KEYS: readonly SharedMessageKey[] = [
+  'shared.backupWeekdaySun',
+  'shared.backupWeekdayMon',
+  'shared.backupWeekdayTue',
+  'shared.backupWeekdayWed',
+  'shared.backupWeekdayThu',
+  'shared.backupWeekdayFri',
+  'shared.backupWeekdaySat'
+]
+
+/**
+ * 周日 … 周六的显示名，下标与 Date.getDay 一致。
+ * 纯字符串数组没法逐项写 getter，所以用 Proxy 包一层：按下标读取时现取当前语言的文案，
+ * map / forEach / 展开 / join 等数组方法都经由下标读取，同样拿到当前语言；length 等其余属性照常转给原数组。
+ */
+export const WEEKDAY_LABELS: readonly string[] = new Proxy(WEEKDAY_KEYS, {
+  get(target, prop, receiver) {
+    if (typeof prop === 'string' && /^\d+$/.test(prop) && prop in target) {
+      return t(target[Number(prop)])
+    }
+    return Reflect.get(target, prop, receiver)
+  }
+})
 
 /** 保留份数的上下限：至少留一份，上限防止误填成几万份把磁盘写满 */
 export const BACKUP_KEEP_MIN = 1
@@ -153,18 +179,22 @@ export function describeBackupCycle(cycle: BackupCycle): string {
   const time = `${pad(c.hour)}:${pad(c.minute)}`
   switch (c.type) {
     case 'day':
-      return `每天 ${time} 执行一次`
+      return t('shared.backupCycleDescDay', { time })
     case 'nDays':
-      return `每隔 ${c.n} 天的 ${time} 执行一次`
+      return t('shared.backupCycleDescNDays', { n: c.n, time })
     case 'hour':
-      return `每小时的第 ${c.minute} 分钟执行一次`
+      return t('shared.backupCycleDescHour', { minute: c.minute })
     case 'nHours':
-      return `每隔 ${c.n} 小时${c.minute ? ` ${c.minute} 分钟` : ''}执行一次`
+      return c.minute
+        ? t('shared.backupCycleDescNHoursMinutes', { n: c.n, minute: c.minute })
+        : t('shared.backupCycleDescNHours', { n: c.n })
     case 'nMinutes':
-      return `每隔 ${c.n} 分钟执行一次`
+      return t('shared.backupCycleDescNMinutes', { n: c.n })
     case 'week':
-      return `每${WEEKDAY_LABELS[c.weekday]} ${time} 执行一次`
+      return t('shared.backupCycleDescWeek', { weekday: WEEKDAY_LABELS[c.weekday], time })
     case 'month':
-      return `每月 ${c.day} 号 ${time} 执行一次${c.day > 28 ? '（当月没有这一天时取最后一天）' : ''}`
+      return c.day > 28
+        ? t('shared.backupCycleDescMonthLastDay', { day: c.day, time })
+        : t('shared.backupCycleDescMonth', { day: c.day, time })
   }
 }

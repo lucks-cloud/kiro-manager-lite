@@ -1,6 +1,7 @@
 // ============================================
 // 账户管理 —— 主进程 / 渲染进程共享类型
 // ============================================
+import { CLOUD_PRESETS, type CloudMode } from './cloud'
 import { DEFAULT_REGION } from './regions'
 import { DEFAULT_BACKUP_CYCLE, DEFAULT_BACKUP_KEEP, type BackupCycle } from './backupSchedule'
 import { DEFAULT_PORTAL_LOCALE, type PortalLocale } from './portalLocale'
@@ -12,6 +13,7 @@ import {
   type KeyPrivacyField
 } from './privacyFields'
 import type { ModelEffort } from './modelSchema'
+import type { LanguageCode, LanguageSetting } from './i18n/core'
 
 export type IdpType = 'BuilderId' | 'Github' | 'Google' | 'Enterprise'
 
@@ -62,7 +64,7 @@ export interface BonusUsage {
 }
 
 /** 资源（积分）详情 */
-export interface ResourceDetail {
+interface ResourceDetail {
   resourceType?: string
   displayName?: string
   displayNamePlural?: string
@@ -89,6 +91,13 @@ export interface AccountUsage {
   resourceDetail?: ResourceDetail
 }
 
+/** 账号或 API Key 最近各时间窗口的积分消耗。 */
+export interface RecentUsage {
+  m30: number
+  m60: number
+  h24: number
+}
+
 /** 积分变化日志的一条记录（以账号为单位保存） */
 export interface UsageHistoryEntry {
   /** 记录时间戳（ms） */
@@ -108,6 +117,23 @@ export interface UsageHistoryEntry {
   /** 奖励额度合计 */
   bonusCurrent?: number
   bonusLimit?: number
+}
+
+/** 用量曲线的按列回复。每列按原顺序对齐，缺失的可选值用 null 表示。 */
+export interface UsageHistoryColumns {
+  at: number[]
+  current: number[]
+  limit: number[]
+  delta: number[]
+  percentUsed: number[]
+  minTime: number
+  maxTime: number
+  maxCurrent: number
+  consumed: number
+  extra: Partial<Record<
+    'baseCurrent' | 'baseLimit' | 'freeTrialCurrent' | 'freeTrialLimit' | 'bonusCurrent' | 'bonusLimit',
+    (number | null)[]
+  >>
 }
 
 /** 订阅 */
@@ -224,6 +250,7 @@ export interface AccountImportItem {
   clientId?: string
   clientSecret?: string
   region?: string
+  profileArn?: string
   provider?: string
   nickname?: string
 }
@@ -259,11 +286,6 @@ export interface BatchResult {
   failed: number
   skipped: number
   messages: string[]
-  /**
-   * 失败的原始导入条目，供「重试失败 / 导出失败」使用。
-   * 仅 importItems（凭证条目导入）会填充；完整备份恢复不涉及。
-   */
-  failedItems?: AccountImportItem[]
   /** 批量刷新被用户终止 */
   aborted?: boolean
 }
@@ -341,6 +363,24 @@ export interface RefreshTaskLog {
   items: RefreshTaskItem[]
 }
 
+export interface RefreshDetailQuery {
+  page: number
+  filter: 'all' | 'ok' | 'fail'
+  keyword: string
+}
+
+/** 只读详情。带分页信息时 items 已筛选、倒序，indices 指向原始记录。 */
+export interface RefreshTaskDetail extends RefreshTaskLog {
+  detailPage?: {
+    version: string
+    page: number
+    matched: number
+    total: number
+    okCount: number
+    indices: number[]
+  }
+}
+
 // ============ IPC 结果 ============
 
 export interface IpcResult<T = undefined> {
@@ -415,6 +455,7 @@ export interface AccountApiKeyItem {
 }
 
 export interface AccountApiKeyList {
+  profileArn?: string
   keys: AccountApiKeyItem[]
   region: string
   refreshed?: RefreshTokenResult
@@ -422,6 +463,7 @@ export interface AccountApiKeyList {
 
 /** 删除某个 API Key 的结果，refreshed 用于同步刷新过的凭证 */
 export interface DeleteApiKeyResult {
+  profileArn?: string
   keyId: string
   refreshed?: RefreshTokenResult
 }
@@ -469,11 +511,21 @@ export interface LogQuery {
   since?: number
   /** 最多返回多少条（取最新的） */
   limit?: number
+  /** 相同条件下已读取的全局日志序号。无法增量读取时返回完整查询结果。 */
+  afterId?: number
+  /** 时间窗口刷新时，游标所对应的上次查询下界。 */
+  previousSince?: number
 }
 
 export interface LogQueryResult {
   /** 按时间升序返回，便于界面直接追加显示 */
   entries: LogEntry[]
+  /** 所有日志的最大序号，与筛选无关。缓冲区为空时为 0。 */
+  cursor?: number
+  /** 仅在增量结果中回传请求的游标；缺失时 entries 为完整快照。 */
+  afterId?: number
+  /** 增量查询时缓冲区仍保留的最小序号，早于此序号的旧行应丢弃。 */
+  firstId?: number
   /** 命中筛选的总条数（可能大于 entries.length） */
   matched: number
   /** 当前保留的日志总条数 */
@@ -628,7 +680,7 @@ export interface KiroCliLoginResult extends KiroCliWriteResult {
 }
 
 /** 单个工具的安装检测结果 */
-export interface KiroToolInstall {
+interface KiroToolInstall {
   installed: boolean
   /** 找到的可执行文件 / .app 位置；没找到为 null */
   path: string | null
@@ -711,7 +763,7 @@ export interface ChatTestInput {
 }
 
 /** 官方响应流里的一帧：事件类型 + 原样的负载 */
-export interface ChatRawFrame {
+interface ChatRawFrame {
   /** :event-type；异常帧是 :exception-type */
   type: string
   /** 负载（JSON 能解析就是对象，否则是原文字符串） */
@@ -828,6 +880,8 @@ export interface AppInfo {
   /** 应用数据目录：主库、历史记录、日志、备份都在这下面 */
   dataDir: string
   backupDir: string
+  /** 操作系统首选语言对应的界面语言，「跟随系统」时用它（渲染进程的 navigator.language 会被 --lang 改掉，不可靠） */
+  systemLanguage: LanguageCode
 }
 
 // ============================================
@@ -862,6 +916,14 @@ export interface XlsxSheet {
   columns: XlsxColumn[]
   /** 数据行，顺序与 columns 对应 */
   rows: XlsxCellValue[][]
+  /** 已归档的分页详情由桌面端从同一版本生成所有匹配行，此时 rows 为空。 */
+  refresh?: Omit<RefreshDetailQuery, 'page'> & {
+    id: string
+    version: string
+    matched: number
+    successLabel: string
+    failedLabel: string
+  }
 }
 
 /** 打包导出：把多个文本文件装进一个 zip */
@@ -994,7 +1056,7 @@ export type ProxyEndpoint = 'auto' | 'codewhisperer' | 'amazonq'
  * force（一律用默认模型）界面上不提供，读取配置时会被归一成 client，
  * 类型里保留它，是因为已存配置里可能还有这个值。
  */
-export type ProxyModelMode = 'client' | 'force'
+type ProxyModelMode = 'client' | 'force'
 
 export interface ProxyConfig {
   port: number
@@ -1071,13 +1133,29 @@ export interface ProxyConfig {
   heartbeatIntervalSec: number
   /** 应用启动时自动启动反代 */
   autoStart: boolean
+  /**
+   * 会话粘连：同一段对话一小时内优先用上次成功的账号，新对话优先分给绑定会话最少的账号。
+   * 上游的提示缓存按账号隔离，按请求轮询会把同一段对话打散，缓存命中不了。
+   * 关掉后按请求轮询（conversationId 仍按会话固定）。
+   */
+  sessionAffinity: boolean
 }
+
+/** 会话键从哪来：客户端自带的会话标识 / 请求头 / 按内容指纹兜底 */
+export type ProxySessionSource = 'client' | 'header' | 'fingerprint'
+
+/**
+ * 会话粘连的选号结果：
+ *  hit = 沿用了绑定的账号；new = 新会话，按绑定最少分配；
+ *  rebound = 绑定的账号这次用不了，换了别的号并改绑；off = 粘连已关闭
+ */
+export type ProxyStickyOutcome = 'hit' | 'new' | 'rebound' | 'off'
 
 export const DEFAULT_PROXY_CONFIG: ProxyConfig = {
   port: 8990,
   allowLan: false,
   apiKey: '',
-  defaultKeyName: '默认',
+  defaultKeyName: '默认', // i18n-ignore：会持久化进设置（proxyConfig）的数据默认值，用户可改名，不是界面文案
   defaultKeyCreditLimit: 0,
   requireApiKey: true,
   accountSource: 'account',
@@ -1106,7 +1184,8 @@ export const DEFAULT_PROXY_CONFIG: ProxyConfig = {
   upstreamKeepAliveSec: 60,
   heartbeatEnabled: true,
   heartbeatIntervalSec: 15,
-  autoStart: false
+  autoStart: false,
+  sessionAffinity: true
 }
 
 /** Kiro CLI 环境变量 KIRO_API_KEY 的当前状态 */
@@ -1130,6 +1209,18 @@ export const HEARTBEAT_MAX_SEC = 120
 export const PAYLOAD_LIMIT_MIN_KB = 256
 export const PAYLOAD_LIMIT_MAX_KB = 204_800
 
+/** 页面恢复到前台时只补回实时数据。 */
+export interface ProxyActivityRequest {
+  activity: true
+  includeUsage: boolean
+}
+
+export interface ProxyActivity {
+  status: ProxyStatus
+  logs: ProxyLogEntry[]
+  usage: ProxyAccountUsage[]
+}
+
 export interface ProxyStatus {
   running: boolean
   port: number
@@ -1144,6 +1235,9 @@ export interface ProxyStatus {
   /** 成功请求的输入 / 输出 token 累计；界面上的「消耗 Tokens」是两者之和 */
   inputTokens: number
   outputTokens: number
+  /** 成功请求的缓存读取 / 写入累计（输入 token 的一部分），口径见 ProxyLogEntry.cacheSource */
+  cacheReadTokens: number
+  cacheCreationTokens: number
 }
 
 export type ProxyProtocol = 'anthropic' | 'openai' | 'responses' | 'gemini'
@@ -1173,6 +1267,11 @@ export interface ProxyLogEntry {
   keyName?: string
   /** 客户端带来的完整 Key 值：详情里要能认出、复制实际用的是哪串，名称可能被改过或重名 */
   keyValue?: string
+  /**
+   * 发请求的客户端：按「一键写入」时 Key 带的后缀认出（见 proxyKeys.clientProxyKey）。
+   * 手动配置、升级前写入的客户端用的是不带后缀的 Key，认不出时为空。
+   */
+  client?: ProxyClientTarget
   state: 'pending' | 'streaming' | 'success' | 'error'
   httpStatus?: number
   /** 总尝试次数（含首次） */
@@ -1194,8 +1293,18 @@ export interface ProxyLogEntry {
    * 留着这个字段是为了官方以后开始回报时界面能直接显示。
    */
   upstreamModel?: string
+  /** 输入 token，含缓存读取与写入的部分 */
   inputTokens?: number
   outputTokens?: number
+  /** 输入里命中缓存、按缓存读取计的 token */
+  cacheReadTokens?: number
+  /** 输入里新写进缓存的 token */
+  cacheCreationTokens?: number
+  /**
+   * 缓存读写数从哪来：upstream 是 Kiro 在 metadataEvent.tokenUsage 里给的真实值；
+   * estimated 是本地按提示前缀估算的（Kiro 目前不下发缓存用量，见 proxyCacheMeter）
+   */
+  cacheSource?: 'upstream' | 'estimated'
   /** 服务端 meteringEvent 给出的积分消耗 */
   credits?: number
   toolCalls?: number
@@ -1211,6 +1320,11 @@ export interface ProxyLogEntry {
   error?: string
   /** 重试过程说明，如「账号 A 403，换账号 B」 */
   retries: string[]
+  /** 发给上游的 conversationId（同一会话固定不变），用来在日志里认出同一段对话 */
+  sessionId?: string
+  sessionSource?: ProxySessionSource
+  /** 会话粘连的选号结果 */
+  sticky?: ProxyStickyOutcome
 }
 
 // ============ 反代的多 API Key ============
@@ -1267,9 +1381,22 @@ export interface ProxyKeyUsage {
   byModel: Record<string, ProxyKeyStats>
   /** 按本地日期（YYYY-MM-DD）汇总，画每日折线用 */
   byDay: Record<string, ProxyKeyStats>
-  /** 最近的明细，新的在前，有上限 */
+  /** 全部明细，新的在前。摘要接口只返回第一页。 */
   recent: ProxyKeyUsageRecord[]
   lastUsedAt?: number
+}
+
+export type ProxyUsageRequest =
+  | { id: string; mode: 'summary' }
+  | { id: string; mode: 'page'; baseCount: number; offset: number; firstAt: number | null }
+
+export interface ProxyUsageSummary extends ProxyKeyUsage {
+  recentCount: number
+}
+
+export interface ProxyUsagePage {
+  rows: ProxyKeyUsageRecord[]
+  stale: boolean
 }
 
 /** 列表里的一行：Key 本身 + 总计，不带明细，避免列表一刷就搬几千条记录过 IPC */
@@ -1308,7 +1435,7 @@ export interface ProxyModelCache {
 /**
  * 可一键接入的桌面 agent。
  * codex 是命令行版（走独立 profile），codexApp 是桌面版（只认全局默认 provider）。
- * cursor 不写入文件（它的配置在 UI 里手动填），只提供复制信息的卡片。
+ * Cursor 使用随包离线安装的 Cursor++，通过 providers.json 接入。
  */
 export type ProxyClientTarget =
   | 'claudeCode'
@@ -1316,6 +1443,7 @@ export type ProxyClientTarget =
   | 'codex'
   | 'codexApp'
   | 'cursor'
+  | 'kiroIde'
   | 'vscode'
   /** DeepSeek Harness 命令行版（dsh web），用我们自己的 profile */
   | 'deepseek'
@@ -1329,6 +1457,23 @@ export type ProxyClientTarget =
   | 'zcode'
   /** 月之暗面 Kimi Code 桌面版，读 ~/.kimi-code/config.toml 的 providers / models */
   | 'kimi'
+
+/** 全部可接入的客户端；按 Key 后缀认客户端（proxyKeys.clientOfKey）时逐个比对 */
+export const PROXY_CLIENT_TARGETS: readonly ProxyClientTarget[] = [
+  'claudeCode',
+  'claudeApp',
+  'codex',
+  'codexApp',
+  'cursor',
+  'kiroIde',
+  'vscode',
+  'deepseek',
+  'deepseekApp',
+  'workbuddy',
+  'qoder',
+  'zcode',
+  'kimi'
+]
 
 export interface ProxyClientState {
   target: ProxyClientTarget
@@ -1350,6 +1495,230 @@ export interface ProxyClientState {
   command?: string
   /** 检测到的隐患，例如全局配置被别的工具改过 */
   warning?: string
+  /**
+   * 当前接入的是本地反代还是某个 API反代供应商；没接入（或接入状态对不上任何一方）时为空。
+   * 一个客户端同一时间只接一方：两边共用同一个写入位置，后写的覆盖先写的，原始备份不变。
+   */
+  connectedTo?: { kind: 'local' } | { kind: 'relay'; providerId: string; providerName: string }
+  /**
+   * 当前选中的 API反代供应商是否支持这个客户端需要的协议；没选供应商时为 false。
+   * 例如 Claude Code 只能走 Anthropic 协议，Codex 只能走 Responses。
+   */
+  relaySupported?: boolean
+}
+
+// ============ API反代（第三方模型供应商，经本机转发） ============
+//
+// 客户端里写的是本机转发服务的地址（127.0.0.1:<端口>）和这个客户端专用的本机 Key，
+// 转发服务按 Key 认出是哪个客户端、它接的是哪个供应商，换上供应商的真实地址与 Key 原样转发，
+// 不做协议转换。每个请求都经过本应用，所以能记下完整日志（见 RelayLogEntry）；
+// 与本地反代的区别是请求最终发给第三方供应商，而不是 Kiro。
+
+/** 供应商支持的协议：Anthropic Messages、OpenAI Chat Completions、OpenAI Responses */
+export type RelayProtocol = 'anthropic' | 'openai' | 'responses'
+
+/**
+ * 供应商的一个模型，即模型列表里的一行。
+ * 除 id 外都可不填，写入客户端时没填的按缺省处理（显示名用 id、上下文按 200K、不出档位菜单）。
+ */
+export interface RelayModel {
+  /** 实际请求模型：请求里发给供应商的 model */
+  id: string
+  /** 显示名：客户端模型菜单里显示的名字；不填时用 id */
+  name?: string
+  /** 上下文窗口（token） */
+  contextWindow?: number
+  /** 单次输出上限（token）；不填按 64K */
+  maxOutputTokens?: number
+  /** 能不能收图片；不填按能收处理（与本地反代对旧缓存的处理一致） */
+  images?: boolean
+  /** 支持的思考等级，由浅到深，取值见 RELAY_EFFORT_LEVELS；不填表示不声明档位 */
+  efforts?: string[]
+}
+
+/** 「获取模型列表」拿到的一个模型 */
+export interface RelayFetchedModel {
+  id: string
+  /** 供应商返回的显示名，不参与实际请求 */
+  name?: string
+  /** 接口返回的 owned_by（new-api 系中转站会给，如 claude、newapi），选择器里显示在右侧 */
+  ownedBy?: string
+}
+
+/** 模型资料的来源：models.dev 的公开模型库，或本机本地反代从 Kiro 账号拉到的模型列表 */
+export type RelayModelMetaSource = 'models.dev' | 'kiro'
+
+/**
+ * 查到的模型资料（中转站自己的 /v1/models 只给 id，这些都得另外查）。
+ * 只有查到的字段才有值；选择器据此显示「1M · 推理 · 图片」，应用到模型列表时只补空着的格。
+ */
+export interface RelayModelMeta {
+  contextWindow?: number
+  maxOutputTokens?: number
+  /** 支持推理（有的模型只有开关、没有档位，如 glm-5） */
+  reasoning?: boolean
+  /** 思考等级，已按 RELAY_EFFORT_LEVELS 过滤并排序 */
+  efforts?: string[]
+  /** 能不能收图片；资料里没写输入模态时为 undefined */
+  images?: boolean
+  /**
+   * models.dev 里原厂条目缺失、改按同一模型各家托管条目取常见值时，参与统计的条目数。
+   * 界面在悬停提示里写明「按 N 家的常见值」，这类值更要用户核对。
+   */
+  consensusOf?: number
+  sources: RelayModelMetaSource[]
+}
+
+export interface RelayModelMetaInput {
+  /** 供应商的请求地址：models.dev 里能按地址认出是哪家时，优先用那家的资料 */
+  baseUrl: string
+  ids: string[]
+}
+
+export interface RelayModelMetaResult {
+  /** 按模型 id；查不到的不在里面 */
+  metadata: Record<string, RelayModelMeta>
+  /** models.dev 资料的获取时间；一次都没拿到过为 null */
+  modelsDevAt: number | null
+  /** models.dev 这次没拿到（离线、超时）时的原因；用的是旧缓存或只查了本机 Kiro 列表 */
+  modelsDevError?: string
+}
+
+export interface RelayProvider {
+  id: string
+  name: string
+  note?: string
+  /** 官网链接（可选），界面上可点开 */
+  websiteUrl?: string
+  apiKey: string
+  /**
+   * 请求地址，如 https://api.example.com 或 https://api.example.com/v1。
+   * 写入客户端时按协议换算：Anthropic 用去掉 /v1 的根地址，OpenAI / Responses 用带 /v1 的地址。
+   */
+  baseUrl: string
+  /** 供应商支持的协议，决定哪些客户端能接入 */
+  protocols: RelayProtocol[]
+  /**
+   * 模型列表（从供应商获取或手填），按这个顺序写进客户端的模型选择器。
+   * 旧版本存的是纯 id 字符串数组，读出时由 cleanRelayModels 转成这个形状。
+   */
+  models: RelayModel[]
+  /** 写进客户端的默认模型（模型的 id）；为空时取 models 的第一个 */
+  defaultModel?: string
+  createdAt: number
+  updatedAt: number
+}
+
+/** 新建 / 编辑供应商时提交的内容；带 id 表示编辑 */
+export type RelayProviderInput = Omit<RelayProvider, 'id' | 'createdAt' | 'updatedAt'> & { id?: string }
+
+export interface RelayState {
+  providers: RelayProvider[]
+  /** 当前选中的供应商：「一键写入」写的就是它 */
+  currentId: string | null
+}
+
+export interface RelayModelFetchInput {
+  baseUrl: string
+  apiKey: string
+  protocols: RelayProtocol[]
+}
+
+export interface RelayModelFetchResult {
+  models: RelayFetchedModel[]
+  /** 实际取到列表的地址 */
+  url: string
+}
+
+/** 请求地址测速：任何 HTTP 响应都算连通 */
+export interface RelayLatencyResult {
+  url: string
+  ok: boolean
+  status?: number
+  latencyMs?: number
+  error?: string
+}
+
+/** API反代本机转发服务的默认端口：紧挨本地反代的 8990 */
+export const DEFAULT_RELAY_SERVER_PORT = 8991
+
+export interface RelayServerConfig {
+  port: number
+  disabled?: boolean
+}
+
+export interface RelayCloseResult {
+  restored: ProxyClientTarget[]
+  failures: string[]
+}
+
+export interface RelayServerStatus {
+  disabled?: boolean
+  running: boolean
+  port: number
+  /** http://127.0.0.1:<端口>，客户端里写的就是它（OpenAI 系再加 /v1） */
+  baseUrl: string
+  /** 没能启动的原因（端口被占用等） */
+  error?: string
+}
+
+/** 转发的是哪种接口：按请求路径判断；models 是取模型列表，other 是其余接口 */
+export type RelayLogProtocol = 'anthropic' | 'openai' | 'responses' | 'models' | 'other'
+
+/**
+ * API反代的一条请求日志：本机转发服务每转发一个请求记一条。
+ * token 的口径统一成 Anthropic 的：inputTokens 是未命中缓存的输入，缓存读取 / 写入另计；
+ * OpenAI 系接口给的 prompt_tokens 含缓存部分，记录时已经减掉。
+ */
+export interface RelayLogEntry {
+  id: number
+  at: number
+  /** 发起请求的客户端（按它的本机 Key 认出来） */
+  client: ProxyClientTarget
+  providerId?: string
+  providerName?: string
+  protocol: RelayLogProtocol
+  method: string
+  /** 客户端请求的路径（不含查询串），如 /v1/messages */
+  path: string
+  stream: boolean
+  /** 请求里的 model；取不到为空串 */
+  model: string
+  /** 供应商在响应里报的模型，与请求的不同时才有意义（中转站改名、自动路由） */
+  upstreamModel?: string
+  state: 'pending' | 'streaming' | 'success' | 'error'
+  /** 供应商返回的 HTTP 状态码；没连上供应商时是本应用回给客户端的 502 / 499 等 */
+  status?: number
+  durationMs?: number
+  /** 收到供应商响应头的耗时 */
+  firstByteMs?: number
+  inputTokens?: number
+  outputTokens?: number
+  cacheReadTokens?: number
+  cacheCreationTokens?: number
+  /** 供应商的响应里没有用量（不规范的中转站），token 都记为空 */
+  usageMissing?: boolean
+  error?: string
+  requestBytes?: number
+  responseBytes?: number
+  /** 实际转发到的供应商地址（域名 + 路径），方便排查换算得对不对 */
+  upstreamUrl?: string
+}
+
+export interface RelayLogStats {
+  requests: number
+  succeeded: number
+  failed: number
+  inputTokens: number
+  outputTokens: number
+  cacheReadTokens: number
+  cacheCreationTokens: number
+}
+
+export interface RelayLogsResult {
+  /** 按时间倒序 */
+  logs: RelayLogEntry[]
+  stats: RelayLogStats
 }
 
 // ============ 网络检测 ============
@@ -1417,7 +1786,7 @@ export interface UpdateAsset {
 }
 
 /** 应用内更新的阶段 */
-export type UpdatePhase =
+type UpdatePhase =
   | 'idle'
   | 'downloading'
   | 'verifying'
@@ -1470,6 +1839,11 @@ export type LayoutMode = 'side' | 'top'
 export const DEFAULT_PRIMARY_COLOR = '#7c3aed'
 
 export interface AppSettings {
+  /**
+   * 界面语言：具体语言代码，或 system 跟随系统（见 shared/i18n/core 的 LANGUAGES）。
+   * 新装默认跟随系统；从没有这项的旧版本升级上来的按简体中文处理（见主进程 store.getSettings），界面不会突然换语言。
+   */
+  language: LanguageSetting
   /** 主题色，十六进制色值 */
   primaryColor: string
   /**
@@ -1527,6 +1901,16 @@ export interface AppSettings {
    */
   refreshThrottleEvery: number
   refreshThrottleWaitSeconds: number
+  /**
+   * 额度用完的账号不再刷新积分余量（自动刷新与未勾选时的全量刷新）。
+   * 到了额度重置时间自动恢复刷新；开了超额付费的账号不算用完。判定见 shared/refreshPolicy。
+   */
+  skipExhaustedAccountUsage: boolean
+  /**
+   * 额度用完的账号不再刷新密钥，生效范围与恢复时机同 skipExhaustedAccountUsage。
+   * IDE 当前登录的账号不受影响，照常刷新。判定见 shared/refreshPolicy 的 accountRefreshPlan。
+   */
+  skipExhaustedAccountKey: boolean
   /** 用量接口类型 */
   usageApiType: 'rest' | 'cbor'
   /**
@@ -1534,9 +1918,16 @@ export interface AppSettings {
    * 避免一次性发起全部请求把内存和接口打满。
    */
   importConcurrency: number
+  /** 批量获取模型、批量生成 API Key、批量生成订阅链接同时执行的条目数，在各弹窗底部修改 */
+  batchConcurrency: number
   /** 网络代理 */
   proxyEnabled: boolean
   proxyUrl: string
+  cloudEnabled: boolean
+  cloudUrl: string
+  cloudCustomUrls: string[]
+  /** 自定义地址加入时探测到的模式（中继 / 直连），用于界面标注与确认提示。 */
+  cloudCustomModes: Record<string, CloudMode>
   /** 删除前二次确认 */
   confirmBeforeDelete: boolean
   /** 自动刷新 API Key 的订阅与积分用量 */
@@ -1548,6 +1939,14 @@ export interface AppSettings {
   /** API Key 刷新的频率限制，含义同 refreshThrottleEvery / refreshThrottleWaitSeconds */
   apiKeyThrottleEvery: number
   apiKeyThrottleWaitSeconds: number
+  /** 额度用完的 API Key 不再刷新用量，含义同 skipExhaustedAccountUsage */
+  skipExhaustedKeyUsage: boolean
+  /**
+   * API Key 用量接口：management = 管理面 Get-Usage-Limits（Kiro IDE 的 API Key 模式用的），
+   * rest = Amazon Q 的 getUsageLimits，cbor = 网页门户 GetUserUsageAndLimits。
+   * 三者实测都认 ksk_（需带 tokentype: API_KEY），返回同一份用量；REST / CBOR 失败时回退管理接口。
+   */
+  keyUsageApiType: 'management' | 'rest' | 'cbor'
   /** 删除 API Key 前二次确认 */
   confirmBeforeDeleteApiKey: boolean
   /** 备份计划开关：开启后按 backupCycle 静默导出全部数据（和手动导出的 .kml 完全一致） */
@@ -1603,6 +2002,7 @@ export interface AppSettings {
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
+  language: 'system',
   primaryColor: DEFAULT_PRIMARY_COLOR,
   themeMode: 'auto',
   layoutMode: 'side',
@@ -1624,16 +2024,28 @@ export const DEFAULT_SETTINGS: AppSettings = {
   concurrency: 5,
   refreshThrottleEvery: 100,
   refreshThrottleWaitSeconds: 30,
+  // 默认开启：用完的号在重置前用量不会再变，省掉这部分白跑的请求；到重置时间自动恢复刷新
+  skipExhaustedAccountUsage: true,
+  // 默认关闭：密钥照常刷新，与拆分前只能跳过积分余量时的行为一致
+  skipExhaustedAccountKey: false,
   usageApiType: 'rest',
   importConcurrency: 50,
+  batchConcurrency: 3,
   proxyEnabled: false,
   proxyUrl: '',
+  // 默认开启云端转发，使用第一个官方地址
+  cloudEnabled: true,
+  cloudUrl: CLOUD_PRESETS[0],
+  cloudCustomUrls: [],
+  cloudCustomModes: {},
   confirmBeforeDelete: true,
   autoRefreshApiKeyUsage: true,
   apiKeyUsageRefreshInterval: 5,
   apiKeyRefreshConcurrency: 5,
   apiKeyThrottleEvery: 100,
   apiKeyThrottleWaitSeconds: 30,
+  skipExhaustedKeyUsage: true,
+  keyUsageApiType: 'management',
   confirmBeforeDeleteApiKey: true,
   // 默认开启：每 30 分钟静默备份一次，只留最新 3 份
   backupEnabled: true,
@@ -1659,6 +2071,27 @@ export const DEFAULT_SETTINGS: AppSettings = {
 // ============================================
 // Key 管理（Kiro API Key / ksk_ 网关）
 // ============================================
+
+/** 与输入的非空行一一对应。重复行复用已存在的条目 ID。 */
+type KeyImportOutcome =
+  | { status: 'added' | 'skipped'; id: string }
+  | { status: 'invalid'; error: string }
+
+/** 仅新增行。size 是原表行数，region 是提交后的默认区域。 */
+export interface KeyAppendFields {
+  kind: 'appendFields'
+  size: number
+  rows: KeyEntry[]
+  region: string
+}
+
+export interface KeyImportResult<T = KeyGatewayData> {
+  data: T
+  added: number
+  skipped: number
+  invalid: number
+  outcomes: KeyImportOutcome[]
+}
 
 /**
  * 一条 Kiro API Key（ksk_ 开头）。
@@ -1721,7 +2154,7 @@ export interface KeyEntry {
    * 最近一次真实对话测活失败的原因。
    *
    * 必须与 lastError 分开存：管理面的 Get-Usage-Limits 不校验账号状态，
-   * 被封禁的 Key 在那里照样返回 200，而 syncKey 成功后会清空 lastError。
+   * 被封禁的 Key 在那里照样返回 200，而用量同步成功后会清空 lastError。
    * 若共用一个字段，测活查出来的 403 会被下一轮自动刷新擦掉。
    */
   lastChatError?: string
@@ -1787,6 +2220,37 @@ export interface KeyGatewayData {
   }
   /** 本次接管实际改写的 settings.json */
   settingsPath?: string
+}
+
+/** 设置页可只接收变更字段。region 是表头默认值，实际生效区域由 status 给出。 */
+export interface GatewayFields {
+  kind: 'gatewayFields'
+  size: number
+  region: string
+  ports: KeyGatewayData['ports']
+  settingsPath?: string
+  row?: { index: number; id: string; previous: string; region: string }
+  selection?: { index: number; id: string; region: string }
+}
+
+export type GatewaySettingResult = {
+  data: KeyGatewayData | GatewayFields
+  status: KeyGatewayStatus
+}
+
+/** 批量删除只返回一份最新数据。成功项按请求顺序去重，缺失或正在使用的 Key 会保留。 */
+export interface KeyDeleteResult {
+  data: KeyGatewayData
+  deletedIds: string[]
+}
+
+/** 单删和批删共用。旧表可能有重复 ID，removed 按实际行数计算。 */
+export interface KeyRemovalFields {
+  kind: 'removalFields'
+  size: number
+  deletedIds: string[]
+  removed: number
+  clearActive: boolean
 }
 
 export const DEFAULT_KEY_GATEWAY_DATA: KeyGatewayData = {

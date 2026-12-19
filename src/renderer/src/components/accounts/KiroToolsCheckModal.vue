@@ -35,6 +35,7 @@ import {
   type InstallGuide
 } from '@/utils/kiroToolsCheck'
 import { errorMessage } from '@shared/errors'
+import { t } from '@/i18n'
 import type { KiroToolsInstallInfo } from '@shared/types'
 
 const props = defineProps<{
@@ -47,7 +48,7 @@ const props = defineProps<{
 const emit = defineEmits<{ close: [] }>()
 
 const title = computed(() =>
-  props.mode === 'all' ? '全部登录（Kiro IDE + Kiro CLI）' : '登录 Kiro CLI（含 KiroCrew）'
+  props.mode === 'all' ? t('accountIo.titleLoginAll') : t('accountIo.titleLoginCli')
 )
 
 const loading = ref(true)
@@ -74,7 +75,7 @@ async function startLogin(): Promise<void> {
   } catch (e) {
     outcome.value = {
       status: 'error',
-      title: '登录 Kiro CLI 失败',
+      title: t('accountIo.cliLoginFailed'),
       alert: { type: 'error', message: errorMessage(e) },
       paths: []
     }
@@ -112,10 +113,10 @@ function initGuide(current: KiroToolsInstallInfo): InstallGuide {
   const win = current.platform === 'win32'
   const quoted = /\s/.test(bin) ? `"${bin}"` : bin
   return {
-    shell: win ? 'PowerShell' : '终端',
+    shell: win ? 'PowerShell' : t('accountIo.shellTerminal'),
     // PowerShell 里带引号的路径要用 & 才会被当成命令执行
     command: win ? `& "${bin}" login` : `${quoted} login`,
-    note: '按提示在浏览器里登录任意一个账号即可，登录完回来点「重新检测」，再写入要用的账号。',
+    note: t('accountIo.initNote'),
     url: kiroCliGuide(current.platform).url
   }
 }
@@ -134,15 +135,15 @@ const guides = computed<GuideBlock[]>(() => {
   const blocks: GuideBlock[] = []
   if (!current.kiroCli.installed) {
     blocks.push({
-      title: '安装 kiro-cli',
+      title: t('accountIo.guideInstallCli'),
       guide: kiroCliGuide(current.platform),
-      after: '装好后回来点「重新检测」。'
+      after: t('accountIo.guideInstallCliAfter')
     })
   } else if (!current.kiroCli.dbExists) {
-    blocks.push({ title: '初始化 kiro-cli', guide: initGuide(current) })
+    blocks.push({ title: t('accountIo.guideInitCli'), guide: initGuide(current) })
   }
   if (!current.crew.installed) {
-    blocks.push({ title: '安装 Kiro Crew（可选）', guide: crewGuide(current.platform) })
+    blocks.push({ title: t('accountIo.guideInstallCrew'), guide: crewGuide(current.platform) })
   }
   return blocks
 })
@@ -153,13 +154,13 @@ function continueWithoutCrew(): void {
 }
 
 function copyCommand(guide: InstallGuide): void {
-  if (guide.command) copyText(guide.command, '已复制命令')
+  if (guide.command) copyText(guide.command, t('accountIo.commandCopied'))
 }
 
 /** 「打开所在目录」：主进程只放行 kiro-cli 自己目录下的文件 */
 async function reveal(file: string): Promise<void> {
   const res = await window.api.revealKiroCliFile(file)
-  if (!res.success) message.error(res.error || '打开目录失败')
+  if (!res.success) message.error(res.error || t('accountIo.openDirFailed'))
 }
 
 function openGuide(guide: InstallGuide): void {
@@ -216,7 +217,7 @@ function openGuide(guide: InstallGuide): void {
       <p v-if="outcome.tip" class="muted result-tip">{{ outcome.tip }}</p>
 
       <a-space style="width: 100%; justify-content: flex-end">
-        <a-button type="primary" @click="emit('close')">完成</a-button>
+        <a-button type="primary" @click="emit('close')">{{ $t('common.done') }}</a-button>
       </a-space>
     </div>
 
@@ -228,21 +229,21 @@ function openGuide(guide: InstallGuide): void {
           {{
             loggingIn
               ? props.mode === 'all'
-                ? '正在登录 Kiro IDE 并写入 kiro-cli 凭证…'
-                : '正在刷新 Token 并写入 kiro-cli 凭证…'
-              : '正在检测本机是否已安装 kiro-cli 与 Kiro Crew…'
+                ? $t('accountIo.loggingInAll')
+                : $t('accountIo.loggingInCli')
+              : $t('accountIo.detecting')
           }}
         </span>
       </div>
 
       <div v-else-if="error" class="stage">
-        <a-result status="warning" title="安装检测失败" :sub-title="error">
+        <a-result status="warning" :title="$t('accountIo.detectFailedTitle')" :sub-title="error">
           <template #extra>
             <a-space>
-              <a-button @click="startLogin">跳过检测，继续登录</a-button>
+              <a-button @click="startLogin">{{ $t('accountIo.skipDetectContinue') }}</a-button>
               <a-button type="primary" @click="check(true)">
                 <template #icon><SyncOutlined /></template>
-                重试
+                {{ $t('common.retry') }}
               </a-button>
             </a-space>
           </template>
@@ -252,13 +253,13 @@ function openGuide(guide: InstallGuide): void {
       <template v-else-if="info">
         <p class="tip">
           <template v-if="!info.kiroCli.installed">
-            登录 Kiro CLI 需要先在本机安装 kiro-cli。KiroCrew 也通过 kiro-cli 登录。
+            {{ $t('accountIo.tipCliMissing') }}
           </template>
           <template v-else-if="needsInit">
-            kiro-cli 已安装，但还没有运行过，本机还没有它的凭证库。先按下面的方法登录一次完成初始化。
+            {{ $t('accountIo.tipNeedsInit') }}
           </template>
           <template v-else>
-            kiro-cli 已安装，可以直接登录。Kiro Crew 是可选的，装好后会自动使用同一个登录账号。
+            {{ $t('accountIo.tipReady') }}
           </template>
         </p>
 
@@ -268,16 +269,22 @@ function openGuide(guide: InstallGuide): void {
               :color="!info.kiroCli.installed ? 'error' : needsInit ? 'warning' : 'success'"
               :bordered="false"
             >
-              {{ !info.kiroCli.installed ? '未安装' : needsInit ? '未初始化' : '已安装' }}
+              {{
+                !info.kiroCli.installed
+                  ? $t('accountIo.statusNotInstalled')
+                  : needsInit
+                    ? $t('accountIo.statusNotInitialized')
+                    : $t('accountIo.statusInstalled')
+              }}
             </a-tag>
-            <span class="status-name">kiro-cli（必需）</span>
+            <span class="status-name">{{ $t('accountIo.cliRequired') }}</span>
             <span v-if="info.kiroCli.path" class="status-path muted">{{ info.kiroCli.path }}</span>
           </div>
           <div class="status-row">
             <a-tag :color="info.crew.installed ? 'success' : 'default'" :bordered="false">
-              {{ info.crew.installed ? '已安装' : '未安装' }}
+              {{ info.crew.installed ? $t('accountIo.statusInstalled') : $t('accountIo.statusNotInstalled') }}
             </a-tag>
-            <span class="status-name">Kiro Crew（可选）</span>
+            <span class="status-name">{{ $t('accountIo.crewOptional') }}</span>
             <span v-if="info.crew.path" class="status-path muted">{{ info.crew.path }}</span>
           </div>
         </div>
@@ -285,32 +292,32 @@ function openGuide(guide: InstallGuide): void {
         <div v-for="block in guides" :key="block.title" class="guide">
           <div class="guide-title">{{ block.title }}</div>
           <template v-if="block.guide.command">
-            <div class="muted">在{{ block.guide.shell }}中运行：</div>
+            <div class="muted">{{ $t('accountIo.runIn', { shell: block.guide.shell }) }}</div>
             <code class="guide-command">{{ block.guide.command }}</code>
           </template>
           <div v-if="block.guide.note" class="muted">{{ block.guide.note }}</div>
           <div v-if="block.after" class="muted">{{ block.after }}</div>
           <a-space :size="4" class="guide-links">
             <a-button v-if="block.guide.command" size="small" type="link" @click="copyCommand(block.guide)">
-              复制命令
+              {{ $t('accountIo.copyCommand') }}
             </a-button>
-            <a-button size="small" type="link" @click="openGuide(block.guide)">打开官网</a-button>
+            <a-button size="small" type="link" @click="openGuide(block.guide)">{{ $t('accountIo.openWebsite') }}</a-button>
           </a-space>
         </div>
 
         <div class="footer">
           <a-space>
-            <a-button @click="emit('close')">{{ info.kiroCli.installed && !needsInit ? '取消' : '关闭' }}</a-button>
+            <a-button @click="emit('close')">{{ info.kiroCli.installed && !needsInit ? $t('common.cancel') : $t('common.close') }}</a-button>
             <a-button v-if="!info.kiroCli.installed" type="primary" @click="check(true)">
               <template #icon><SyncOutlined /></template>
-              我已安装，重新检测
+              {{ $t('accountIo.recheckInstalled') }}
             </a-button>
             <a-button v-else-if="needsInit" type="primary" @click="check(true)">
               <template #icon><SyncOutlined /></template>
-              已完成初始化，重新检测
+              {{ $t('accountIo.recheckInitialized') }}
             </a-button>
             <a-button v-else type="primary" @click="continueWithoutCrew">
-              {{ props.mode === 'all' ? '继续全部登录' : '继续登录 Kiro CLI' }}
+              {{ props.mode === 'all' ? $t('accountIo.continueLoginAll') : $t('accountIo.continueLoginCli') }}
             </a-button>
           </a-space>
         </div>

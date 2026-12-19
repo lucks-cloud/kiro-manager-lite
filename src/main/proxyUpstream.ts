@@ -9,20 +9,23 @@ import { jsonOf, takeFrames } from './eventStream'
 import {
   apiKeyChatEndpoint,
   apiKeyHeaders,
-  arnCandidatesFor,
   authHeaders,
   listApiKeyModels,
   listKiroModels
 } from './kiroChat'
+import { profileCandidates } from './kiroProfileArn'
 import { codeWhispererEndpoint, qEndpoint } from './kiroEndpoints'
 import { KIRO_BUILDER_ID_PLACEHOLDER_ARN, KIRO_SOCIAL_PROFILE_ARN, isSocialLogin } from './kiroAuth'
-import { httpStream } from './net'
+import { directRenewalActive, httpStream } from './net'
+import { accountSession, inSession, withAccountSession } from './directRenewal'
 import { log } from './logger'
+import { t } from './i18n'
 import { refreshAccountToken } from './accountService'
 import { sleep } from './utils'
 import {
   getAccountData,
-  getProxyModels,
+  getProxyModelField,
+  getProxyModelIds,
   setAccountData,
   setProxyModels,
   viewAccountData,
@@ -36,9 +39,11 @@ import type {
   ProxyAccountSource,
   ProxyConfig,
   ProxyEndpoint,
-  ProxyModelCache
+  ProxyModelCache,
+  ProxyStickyOutcome
 } from '../shared/types'
 import { repairPatchCall, type StreamToolCall } from './proxyConvert'
+import { bindSession, orderBySession, unbindSession } from './proxySession'
 
 /** 上游端点候选 */
 interface EndpointSpec {
@@ -74,12 +79,16 @@ interface UpstreamResult {
   credits: number
   /** contextUsageEvent 换算出的真实输入 token；拿不到时为 0 */
   inputTokens: number
+  /** 上游 metadataEvent.tokenUsage 给的精确用量；没下发时为 undefined（目前实测都是这种情况） */
+  tokenUsage?: KiroTokenUsage
   toolCalls: number
   attempts: number
   /** 每次失败的说明，用于日志里展示重试过程 */
   retries: string[]
   /** 上游回报的模型 id；上游没回报为空。实测 Kiro 对 auto 不回具体模型（不回或原样回 "auto"），只有点名模型时才回那个模型 */
   reportedModel?: string
+  /** 会话粘连的选号结果；没传会话键时为 off */
+  sticky: ProxyStickyOutcome
 }
 
 /** 上游返回的错误，带状态码便于分类 */
@@ -222,12 +231,18 @@ export function poolMembers(options: AccountPoolOptions): PoolMember[] {
 
 /** 选不出任何账号 / Key 时给用户看的原因 */
 function emptyPoolMessage(options: AccountPoolOptions): string {
-  const noun = options.source === 'apiKey' ? 'API Key' : '账号'
-  if (options.mode === 'group' && !options.groupIds.length) return `请先在「指定分组」里选择${noun}分组`
-  if (options.mode === 'selected' && !options.ids.length) return `请先在「指定${noun}」里选择${noun}`
-  if (options.mode === 'group') return `所选分组里没有可用的${noun}`
-  if (options.mode === 'selected') return `指定的${noun}不存在或已被删除`
-  return `没有可用${noun}，请先添加${noun}`
+  const apiKey = options.source === 'apiKey'
+  if (options.mode === 'group' && !options.groupIds.length) {
+    return apiKey ? t('proxy.poolPickKeyGroup') : t('proxy.poolPickAccountGroup')
+  }
+  if (options.mode === 'selected' && !options.ids.length) {
+    return apiKey ? t('proxy.poolPickKeys') : t('proxy.poolPickAccounts')
+  }
+  if (options.mode === 'group') return apiKey ? t('proxy.poolGroupNoKey') : t('proxy.poolGroupNoAccount')
+  if (options.mode === 'selected') {
+    return apiKey ? t('proxy.poolSelectedKeyMissing') : t('proxy.poolSelectedAccountMissing')
+  }
+  return apiKey ? t('proxy.poolNoKey') : t('proxy.poolNoAccount')
 }
 
 /** 按轮询游标排出本次请求的尝试顺序 */
@@ -247,6 +262,15 @@ const MIN_USABLE_MS = 15 * 1000
  * 刷新结果要落盘：refreshToken 是轮换式的，只留在内存里下次就成废票。
  */
 /** 确保账号的 token 可用（过期就刷新）；联网搜索也要用，所以导出 */
+/**
+ * 发往 Kiro 的模型、对话请求前确保令牌可用。直连模式下令牌失效由服务端代为刷新，
+ * 本机网络可能根本无法访问刷新端点，这里不在本机发起刷新。
+ */
+export async function ensureUpstreamToken(account: Account): Promise<Account> {
+  if (directRenewalActive() && account.credentials.refreshToken) return account
+  return ensureToken(account)
+}
+
 export async function ensureToken(account: Account): Promise<Account> {
   const expiresAt = account.credentials.expiresAt ?? 0
   const left = expiresAt - Date.now()
@@ -310,7 +334,9 @@ async function doRefresh(account: Account): Promise<Account> {
  * 不同订阅档位能用的模型不一样，拿别的号拉会列出用不了的模型。
  * 最多试 5 个，池子里有几百个号时不至于把每个都试一遍。
  */
-export async function fetchProxyModels(options: AccountPoolOptions): Promise<ProxyModelCache> {
+export async function fetchProxyModels(
+  options: AccountPoolOptions
+): Promise<ProxyModelCache> {
   const members = poolMembers(options)
   if (!members.length) throw new Error(emptyPoolMessage(options))
 
@@ -322,17 +348,17 @@ export async function fetchProxyModels(options: AccountPoolOptions): Promise<Pro
       if (member.kind === 'apiKey') {
         models = await listApiKeyModels(member.key.key, member.key.region)
       } else {
-        const ready = await ensureToken(member.account)
+        const ready = await ensureUpstreamToken(member.account)
         owner = { id: ready.id, email: ready.email }
-        models = await listKiroModels({
+        models = await withAccountSession(ready, () => listKiroModels({
           accessToken: ready.credentials.accessToken,
           profileArn: ready.profileArn || ready.credentials.profileArn,
           region: ready.credentials.region,
           idp: ready.idp,
           authMethod: ready.credentials.authMethod
-        })
+        }))
       }
-      if (!models.length) throw new Error('上游返回了空的模型列表')
+      if (!models.length) throw new Error(t('proxy.modelListEmpty'))
 
       // auto 固定放第一位：它不是具体模型，但客户端常用它表示「交给 Kiro 选」
       const sorted = [
@@ -351,12 +377,12 @@ export async function fetchProxyModels(options: AccountPoolOptions): Promise<Pro
       lastError = error
     }
   }
-  throw new Error(`拉取模型列表失败：${errorMessage(lastError)}`)
+  throw new Error(t('proxy.fetchModelsFailed', { error: errorMessage(lastError) }))
 }
 
 /** 当前缓存的模型 id；还没拉过时为空，调用方自行兜底 */
 export function cachedModelIds(): string[] {
-  return getProxyModels()?.models.map((m) => m.modelId) ?? []
+  return getProxyModelIds()
 }
 
 // ============ 事件流解析 ============
@@ -425,15 +451,42 @@ class ToolAssembler {
  * 4.6 / 4.7 / 4.8 以及 5、5.1、5.5、5.6 这几代都是 1M。
  */
 function contextWindow(modelId: string): number {
-  const known = getProxyModels()?.models.find((m) => m.modelId === modelId)?.maxInputTokens
+  const known = getProxyModelField(modelId, 'maxInputTokens')
   if (known && known > 0) return known
   return /4\.[678]|-5(\.\d+)?$/.test(modelId) ? 1_000_000 : 200_000
+}
+
+/**
+ * metadataEvent.tokenUsage：Kiro 协议里定义的精确用量（字段名照 kiro.rs 的 TokenUsage）。
+ * kiro.rs 与本项目实测都没收到过它，先照协议解析，哪天下发了就直接用真实的缓存读写数。
+ */
+interface KiroTokenUsage {
+  uncachedInputTokens: number
+  outputTokens: number
+  cacheReadInputTokens: number
+  cacheWriteInputTokens: number
+}
+
+function tokenUsageOf(data: Record<string, unknown>): KiroTokenUsage | undefined {
+  const usage = (data.tokenUsage ?? (isPlainObject(data.metadataEvent) ? data.metadataEvent.tokenUsage : undefined)) as
+    | Record<string, unknown>
+    | undefined
+  if (!isPlainObject(usage)) return undefined
+  const num = (key: string): number => (typeof usage[key] === 'number' && usage[key] >= 0 ? (usage[key] as number) : 0)
+  const result = {
+    uncachedInputTokens: num('uncachedInputTokens'),
+    outputTokens: num('outputTokens'),
+    cacheReadInputTokens: num('cacheReadInputTokens'),
+    cacheWriteInputTokens: num('cacheWriteInputTokens')
+  }
+  return Object.values(result).some((v) => v > 0) ? result : undefined
 }
 
 interface ParseOutcome {
   stopReason: string
   credits: number
   inputTokens: number
+  tokenUsage?: KiroTokenUsage
   toolCalls: number
   /** 收到过任何输出（正文 / 思考 / 工具） */
   sawOutput: boolean
@@ -470,6 +523,7 @@ async function parseStream(
   let toolCalls = 0
   let sawOutput = false
   let reportedModel: string | undefined
+  let tokenUsage: KiroTokenUsage | undefined
 
   const assembler = new ToolAssembler(
     (name) => toolNameMap.get(name) ?? name,
@@ -534,6 +588,8 @@ async function parseStream(
         case 'messageMetadataEvent':
           // stopReason 藏在 metadataEvent 里，没有独立的事件类型
           if (typeof data.stopReason === 'string' && data.stopReason) stopReason = data.stopReason
+          // 有的 metadataEvent 只带 stopReason；带了 tokenUsage 的以最后一次为准
+          tokenUsage = tokenUsageOf(data) ?? tokenUsage
           break
         default:
           break
@@ -557,6 +613,7 @@ async function parseStream(
             100
         )
       : 0,
+    tokenUsage,
     toolCalls,
     sawOutput,
     reportedModel
@@ -571,6 +628,11 @@ export interface CallOptions {
   toolNameMap: Map<string, string>
   endpoint: ProxyEndpoint
   pool: AccountPoolOptions
+  /**
+   * 会话键（proxySession.resolveSession）：传了就按会话粘连选号，同一段对话固定在同一个账号，
+   * 上游按账号隔离的提示缓存才可能命中。不传（粘连已关闭、内部子请求）则完全按轮询。
+   */
+  sessionKey?: string
   /** 自动重试总开关，见 ProxyConfig.retryEnabled */
   retryEnabled: boolean
   /** 每个账号上的重试次数，见 ProxyConfig.maxRetries */
@@ -625,8 +687,7 @@ function profileArnBodies(payload: Record<string, unknown>): (arn?: string) => s
  * 每个账号的 profileArn 候选缓存，避免每次请求都问一遍上游。
  *
  * 按账号而不是按 accessToken 存：profileArn 属于账号，不随 token 轮换而变。
- * 若按 token 存，token 大约每小时换一次，换完后的第一个请求必定缓存不命中，
- * 要先多打一次 ListAvailableProfiles（Builder ID / IdC 都会走这一步），首字因此多等几百毫秒。
+ * 尚未保存 ARN 的企业账号也能在 token 刷新后复用已查到的值。
  * sig 记下会影响候选的字段，账号重新登录、换了 profile 时自动失效；
  * 用这份候选全部被拒（授权类错误）时由 dropArnCache 清掉，下次重新问。
  */
@@ -660,7 +721,7 @@ function localArnList(account: Account): (string | undefined)[] | null {
   const social = isSocialLogin({ authMethod: account.credentials.authMethod, provider: account.idp })
   if (social) return uniqueArns([stored, KIRO_SOCIAL_PROFILE_ARN, undefined])
   if (account.idp === 'BuilderId') return uniqueArns([stored, KIRO_BUILDER_ID_PLACEHOLDER_ARN, undefined])
-  if (stored) return uniqueArns([stored, KIRO_BUILDER_ID_PLACEHOLDER_ARN, undefined])
+  if (stored && stored !== KIRO_BUILDER_ID_PLACEHOLDER_ARN) return uniqueArns([stored, undefined])
   return null
 }
 
@@ -677,18 +738,26 @@ async function arnListFor(account: Account): Promise<(string | undefined)[]> {
   const sig = arnSig(account)
   const cached = arnCache.get(account.id)
   if (cached && cached.sig === sig && Date.now() - cached.at < ARN_TTL) return cached.list
-  const local = needsLookup.has(account.id) ? null : localArnList(account)
+  const retry = needsLookup.has(account.id)
+  const local = retry ? null : localArnList(account)
   if (local) {
     arnCache.set(account.id, { sig, list: local, at: Date.now() })
     return local
   }
   needsLookup.delete(account.id)
-  const list = await arnCandidatesFor(account.credentials.accessToken, {
+  const list: string[] = []
+  for await (const arn of profileCandidates(account.credentials.accessToken, {
     profileArn: account.profileArn || account.credentials.profileArn,
     region: account.credentials.region,
     idp: account.idp,
     authMethod: account.credentials.authMethod
-  })
+  }, 'chat')) {
+    // 上一次本地候选已经被拒，优先使用此次查到的新 ARN。
+    if (retry && account.idp === 'Enterprise') list.unshift(arn)
+    else list.push(arn)
+    if (!retry) break
+  }
+  if (!list.length) throw new UpstreamError(t('kiro.chatAllArnRejected'))
   // 账号被删掉后条目不会再命中，顺手清掉过期的，免得 Map 越积越多
   const now = Date.now()
   for (const [k, v] of arnCache) if (now - v.at >= ARN_TTL) arnCache.delete(k)
@@ -715,7 +784,7 @@ async function prepareMember(member: PoolMember, endpoint: ProxyEndpoint): Promi
       endpoints: [{ name: 'kiro-runtime', url: apiKeyChatEndpoint(region) }]
     }
   }
-  const ready = await ensureToken(member.account)
+  const ready = await ensureUpstreamToken(member.account)
   return {
     identity: { id: ready.id, email: ready.email },
     headers: () => authHeaders(ready.credentials.accessToken),
@@ -739,15 +808,16 @@ async function attemptOnce(
   callbacks: UpstreamCallbacks,
   bodyFor: (arn?: string) => string
 ): Promise<AttemptOutcome> {
-  let lastError = new UpstreamError('没有可用端点')
+  let lastError = new UpstreamError(t('proxy.noAvailableEndpoint'))
   for (const arn of prepared.arnList) {
     // 同一个 arn 换端点重试时请求体不变，取一次复用（载荷可能有几 MB）
     const body = bodyFor(arn)
     options.onRequestBytes?.(Buffer.byteLength(body))
     for (const endpoint of prepared.endpoints) {
-      if (aborted(options.signal)) throw new UpstreamError('客户端已断开', 499)
+      if (aborted(options.signal)) throw new UpstreamError(t('proxy.clientDisconnected'), 499)
       try {
         const res = await httpStream(endpoint.url, {
+          cloud: 'chat',
           method: 'POST',
           headers: prepared.headers(),
           body,
@@ -755,17 +825,17 @@ async function attemptOnce(
         })
         if (!res.ok || !res.body) {
           const raw = await res.text().catch(() => '')
-          throw new UpstreamError(`HTTP ${res.status}: ${raw.slice(0, 300) || '没有响应体'}`, res.status)
+          throw new UpstreamError(`HTTP ${res.status}: ${raw.slice(0, 300) || t('proxy.noResponseBody')}`, res.status)
         }
         options.onTiming?.('headers')
         options.onEndpoint?.(new URL(endpoint.url).host)
         const outcome = await parseStream(res.body, options.modelId, options.toolNameMap, callbacks)
         if (!outcome.sawOutput) {
-          throw new UpstreamError('上游返回了空响应，账号可能没有该模型的权限或额度已用尽')
+          throw new UpstreamError(t('proxy.upstreamEmptyResponse'))
         }
         return { ok: true, endpoint: endpoint.name, outcome }
       } catch (error) {
-        if (aborted(options.signal)) throw new UpstreamError('客户端已断开', 499)
+        if (aborted(options.signal)) throw new UpstreamError(t('proxy.clientDisconnected'), 499)
         const err = error instanceof UpstreamError ? error : new UpstreamError(errorMessage(error))
         // 已经写给客户端了，任何重试都会让回复错乱
         if (!options.canRetry()) throw err
@@ -800,28 +870,44 @@ export async function callUpstream(
   options: CallOptions,
   callbacks: UpstreamCallbacks
 ): Promise<UpstreamResult> {
-  const members = orderForRequest(poolMembers(options.pool), options.pool.source)
-  if (!members.length) throw new UpstreamError(emptyPoolMessage(options.pool), 503)
+  const rotated = orderForRequest(poolMembers(options.pool), options.pool.source)
+  if (!rotated.length) throw new UpstreamError(emptyPoolMessage(options.pool), 503)
+
+  /*
+   * 会话粘连：绑定的账号在池子里就排到最前；没绑定（新会话）按各账号已绑会话数从少到多排，
+   * 并发的几段对话不会扎堆到同一个号。绑定只在成功后落定，失败的号不会被钉给会话。
+   */
+  const { sessionKey } = options
+  const affinity = sessionKey ? orderBySession(rotated, sessionKey) : undefined
+  const members = affinity?.ordered ?? rotated
+  const boundId = affinity?.boundId
+  /** 粘住的号这次确定用不了：解绑，后续请求别再先试它 */
+  const dropBinding = (member: PoolMember): void => {
+    if (sessionKey && member.id === boundId) unbindSession(sessionKey)
+  }
 
   const perMember = options.retryEnabled ? Math.max(0, options.maxRetries) : 0
   const delay = Math.max(0, options.retryDelayMs)
   const retries: string[] = []
   let attempts = 0
-  let lastError: UpstreamError = new UpstreamError('没有可用账号', 503)
+  let lastError: UpstreamError = new UpstreamError(t('proxy.noAvailableAccount'), 503)
   // 请求体只序列化一次，各账号、各 profileArn 候选、各次重试共用
   const bodyFor = profileArnBodies(options.payload)
 
   for (const [index, member] of members.slice(0, MEMBER_CAP).entries()) {
-    if (aborted(options.signal)) throw new UpstreamError('客户端已断开', 499)
+    if (aborted(options.signal)) throw new UpstreamError(t('proxy.clientDisconnected'), 499)
     const isLast = index === Math.min(members.length, MEMBER_CAP) - 1
 
+    // 同一个账号的准备与各次尝试共用一个会话：直连服务端刷新后，后续请求改用新令牌。
+    const session = member.kind === 'account' ? accountSession(member.account) : undefined
     let prepared: PreparedMember
     try {
-      prepared = await prepareMember(member, options.endpoint)
+      prepared = await inSession(session, () => prepareMember(member, options.endpoint))
     } catch (error) {
-      // 凭证刷不出来属于「这个号用不了」，跳过
-      lastError = new UpstreamError(`刷新凭证失败：${errorMessage(error)}`, 401)
-      retries.push(`${member.email}：刷新凭证失败，换下一个账号`)
+      // 凭证刷不出来属于「这个号用不了」，跳过；粘在它上面的会话一并解绑
+      dropBinding(member)
+      lastError = new UpstreamError(t('proxy.refreshCredentialsFailed', { error: errorMessage(error) }), 401)
+      retries.push(t('proxy.retryRefreshFailed', { email: member.email }))
       continue
     }
 
@@ -831,16 +917,22 @@ export async function callUpstream(
       attempts++
       options.onAttempt?.(prepared.identity, attempts)
 
-      const result = await attemptOnce(prepared, options, callbacks, bodyFor)
+      const result = await inSession(session, () => attemptOnce(prepared, options, callbacks, bodyFor))
       if (result.ok) {
         const { outcome } = result
+        // 失败轮换下来最终成功的号，才是这个会话接下来该用的
+        if (sessionKey) bindSession(sessionKey, member.id)
+        let sticky: ProxyStickyOutcome = affinity?.outcome ?? 'off'
+        if (sticky === 'hit' && member.id !== boundId) sticky = 'rebound'
         return {
+          sticky,
           account: prepared.identity,
           endpoint: result.endpoint,
           stopReason: outcome.stopReason || (outcome.toolCalls ? 'tool_use' : 'end_turn'),
           credits: outcome.credits,
           reportedModel: outcome.reportedModel,
           inputTokens: outcome.inputTokens,
+          tokenUsage: outcome.tokenUsage,
           toolCalls: outcome.toolCalls,
           attempts,
           retries
@@ -857,7 +949,8 @@ export async function callUpstream(
       if (isAccountUnusable(err) || isAuthStatus(err.status)) {
         // 缓存的 profileArn 候选可能已经不对了，下次用这个号时重新问
         if (isAuthStatus(err.status) && member.kind === 'account') dropArnCache(member.id)
-        retries.push(`${member.email}：${brief}，换下一个账号`)
+        dropBinding(member)
+        retries.push(t('proxy.retryNextMember', { email: member.email, reason: brief }))
         break
       }
 
@@ -865,16 +958,18 @@ export async function callUpstream(
       if (!options.retryEnabled) throw err
 
       if (round < perMember) {
-        retries.push(`${member.email}：${brief}，第 ${round + 1}/${perMember} 次重试`)
+        retries.push(
+          t('proxy.retryRound', { email: member.email, reason: brief, round: round + 1, total: perMember })
+        )
         if (delay > 0) await sleep(delay)
-        if (aborted(options.signal)) throw new UpstreamError('客户端已断开', 499)
+        if (aborted(options.signal)) throw new UpstreamError(t('proxy.clientDisconnected'), 499)
         continue
       }
 
       retries.push(
         perMember
-          ? `${member.email}：重试 ${perMember} 次仍失败，换下一个账号`
-          : `${member.email}：${brief}，换下一个账号`
+          ? t('proxy.retryExhausted', { email: member.email, count: perMember })
+          : t('proxy.retryNextMember', { email: member.email, reason: brief })
       )
       // 换号前同样等一下：限流通常是一阵一阵的，紧接着打下一个号多半也撞上
       if (!isLast && delay > 0) await sleep(delay)

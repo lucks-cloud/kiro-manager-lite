@@ -41,12 +41,12 @@ function reset(): void {
     :status-meta="STATUS_META"
     :by-subscription="accountsStore.stats.bySubscription"
     :by-status="accountsStore.stats.byStatus"
-    :matched-text="`命中 ${accountsStore.filtered.length} 个账号`"
+    :matched-text="$t('accountTasks.filterMatched', { count: accountsStore.filtered.length })"
     @reset="reset"
   >
     <template #extra>
       <div class="filter-row">
-        <span class="filter-label">登录方式</span>
+        <span class="filter-label">{{ $t('accountTasks.filterSignInMethod') }}</span>
         <div class="chips">
           <button
             v-for="item in idpChips"
@@ -60,7 +60,7 @@ function reset(): void {
         </div>
       </div>
       <div class="filter-row">
-        <span class="filter-label">Token 状态</span>
+        <span class="filter-label">{{ $t('accountTasks.filterTokenState') }}</span>
         <div class="chips">
           <button
             v-for="item in tokenChips"

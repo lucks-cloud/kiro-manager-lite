@@ -1,5 +1,6 @@
 // 与主进程通信时的数据处理
 import { isProxy } from 'vue'
+import type { Account, AccountUsage } from '../../../shared/types'
 
 /**
  * 转成可结构化克隆的普通对象。
@@ -9,6 +10,18 @@ import { isProxy } from 'vue'
  */
 export function toPlain<T>(value: T): T {
   return JSON.parse(JSON.stringify(value))
+}
+
+// 仅发送历史记录需要的 ID 和用量。保持原导入顺序，避免一次序列化整份导入文件。
+export function recordImportedUsage(
+  accounts: readonly Pick<Account, 'id' | 'usage'>[],
+  send: (batch: [string, AccountUsage][]) => Promise<unknown>
+): void {
+  const limit = 512
+  for (let i = 0; i < accounts.length; i += limit) {
+    const points = accounts.slice(i, i + limit).map<[string, AccountUsage]>(a => [a.id, a.usage])
+    void send(toPlain(points))
+  }
 }
 
 /**

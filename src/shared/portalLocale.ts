@@ -3,6 +3,7 @@
 // 主进程按它设置 Chromium 区域与 Accept-Language，渲染层用同一份预设渲染下拉。
 // 取值是标准 BCP 47 语言标签，用户可以直接填预设之外的任意地区，
 // 因此这里只做规范化与派生，不做白名单校验。
+import { t } from './i18n'
 
 /** 语言标签，如 zh-CN / en-US；不限定枚举，用户可自定义 */
 export type PortalLocale = string
@@ -12,59 +13,62 @@ export const DEFAULT_PORTAL_LOCALE = 'zh-CN'
 /** 下拉里代表「自定义」的哨兵值，不会被保存到设置里 */
 export const PORTAL_LOCALE_CUSTOM = '__custom__'
 
-/** 下拉预设：标签为「地区（语言标签）」，取值不限于此，用户可选自定义后手输 */
+/**
+ * 下拉预设：标签为「地区（语言标签）」，取值不限于此，用户可选自定义后手输。
+ * label 写成 getter：每次读取都取当前语言的文案。
+ */
 export const PORTAL_LOCALE_PRESETS: { value: string; label: string }[] = [
-  { value: 'zh-CN', label: '中国大陆（zh-CN）' },
-  { value: 'zh-HK', label: '中国香港特别行政区（zh-HK）' },
-  { value: 'zh-TW', label: '中国台湾地区（zh-TW）' },
-  { value: 'zh-MO', label: '中国澳门特别行政区（zh-MO）' },
-  { value: 'zh-SG', label: '新加坡（zh-SG）' },
-  { value: 'en-US', label: '美国（en-US）' },
-  { value: 'en-GB', label: '英国（en-GB）' },
-  { value: 'en-AU', label: '澳大利亚（en-AU）' },
-  { value: 'en-CA', label: '加拿大（en-CA）' },
-  { value: 'en-NZ', label: '新西兰（en-NZ）' },
-  { value: 'en-IN', label: '印度（en-IN）' },
-  { value: 'en-IE', label: '爱尔兰（en-IE）' },
-  { value: 'de-DE', label: '德国（de-DE）' },
-  { value: 'de-CH', label: '瑞士（de-CH）' },
-  { value: 'fr-FR', label: '法国（fr-FR）' },
-  { value: 'fr-CA', label: '加拿大（法语）（fr-CA）' },
-  { value: 'it-IT', label: '意大利（it-IT）' },
-  { value: 'es-ES', label: '西班牙（es-ES）' },
-  { value: 'es-MX', label: '墨西哥（es-MX）' },
-  { value: 'ru-RU', label: '俄罗斯（ru-RU）' },
-  { value: 'ja-JP', label: '日本（ja-JP）' },
-  { value: 'ko-KR', label: '韩国（ko-KR）' },
-  { value: 'pt-BR', label: '巴西（pt-BR）' },
-  { value: 'pt-PT', label: '葡萄牙（pt-PT）' },
-  { value: 'nl-NL', label: '荷兰（nl-NL）' },
-  { value: 'sv-SE', label: '瑞典（sv-SE）' },
-  { value: 'nb-NO', label: '挪威（nb-NO）' },
-  { value: 'da-DK', label: '丹麦（da-DK）' },
-  { value: 'fi-FI', label: '芬兰（fi-FI）' },
-  { value: 'pl-PL', label: '波兰（pl-PL）' },
-  { value: 'cs-CZ', label: '捷克（cs-CZ）' },
-  { value: 'hu-HU', label: '匈牙利（hu-HU）' },
-  { value: 'ro-RO', label: '罗马尼亚（ro-RO）' },
-  { value: 'el-GR', label: '希腊（el-GR）' },
-  { value: 'tr-TR', label: '土耳其（tr-TR）' },
-  { value: 'vi-VN', label: '越南（vi-VN）' },
-  { value: 'th-TH', label: '泰国（th-TH）' },
-  { value: 'id-ID', label: '印度尼西亚（id-ID）' },
-  { value: 'ms-MY', label: '马来西亚（ms-MY）' },
-  { value: 'ar-SA', label: '沙特阿拉伯（ar-SA）' },
-  { value: 'ar-AE', label: '阿联酋（ar-AE）' },
-  { value: 'bg-BG', label: '保加利亚（bg-BG）' },
-  { value: 'hr-HR', label: '克罗地亚（hr-HR）' },
-  { value: 'sk-SK', label: '斯洛伐克（sk-SK）' },
-  { value: 'lt-LT', label: '立陶宛（lt-LT）' },
-  { value: 'lv-LV', label: '拉脱维亚（lv-LV）' },
+  { value: 'zh-CN', get label() { return t('shared.portalLocaleZhCN') } },
+  { value: 'zh-HK', get label() { return t('shared.portalLocaleZhHK') } },
+  { value: 'zh-TW', get label() { return t('shared.portalLocaleZhTW') } },
+  { value: 'zh-MO', get label() { return t('shared.portalLocaleZhMO') } },
+  { value: 'zh-SG', get label() { return t('shared.portalLocaleZhSG') } },
+  { value: 'en-US', get label() { return t('shared.portalLocaleEnUS') } },
+  { value: 'en-GB', get label() { return t('shared.portalLocaleEnGB') } },
+  { value: 'en-AU', get label() { return t('shared.portalLocaleEnAU') } },
+  { value: 'en-CA', get label() { return t('shared.portalLocaleEnCA') } },
+  { value: 'en-NZ', get label() { return t('shared.portalLocaleEnNZ') } },
+  { value: 'en-IN', get label() { return t('shared.portalLocaleEnIN') } },
+  { value: 'en-IE', get label() { return t('shared.portalLocaleEnIE') } },
+  { value: 'de-DE', get label() { return t('shared.portalLocaleDeDE') } },
+  { value: 'de-CH', get label() { return t('shared.portalLocaleDeCH') } },
+  { value: 'fr-FR', get label() { return t('shared.portalLocaleFrFR') } },
+  { value: 'fr-CA', get label() { return t('shared.portalLocaleFrCA') } },
+  { value: 'it-IT', get label() { return t('shared.portalLocaleItIT') } },
+  { value: 'es-ES', get label() { return t('shared.portalLocaleEsES') } },
+  { value: 'es-MX', get label() { return t('shared.portalLocaleEsMX') } },
+  { value: 'ru-RU', get label() { return t('shared.portalLocaleRuRU') } },
+  { value: 'ja-JP', get label() { return t('shared.portalLocaleJaJP') } },
+  { value: 'ko-KR', get label() { return t('shared.portalLocaleKoKR') } },
+  { value: 'pt-BR', get label() { return t('shared.portalLocalePtBR') } },
+  { value: 'pt-PT', get label() { return t('shared.portalLocalePtPT') } },
+  { value: 'nl-NL', get label() { return t('shared.portalLocaleNlNL') } },
+  { value: 'sv-SE', get label() { return t('shared.portalLocaleSvSE') } },
+  { value: 'nb-NO', get label() { return t('shared.portalLocaleNbNO') } },
+  { value: 'da-DK', get label() { return t('shared.portalLocaleDaDK') } },
+  { value: 'fi-FI', get label() { return t('shared.portalLocaleFiFI') } },
+  { value: 'pl-PL', get label() { return t('shared.portalLocalePlPL') } },
+  { value: 'cs-CZ', get label() { return t('shared.portalLocaleCsCZ') } },
+  { value: 'hu-HU', get label() { return t('shared.portalLocaleHuHU') } },
+  { value: 'ro-RO', get label() { return t('shared.portalLocaleRoRO') } },
+  { value: 'el-GR', get label() { return t('shared.portalLocaleElGR') } },
+  { value: 'tr-TR', get label() { return t('shared.portalLocaleTrTR') } },
+  { value: 'vi-VN', get label() { return t('shared.portalLocaleViVN') } },
+  { value: 'th-TH', get label() { return t('shared.portalLocaleThTH') } },
+  { value: 'id-ID', get label() { return t('shared.portalLocaleIdID') } },
+  { value: 'ms-MY', get label() { return t('shared.portalLocaleMsMY') } },
+  { value: 'ar-SA', get label() { return t('shared.portalLocaleArSA') } },
+  { value: 'ar-AE', get label() { return t('shared.portalLocaleArAE') } },
+  { value: 'bg-BG', get label() { return t('shared.portalLocaleBgBG') } },
+  { value: 'hr-HR', get label() { return t('shared.portalLocaleHrHR') } },
+  { value: 'sk-SK', get label() { return t('shared.portalLocaleSkSK') } },
+  { value: 'lt-LT', get label() { return t('shared.portalLocaleLtLT') } },
+  { value: 'lv-LV', get label() { return t('shared.portalLocaleLvLV') } },
   // 爱沙尼亚的地区码是 EE，ET 是埃塞俄比亚的国家码
-  { value: 'et-EE', label: '爱沙尼亚（et-EE）' },
-  { value: 'fil-PH', label: '菲律宾（fil-PH）' },
-  { value: 'uk-UA', label: '乌克兰（uk-UA）' },
-  { value: 'af-ZA', label: '南非（af-ZA）' }
+  { value: 'et-EE', get label() { return t('shared.portalLocaleEtEE') } },
+  { value: 'fil-PH', get label() { return t('shared.portalLocaleFilPH') } },
+  { value: 'uk-UA', get label() { return t('shared.portalLocaleUkUA') } },
+  { value: 'af-ZA', get label() { return t('shared.portalLocaleAfZA') } }
 ]
 
 /** 判断某个取值是否落在预设里，界面据此决定下拉显示预设项还是「自定义」 */

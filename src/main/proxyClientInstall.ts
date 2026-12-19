@@ -8,6 +8,8 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'fs'
 import * as os from 'os'
 import * as path from 'path'
 import { getProxyClientPaths, setProxyClientPath } from './store'
+import { t } from './i18n'
+import { CLIENT_SPECS } from './clientList'
 import type { ProxyClientTarget } from '../shared/types'
 
 const IS_MAC = process.platform === 'darwin'
@@ -170,13 +172,13 @@ type ClientSpec = CliSpec | AppSpec
 const SPECS: Record<ProxyClientTarget, ClientSpec> = {
   claudeCode: {
     kind: 'cli',
-    binary: 'claude',
+    binary: CLIENT_SPECS.claudeCode.binary,
     // 官方安装器：macOS 早期放 ~/.claude/local，新版和 Windows 都放 ~/.local/bin（已在 binDirs 里）
     extra: () => [path.join(home(), '.claude', 'local', IS_WIN ? 'claude.exe' : 'claude')]
   },
   codex: {
     kind: 'cli',
-    binary: 'codex',
+    binary: CLIENT_SPECS.codex.binary,
     extra: () => {
       if (!IS_MAC) return []
       // Codex 桌面版里自带一份命令行，没单独装 codex 也能用
@@ -184,12 +186,12 @@ const SPECS: Record<ProxyClientTarget, ClientSpec> = {
       return ['/Applications', path.join(home(), 'Applications')].map((dir) => path.join(dir, bundled))
     }
   },
-  deepseek: { kind: 'cli', binary: 'dsh', extra: () => [] },
+  deepseek: { kind: 'cli', binary: CLIENT_SPECS.deepseek.binary, extra: () => [] },
   claudeApp: {
     kind: 'app',
-    mac: { app: 'Claude.app', bundleId: 'com.anthropic.claudefordesktop' },
+    mac: CLIENT_SPECS.claudeApp,
     win: {
-      exe: ['claude.exe'],
+      exe: CLIENT_SPECS.claudeApp.exe,
       // Squirrel 安装器放 %LOCALAPPDATA%\AnthropicClaude；MSIX 版在 WindowsApps，靠包查询兜底
       dirs: () => [path.join(winDirs().local, 'AnthropicClaude'), path.join(winDirs().programs, 'Claude')],
       keywords: ['Claude']
@@ -197,9 +199,9 @@ const SPECS: Record<ProxyClientTarget, ClientSpec> = {
   },
   codexApp: {
     kind: 'app',
-    mac: { app: 'ChatGPT.app', bundleId: 'com.openai.codex' },
+    mac: CLIENT_SPECS.codexApp,
     win: {
-      exe: ['Codex.exe'],
+      exe: CLIENT_SPECS.codexApp.exe,
       // Windows 版从 Microsoft Store 分发（MSIX），默认目录只是给手动解包的情况兜底
       dirs: () => [path.join(winDirs().programs, 'Codex'), path.join(winDirs().pf, 'Codex')],
       keywords: ['Codex']
@@ -207,18 +209,27 @@ const SPECS: Record<ProxyClientTarget, ClientSpec> = {
   },
   cursor: {
     kind: 'app',
-    mac: { app: 'Cursor.app', bundleId: 'com.todesktop.230313mzl4w4u92' },
+    mac: CLIENT_SPECS.cursor,
     win: {
-      exe: ['Cursor.exe'],
+      exe: CLIENT_SPECS.cursor.exe,
       dirs: () => [path.join(winDirs().programs, 'cursor'), path.join(winDirs().pf, 'Cursor')],
       keywords: ['Cursor']
     }
   },
+  kiroIde: {
+    kind: 'app',
+    mac: CLIENT_SPECS.kiroIde,
+    win: {
+      exe: CLIENT_SPECS.kiroIde.exe,
+      dirs: () => [path.join(winDirs().programs, 'Kiro'), path.join(winDirs().pf, 'Kiro')],
+      keywords: ['Kiro']
+    }
+  },
   vscode: {
     kind: 'app',
-    mac: { app: 'Visual Studio Code.app', bundleId: 'com.microsoft.VSCode' },
+    mac: CLIENT_SPECS.vscode,
     win: {
-      exe: ['Code.exe'],
+      exe: CLIENT_SPECS.vscode.exe,
       // 用户版装在 %LOCALAPPDATA%\Programs，系统版装在 Program Files
       dirs: () => [
         path.join(winDirs().programs, 'Microsoft VS Code'),
@@ -230,18 +241,18 @@ const SPECS: Record<ProxyClientTarget, ClientSpec> = {
   },
   workbuddy: {
     kind: 'app',
-    mac: { app: 'WorkBuddy.app', bundleId: 'com.tencent.workbuddy.mac' },
+    mac: CLIENT_SPECS.workbuddy,
     win: {
-      exe: ['WorkBuddy.exe'],
+      exe: CLIENT_SPECS.workbuddy.exe,
       dirs: () => [path.join(winDirs().programs, 'WorkBuddy'), path.join(winDirs().pf, 'WorkBuddy')],
       keywords: ['WorkBuddy']
     }
   },
   qoder: {
     kind: 'app',
-    mac: { app: 'Qoder CN.app', bundleId: 'com.qodercn.app' },
+    mac: CLIENT_SPECS.qoder,
     win: {
-      exe: ['Qoder CN.exe', 'QoderCN.exe'],
+      exe: CLIENT_SPECS.qoder.exe,
       dirs: () => [
         ...qoderLauncherDirs(),
         path.join(winDirs().programs, 'Qoder CN'),
@@ -253,18 +264,18 @@ const SPECS: Record<ProxyClientTarget, ClientSpec> = {
   },
   zcode: {
     kind: 'app',
-    mac: { app: 'ZCode.app', bundleId: 'dev.zcode.app' },
+    mac: CLIENT_SPECS.zcode,
     win: {
-      exe: ['ZCode.exe'],
+      exe: CLIENT_SPECS.zcode.exe,
       dirs: () => [path.join(winDirs().programs, 'ZCode'), path.join(winDirs().pf, 'ZCode')],
       keywords: ['ZCode']
     }
   },
   kimi: {
     kind: 'app',
-    mac: { app: 'Kimi Code.app', bundleId: 'com.kimi.code.desktop' },
+    mac: CLIENT_SPECS.kimi,
     win: {
-      exe: ['Kimi Code.exe'],
+      exe: CLIENT_SPECS.kimi.exe,
       dirs: () => [path.join(winDirs().programs, 'Kimi Code'), path.join(winDirs().pf, 'Kimi Code')],
       // 不能只写 Kimi：会撞上聊天版 Kimi，那个目录里没有 Kimi Code.exe，靠 exe 名兜住也行，但少查一轮
       keywords: ['Kimi Code']
@@ -272,9 +283,9 @@ const SPECS: Record<ProxyClientTarget, ClientSpec> = {
   },
   deepseekApp: {
     kind: 'app',
-    mac: { app: 'DeepSeek Harness.app' },
+    mac: CLIENT_SPECS.deepseekApp,
     win: {
-      exe: ['DeepSeek Harness.exe', 'deepseek-harness.exe'],
+      exe: CLIENT_SPECS.deepseekApp.exe,
       dirs: () => [
         path.join(winDirs().programs, 'DeepSeek Harness'),
         path.join(winDirs().programs, 'deepseek-harness'),
@@ -288,7 +299,7 @@ const SPECS: Record<ProxyClientTarget, ClientSpec> = {
 /** 界面上的叫法：没找到时告诉用户缺的是哪个文件 */
 export function installLabel(target: ProxyClientTarget): string {
   const spec = SPECS[target]
-  if (spec.kind === 'cli') return `${spec.binary} 命令`
+  if (spec.kind === 'cli') return t('proxy.installLabelCommand', { binary: spec.binary })
   return IS_WIN ? spec.win.exe[0] : spec.mac.app
 }
 
@@ -380,6 +391,7 @@ interface WinInstallEntry {
  * 刷新客户端状态时九个目标各查一次会明显卡顿。
  */
 let winEntriesCache: { at: number; entries: WinInstallEntry[] } | null = null
+let pendingWinEntries: Promise<WinInstallEntry[]> | undefined
 const WIN_CACHE_MS = 30_000
 
 const WIN_QUERY = [
@@ -394,10 +406,24 @@ const WIN_QUERY = [
 /** 丢掉安装检测的缓存，下一次检测重新查注册表与 MSIX 包 */
 export function resetInstallCache(): void {
   winEntriesCache = null
+  pendingWinEntries = undefined
 }
 
 async function winEntries(): Promise<WinInstallEntry[]> {
   if (winEntriesCache && Date.now() - winEntriesCache.at < WIN_CACHE_MS) return winEntriesCache.entries
+  if (pendingWinEntries) return pendingWinEntries
+  const query = pendingWinEntries = queryWinEntries()
+  try {
+    const entries = await query
+    // An explicit refresh may have started another query in the meantime.
+    if (pendingWinEntries === query) winEntriesCache = { at: Date.now(), entries }
+    return entries
+  } finally {
+    if (pendingWinEntries === query) pendingWinEntries = undefined
+  }
+}
+
+async function queryWinEntries(): Promise<WinInstallEntry[]> {
   const out = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', WIN_QUERY], 15_000)
   let entries: WinInstallEntry[] = []
   try {
@@ -406,7 +432,6 @@ async function winEntries(): Promise<WinInstallEntry[]> {
   } catch {
     entries = []
   }
-  winEntriesCache = { at: Date.now(), entries }
   return entries
 }
 
@@ -437,7 +462,7 @@ async function locateWinApp(spec: AppSpec['win']): Promise<string | null> {
 
 // ============ 对外 ============
 
-export interface InstallLocation {
+interface InstallLocation {
   /** 主程序 / 可执行文件的位置（macOS 图形应用是 .app 目录）；没找到为 null */
   path: string | null
   /** 这个位置是用户手动指定的 */
@@ -475,6 +500,9 @@ export async function locateClient(target: ProxyClientTarget): Promise<InstallLo
   if (spec.kind === 'cli') return locateCliSync(target)
   const custom = customPath(target)
   if (custom) return { path: custom, custom: true }
+  if (target === 'cursor' && process.platform === 'linux') {
+    return { path: findBinary('cursor', ['/usr/share/cursor/bin', '/opt/Cursor', '/opt/cursor']), custom: false }
+  }
   if (IS_MAC) return { path: await locateMacApp(spec.mac), custom: false }
   if (IS_WIN) return { path: await locateWinApp(spec.win), custom: false }
   return { path: null, custom: false }
@@ -483,24 +511,27 @@ export async function locateClient(target: ProxyClientTarget): Promise<InstallLo
 /** 选择文件对话框的参数：按平台和目标类型给 */
 export function pickDialogOptions(target: ProxyClientTarget): Electron.OpenDialogOptions {
   const spec = SPECS[target]
+  if (target === 'cursor' && process.platform === 'linux') {
+    return { title: t('proxy.pickExecutableTitle', { binary: 'cursor' }), properties: ['openFile', 'showHiddenFiles'] }
+  }
   if (spec.kind === 'cli') {
     return {
-      title: `选择 ${spec.binary} 可执行文件`,
+      title: t('proxy.pickExecutableTitle', { binary: spec.binary }),
       properties: ['openFile', 'showHiddenFiles'],
-      ...(IS_WIN ? { filters: [{ name: '可执行文件', extensions: ['exe', 'cmd', 'bat'] }] } : {})
+      ...(IS_WIN ? { filters: [{ name: t('proxy.executableFilter'), extensions: ['exe', 'cmd', 'bat'] }] } : {})
     }
   }
   if (IS_MAC) {
     // .app 在 macOS 上是目录包，openFile 就能直接选中它，不会钻进去
     return {
-      title: `选择 ${spec.mac.app}`,
+      title: t('proxy.pickAppTitle', { name: spec.mac.app }),
       defaultPath: '/Applications',
       properties: ['openFile'],
-      filters: [{ name: '应用程序', extensions: ['app'] }]
+      filters: [{ name: t('proxy.appFilter'), extensions: ['app'] }]
     }
   }
   // Windows 的对话框不能同时选文件和目录；选安装目录更符合直觉，exe 由我们在里面找
-  return { title: `选择 ${spec.win.exe[0]} 所在的安装目录`, properties: ['openDirectory'] }
+  return { title: t('proxy.pickInstallDirTitle', { exe: spec.win.exe[0] }), properties: ['openDirectory'] }
 }
 
 /**
@@ -509,11 +540,16 @@ export function pickDialogOptions(target: ProxyClientTarget): Electron.OpenDialo
  */
 export async function saveCustomPath(target: ProxyClientTarget, picked: string): Promise<string> {
   const spec = SPECS[target]
-  if (!existsSync(picked)) throw new Error('选择的位置不存在')
+  if (!existsSync(picked)) throw new Error(t('proxy.pickedPathMissing'))
   const isDir = statSync(picked).isDirectory()
   let resolved: string | null = null
 
-  if (spec.kind === 'cli') {
+  if (target === 'cursor' && process.platform === 'linux') {
+    if (isDir || !/^cursor(?:[-.].*)?$/i.test(path.basename(picked))) {
+      throw new Error(t('proxy.binaryNotFoundInPicked', { binary: 'cursor' }))
+    }
+    resolved = picked
+  } else if (spec.kind === 'cli') {
     const names = binaryNames(spec.binary).map((n) => n.toLowerCase())
     if (isDir) {
       resolved = exeIn(picked, binaryNames(spec.binary))
@@ -522,20 +558,20 @@ export async function saveCustomPath(target: ProxyClientTarget, picked: string):
       const base = path.basename(picked).toLowerCase()
       resolved = names.includes(base) || base.startsWith(spec.binary) ? picked : null
     }
-    if (!resolved) throw new Error(`没有在所选位置找到 ${spec.binary} 可执行文件`)
+    if (!resolved) throw new Error(t('proxy.binaryNotFoundInPicked', { binary: spec.binary }))
   } else if (IS_MAC) {
-    if (!picked.endsWith('.app')) throw new Error('请选择一个 .app 应用')
+    if (!picked.endsWith('.app')) throw new Error(t('proxy.pickAppBundle'))
     if (spec.mac.bundleId) {
       const id = await bundleIdOf(picked)
       // 读不到 id（Info.plist 损坏）时不拦，读到了却对不上才算选错
       if (id && id !== spec.mac.bundleId) {
-        throw new Error(`选择的不是 ${spec.mac.app.replace(/\.app$/, '')}（bundle id 为 ${id}）`)
+        throw new Error(t('proxy.wrongAppPicked', { name: spec.mac.app.replace(/\.app$/, ''), id }))
       }
     }
     resolved = picked
   } else {
     resolved = isDir ? exeIn(picked, spec.win.exe) : spec.win.exe.some((n) => n.toLowerCase() === path.basename(picked).toLowerCase()) ? picked : null
-    if (!resolved) throw new Error(`没有在所选目录里找到 ${spec.win.exe[0]}`)
+    if (!resolved) throw new Error(t('proxy.exeNotFoundInDir', { exe: spec.win.exe[0] }))
   }
 
   setProxyClientPath(target, resolved)

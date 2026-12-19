@@ -3,19 +3,20 @@ import { computed, onMounted, ref } from 'vue'
 import { message } from 'ant-design-vue'
 import { CopyOutlined, DeleteOutlined, KeyOutlined, ReloadOutlined } from '@ant-design/icons-vue'
 import AddApiKeyModal from '@/components/keys/AddApiKeyModal.vue'
-import { useSettingsStore } from '@/stores/settings'
+import { t } from '@/i18n'
 import { displayEmail } from '@/utils/display'
 import { usePrivacy } from '@/composables/usePrivacy'
 import { formatFullDateTime } from '@/utils/format'
 import { toPlain } from '@/utils/ipc'
-import { applyRefreshedCredentials, randomKeyName } from '@/utils/accountApiKey'
+import { applyControlResult, randomKeyName } from '@/utils/accountApiKey'
+import { freshAccount } from '@/utils/freshAccount'
 import { confirmDanger, copyText } from '@/utils/ui'
+import { errorMessage } from '@shared/errors'
 import type { Account, AccountApiKeyItem, CreateApiKeyResult } from '@shared/types'
 
 const props = defineProps<{ account: Account }>()
 const emit = defineEmits<{ close: [] }>()
 
-const settingsStore = useSettingsStore()
 
 const { maskAccount } = usePrivacy()
 
@@ -39,57 +40,71 @@ const FRESH_MODAL_Z_INDEX = 1100
 
 const email = computed(() => displayEmail(props.account.email, maskAccount('email')))
 
-const columns = [
-  { title: '名称', dataIndex: 'label', key: 'label', width: 130, ellipsis: true },
-  { title: 'API Key（仅前缀）', key: 'key' },
-  { title: '创建时间', key: 'createdAt', width: 160 },
-  { title: '操作', key: 'action', width: 64, align: 'center' as const }
-]
+const columns = computed(() => [
+  { title: t('accountForms.name'), dataIndex: 'label', key: 'label', width: 130, ellipsis: true },
+  { title: t('accountForms.apiKeyPrefixColumn'), key: 'key' },
+  { title: t('accountForms.createdAt'), key: 'createdAt', width: 160 },
+  { title: t('accountForms.apiKeyActions'), key: 'action', width: 64, align: 'center' as const }
+])
 
 /** 正在删除的 keyId，用于该行按钮的加载态 */
 const deletingId = ref('')
 
-function applyRefreshed(refreshed?: CreateApiKeyResult['refreshed']): void {
-  applyRefreshedCredentials(props.account.id, refreshed)
+/** 正在为账号续期 Token，首次加载的文案据此切换 */
+const refreshingToken = ref(false)
+
+/**
+ * 控制面要未过期的 accessToken，过期时上游回 400 AccessDeniedException "Invalid token"。
+ * 和测活弹窗一样，每次请求前按需续期一次（见 utils/freshAccount），续期失败按错误抛出。
+ */
+function freshTarget(): Promise<Account> {
+  return freshAccount(props.account, (refreshing) => (refreshingToken.value = refreshing))
 }
 
 async function loadList(): Promise<void> {
+  if (loading.value) return
   loading.value = true
   try {
-    const res = await window.api.listAccountApiKeys(toPlain(props.account))
+    const account = await freshTarget()
+    const res = await window.api.listAccountApiKeys(toPlain(account))
     if (!res.success || !res.data) {
-      listError.value = res.error || '获取 API Key 列表失败'
+      listError.value = res.error || t('accountForms.apiKeyListFailed')
       return
     }
     listError.value = ''
     keys.value = res.data.keys
     loaded.value = true
-    applyRefreshed(res.data.refreshed)
+    applyControlResult(account, res.data)
+  } catch (cause) {
+    listError.value = errorMessage(cause)
   } finally {
     loading.value = false
   }
 }
 
 async function submit(): Promise<void> {
+  if (creating.value || deletingId.value || loading.value) return
   // 名称非必填：留空则用时间戳随机名提交
   const name = label.value.trim() || randomKeyName()
 
   creating.value = true
   try {
     // 响应式代理无法结构化克隆，过 IPC 前先剥成普通对象
-    const res = await window.api.createAccountApiKey(toPlain(props.account), name)
-    if (!res.success || !res.data) return void message.error(res.error || '生成失败')
+    const account = await freshTarget()
+    const res = await window.api.createAccountApiKey(toPlain(account), name)
+    if (!res.success || !res.data) return void message.error(res.error || t('accountForms.apiKeyCreateFailed'))
 
     const data = res.data
-    applyRefreshed(data.refreshed)
+    applyControlResult(account, data)
     label.value = ''
     freshKey.value = data
 
-    /*
-     * 先把新 Key 插到表格最前面：列表接口偶发有写入延迟，
-     * 直接等刷新结果可能让刚生成的 Key 一时看不见。
-     */
-    const rowId = data.apiKeyId || data.apiKey
+    // 响应已有完整行时直接插入，缺少可删除的 ID 或原列表未加载才补查。
+    const rowId = data.apiKeyId
+    if (!rowId || !loaded.value || listError.value) {
+      await loadList()
+      return
+    }
     keys.value = [
       {
         keyId: rowId,
@@ -99,27 +114,32 @@ async function submit(): Promise<void> {
       },
       ...keys.value.filter((item) => item.keyId !== rowId)
     ]
-    void loadList()
+  } catch (cause) {
+    message.error(errorMessage(cause))
   } finally {
     creating.value = false
   }
 }
 
-/** 删除一个 Key：二次确认后调用控制面，成功再重新拉列表刷新 */
+/** 删除成功后只移除对应行 */
 function removeKey(record: AccountApiKeyItem): void {
   confirmDanger({
-    title: '删除 API Key',
-    content: `确认删除「${record.label || record.keyPrefix}」？删除后使用该 Key 的服务将立即失效，且不可恢复。`,
-    okText: '确认删除',
+    title: t('accountForms.apiKeyDeleteTitle'),
+    content: t('accountForms.apiKeyDeleteConfirm', { name: record.label || record.keyPrefix }),
+    okText: t('accountForms.apiKeyDeleteOk'),
     okButtonProps: { type: 'primary', danger: true },
     onOk: async () => {
+      if (creating.value || deletingId.value || loading.value) return
       deletingId.value = record.keyId
       try {
-        const res = await window.api.deleteAccountApiKey(toPlain(props.account), record.keyId)
-        if (!res.success) return void message.error(res.error || '删除失败')
-        applyRefreshed(res.data?.refreshed)
-        message.success('已删除')
-        await loadList()
+        const account = await freshTarget()
+        const res = await window.api.deleteAccountApiKey(toPlain(account), record.keyId)
+        if (!res.success) return void message.error(res.error || t('accountForms.apiKeyDeleteFailed'))
+        if (res.data) applyControlResult(account, res.data)
+        keys.value = keys.value.filter(item => item.keyId !== record.keyId)
+        message.success(t('accountForms.apiKeyDeleted'))
+      } catch (cause) {
+        message.error(errorMessage(cause))
       } finally {
         deletingId.value = ''
       }
@@ -129,7 +149,7 @@ function removeKey(record: AccountApiKeyItem): void {
 
 function copyFresh(): void {
   if (!freshKey.value) return
-  copyText(freshKey.value.apiKey, '已复制完整 API Key')
+  copyText(freshKey.value.apiKey, t('accountForms.apiKeyFullCopied'))
 }
 
 /** 关闭明文弹窗即丢弃完整 Key（顶部提示已说明只显示这一次） */
@@ -143,7 +163,7 @@ onMounted(loadList)
 <template>
   <a-modal
     :open="true"
-    :title="`API Key 管理（${email}）`"
+    :title="$t('accountForms.apiKeyTitle', { email })"
     centered
     width="780px"
     :footer="null"
@@ -154,10 +174,10 @@ onMounted(loadList)
       <a-form layout="vertical" class="create-form">
         <a-row :gutter="12" align="bottom">
           <a-col :span="18">
-            <a-form-item label="密钥名称">
+            <a-form-item :label="$t('accountForms.apiKeyNameLabel')">
               <a-input
                 v-model:value="label"
-                placeholder="例如：本地网关（留空则随机生成密钥名称）"
+                :placeholder="$t('accountForms.apiKeyNamePlaceholder')"
                 :maxlength="64"
                 allow-clear
                 @press-enter="submit"
@@ -166,8 +186,8 @@ onMounted(loadList)
           </a-col>
           <a-col :span="6">
             <a-form-item label=" ">
-              <a-button type="primary" block :loading="creating" @click="submit">
-                生成 API Key
+              <a-button type="primary" block :loading="creating" :disabled="loading || !!deletingId" @click="submit">
+                {{ $t('accountForms.apiKeyCreate') }}
               </a-button>
             </a-form-item>
           </a-col>
@@ -178,11 +198,11 @@ onMounted(loadList)
            这类会被误读成「该账号没有 Key」的信息 -->
       <template v-if="listError">
         <div class="table-area table-area-error">
-          <a-result status="error" title="获取 API Key 列表失败" :sub-title="listError">
+          <a-result status="error" :title="$t('accountForms.apiKeyListFailed')" :sub-title="listError">
             <template #extra>
-              <a-button type="primary" :loading="loading" @click="loadList">
+              <a-button type="primary" :loading="loading" :disabled="creating || !!deletingId" @click="loadList">
                 <template #icon><ReloadOutlined /></template>
-                重试
+                {{ $t('common.retry') }}
               </a-button>
             </template>
           </a-result>
@@ -192,16 +212,19 @@ onMounted(loadList)
       <!-- 首次加载还没出结果：只显示加载态，不先把标题和空表格摆出来 -->
       <template v-else-if="!loaded">
         <div class="table-area table-area-error">
-          <a-spin :spinning="true" tip="加载中..." />
+          <a-spin
+            :spinning="true"
+            :tip="refreshingToken ? $t('accountForms.renewingToken') : $t('accountForms.loadingDots')"
+          />
         </div>
       </template>
 
       <template v-else>
         <div class="list-head">
-          <span class="list-title">已创建的 API Key（{{ keys.length }}）</span>
-          <a-button type="text" size="small" :loading="loading" @click="loadList">
+          <span class="list-title">{{ $t('accountForms.apiKeyListTitle', { count: keys.length }) }}</span>
+          <a-button type="text" size="small" :loading="loading" :disabled="creating || !!deletingId" @click="loadList">
             <template #icon><ReloadOutlined /></template>
-            刷新
+            {{ $t('common.refresh') }}
           </a-button>
         </div>
 
@@ -231,7 +254,8 @@ onMounted(loadList)
                   size="small"
                   danger
                   :loading="deletingId === record.keyId"
-                  title="删除"
+                  :disabled="creating || loading || (!!deletingId && deletingId !== record.keyId)"
+                  :title="$t('common.delete')"
                   @click="removeKey(record)"
                 >
                   <template #icon><DeleteOutlined /></template>
@@ -239,14 +263,14 @@ onMounted(loadList)
               </template>
             </template>
             <template #emptyText>
-              <span class="muted">{{ loading ? '加载中...' : '该账号还没有创建过 API Key' }}</span>
+              <span class="muted">{{ loading ? $t('accountForms.loadingDots') : $t('accountForms.apiKeyEmpty') }}</span>
             </template>
           </a-table>
         </div>
       </template>
 
       <div class="modal-foot">
-        <a-button type="primary" @click="emit('close')">完成</a-button>
+        <a-button type="primary" @click="emit('close')">{{ $t('common.done') }}</a-button>
       </div>
     </div>
   </a-modal>
@@ -255,7 +279,7 @@ onMounted(loadList)
   <a-modal
     v-if="freshKey"
     :open="true"
-    title="API Key 已生成"
+    :title="$t('accountForms.apiKeyCreatedTitle')"
     centered
     width="560px"
     :z-index="FRESH_MODAL_Z_INDEX"
@@ -264,22 +288,22 @@ onMounted(loadList)
     <a-alert
       type="warning"
       show-icon
-      description="完整 API Key 只显示这一次，关闭本窗口后无法再次获取，列表中只会保留前缀。"
+      :description="$t('accountForms.apiKeyShowOnce')"
     />
     <div class="fresh-rows">
       <div class="fresh-row">
-        <span class="fresh-label muted">名称</span>
+        <span class="fresh-label muted">{{ $t('accountForms.name') }}</span>
         <span class="fresh-value">{{ freshKey.label || '-' }}</span>
       </div>
       <div class="fresh-row">
-        <span class="fresh-label muted">创建时间</span>
+        <span class="fresh-label muted">{{ $t('accountForms.createdAt') }}</span>
         <span class="fresh-value mono">{{ formatFullDateTime(freshKey.createdAt) }}</span>
       </div>
       <div class="fresh-row">
-        <span class="fresh-label muted">区域</span>
+        <span class="fresh-label muted">{{ $t('accountForms.region') }}</span>
         <span class="fresh-value mono">{{ freshKey.region }}</span>
       </div>
-      <div class="fresh-row is-key">
+      <div class="fresh-row">
         <span class="fresh-label muted">API Key</span>
         <div class="key-box mono">{{ freshKey.apiKey }}</div>
       </div>
@@ -289,13 +313,13 @@ onMounted(loadList)
       <div class="fresh-footer">
         <a-button @click="addOpen = true">
           <template #icon><KeyOutlined /></template>
-          添加到 API Key 管理
+          {{ $t('accountForms.apiKeyAddToManager') }}
         </a-button>
         <span class="footer-spacer" />
-        <a-button @click="closeFresh">关闭</a-button>
+        <a-button @click="closeFresh">{{ $t('common.close') }}</a-button>
         <a-button type="primary" @click="copyFresh">
           <template #icon><CopyOutlined /></template>
-          复制 API Key
+          {{ $t('accountForms.apiKeyCopy') }}
         </a-button>
       </div>
     </template>

@@ -11,7 +11,7 @@ const MAX_ENTRIES = 200
 
 const memory = new Map<string, { text: string; at: number }>()
 
-const MARKER_PREFIX = '> 已联网搜索：'
+const MARKER_PREFIX = '> 已联网搜索：' // i18n-ignore：写进回复正文的搜索标记，后续请求还要按它从历史里认出搜过的内容，必须保持原样
 
 /** 写进回复正文的搜索标记；客户端会把它原样带回历史，据此认出这里做过哪次搜索 */
 export function searchMarker(query: string): string {

@@ -5,30 +5,17 @@ import * as fs from 'fs'
 import { homedir } from 'os'
 import { join } from 'path'
 import type { BrowserOpenInfo } from '../shared/types'
+import { t } from './i18n'
+import { BROWSERS, type Family, type Candidate } from './browserChoices'
 
 /** 只放行 http(s)：自定义协议可能被诱导拉起本地程序 */
 export function isHttpUrl(url: string): boolean {
   return /^https?:\/\//i.test(url)
 }
 
-type Family = 'chromium' | 'edge' | 'firefox'
-
-interface Candidate {
-  name: string
-  family: Family
-  /** 可执行文件路径（macOS / Windows）或命令名（Linux） */
-  bin: string
-}
-
 function macCandidates(): Candidate[] {
   const roots = ['/Applications', join(homedir(), 'Applications')]
-  const apps: [string, Family, string][] = [
-    ['Google Chrome', 'chromium', 'Google Chrome.app/Contents/MacOS/Google Chrome'],
-    ['Microsoft Edge', 'edge', 'Microsoft Edge.app/Contents/MacOS/Microsoft Edge'],
-    ['Brave', 'chromium', 'Brave Browser.app/Contents/MacOS/Brave Browser'],
-    ['Chromium', 'chromium', 'Chromium.app/Contents/MacOS/Chromium'],
-    ['Firefox', 'firefox', 'Firefox.app/Contents/MacOS/firefox']
-  ]
+  const apps = BROWSERS.darwin
   return roots.flatMap((root) =>
     apps.map(([name, family, relative]) => ({ name, family, bin: join(root, relative) }))
   )
@@ -41,33 +28,16 @@ function winCandidates(): Candidate[] {
     process.env['LOCALAPPDATA']
   ].filter((v): v is string => !!v)
 
-  const apps: [string, Family, string][] = [
-    ['Google Chrome', 'chromium', 'Google\\Chrome\\Application\\chrome.exe'],
-    ['Microsoft Edge', 'edge', 'Microsoft\\Edge\\Application\\msedge.exe'],
-    ['Brave', 'chromium', 'BraveSoftware\\Brave-Browser\\Application\\brave.exe'],
-    ['Firefox', 'firefox', 'Mozilla Firefox\\firefox.exe']
-  ]
+  const apps = BROWSERS.win32
   return dirs.flatMap((dir) =>
     apps.map(([name, family, relative]) => ({ name, family, bin: join(dir, relative) }))
   )
 }
 
-function linuxCandidates(): Candidate[] {
-  return [
-    { name: 'Google Chrome', family: 'chromium', bin: 'google-chrome' },
-    { name: 'Google Chrome', family: 'chromium', bin: 'google-chrome-stable' },
-    { name: 'Chromium', family: 'chromium', bin: 'chromium' },
-    { name: 'Chromium', family: 'chromium', bin: 'chromium-browser' },
-    { name: 'Brave', family: 'chromium', bin: 'brave-browser' },
-    { name: 'Microsoft Edge', family: 'edge', bin: 'microsoft-edge' },
-    { name: 'Firefox', family: 'firefox', bin: 'firefox' }
-  ]
-}
-
 function candidates(): Candidate[] {
   if (process.platform === 'darwin') return macCandidates()
   if (process.platform === 'win32') return winCandidates()
-  return linuxCandidates()
+  return BROWSERS.linux
 }
 
 /**
@@ -150,7 +120,7 @@ function launch(candidate: Candidate, url: string): Promise<boolean> {
  * 全部不可用时回退系统默认浏览器，并在返回值里说明未启用无痕。
  */
 export async function openUrl(url: string, privateMode?: boolean): Promise<BrowserOpenInfo> {
-  if (!isHttpUrl(url)) throw new Error('仅支持 http/https 链接')
+  if (!isHttpUrl(url)) throw new Error(t('app.openUrlHttpOnly'))
 
   if (privateMode) {
     for (const candidate of candidates()) {

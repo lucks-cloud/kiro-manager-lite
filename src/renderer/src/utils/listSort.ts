@@ -1,4 +1,5 @@
 import { ref, watch, type Ref } from 'vue'
+import { t } from '@/i18n'
 
 /**
  * 账号与 API Key 列表共用的排序。
@@ -18,10 +19,11 @@ export type SortField =
   | 'token'
   | 'recent30'
   | 'recent60'
+  | 'recentDay'
 export type SortDir = 'asc' | 'desc'
 
-/** 按最近一段时间实际消耗排序的两个字段，值要另外向主进程批量取 */
-export const RECENT_SORT_FIELDS: readonly SortField[] = ['recent30', 'recent60']
+/** 按最近一段时间实际消耗排序的字段，值要另外向主进程批量取 */
+export const RECENT_SORT_FIELDS: readonly SortField[] = ['recent30', 'recent60', 'recentDay']
 export type SortKey = `${SortField}:${SortDir}`
 
 export interface SortFieldOption {
@@ -31,20 +33,24 @@ export interface SortFieldOption {
 
 /** 菜单里的字段顺序 */
 export const SORT_FIELDS: SortFieldOption[] = [
-  { field: 'createdAt', label: '添加时间' },
-  { field: 'email', label: '邮箱字母' },
-  { field: 'usage', label: '用量占比' },
-  { field: 'usedCredits', label: '使用积分' },
-  { field: 'remainingCredits', label: '剩余积分' },
-  { field: 'recent30', label: '近半小时积分用量' },
-  { field: 'recent60', label: '近1小时积分用量' },
-  { field: 'reset', label: '剩余重置天数' },
-  { field: 'token', label: 'Token 有效期' }
+  { field: 'createdAt', get label() { return t('app.sortCreatedAt') } },
+  { field: 'email', get label() { return t('app.sortEmail') } },
+  { field: 'usage', get label() { return t('app.sortUsage') } },
+  { field: 'usedCredits', get label() { return t('app.sortUsedCredits') } },
+  { field: 'remainingCredits', get label() { return t('app.sortRemainingCredits') } },
+  { field: 'recent30', get label() { return t('app.sortRecent30') } },
+  { field: 'recent60', get label() { return t('app.sortRecent60') } },
+  { field: 'recentDay', get label() { return t('app.sortRecentDay') } },
+  { field: 'reset', get label() { return t('app.sortReset') } },
+  { field: 'token', get label() { return t('app.sortToken') } }
 ]
 
-export const DIR_LABELS: Record<SortDir, string> = { desc: '降序', asc: '升序' }
+export const DIR_LABELS: Record<SortDir, string> = {
+  get desc() { return t('app.sortDesc') },
+  get asc() { return t('app.sortAsc') }
+}
 
-export const DEFAULT_SORT: SortKey = 'createdAt:desc'
+const DEFAULT_SORT: SortKey = 'createdAt:desc'
 
 export function parseSortKey(key: SortKey): [SortField, SortDir] {
   return key.split(':') as [SortField, SortDir]
@@ -54,38 +60,48 @@ export function parseSortKey(key: SortKey): [SortField, SortDir] {
 export function sortLabelOf(fields: SortFieldOption[], key: SortKey): string {
   const [field, dir] = parseSortKey(key)
   const label = fields.find((f) => f.field === field)?.label ?? fields[0].label
-  return `${label}${DIR_LABELS[dir]}`
+  return t('app.sortLabel', { field: label, dir: DIR_LABELS[dir] })
 }
 
-/** 取字段值的函数：返回 undefined / 空串表示缺值 */
-type SortGetter<T> = (item: T, field: SortField) => number | string | undefined
+type SortValue = number | string | undefined
+let emailOrder: Intl.Collator | undefined
+
+/** 缺值永远排在末尾。只在第一次比较邮箱时创建本地化排序器。 */
+function compareValues(a: SortValue, b: SortValue, sign: number): number {
+  if (a === b) return 0
+  if (a === undefined || a === '') return b === undefined || b === '' ? 0 : 1
+  if (b === undefined || b === '') return -1
+  if (typeof a === 'string' && typeof b === 'string') {
+    emailOrder ??= new Intl.Collator(undefined, { sensitivity: 'base' })
+    return emailOrder.compare(a, b) * sign
+  }
+  return (Number(a) - Number(b)) * sign
+}
 
 /**
- * 按排序项比较两条记录。缺值固定排最后；邮箱按本地化字母序、不分大小写。
- * 相等时按添加时间降序兜底，保证顺序稳定、刷新后不乱跳。
+ * 按置顶等级、用户选定字段、添加时间降序排列。同一时间仍相等时保留输入顺序。
+ * 排序期间只读取一次每条记录的派生值，不把历史用量或剩余天数缓存到下一次排序。
  */
-export function compareBy<T>(
+export function sortList<T>(
+  items: readonly T[],
   key: SortKey,
-  get: SortGetter<T>,
-  createdAt: (item: T) => number
-): (a: T, b: T) => number {
+  get: (item: T, field: SortField) => SortValue,
+  createdAt: (item: T) => number,
+  pinRank: (item: T) => number
+): T[] {
   const [field, dir] = parseSortKey(key)
   const sign = dir === 'asc' ? 1 : -1
-  return (a, b) => {
-    const va = get(a, field)
-    const vb = get(b, field)
-    const missingA = va === undefined || va === ''
-    const missingB = vb === undefined || vb === ''
-    if (missingA !== missingB) return missingA ? 1 : -1
-    if (!missingA && !missingB) {
-      const diff =
-        typeof va === 'string' && typeof vb === 'string'
-          ? va.localeCompare(vb, undefined, { sensitivity: 'base' })
-          : Number(va) - Number(vb)
-      if (diff) return diff * sign
-    }
-    return createdAt(b) - createdAt(a)
+  // 默认按时间排，避免为整表分配临时对象。两条路径都不能原地改动筛选结果。
+  if (field === 'createdAt') {
+    return items.slice().sort((a, b) =>
+      pinRank(b) - pinRank(a) || compareValues(createdAt(a), createdAt(b), sign)
+    )
   }
+  const rows = items.map(item => ({ item, rank: pinRank(item), value: get(item, field) }))
+  rows.sort((a, b) =>
+    b.rank - a.rank || compareValues(a.value, b.value, sign) || createdAt(b.item) - createdAt(a.item)
+  )
+  return rows.map(row => row.item)
 }
 
 /**

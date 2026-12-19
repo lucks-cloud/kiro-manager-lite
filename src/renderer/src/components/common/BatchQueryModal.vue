@@ -8,6 +8,7 @@ import { computed, ref } from 'vue'
 import { message } from 'ant-design-vue'
 import { SnippetsOutlined } from '@ant-design/icons-vue'
 import { BATCH_QUERY_LIMIT, parseBatchQuery } from '@/utils/batchQuery'
+import { I18nT, t } from '@/i18n'
 
 const props = defineProps<{
   /** 参与匹配的字段，写进说明里，如「邮箱、昵称、备注」 */
@@ -24,9 +25,9 @@ const parsed = computed(() => parseBatchQuery(text.value))
 
 async function paste(): Promise<void> {
   const res = await window.api.readClipboard()
-  if (!res.success) return void message.error(res.error || '读取剪贴板失败')
+  if (!res.success) return void message.error(res.error || t('components.batchQueryReadClipboardFailed'))
   const content = (res.data ?? '').trim()
-  if (!content) return void message.info('剪贴板是空的')
+  if (!content) return void message.info(t('components.batchQueryClipboardEmpty'))
   // 已有内容时追加到末尾，不覆盖用户已经填好的
   text.value = text.value.trim() ? `${text.value.trimEnd()}\n${content}` : content
 }
@@ -34,40 +35,46 @@ async function paste(): Promise<void> {
 /** 没有关键字时也能提交：等于清空批量查询 */
 function submit(): void {
   if (parsed.value.overflow) {
-    message.warning(`超出 ${BATCH_QUERY_LIMIT} 个上限，后面的 ${parsed.value.overflow} 个未参与查询`)
+    message.warning(
+      t('components.batchQueryOverflowWarning', { limit: BATCH_QUERY_LIMIT, count: parsed.value.overflow })
+    )
   }
   emit('submit', parsed.value.values)
 }
 </script>
 
 <template>
-  <a-modal :open="true" title="批量查询" centered width="560px" @cancel="emit('close')">
+  <a-modal :open="true" :title="$t('components.batchQueryTitle')" centered width="560px" @cancel="emit('close')">
     <p class="muted tip">
-      一行一个关键字，在{{ props.fields }}里模糊匹配（包含即可、不区分大小写），
-      命中任意一行就会显示。整行就是一个关键字，行内的空格、逗号等都算关键字的一部分。
-      一次最多 {{ BATCH_QUERY_LIMIT }} 个，会和上方的搜索、状态、筛选条件一起生效。
+      {{ $t('components.batchQueryTip', { fields: props.fields, limit: BATCH_QUERY_LIMIT }) }}
     </p>
     <a-textarea
       v-model:value="text"
       class="query-input"
       :rows="10"
-      :placeholder="props.placeholder ?? 'a@gmail.com\n备注里的关键字'"
+      :placeholder="props.placeholder ?? $t('components.batchQueryPlaceholder')"
     />
+    <!-- 两段之间的空格与原先换行渲染出的空格一致，所以 I18nT 与 span 写在同一行 -->
     <p class="muted count">
-      已识别 <b>{{ parsed.values.length }}</b> 个关键字（空行已忽略、重复已合并）
-      <span v-if="parsed.overflow" class="overflow">，超出上限 {{ parsed.overflow }} 个</span>
+      <I18nT keypath="components.batchQueryRecognized">
+        <template #count><b>{{ parsed.values.length }}</b></template>
+      </I18nT> <span v-if="parsed.overflow" class="overflow">{{ $t('components.batchQueryOverflow', { count: parsed.overflow }) }}</span>
     </p>
 
     <template #footer>
       <div class="query-footer">
         <a-button @click="paste">
           <template #icon><SnippetsOutlined /></template>
-          粘贴
+          {{ $t('components.batchQueryPaste') }}
         </a-button>
         <span class="spacer" />
-        <a-button @click="emit('close')">取消</a-button>
+        <a-button @click="emit('close')">{{ $t('common.cancel') }}</a-button>
         <a-button type="primary" @click="submit">
-          查询{{ parsed.values.length ? ` ${parsed.values.length} 个` : '' }}
+          {{
+            parsed.values.length
+              ? $t('components.batchQuerySubmitCount', { count: parsed.values.length })
+              : $t('components.batchQuerySubmit')
+          }}
         </a-button>
       </div>
     </template>

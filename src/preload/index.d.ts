@@ -1,3 +1,6 @@
+import type { AccountOverview, KeyOverview } from '../shared/overview'
+import type { AccountSave, KeyEditResult } from '../shared/rowChanges'
+import type { CloudConfirmation, CustomCloudChange } from '../shared/cloud'
 import type {
   Account,
   AccountApiKeyList,
@@ -21,10 +24,15 @@ import type {
   DeleteApiKeyResult,
   ExportBundle,
   IpcResult,
+  KeyAppendFields,
   KeyEntry,
+  KeyImportResult,
   KeyGatewayConflict,
   KeyGatewayData,
+  KeyDeleteResult,
+  KeyRemovalFields,
   GatewayCallPoint,
+  GatewaySettingResult,
   KeyGatewayStatus,
   KeyGatewayUsageStats,
   KiroCapability,
@@ -37,6 +45,8 @@ import type {
   LocalKiroCredentials,
   LoginPollResult,
   OnlineLoginCredentials,
+  RefreshDetailQuery,
+  RefreshTaskDetail,
   RefreshTaskLog,
   RefreshTaskScope,
   RefreshTokenResult,
@@ -46,15 +56,32 @@ import type {
   MachineIdField,
   MachineIdStatus,
   ProxyAccountUsage,
+  ProxyActivity,
+  ProxyActivityRequest,
   ProxyApiKeyView,
   ProxyClientState,
   KiroCliEnvStatus,
   ProxyClientTarget,
   ProxyConfig,
   ProxyKeyUsage,
+  ProxyUsagePage,
+  ProxyUsageRequest,
+  ProxyUsageSummary,
   ProxyLogEntry,
   ProxyModelCache,
   ProxyStatus,
+  RelayLatencyResult,
+  RelayLogEntry,
+  RelayLogStats,
+  RelayLogsResult,
+  RelayServerStatus,
+  RelayCloseResult,
+  RelayModelFetchInput,
+  RelayModelFetchResult,
+  RelayModelMetaInput,
+  RelayModelMetaResult,
+  RelayProviderInput,
+  RelayState,
   OutboundDomainEntry,
   OutboundRequestEvent,
   SiteTestId,
@@ -73,7 +100,9 @@ import type {
   TraySnapshot,
   UpdateCheckResult,
   UpdateProgress,
+  RecentUsage,
   UsageHistoryEntry,
+  UsageHistoryColumns,
   VerifyCredentialsInput,
   XlsxSheet
 } from '../shared/types'
@@ -89,58 +118,77 @@ export interface KiroActiveToken {
 export interface Api {
   md5: (text: string) => string
 
-  loadAccounts: () => Promise<IpcResult<AccountStoreData>>
-  saveAccounts: (data: AccountStoreData) => Promise<IpcResult>
+  loadAccounts: {
+    (mode?: 'rows'): Promise<IpcResult<AccountStoreData>>
+    (mode: 'overview' | 'rows' | undefined): Promise<IpcResult<AccountStoreData | AccountOverview>>
+  }
+  saveAccounts: (data: AccountSave) => Promise<IpcResult>
   deleteAccounts: (ids: string[]) => Promise<IpcResult<{
     accounts: AccountStoreData
     removed: number
   }>>
 
-  loadKeys: () => Promise<IpcResult<KeyGatewayData>>
-  addKey: (key: string, note?: string, region?: string) => Promise<IpcResult<KeyGatewayData>>
-  importKeys: (text: string, region?: string) => Promise<IpcResult<{
-    data: KeyGatewayData
-    added: number
-    skipped: number
-    invalid: number
-  }>>
-  updateKey: (id: string, note: string) => Promise<IpcResult<KeyGatewayData>>
+  loadKeys: {
+    (mode?: 'rows'): Promise<IpcResult<KeyGatewayData>>
+    (mode: 'overview' | 'rows' | undefined): Promise<IpcResult<KeyGatewayData | KeyOverview>>
+  }
+  addKey: {
+    (key: string, note?: string, region?: string): Promise<IpcResult<KeyGatewayData>>
+    (key: string, note: string | undefined, region: string | undefined, mode: 'appendFields'): Promise<IpcResult<KeyGatewayData | KeyAppendFields>>
+  }
+  importKeys: {
+    (text: string, region?: string): Promise<IpcResult<KeyImportResult>>
+    (text: string, region: string | undefined, mode: 'appendFields'): Promise<IpcResult<KeyImportResult<KeyGatewayData | KeyAppendFields>>>
+  }
+  updateKey: (id: string, note: string) => Promise<IpcResult<KeyEditResult>>
   /** 批量覆盖备注，留空即清空 */
-  setKeysNote: (ids: string[], note: string) => Promise<IpcResult<KeyGatewayData>>
+  setKeysNote: (ids: string[], note: string) => Promise<IpcResult<KeyEditResult>>
   /** 整表替换分组定义（新建 / 改名 / 删除 / 排序共用），顺带清掉悬空的 groupId */
-  setKeyGroups: (groups: AccountGroup[]) => Promise<IpcResult<KeyGatewayData>>
+  setKeyGroups: (groups: AccountGroup[]) => Promise<IpcResult<KeyEditResult>>
   /** 批量设置分组：整体替换为 groupIds，空数组表示移出全部分组 */
-  setKeysGroup: (ids: string[], groupIds: string[]) => Promise<IpcResult<KeyGatewayData>>
+  setKeysGroup: (ids: string[], groupIds: string[]) => Promise<IpcResult<KeyEditResult>>
   /** 放入 / 移出回收站 */
-  setKeysTrashed: (ids: string[], trashed: boolean) => Promise<IpcResult<KeyGatewayData>>
+  setKeysTrashed: (ids: string[], trashed: boolean) => Promise<IpcResult<KeyEditResult>>
   /** 修改单个 Key 的区域 */
-  setKeyRegion: (
-    id: string,
-    region: string
-  ) => Promise<IpcResult<{ data: KeyGatewayData; status: KeyGatewayStatus }>>
-  deleteKey: (id: string) => Promise<IpcResult<KeyGatewayData>>
-  selectKey: (id: string | null) => Promise<IpcResult<{ data: KeyGatewayData; status: KeyGatewayStatus }>>
-  listKeyModels: (id: string) => Promise<IpcResult<KeyModelInfo[]>>
+  setKeyRegion: {
+    (id: string, region: string): Promise<IpcResult<{ data: KeyGatewayData; status: KeyGatewayStatus }>>
+    (id: string, region: string, mode: 'gatewayFields' | undefined): Promise<IpcResult<GatewaySettingResult>>
+  }
+  deleteKey: {
+    (id: string): Promise<IpcResult<KeyGatewayData>>
+    (ids: string[]): Promise<IpcResult<KeyDeleteResult>>
+    (id: string | string[], mode: 'removalFields' | undefined): Promise<IpcResult<KeyRemovalFields | KeyGatewayData | KeyDeleteResult>>
+  }
+  selectKey: {
+    (id: string | null): Promise<IpcResult<{ data: KeyGatewayData; status: KeyGatewayStatus }>>
+    (id: string | null, mode: 'gatewayFields' | undefined): Promise<IpcResult<GatewaySettingResult>>
+  }
+  listKeyModels: (id: string, useRecent?: boolean) => Promise<IpcResult<KeyModelInfo[]>>
   /** 该 Key 可用模型的完整信息（上下文 / 输出上限、倍率、推理档位） */
   listKeyModelDetails: (id: string) => Promise<IpcResult<KiroModelInfo[]>>
-  syncKey: (id: string) => Promise<IpcResult<KeyGatewayData>>
   /** 批量刷新用：同步一个 Key，只回这一条的最新记录（失败时 ok 为 false 并带 error） */
   syncKeyEntry: (
-    id: string
+    id: string, importing?: boolean
   ) => Promise<IpcResult<{ ok: boolean; error?: string; entry?: KeyEntry }>>
-  /** 账号刷新任务日志，最新的在前，最多 30 条 */
-  listRefreshTaskLogs: () => Promise<IpcResult<RefreshTaskLog[]>>
-  /** 把不属于当前页面的「进行中」残留标成已中止，返回处理后的完整列表 */
-  abortStaleRefreshTaskLogs: (keepIds: string[]) => Promise<IpcResult<RefreshTaskLog[]>>
+  /** 默认返回完整列表。summary 省略逐项结果，detail 可指定分页，旧主机返回该任务全部结果。 */
+  listRefreshTaskLogs: (
+    mode?: 'summary' | 'detail', id?: string, query?: RefreshDetailQuery
+  ) => Promise<IpcResult<RefreshTaskDetail[]>>
+  /** 把不属于当前页面的进行中任务标成已中止。cleanup 返回空数组，默认返回完整列表。 */
+  abortStaleRefreshTaskLogs: (keepIds: string[], mode?: 'cleanup') => Promise<IpcResult<RefreshTaskLog[]>>
   /** 按 id 新增或整条替换 */
-  upsertRefreshTaskLog: (entry: RefreshTaskLog) => Promise<IpcResult>
+  upsertRefreshTaskLog: (
+    entry: RefreshTaskLog, offset?: number
+  ) => Promise<IpcResult<{ savedItems: number }>>
   /** 传 scope 只清这一类（账号 / API Key），不传清全部 */
   clearRefreshTaskLogs: (scope?: RefreshTaskScope) => Promise<IpcResult<{ cleared: number }>>
   getKeyGatewayStatus: () => Promise<IpcResult<KeyGatewayStatus>>
   /** 探测当前 Kiro 是否支持 API Key 网关接管 */
   getKiroCapability: () => Promise<IpcResult<KiroCapability>>
-  /** 各 Key 经网关产生的真实调用统计，按 keyId 索引 */
-  getKeyGatewayStats: () => Promise<IpcResult<Record<string, KeyGatewayUsageStats>>>
+  /** 不传版本时返回全表。partial 为真时，data 仅包含自上次读取后有变化的行。 */
+  getKeyGatewayStats: (since?: number) => Promise<
+    IpcResult<Record<string, KeyGatewayUsageStats>> & { revision?: number; partial?: boolean }
+  >
   resetKeyGatewayStats: (
     keyId?: string
   ) => Promise<IpcResult<Record<string, KeyGatewayUsageStats>>>
@@ -149,9 +197,10 @@ export interface Api {
   inspectKeyGatewayConflict: () => Promise<IpcResult<KeyGatewayConflict | null>>
   enableKeyGateway: (keyId?: string, force?: boolean) => Promise<IpcResult<KeyGatewayStatus>>
   disableKeyGateway: () => Promise<IpcResult<KeyGatewayStatus>>
-  configureKeyGateway: (input: {
-    ports?: { krs: number; cps: number }
-  }) => Promise<IpcResult<{ data: KeyGatewayData; status: KeyGatewayStatus }>>
+  configureKeyGateway: {
+    (input: Partial<Pick<KeyGatewayData, 'ports'>>): Promise<IpcResult<{ data: KeyGatewayData; status: KeyGatewayStatus }>>
+    (input: Partial<Pick<KeyGatewayData, 'ports'>>, mode: 'gatewayFields' | undefined): Promise<IpcResult<GatewaySettingResult>>
+  }
   onKeyGatewayChanged: (handler: (status: KeyGatewayStatus) => void) => () => void
 
   verifyCredentials: (input: VerifyCredentialsInput) => Promise<IpcResult<AccountSnapshot>>
@@ -202,24 +251,34 @@ export interface Api {
   /** 退出 Kiro CLI / KiroCrew 登录（清理本机 kiro-cli 凭证） */
   logoutKiroCli: () => Promise<IpcResult<{ cleared: boolean; keychainCleared: boolean }>>
 
-  getUsageHistory: (accountId: string) => Promise<IpcResult<UsageHistoryEntry[]>>
-  /** 最近半小时 / 一小时实际消耗的积分；API Key 的 id 要带 key: 前缀 */
+  getUsageHistory: {
+    (accountId: string): Promise<IpcResult<UsageHistoryEntry[]>>
+    (accountId: string, mode: 'columns'): Promise<IpcResult<UsageHistoryColumns | UsageHistoryEntry[]>>
+  }
+  /** 最近半小时 / 一小时 / 一天实际消耗的积分；API Key 的 id 要带 key: 前缀 */
   getRecentUsage: (
-    subjectIds: string[]
-  ) => Promise<IpcResult<Record<string, { m30: number; m60: number }>>>
+    subjectIds: string[] | null,
+    revision?: number
+  ) => Promise<IpcResult<Record<string, RecentUsage>> & {
+    revision?: number
+    partial?: boolean
+    retry?: boolean
+    removed?: string[]
+  }>
   recordUsagePoint: (
-    accountId: string,
-    usage: AccountUsage
+    ...args: [accountId: string, usage: AccountUsage] | [batch: [string, AccountUsage][]]
   ) => Promise<IpcResult<{ recorded: boolean }>>
   clearUsageHistory: (accountId: string) => Promise<IpcResult<{ cleared: number }>>
 
   listKiroModels: (input: {
+    /** 主进程据此读取刷新凭据，供直连服务端在令牌失效时代为刷新 */
+    accountId?: string
     accessToken: string
     profileArn?: string
     region?: string
     idp?: string
     authMethod?: AuthMethod
-  }) => Promise<IpcResult<KiroModelInfo[]>>
+  }) => Promise<IpcResult<KiroModelInfo[]> & { profileArn?: string }>
   chatTest: (requestId: string, input: ChatTestInput) => Promise<ChatTestResponse>
   cancelChatTest: (requestId: string) => Promise<IpcResult>
   onChatChunk: (handler: (payload: ChatTestChunk) => void) => () => void
@@ -270,6 +329,9 @@ export interface Api {
   readClipboard: () => Promise<IpcResult<string>>
 
   getSettings: () => Promise<IpcResult<AppSettings>>
+  testCloud: (url: string) => Promise<IpcResult<number>>
+  confirmCloud: (choice: CloudConfirmation) => Promise<IpcResult<AppSettings>>
+  changeCustomCloud: (change: CustomCloudChange) => Promise<IpcResult<AppSettings>>
   saveSettings: (patch: Partial<AppSettings>) => Promise<IpcResult<AppSettings>>
   getAppInfo: () => Promise<IpcResult<AppInfo>>
   checkUpdate: () => Promise<IpcResult<UpdateCheckResult>>
@@ -309,16 +371,16 @@ export interface Api {
   clearOutboundDomains: () => Promise<IpcResult>
 
   // ============ 本地反代 ============
-  getProxyState: () => Promise<
-    IpcResult<{
+  getProxyUsage: () => Promise<IpcResult<ProxyAccountUsage[]>>
+  getProxyState: {
+    (request: ProxyActivityRequest): Promise<IpcResult<ProxyActivity>>
+    (includeUsage?: boolean): Promise<IpcResult<ProxyActivity & {
       config: ProxyConfig
-      status: ProxyStatus
-      logs: ProxyLogEntry[]
-      usage: ProxyAccountUsage[]
+      extraKeyCount: number
       /** 从账号拉回的模型列表；还没拉过时为 null */
       models: ProxyModelCache | null
-    }>
-  >
+    }>>
+  }
   /** 用反代当前选中的账号重新拉模型列表 */
   refreshProxyModels: () => Promise<IpcResult<ProxyModelCache>>
   saveProxyConfig: (
@@ -340,8 +402,12 @@ export interface Api {
     patch: { name?: string; creditLimit?: number; enabled?: boolean }
   ) => Promise<IpcResult<ProxyApiKeyView[]>>
   deleteProxyKey: (id: string) => Promise<IpcResult<ProxyApiKeyView[]>>
-  /** 某个 Key 的完整用量：总计、按模型、按天、最近明细 */
-  getProxyKeyUsage: (id: string) => Promise<IpcResult<ProxyKeyUsage>>
+  /** 传 ID 读取完整用量，详情弹窗只读取摘要和可见页。 */
+  getProxyKeyUsage: {
+    (id: string): Promise<IpcResult<ProxyKeyUsage>>
+    (request: Extract<ProxyUsageRequest, {mode: 'summary'}>): Promise<IpcResult<ProxyUsageSummary>>
+    (request: Extract<ProxyUsageRequest, {mode: 'page'}>): Promise<IpcResult<ProxyUsagePage>>
+  }
   resetProxyKeyUsage: (id: string) => Promise<IpcResult<ProxyApiKeyView[]>>
   /** 对本机反代发一次真实请求（API 端点弹窗的模拟请求） */
   tryProxyEndpoint: (input: {
@@ -354,7 +420,7 @@ export interface Api {
       statusText: string
       durationMs: number
       contentType: string
-      /** 显示用：JSON 已在主进程格式化，可能被截断 */
+      /** 显示用的 JSON 已格式化，可能被截断 */
       body: string
       /** 原始完整响应，复制用 */
       raw: string
@@ -389,7 +455,35 @@ export interface Api {
   getKiroCliEnv: () => Promise<IpcResult<KiroCliEnvStatus>>
   writeKiroCliEnv: (key: string) => Promise<IpcResult<KiroCliEnvStatus>>
   removeKiroCliEnv: () => Promise<IpcResult<KiroCliEnvStatus>>
-  /** 写入客户端配置时的进度回调（Cursor 首次要装 CCursor，过程较慢） */
+  // ============ API反代（第三方模型供应商，经本机转发服务） ============
+  getRelayState: () => Promise<IpcResult<RelayState>>
+  /** 新建或编辑（带 id）供应商；返回更新后的整份状态 */
+  saveRelayProvider: (input: RelayProviderInput) => Promise<IpcResult<RelayState>>
+  reorderRelayProviders: (ids: string[]) => Promise<IpcResult<RelayState>>
+  closeRelay: () => Promise<IpcResult<RelayCloseResult>>
+  deleteRelayProvider: (id: string) => Promise<IpcResult<RelayState>>
+  /** 选中当前供应商（null 表示不选）；只改选中，不改任何客户端配置 */
+  setCurrentRelayProvider: (id: string | null) => Promise<IpcResult<RelayState>>
+  /** 用填写中的地址与 Key 向供应商取模型列表（表单里还没保存也能取） */
+  fetchRelayModels: (input: RelayModelFetchInput) => Promise<IpcResult<RelayModelFetchResult>>
+  /** 查一批模型的资料（上下文、输出上限、推理、思考等级、图片）：models.dev 与本机 Kiro 模型列表 */
+  getRelayModelMetadata: (input: RelayModelMetaInput) => Promise<IpcResult<RelayModelMetaResult>>
+  /** 请求地址测速 */
+  testRelayLatency: (baseUrl: string) => Promise<IpcResult<RelayLatencyResult>>
+  /** 把当前选中的供应商写进客户端；还原用 restoreProxyClient（两边共用一个写入位置与备份） */
+  applyRelayClient: (target: ProxyClientTarget) => Promise<IpcResult<ProxyClientState[]>>
+  /** 读 API反代的请求日志与累计统计；之后的变化走 onRelayLog */
+  getRelayLogs: () => Promise<IpcResult<RelayLogsResult>>
+  clearRelayLogs: () => Promise<IpcResult>
+  getRelayServerStatus: () => Promise<IpcResult<RelayServerStatus>>
+  /** 手动重试启动本机转发服务 */
+  startRelayServer: () => Promise<IpcResult<RelayServerStatus>>
+  /** 改本机转发服务的端口并重启；已接入的客户端需要重新写入 */
+  setRelayServerPort: (port: number) => Promise<IpcResult<RelayServerStatus>>
+  onRelayServerStatus: (handler: (status: RelayServerStatus) => void) => () => void
+  /** 新增或更新的一条日志与最新统计；null 表示日志已清空 */
+  onRelayLog: (handler: (payload: { entry: RelayLogEntry; stats: RelayLogStats } | null) => void) => () => void
+  /** 写入客户端配置时的进度回调（Cursor 首次要装 Cursor++，过程较慢） */
   onProxyClientProgress: (
     handler: (payload: { target: ProxyClientTarget; line: string }) => void
   ) => () => void
@@ -413,7 +507,8 @@ export interface Api {
 
   queryLogs: (query: LogQuery) => Promise<IpcResult<LogQueryResult>>
   clearLogs: () => Promise<IpcResult>
-  exportLogs: (query: LogQuery) => Promise<IpcResult<{ content: string }>>
+  exportLogs: (query: LogQuery, filename?: string) =>
+    Promise<IpcResult<{ content?: string; saved?: boolean; empty?: boolean }>>
   onLogAppended: (handler: (total: number) => void) => () => void
 
   syncTray: (snapshot: TraySnapshot) => Promise<IpcResult>
@@ -422,6 +517,7 @@ export interface Api {
   onProactiveRenewal: (handler: (payload: ProactiveRenewalPayload) => void) => () => void
 
   quitApp: () => Promise<IpcResult>
+  onWindowVisibility: (handler: (visible: boolean) => void) => () => void
   onConfirmQuit: (handler: () => void) => () => void
   onConfirmClose: (handler: () => void) => () => void
   closeWindowChoice: (choice: 'minimize' | 'quit' | 'cancel') => Promise<IpcResult>

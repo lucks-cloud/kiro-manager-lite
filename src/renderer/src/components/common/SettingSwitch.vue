@@ -11,7 +11,8 @@ type BooleanSettingKey = {
   [K in keyof AppSettings]: AppSettings[K] extends boolean ? K : never
 }[keyof AppSettings]
 
-const props = defineProps<{ field: BooleanSettingKey }>()
+// 云端开关单独校验用户确认的地址，不能通过普通开关启用。
+const props = defineProps<{ field: Exclude<BooleanSettingKey, 'cloudEnabled'> }>()
 
 const settingsStore = useSettingsStore()
 

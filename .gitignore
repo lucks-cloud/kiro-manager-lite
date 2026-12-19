@@ -6,5 +6,14 @@ out
 .DS_Store
 *.log
 
+# Local desktop tests
+/tests/
+
 # 逆向排查用的 Kiro 安装包内容，体积几十 MB，不入库
 Kiro */
+
+# These two bundled runtime inputs are required by the desktop build.
+!resources/ccursor/dist/
+resources/ccursor/dist/*
+!resources/ccursor/dist/cli.cjs
+!resources/ccursor/dist/models-catalog.json

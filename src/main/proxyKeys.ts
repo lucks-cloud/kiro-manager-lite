@@ -1,18 +1,23 @@
 // 本地反代的多 API Key：鉴权、额度与按 Key 的用量统计
 //
-// 默认 Key 仍然是 ProxyConfig.apiKey —— 「一键写入」写进各客户端的就是它，
+// 默认 Key 仍然是 ProxyConfig.apiKey —— 「一键写入」写进各客户端的是它加上客户端后缀（见 clientProxyKey），
 // 这里把它合成进列表（id 固定为 PROXY_DEFAULT_KEY_ID），不另存一份，
 // 免得两处明文对不上。自定义 Key 用来分给别的工具或别人，各自限额、各自统计。
 import { randomBytes, randomUUID, timingSafeEqual } from 'crypto'
 import { getProxyApiKeys, getProxyConfig, saveProxyConfig, setProxyApiKeys } from './store'
-import { flushUsage, keyUsage, scheduleUsageFlush } from './proxyUsageStore'
+import { keyUsage as usageMap, resetProxyKeyUsage, stagePromotion } from './proxyUsageStore'
+import { emptyStats } from './proxyUsageRows'
+export { recordKeyUsage, resetProxyKeyUsage } from './proxyUsageStore'
+import { t } from './i18n'
 import {
+  DEFAULT_PROXY_CONFIG,
+  PROXY_CLIENT_TARGETS,
   PROXY_DEFAULT_KEY_ID,
   type ProxyApiKey,
   type ProxyApiKeyView,
+  type ProxyClientTarget,
   type ProxyKeyStats,
-  type ProxyKeyUsage,
-  type ProxyKeyUsageRecord
+  type ProxyKeyUsage
 } from '../shared/types'
 
 /** 统一的 Key 格式：sk- 前缀让各家客户端的「看起来像不像 Key」校验都能过 */
@@ -20,8 +25,24 @@ export function generateProxyKey(): string {
   return `sk-${randomBytes(24).toString('hex')}`
 }
 
-function emptyStats(): ProxyKeyStats {
-  return { requests: 0, failed: 0, credits: 0, inputTokens: 0, outputTokens: 0 }
+/*
+ * 「一键写入」写进各客户端的 Key：默认 Key 后面接「-客户端」，如 sk-…-claudeCode。
+ * 反代按后缀认出请求来自哪个客户端，记进日志；鉴权、停用、额度和用量统计仍算在默认 Key 名下，
+ * 所以换默认 Key、限额这些行为和以前一样。手动配置的客户端用不带后缀的 Key 照样能用，只是日志里认不出是谁。
+ */
+export function clientProxyKey(key: string, target: ProxyClientTarget): string {
+  return key ? `${key}-${target}` : key
+}
+
+/** 拆出 clientProxyKey 加的后缀；不带已知客户端后缀时返回 null */
+function splitClientKey(given: string): { key: string; client: ProxyClientTarget } | null {
+  for (const client of PROXY_CLIENT_TARGETS) {
+    const suffix = `-${client}`
+    if (given.length > suffix.length && given.endsWith(suffix)) {
+      return { key: given.slice(0, -suffix.length), client }
+    }
+  }
+  return null
 }
 
 function emptyUsage(keyId: string): ProxyKeyUsage {
@@ -32,55 +53,24 @@ function emptyUsage(keyId: string): ProxyKeyUsage {
 //
 // 存在 proxyUsageStore：内存累加，和按账号的用量合并成一次落盘。
 
-function usageMap(): Record<string, ProxyKeyUsage> {
-  return keyUsage()
-}
-
 function statsOf(keyId: string): ProxyKeyStats {
   return usageMap()[keyId]?.total ?? emptyStats()
-}
-
-/** 本地日期：按用户所在时区切天，UTC 切会让晚上的用量算到第二天 */
-function dayKey(at: number): string {
-  const d = new Date(at)
-  const pad = (n: number): string => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-}
-
-function add(stats: ProxyKeyStats, record: ProxyKeyUsageRecord): void {
-  stats.requests += 1
-  if (!record.ok) stats.failed += 1
-  stats.credits += record.credits
-  stats.inputTokens += record.inputTokens
-  stats.outputTokens += record.outputTokens
-}
-
-/** 记一次请求。失败的也记：请求数和失败率本身就是要看的东西 */
-export function recordKeyUsage(keyId: string, record: ProxyKeyUsageRecord): void {
-  const map = usageMap()
-  const usage = map[keyId] ?? (map[keyId] = emptyUsage(keyId))
-
-  add(usage.total, record)
-  add((usage.byModel[record.model] ??= emptyStats()), record)
-  add((usage.byDay[dayKey(record.at)] ??= emptyStats()), record)
-
-  // 明细与每日汇总全部保留：统计弹窗可以按任意日期范围查看，清空统计时才一并清掉
-  usage.recent.unshift(record)
-
-  usage.lastUsedAt = record.at
-  scheduleUsageFlush()
 }
 
 export function proxyKeyUsage(keyId: string): ProxyKeyUsage {
   return usageMap()[keyId] ?? emptyUsage(keyId)
 }
 
-export function resetProxyKeyUsage(keyId: string): void {
-  delete usageMap()[keyId]
-  flushUsage()
-}
-
 // ============ Key 列表 ============
+
+/**
+ * 默认 Key 的名称里用户自己起的那部分：空，或仍是出厂存进配置的名字（DEFAULT_PROXY_CONFIG.defaultKeyName）时
+ * 视为没改过，返回空串，由调用方按当前界面语言给一个名字。
+ */
+function customKeyName(name: string): string {
+  const trimmed = name.trim()
+  return trimmed && trimmed !== DEFAULT_PROXY_CONFIG.defaultKeyName ? trimmed : ''
+}
 
 /** 默认 Key 合成成列表里的一项；没设置明文时不出现 */
 function defaultKey(): ProxyApiKey | null {
@@ -89,7 +79,7 @@ function defaultKey(): ProxyApiKey | null {
   if (!key) return null
   return {
     id: PROXY_DEFAULT_KEY_ID,
-    name: config.defaultKeyName.trim() || '默认',
+    name: customKeyName(config.defaultKeyName) || t('proxy.defaultKeyName'),
     key,
     creditLimit: normalizeLimit(config.defaultKeyCreditLimit),
     enabled: true,
@@ -141,7 +131,7 @@ export function updateProxyKey(
      * 默认 Key 不在自定义列表里，名称与额度存在反代配置上。
      * 不能停用：它是写进各客户端的那一个，停掉等于让所有客户端一起失效，要停就换一个 Key 使用。
      */
-    if (patch.enabled === false) throw new Error('当前使用的 Key 不能停用，可以先使用别的 Key')
+    if (patch.enabled === false) throw new Error(t('proxy.defaultKeyCannotDisable'))
     const next: { defaultKeyName?: string; defaultKeyCreditLimit?: number } = {}
     if (patch.name !== undefined && patch.name.trim()) next.defaultKeyName = patch.name.trim()
     if (patch.creditLimit !== undefined) next.defaultKeyCreditLimit = normalizeLimit(patch.creditLimit)
@@ -150,7 +140,7 @@ export function updateProxyKey(
   }
   const keys = getProxyApiKeys()
   const index = keys.findIndex((k) => k.id === id)
-  if (index < 0) throw new Error('这个 Key 不存在，可能已被删除')
+  if (index < 0) throw new Error(t('proxy.keyNotFound'))
   const next = { ...keys[index] }
   if (patch.name !== undefined) next.name = patch.name.trim() || next.name
   if (patch.creditLimit !== undefined) next.creditLimit = normalizeLimit(patch.creditLimit)
@@ -160,7 +150,7 @@ export function updateProxyKey(
 }
 
 export function deleteProxyKey(id: string): void {
-  if (id === PROXY_DEFAULT_KEY_ID) throw new Error('默认 Key 不能删除，可以重新生成')
+  if (id === PROXY_DEFAULT_KEY_ID) throw new Error(t('proxy.defaultKeyCannotDelete'))
   setProxyApiKeys(getProxyApiKeys().filter((k) => k.id !== id))
   // 用量一起删：Key 没了，它的统计也没有意义，还白占空间
   resetProxyKeyUsage(id)
@@ -179,8 +169,8 @@ export function setDefaultProxyKey(id: string): void {
   if (id === PROXY_DEFAULT_KEY_ID) return
   const keys = getProxyApiKeys()
   const target = keys.find((k) => k.id === id)
-  if (!target) throw new Error('这个 Key 不存在，可能已被删除')
-  if (!target.enabled) throw new Error('已停用的 Key 不能设为默认，请先启用')
+  if (!target) throw new Error(t('proxy.keyNotFound'))
+  if (!target.enabled) throw new Error(t('proxy.disabledKeyCannotBeDefault'))
 
   const config = getProxyConfig()
   const oldDefault = config.apiKey.trim()
@@ -188,10 +178,9 @@ export function setDefaultProxyKey(id: string): void {
   const demotedId = oldDefault ? randomUUID() : null
   if (oldDefault && demotedId) {
     // 原默认 Key 带着自己的名称与额度转成自定义 Key；名称还是出厂的「默认」时改个好认的名字
-    const oldName = config.defaultKeyName.trim()
     rest.unshift({
       id: demotedId,
-      name: oldName && oldName !== '默认' ? oldName : '原默认 Key',
+      name: customKeyName(config.defaultKeyName) || t('proxy.demotedKeyName'),
       key: oldDefault,
       creditLimit: normalizeLimit(config.defaultKeyCreditLimit),
       enabled: true,
@@ -199,14 +188,7 @@ export function setDefaultProxyKey(id: string): void {
     })
   }
 
-  const map = usageMap()
-  const defaultUsage = map[PROXY_DEFAULT_KEY_ID]
-  const targetUsage = map[id]
-  delete map[PROXY_DEFAULT_KEY_ID]
-  delete map[id]
-  if (targetUsage) map[PROXY_DEFAULT_KEY_ID] = { ...targetUsage, keyId: PROXY_DEFAULT_KEY_ID }
-  if (defaultUsage && demotedId) map[demotedId] = { ...defaultUsage, keyId: demotedId }
-
+  const publish = stagePromotion(id, demotedId)
   setProxyApiKeys(rest)
   // 名称与额度跟着 Key 走，换成当前使用后原样保留
   saveProxyConfig({
@@ -214,13 +196,14 @@ export function setDefaultProxyKey(id: string): void {
     defaultKeyName: target.name,
     defaultKeyCreditLimit: normalizeLimit(target.creditLimit)
   })
-  flushUsage()
+  publish()
 }
 
 // ============ 鉴权 ============
 
 export type KeyCheck =
-  | { ok: true; keyId?: string; keyName?: string; keyValue?: string }
+  /** client：Key 带了 clientProxyKey 的后缀时认出的客户端 */
+  | { ok: true; keyId?: string; keyName?: string; keyValue?: string; client?: ProxyClientTarget }
   | { ok: false; status: number; message: string }
 
 /** 等长才能比，不等长直接不相等；用恒定时间比较，不给时序侧信道留余地 */
@@ -238,22 +221,27 @@ function sameKey(a: string, b: string): boolean {
  */
 export function checkProxyKey(given: string, required: boolean): KeyCheck {
   const keys = allKeys()
-  const match = given ? keys.find((k) => sameKey(k.key, given)) : undefined
+  // 先按整串比：自定义 Key 恰好以「-客户端名」结尾时也不会被拆错
+  let match = given ? keys.find((k) => sameKey(k.key, given)) : undefined
+  const split = !match && given ? splitClientKey(given) : null
+  if (split) match = keys.find((k) => sameKey(k.key, split.key))
+  const client = split?.client
 
   if (!match) {
-    if (!required) return { ok: true }
+    // 不要求校验时 Key 对不上也放行；后缀照样能认出客户端
+    if (!required) return { ok: true, client }
     if (!keys.length) {
       return {
         ok: false,
         status: 401,
-        message: '本地反代要求 API Key，但还没设置，请在「本地反代」页面生成一个'
+        message: t('proxy.apiKeyNotConfigured')
       }
     }
-    return { ok: false, status: 401, message: 'API Key 不正确' }
+    return { ok: false, status: 401, message: t('proxy.apiKeyInvalid') }
   }
 
   if (!match.enabled) {
-    return { ok: false, status: 401, message: `API Key「${match.name}」已停用` }
+    return { ok: false, status: 401, message: t('proxy.keyDisabled', { name: match.name }) }
   }
 
   /*
@@ -267,10 +255,15 @@ export function checkProxyKey(given: string, required: boolean): KeyCheck {
       return {
         ok: false,
         status: 429,
-        message: `API Key「${match.name}」额度已用完（${used.toFixed(2)} / ${match.creditLimit}）`
+        message: t('proxy.keyQuotaExhausted', {
+          name: match.name,
+          used: used.toFixed(2),
+          limit: match.creditLimit
+        })
       }
     }
   }
 
-  return { ok: true, keyId: match.id, keyName: match.name, keyValue: match.key }
+  // keyValue 记客户端实际带来的整串（含后缀），详情里复制出来能直接和客户端配置比对
+  return { ok: true, keyId: match.id, keyName: match.name, keyValue: given, client }
 }

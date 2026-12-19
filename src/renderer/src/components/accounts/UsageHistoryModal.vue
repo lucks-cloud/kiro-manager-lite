@@ -3,7 +3,7 @@
  * 积分变化日志：复用同一套曲线与列表展示账号或 API Key 的用量快照。
  * 曲线用手写 SVG，不引图表库：数据只有一条线，够用且省一个依赖。
  */
-import { computed, ref, watch } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import { message } from 'ant-design-vue'
 import {
   DeleteOutlined,
@@ -16,8 +16,10 @@ import { CHART_HEIGHT, timeTicks, useChartFrame, valueTicks } from '@/composable
 import { formatCredits, formatCreditsPair, formatDateTime, usageColor } from '@/utils/format'
 import { displayEmail } from '@/utils/display'
 import { usePrivacy } from '@/composables/usePrivacy'
+import { usageSeries } from '@/utils/usageSeries'
 import { smoothLinePath } from '@/utils/chart'
 import { exportStamp, safeNamePart } from '@/utils/transfer'
+import { I18nT, t } from '@/i18n'
 import type { Account, UsageHistoryEntry, XlsxSheet } from '@shared/types'
 
 interface UsageHistorySubject {
@@ -39,7 +41,10 @@ const settingsStore = useSettingsStore()
 const { maskAccount } = usePrivacy()
 const precision = computed(() => settingsStore.settings.usagePrecision)
 
-const entries = ref<UsageHistoryEntry[]>([])
+const entries = shallowRef(usageSeries([]))
+const pageSize = 20
+const page = ref(1)
+let revision = 0
 const loading = ref(false)
 
 const subjectInfo = computed<UsageHistorySubject | null>(() => {
@@ -49,57 +54,52 @@ const subjectInfo = computed<UsageHistorySubject | null>(() => {
     id: props.account.id,
     label: displayEmail(props.account.email, maskAccount('email')),
     percentUsed: props.account.usage.percentUsed ?? 0,
-    noun: '账号'
+    noun: t('accountTasks.nounAccount')
   }
 })
 const open = computed(() => !!subjectInfo.value)
 
+function reset(): void {
+  revision++
+  loading.value = false
+  entries.value = usageSeries([])
+  page.value = 1
+}
+
 async function load(): Promise<void> {
   const subject = subjectInfo.value
   if (!subject) return
+  const request = ++revision
   loading.value = true
   try {
-    const res = await window.api.getUsageHistory(subject.id)
-    entries.value = res.success && res.data ? res.data : []
+    const res = await window.api.getUsageHistory(subject.id, 'columns')
+    if (request !== revision) return
+    entries.value = usageSeries(res.success && res.data ? res.data : [])
+    page.value = Math.min(page.value, Math.max(1, Math.ceil(entries.value.length / pageSize)))
   } finally {
-    loading.value = false
+    if (request === revision) loading.value = false
   }
 }
 
 watch(
   () => subjectInfo.value?.id,
   (id) => {
-    entries.value = []
+    reset()
     if (id) void load()
   },
-  { immediate: true }
+  { immediate: true, flush: 'sync' }
 )
 
 async function clearHistory(): Promise<void> {
   const subject = subjectInfo.value
   if (!subject) return
   const res = await window.api.clearUsageHistory(subject.id)
-  if (!res.success) return void message.error(res.error || '清空失败')
-  entries.value = []
-  message.success(`已清空 ${res.data?.cleared ?? 0} 条记录`)
+  if (!res.success) return void message.error(res.error || t('accountTasks.clearFailed'))
+  if (subjectInfo.value?.id === subject.id) reset()
+  message.success(t('accountTasks.clearedRecords', { count: res.data?.cleared ?? 0 }))
 }
 
-// ============ 汇总 ============
-
-const summary = computed(() => {
-  const list = entries.value
-  if (!list.length) return null
-  const first = list[0]
-  const last = list.at(-1) as UsageHistoryEntry
-  const consumed = list.reduce((total, e) => total + Math.max(0, e.delta), 0)
-  return {
-    count: list.length,
-    from: first.at,
-    current: last.current,
-    limit: last.limit,
-    consumed
-  }
-})
+const summary = computed(() => entries.value.summary)
 
 // ============ 曲线 ============
 
@@ -113,7 +113,6 @@ const { chartWidth, hoverIndex, hoverPoint, onMove, tooltipStyle } = useChartFra
 interface Point {
   x: number
   y: number
-  entry: UsageHistoryEntry
 }
 
 const plot = computed(() => {
@@ -122,20 +121,12 @@ const plot = computed(() => {
   const innerH = CHART_HEIGHT - PAD.top - PAD.bottom
   if (list.length === 0) return { points: [] as Point[], line: '', area: '', yTicks: [], xTicks: [], innerW, innerH }
 
-  const values = list.map((e) => e.current)
-  const maxValue = Math.max(...values, 0)
-  // 上界取一点余量，单点或全 0 时给个兜底刻度，避免除零
-  const top = maxValue > 0 ? maxValue * 1.15 : 1
-  const times = list.map((e) => e.at)
-  const minTime = Math.min(...times)
-  const maxTime = Math.max(...times)
+  const { maxCurrent, minTime, maxTime } = list
+  const top = maxCurrent > 0 ? maxCurrent * 1.15 : 1
   const span = maxTime - minTime || 1
-
-  const points: Point[] = list.map((entry) => ({
-    x: PAD.left + ((entry.at - minTime) / span) * innerW,
-    // 只有一个点时画在中间，视觉上不至于贴边
-    y: PAD.top + innerH - (entry.current / top) * innerH,
-    entry
+  const points: Point[] = Array.from({ length: list.length }, (_, i) => ({
+    x: PAD.left + ((list.at(i) - minTime) / span) * innerW,
+    y: PAD.top + innerH - (list.current(i) / top) * innerH
   }))
   if (points.length === 1) points[0].x = PAD.left + innerW / 2
 
@@ -155,20 +146,23 @@ const lineColor = computed(() => usageColor(subjectInfo.value?.percentUsed ?? 0)
 
 // ============ 列表 ============
 
-/** 最新的排在最前面 */
-const rows = computed(() =>
-  entries.value
-    .map((entry, index) => ({ key: `${entry.at}-${index}`, ...entry }))
-    .reverse()
-)
+const hoverEntry = computed(() => {
+  const i = hoverIndex.value
+  return i != null && i >= 0 && i < entries.value.length ? entries.value.entry(i) : null
+})
+watch(entries, () => { hoverIndex.value = null })
+const rows = computed(() => entries.value.page(page.value, pageSize))
+function changePage(value: number): void {
+  page.value = value
+}
 
-const columns = [
-  { title: '时间', key: 'at', dataIndex: 'at', width: 170 },
-  { title: '已用积分', key: 'current', dataIndex: 'current', width: 110, align: 'right' as const },
-  { title: '变化', key: 'delta', dataIndex: 'delta', width: 100, align: 'right' as const },
-  { title: '占比', key: 'percentUsed', dataIndex: 'percentUsed', width: 90, align: 'right' as const },
-  { title: '额度构成', key: 'breakdown', dataIndex: 'breakdown' }
-]
+const columns = computed(() => [
+  { title: t('accountTasks.time'), key: 'at', dataIndex: 'at', width: 170 },
+  { title: t('accountTasks.colUsedCredits'), key: 'current', dataIndex: 'current', width: 110, align: 'right' as const },
+  { title: t('accountTasks.colDelta'), key: 'delta', dataIndex: 'delta', width: 100, align: 'right' as const },
+  { title: t('accountTasks.colPercent'), key: 'percentUsed', dataIndex: 'percentUsed', width: 90, align: 'right' as const },
+  { title: t('accountTasks.colBreakdown'), key: 'breakdown', dataIndex: 'breakdown' }
+])
 
 function deltaText(value: number): string {
   if (!value) return '—'
@@ -181,9 +175,11 @@ function breakdownText(entry: UsageHistoryEntry): string {
   const p = precision.value
   const pair = (current?: number, limit?: number): string =>
     formatCreditsPair(current, limit, p, true)
-  if (entry.baseLimit) parts.push(`基础 ${pair(entry.baseCurrent, entry.baseLimit)}`)
-  if (entry.freeTrialLimit) parts.push(`试用 ${pair(entry.freeTrialCurrent, entry.freeTrialLimit)}`)
-  if (entry.bonusLimit) parts.push(`奖励 ${pair(entry.bonusCurrent, entry.bonusLimit)}`)
+  if (entry.baseLimit) parts.push(t('accountTasks.breakdownBase', { value: pair(entry.baseCurrent, entry.baseLimit) }))
+  if (entry.freeTrialLimit) {
+    parts.push(t('accountTasks.breakdownTrial', { value: pair(entry.freeTrialCurrent, entry.freeTrialLimit) }))
+  }
+  if (entry.bonusLimit) parts.push(t('accountTasks.breakdownBonus', { value: pair(entry.bonusCurrent, entry.bonusLimit) }))
   return parts.join(' · ') || '—'
 }
 
@@ -202,33 +198,30 @@ function exportFilename(): string {
  * 这样在 Excel 里还能直接排序、求和、画图。
  */
 async function exportXlsx(): Promise<void> {
-  if (!rows.value.length || exporting.value) return
+  const all = entries.value
+  if (!all.length || exporting.value) return
   const decimals = precision.value ? 2 : 0
   const sheet: XlsxSheet = {
-    name: '积分变化',
+    name: t('accountTasks.usageHistoryTitle'),
     columns: [
-      { title: '时间', width: 21, format: 'datetime' },
-      { title: '已用积分', width: 13, format: 'number', decimals },
-      { title: '总额度', width: 13, format: 'number', decimals },
-      { title: '变化', width: 11, format: 'number', decimals },
-      { title: '占比', width: 10, format: 'percent', decimals: 2 },
-      { title: '额度构成', width: 46 }
+      { title: t('accountTasks.time'), width: 21, format: 'datetime' },
+      { title: t('accountTasks.colUsedCredits'), width: 13, format: 'number', decimals },
+      { title: t('accountTasks.colTotalQuota'), width: 13, format: 'number', decimals },
+      { title: t('accountTasks.colDelta'), width: 11, format: 'number', decimals },
+      { title: t('accountTasks.colPercent'), width: 10, format: 'percent', decimals: 2 },
+      { title: t('accountTasks.colBreakdown'), width: 46 }
     ],
-    rows: rows.value.map((entry) => [
-      entry.at,
-      entry.current,
-      entry.limit,
-      entry.delta,
-      entry.percentUsed || 0,
-      breakdownText(entry)
-    ])
+    rows: Array.from({ length: all.length }, (_, i) => {
+      const entry = all.entry(all.length - 1 - i)
+      return [entry.at, entry.current, entry.limit, entry.delta, entry.percentUsed || 0, breakdownText(entry)]
+    })
   }
 
   exporting.value = true
   try {
     const res = await window.api.exportToXlsx(sheet, exportFilename())
-    if (!res.success) return void message.error(res.error || '导出失败')
-    if (res.data?.saved) message.success(`已导出 ${sheet.rows.length} 条记录`)
+    if (!res.success) return void message.error(res.error || t('accountTasks.exportFailed'))
+    if (res.data?.saved) message.success(t('accountTasks.exportedRecords', { count: sheet.rows.length }))
   } finally {
     exporting.value = false
   }
@@ -256,7 +249,7 @@ async function exportXlsx(): Promise<void> {
     <template #title>
       <span class="title">
         <LineChartOutlined />
-        积分变化
+        {{ $t('accountTasks.usageHistoryTitle') }}
         <a-tag style="margin: 0">{{ subjectInfo?.label }}</a-tag>
       </span>
     </template>
@@ -264,24 +257,29 @@ async function exportXlsx(): Promise<void> {
     <div class="toolbar">
       <div class="summary">
         <template v-if="summary">
-          <span>
-            共 <strong>{{ summary.count }}</strong> 条记录
-          </span>
+          <I18nT keypath="accountTasks.summaryCount">
+            <template #count><strong>{{ summary.count }}</strong></template>
+          </I18nT>
           <span class="muted">
-            {{ formatDateTime(summary.from) }} 起
+            {{ $t('accountTasks.summarySince', { time: formatDateTime(summary.from) }) }}
           </span>
-          <span>
-            期间累计消耗
-            <strong :style="{ color: lineColor }">{{ formatCredits(summary.consumed, precision) }}</strong>
-          </span>
+          <I18nT keypath="accountTasks.summaryConsumed">
+            <template #value>
+              <strong :style="{ color: lineColor }">{{ formatCredits(summary.consumed, precision) }}</strong>
+            </template>
+          </I18nT>
           <span class="muted">
-            最新 {{ formatCreditsPair(summary.current, summary.limit, precision) }}
+            {{
+              $t('accountTasks.summaryLatest', {
+                value: formatCreditsPair(summary.current, summary.limit, precision)
+              })
+            }}
           </span>
         </template>
-        <span v-else class="muted">还没有记录，刷新一次用量后就会开始累积</span>
+        <span v-else class="muted">{{ $t('accountTasks.historyEmptyHint') }}</span>
       </div>
       <a-space>
-        <a-tooltip title="导出为 Excel 表格">
+        <a-tooltip :title="$t('accountTasks.exportExcelTooltip')">
           <a-button
             size="small"
             :loading="exporting"
@@ -291,15 +289,19 @@ async function exportXlsx(): Promise<void> {
             <template #icon><UploadOutlined /></template>
           </a-button>
         </a-tooltip>
-        <a-tooltip title="重新读取日志">
+        <a-tooltip :title="$t('accountTasks.reloadLogs')">
           <a-button size="small" :loading="loading" @click="load">
             <template #icon><SyncOutlined /></template>
           </a-button>
         </a-tooltip>
         <a-popconfirm
-          :title="`清空该${subjectInfo?.noun || '主体'}的全部积分日志？`"
-          ok-text="清空"
-          cancel-text="取消"
+          :title="
+            $t('accountTasks.clearHistoryConfirm', {
+              noun: subjectInfo?.noun || $t('accountTasks.nounSubject')
+            })
+          "
+          :ok-text="$t('common.clear')"
+          :cancel-text="$t('common.cancel')"
           @confirm="clearHistory"
         >
           <a-button size="small" danger :disabled="!entries.length">
@@ -375,21 +377,27 @@ async function exportXlsx(): Promise<void> {
 
       <div v-else class="chart-empty muted">
         <LineChartOutlined />
-        暂无积分变化记录
+        {{ $t('accountTasks.chartEmpty') }}
       </div>
 
-      <div v-if="hoverPoint" class="tooltip" :style="tooltipStyle">
-        <div class="tooltip-time">{{ formatDateTime(hoverPoint.entry.at) }}</div>
-        <div>
-          已用 <strong>{{ formatCredits(hoverPoint.entry.current, precision) }}</strong>
-          / {{ formatCredits(hoverPoint.entry.limit, precision) }}
-        </div>
-        <div>
-          变化
-          <strong :class="hoverPoint.entry.delta > 0 ? 'up' : hoverPoint.entry.delta < 0 ? 'down' : ''">
-            {{ deltaText(hoverPoint.entry.delta) }}
-          </strong>
-        </div>
+      <div v-if="hoverEntry" class="tooltip" :style="tooltipStyle">
+        <div class="tooltip-time">{{ formatDateTime(hoverEntry.at) }}</div>
+        <I18nT
+          keypath="accountTasks.tooltipUsed"
+          tag="div"
+          :params="{ limit: formatCredits(hoverEntry.limit, precision) }"
+        >
+          <template #current>
+            <strong>{{ formatCredits(hoverEntry.current, precision) }}</strong>
+          </template>
+        </I18nT>
+        <I18nT keypath="accountTasks.tooltipDelta" tag="div">
+          <template #value>
+            <strong :class="hoverEntry.delta > 0 ? 'up' : hoverEntry.delta < 0 ? 'down' : ''">
+              {{ deltaText(hoverEntry.delta) }}
+            </strong>
+          </template>
+        </I18nT>
       </div>
     </div>
 
@@ -399,7 +407,10 @@ async function exportXlsx(): Promise<void> {
         :data-source="rows"
         :loading="loading"
         size="small"
-        :pagination="{ pageSize: 20, size: 'small', showSizeChanger: false, hideOnSinglePage: true }"
+        :pagination="{
+          pageSize, total: entries.length, current: page, onChange: changePage,
+          size: 'small', showSizeChanger: false, hideOnSinglePage: true
+        }"
         :scroll="{ x: 760, y: '100%' }"
       >
         <template #bodyCell="{ column, record }">

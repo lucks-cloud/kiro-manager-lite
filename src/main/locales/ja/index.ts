@@ -1,0 +1,15 @@
+// 日本語
+import type { MainTranslation } from '../types'
+import app from './app'
+import proxy from './proxy'
+import service from './service'
+import kiro from './kiro'
+import relay from './relay'
+
+export default {
+  app,
+  proxy,
+  service,
+  kiro,
+  relay
+} satisfies MainTranslation

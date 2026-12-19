@@ -53,15 +53,10 @@ const ALIASES: Record<string, string> = {
 /** 带 -thinking 后缀表示要求推理，去掉后缀参与映射 */
 const THINKING_SUFFIX = '-thinking'
 
-/**
- * Cursor BYOK 客户端前缀：Cursor 免费版对 claude-sonnet-4.5 等「高级」模型名
- * 弹升级框（Named models unavailable），但对它不认识的名字就放行。
- * 反代把每个模型多注册一份 kiro-xxx 的别名，Cursor 选它就不触发拦截；
- * 收到请求时剥掉前缀，还原成真实模型名发给上游。
- */
-const CURSOR_PREFIX = 'kiro-'
+// Claude Code 使用 kiro-sonnet-4.5 等别名，保留该客户端的映射。
+const CLAUDE_CODE_PREFIX = 'kiro-'
 
-export interface MappedModel {
+interface MappedModel {
   /** 发给 Kiro 的模型 id */
   modelId: string
   /** 客户端是否要求推理（模型名带 -thinking 后缀） */
@@ -92,11 +87,8 @@ export function mapProxyModel(
   const thinking = lower.endsWith(THINKING_SUFFIX)
   const base = thinking ? lower.slice(0, -THINKING_SUFFIX.length) : lower
 
-  // Cursor 前缀：kiro-claude-sonnet-4.5 → claude-sonnet-4.5
-  const stripped = base.startsWith(CURSOR_PREFIX) ? base.slice(CURSOR_PREFIX.length) : base
-
-  if (!stripped) return { modelId: fallbackModel, thinking, fallback: true }
-  if (stripped === 'auto' || stripped === 'default') return { modelId: 'auto', thinking, fallback: false }
+  if (!base) return { modelId: fallbackModel, thinking, fallback: true }
+  if (base === 'auto' || base === 'default') return { modelId: 'auto', thinking, fallback: false }
 
   // 大小写不敏感地查真实列表，命中就用上游原本的写法
   const known = new Map(knownIds.map((id) => [id.toLowerCase(), id]))
@@ -105,12 +97,12 @@ export function mapProxyModel(
    * 真实列表优先于别名表：账号本身就有 gpt-5.6-sol 这类模型时，
    * 客户端点名要它就该给它，不能被「gpt-* 一律映射到 sonnet」的别名截走。
    */
-  const exact = known.get(stripped)
+  const exact = known.get(base)
   if (exact) return { modelId: exact, thinking, fallback: false }
 
   // Claude Code 里的改名写法：kiro-sonnet-4.5 → claude-sonnet-4.5（原因见 proxyClients 的 claudeCodeId）
-  if (base.startsWith(CURSOR_PREFIX)) {
-    const claudeHit = known.get(`claude-${stripped}`)
+  if (base.startsWith(CLAUDE_CODE_PREFIX)) {
+    const claudeHit = known.get(`claude-${base.slice(CLAUDE_CODE_PREFIX.length)}`)
     if (claudeHit) return { modelId: claudeHit, thinking, fallback: false }
   }
 
@@ -119,7 +111,7 @@ export function mapProxyModel(
    * 家族名不写死成 sonnet/haiku/opus：Claude 桌面版按它目录里的短横写法发 claude-fable-5-1 这类新家族，
    * 写死的话这些会认不出、落到兜底模型。
    */
-  const dotted = stripped.replace(/^(claude-[a-z]+)-(\d+)-(\d{1,2})(?=$|[^\d])/, '$1-$2.$3')
+  const dotted = base.replace(/^(claude-[a-z]+)-(\d+)-(\d{1,2})(?=$|[^\d])/, '$1-$2.$3')
   const dottedHit = known.get(dotted)
   if (dottedHit) return { modelId: dottedHit, thinking, fallback: false }
 
@@ -128,7 +120,7 @@ export function mapProxyModel(
   const undatedHit = known.get(undated)
   if (undatedHit) return { modelId: undatedHit, thinking, fallback: false }
 
-  const alias = ALIASES[stripped]
+  const alias = ALIASES[base]
   if (alias) return { modelId: known.get(alias) ?? alias, thinking, fallback: false }
   // 形如 claude-opus-4.7 这类本表还没收录的新模型：原样透传，由上游判断
   if (/^claude-[a-z]+-\d/.test(dotted)) {
@@ -179,7 +171,7 @@ function nearestEffort(wanted: string, options: readonly string[]): string | und
   return (lower.length ? lower[lower.length - 1] : ranked[0]).option
 }
 
-export interface EffortInput {
+interface EffortInput {
   /** 最终发给 Kiro 的模型 */
   modelId: string
   /** 该模型的档位 schema；没有表示这个模型不支持档位 */

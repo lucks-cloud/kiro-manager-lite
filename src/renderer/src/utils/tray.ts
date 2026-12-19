@@ -6,16 +6,19 @@ import { useSettingsStore } from '@/stores/settings'
 import { IDP_META, STATUS_META, formatCredits, subscriptionLabel, tokenLife } from '@/utils/format'
 import { displayEmail } from '@/utils/display'
 import { usePrivacy } from '@/composables/usePrivacy'
-import { notifyResult } from '@/utils/ui'
+import { notifyResult } from '@/utils/notify'
+import { t } from '@/i18n'
 import { isTrashed } from '@shared/itemGroups'
 import type { Account, TrayAction, TraySnapshot } from '@shared/types'
 
 /** 托盘菜单里的 Token 剩余时间文案 */
 function tokenLifeText(account: Account): string {
   const life = tokenLife(account.credentials.expiresAt)
-  if (life.state === 'unknown') return '未知'
-  if (life.state === 'expired') return '已过期'
-  return life.state === 'minutes' ? `剩 ${life.minutes} 分钟` : `剩 ${life.hours} 小时`
+  if (life.state === 'unknown') return t('common.unknown')
+  if (life.state === 'expired') return t('app.statusExpired')
+  return life.state === 'minutes'
+    ? t('app.tokenMinutesLeft', { count: life.minutes })
+    : t('app.tokenHoursLeft', { count: life.hours })
 }
 
 export function useTrayBridge(): void {
@@ -28,6 +31,10 @@ export function useTrayBridge(): void {
 
   /** 可切换的账号数（正常且不是当前账号）：只计数，不为每次账号通知分配中间数组 */
   const switchableCount = computed(() => {
+    if (accountsStore.overview) {
+      const active = accountsStore.activeAccount
+      return accountsStore.overview.normal - (active && isUsable(active) ? 1 : 0)
+    }
     let count = 0
     for (const a of accountsStore.accounts) {
       if (isUsable(a) && !a.isActive) count++
@@ -35,7 +42,8 @@ export function useTrayBridge(): void {
     return count
   })
 
-  const snapshot = computed<TraySnapshot>(() => {
+  const snapshot = computed<TraySnapshot | null>(() => {
+    if (!settingsStore.settings.trayEnabled) return null
     const active = accountsStore.activeAccount
     const base: TraySnapshot = {
       // 与侧栏一致，只数正常列表里的账号，不含回收站
@@ -68,6 +76,10 @@ export function useTrayBridge(): void {
   watch(
     snapshot,
     (value) => {
+      if (!value) {
+        lastSent = ''
+        return
+      }
       const text = JSON.stringify(value)
       if (text === lastSent) return
       lastSent = text
@@ -78,23 +90,38 @@ export function useTrayBridge(): void {
 
   async function refreshActive(): Promise<void> {
     const active = accountsStore.activeAccount
-    if (!active) return void message.info('当前没有登录中的账号')
+    if (!active) return void message.info(t('app.trayNoActive'))
+    if (accountsStore.overview) {
+      try {
+        await accountsStore.ensureRows()
+      } catch (error) {
+        message.error((error as Error).message)
+        return
+      }
+      if (accountsStore.activeAccount?.id !== active.id) return
+    }
     const res = await accountsStore.checkStatus(active.id)
-    notifyResult(res, { success: '当前账号信息已刷新', failPrefix: '刷新失败' })
+    notifyResult(res, { success: t('app.trayRefreshed'), failPrefix: t('app.refreshFailed') })
   }
 
   /** 在正常账号中轮换到下一个（回收站里的不参与） */
   async function switchNext(): Promise<void> {
+    try {
+      await accountsStore.ensureRows()
+    } catch (error) {
+      message.error((error as Error).message)
+      return
+    }
     // 只在真的要切换时才生成列表
     const usable = accountsStore.accounts.filter(isUsable)
-    if (usable.length === 0) return void message.info('没有可切换的正常账号')
+    if (usable.length === 0) return void message.info(t('app.trayNoUsable'))
     const index = usable.findIndex((a) => a.isActive)
     const next = usable[(index + 1) % usable.length]
-    if (!next || next.isActive) return void message.info('没有其它可切换的账号')
+    if (!next || next.isActive) return void message.info(t('app.trayNoOther'))
     const res = await accountsStore.switchTo(next.id)
     notifyResult(res, {
-      success: `已切换到 ${next.email}，重启 Kiro IDE 后生效`,
-      failPrefix: '切换失败'
+      success: t('app.traySwitched', { email: next.email }),
+      failPrefix: t('app.switchFailed')
     })
   }
 

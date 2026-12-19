@@ -1,0 +1,278 @@
+// 日本語 · settings：設定画面 views/SettingsView.vue
+import type { Namespace } from '../types'
+export default {
+  appearanceTitle: 'インターフェースと表示',
+  language: '表示言語',
+  languageSystem: 'システムに従う（{name}）',
+  languageHint:
+    '切り替えるとすぐに反映されます。「システムに従う」は OS の優先言語を使い、一覧にない場合は English になります',
+
+  // ============ インターフェースと表示 ============
+  themeMode: 'テーマ',
+  themeAuto: '自動',
+  themeLight: 'ライト',
+  themeDark: 'ダーク',
+  themeModeHint: '画面のテーマを選択します。「自動」はシステムのライト / ダークに合わせて切り替わります',
+  primaryColor: 'テーマカラー',
+  colorViolet: '菫色',
+  colorSkyBlue: '空色',
+  colorCyan: '青碧色',
+  colorEmerald: '翡翠色',
+  colorAmber: '琥珀色',
+  colorSakura: '桜色',
+  colorVermilion: '朱色',
+  primaryColorHint: 'ボタン、リンク、選択状態に使うアクセントカラーを選択します',
+  layoutMode: 'レイアウト',
+  layoutSide: 'サイドバー',
+  layoutTop: 'トップバー',
+  layoutModeHint:
+    'サイドバーはナビゲーションを左側に、トップバーはウィンドウ上部に配置し、コンテンツ領域が広くなります',
+  componentSize: 'コントロールサイズ',
+  sizeDefault: '標準',
+  sizeLarge: '大',
+  privacyMode: 'プライバシーマスク',
+  privacyModeHint: '一覧と詳細でメールアドレス、ニックネーム、API Key などの個人情報を隠します',
+  usagePrecision: 'クレジット小数 2 桁',
+
+  // ============ 自動更新の次回実行 ============
+  nextRefreshOff: 'オフ（自動実行されません）',
+  nextRefreshRunning: '今回の処理を実行中…',
+  countdownMinutes: '{minutes} 分 {seconds} 秒後',
+  countdownSeconds: '{seconds} 秒後',
+  nextRefreshAt: '次回更新 {time}（{countdown}）',
+
+  // ============ アカウントと API Key の更新で共通 ============
+  taskManager: 'タスク管理',
+  autoRefreshUsage: '使用量の自動更新',
+  skipExhausted: '使い切り後スキップ',
+  usageApi: '使用量 API',
+  usageApiRest: 'REST（q.*.amazonaws.com）',
+  usageApiRestRecommended: 'REST（q.*.amazonaws.com、推奨）',
+  usageApiCbor: 'CBOR（app.kiro.dev ポータル）',
+  usageApiManagementRecommended: '管理 API（management.*.kiro.dev、推奨）',
+  usageRefreshInterval: '使用量の更新間隔',
+  concurrency: '同時実行数',
+  throttle: 'レート制限',
+  throttleRule: '{count} 更新するごとに {wait} 待機してから続行',
+  throttleCountUnit: '件',
+  throttleHint: '待機を 0 にすると制限しません',
+  confirmBeforeDelete: '削除前に確認',
+
+  // ============ アカウントの更新 ============
+  accountRefreshTitle: 'アカウントの更新',
+  autoRefreshKey: 'トークンの自動更新',
+  autoRefreshKeyHint:
+    '30 分以内に期限切れになるアカウントだけを更新し、Refresh Token の無駄なローテーションを避けます',
+  proactiveRenewal: 'IDE の事前更新',
+  proactiveRenewalHint:
+    'IDE で有効なアカウントの token が残り ~15 分になったら先回りして refresh し、Kiro IDE が自分で refresh しないようにします',
+  autoRefreshUsageHint:
+    '下の使用量の更新間隔と同時実行数に従い、アカウントのクレジット使用量とサブスクリプション情報を定期的に取得します',
+  skipExhaustedKey: 'トークン',
+  skipExhaustedCredits: 'クレジット残量',
+  skipExhaustedHint:
+    'クレジットを使い切ったアカウントはオンにした項目を更新せず、上限のリセット時刻に自動で再開します。IDE の現在のアカウントのトークンは通常どおり更新します',
+  keyRefreshInterval: 'トークンの更新間隔',
+  keyRefreshIntervalHint: '期限切れ間近のトークンを確認する間隔',
+  usageRefreshIntervalHint: 'クレジット使用量とサブスクリプション情報を取得する間隔',
+  concurrencyHint: '同時実行数が多すぎるとレート制限を受けやすくなります',
+  accountTipScope:
+    'トークンの自動更新は 30 分以内に期限切れになるアカウントだけが対象で、使用量の自動更新は停止されておらず認証情報が有効なすべてのアカウントが対象です。どちらも最も長く確認していないアカウントから順に更新し、ペースは同時実行数と上のレート制限だけで決まります。',
+  accountTipSkipExhausted:
+    '「使い切り後スキップ」の「トークン」「クレジット残量」の 2 つのスイッチは、自動更新とアカウント未選択時の一括更新に適用され、使用済みクレジットが上限に達し、まだリセット時刻になっていないアカウントだけが対象です。超過課金を有効にしたアカウントは使い切った扱いになりません。両方オンの場合、これらのアカウントは丸ごとスキップされます。「トークンとクレジット」をまとめて更新するときに片方だけオンなら、もう片方だけを更新します。選択したアカウントの更新やカード上の個別更新は影響を受けないため、サブスクリプションのアップグレードや上限の追加後は手動で一度更新してください。',
+  accountTipIdeAccount:
+    'IDE に現在ログインしているアカウントは「トークン」スイッチの影響を受けず、通常どおり更新されます。IDE が自分で Refresh Token をローテーションして、ここに保存した認証情報が無効になるのを防ぐためです。クレジット残量だけを更新するときにトークンが期限切れなら、使用量の照会時に一度自動で更新します。そうしないと使用量を取得できません。',
+  accountTipLanes:
+    'トークンの更新と使用量の更新は別々のレーンでそれぞれ計時され、同時に実行できます。同じアカウントが両方から同時に更新されることはありません。',
+  accountTipManyAccounts:
+    'アカウントが多い場合は使用量の更新間隔を長めにしてください。使用量の一括取得のリクエスト数はアカウント数に比例して増えます。',
+  accountTipStartup:
+    '起動時に前回の更新から間隔以上が経過していれば、すぐに更新を開始します。進捗とレート制限の待機カウントダウンは上部の進捗バーに表示され、いつでも停止できます。',
+  accountTipOverlap:
+    '使用量の更新時刻に前回の使用量更新（自動または手動）がまだ終わっていない場合、今回はスキップして次の間隔に繰り延べるため、2 回が重なることはありません。トークンの更新時刻に前回のトークン更新がまだ終わっていない場合は、終わり次第すぐに実行します。',
+  accountTipThrottle:
+    'レート制限は手動・自動のトークン更新と使用量更新のどちらにも適用され、同時実行数とは無関係です。設定した件数に達したら、処理中のリクエストがすべて戻るのを待ってから一時停止します。カウントは実行ごとに独立しています。',
+  accountTipMissedRounds:
+    'ウィンドウをトレイに最小化している間や、スリープから復帰した後に逃した回は自動で実行されるため、ウィンドウを開き直す必要はありません。',
+  accountTipProactiveRenewal:
+    '事前更新は IDE で現在有効な 1 つのアカウントだけにタイマーを保持し、更新に成功するとディスクに書き戻して画面を更新します。そのアカウントが IDE の現在のアカウントでなくなると自動で停止し、IDE 自身に任せます。',
+
+  // ============ API Key の更新 ============
+  apiKeyRefreshTitle: 'API Key の更新',
+  apiKeyAutoRefreshUsageHint:
+    'すべての API Key のサブスクリプション種別とクレジット使用量を定期的に同期します（既定でオン）',
+  apiKeySkipExhaustedHint:
+    'クレジットを使い切った API Key は使用量を更新せず、上限のリセット時刻に自動で再開します',
+  apiKeyUsageRefreshIntervalHint: '既定では 5 分ごとに同期します',
+  apiKeyConcurrencyHint:
+    '1 バッチで同時に同期する API Key の数です。多すぎるとレート制限を受けやすくなります',
+  apiKeyConfirmBeforeDeleteHint: 'API Key を削除する前に確認ダイアログを表示します',
+  apiKeyTipStartup:
+    '初めてオンにしたときや、前回の同期から間隔以上が経過しているときは、アプリ起動後に自動で 1 回実行します。進捗と待機カウントダウンは上部の進捗バーに表示され、いつでも停止できます。',
+  apiKeyTipOrder: '自動同期は最も長く確認していない Key から順に更新し、認証情報が無効なものはスキップします。',
+  apiKeyTipUsageApi:
+    '3 つの使用量 API が返すのは同じ上限です。管理 API は Kiro IDE が API Key を使うときの API で、既定ではこれを使います。REST は Key のあるリージョンしか照会できず、CBOR は Web ポータル経由です。REST または CBOR を選んだ場合、API に拒否されると（400 / 401 / 403）自動で管理 API に切り替えて再照会します。',
+  apiKeyTipSkipExhausted:
+    '「使い切り後スキップ」は自動同期、未選択時の一括更新に適用され、使用済みクレジットが上限に達し、まだリセット時刻になっていない Key をスキップします。選択した Key の更新やカード上の個別更新は影響を受けないため、サブスクリプションのアップグレードや上限の追加後は手動で一度更新してください。',
+  apiKeyTipThrottle:
+    'レート制限は手動・自動の同期のどちらにも適用され、同時実行数とは無関係です。設定した件数に達したら、処理中のリクエストがすべて戻るのを待ってから一時停止します。実行時刻に前回がまだ終わっていない場合は今回をスキップし、次の間隔に繰り延べます。',
+  apiKeyTipMissedRounds:
+    'ウィンドウをトレイに最小化している間や、スリープから復帰した後に逃した回は自動で実行されます。',
+  apiKeyTipFailure: '同期に失敗しても前回成功時のサブスクリプションと上限は保持され、エラー状態だけが更新されます。',
+
+  // ============ ネットワークプロキシ ============
+  proxyTitle: 'ネットワークプロキシ',
+  proxyEnabled: 'プロキシを使用',
+  proxyUrl: 'プロキシアドレス',
+  proxySaved: 'プロキシアドレスを保存しました',
+  proxyTipFormat:
+    'http / https / socks5 / socks5h に対応し、ユーザー名とパスワードも指定できます（例：socks5h://ユーザー名:パスワード@ホスト:ポート）。プロトコルを省略すると http として扱います（例：127.0.0.1:7890）。',
+  proxyTipProxied:
+    'プロキシを経由するリクエスト：アカウントのトークン更新、クレジット使用量とサブスクリプションの照会、オンラインログイン、アカウントと API Key の疎通テスト対話、API Key の使用量同期、API Key の申請、ローカルプロキシから上流への転送、Web 検索、ネットワーク診断、アプリ更新の確認とダウンロード。',
+  proxyTipDirect: 'クラウドが無効な場合、API Key ゲートウェイは直接接続します。内蔵ブラウザはシステムプロキシを使用します。',
+  proxyTipFallback:
+    'スイッチがオフ、またはアドレスが空の場合は環境変数 HTTPS_PROXY / HTTP_PROXY を使い、どちらもなければ直接接続します。',
+  proxyTipSocks:
+    'socks5 と socks5h の動作は同じで、接続先ドメインはすべてプロキシ側で名前解決し、ローカルでは DNS 照会を行いません。ユーザー名やパスワードに @ : / などの特殊文字が含まれる場合は、先に URL エンコードしてください（例：@ は %40）。',
+  proxyTipApply:
+    '保存するとすぐに反映され、再起動は不要です。実際の出口 IP は「ツール → ネットワーク診断」で確認できます。',
+
+  cloudTitle: 'クラウド経由のログイン・インポート・モデル取得・チャット',
+  cloudEnabled: 'クラウドを有効化',
+  cloudConfirmTitle: '有効にする前に',
+  cloudAcknowledge: '確認して有効化',
+  cloudScope: 'オンラインログイン、アカウントと API Key の追加・インポート、モデル取得、チャットには以下の URL を使用します。',
+  cloudReconfirm: '現在の URL を編集または削除すると中継は無効になります。再度有効にするときに URL とモードを確認してください。',
+  cloudToggleFailed: 'クラウド設定を変更できませんでした。現在の URL を確認して再試行してください。',
+  cloudUrl: 'クラウド URL',
+  cloudTest: '接続テスト',
+  cloudInvalid: 'HTTPS の URL を入力してください。ポートは指定できますが、認証情報、パス、パラメーターは含めないでください。',
+  cloudSaved: 'クラウド URL を保存しました',
+  cloudSaveFailed: 'クラウド URL を保存できませんでした',
+  cloudConnected: 'クラウド経由で Kiro に接続しました（{ms} ミリ秒）',
+  cloudFailed: 'Kiro に接続できません。ネットワークを確認するか、別の URL をお試しください。',
+  cloudOfficial: '公式',
+  cloudRelay: '中継',
+  cloudDirect: '直結',
+  cloudRelayHint: '中継は二重の TLS を使用します。アプリは HTTPS で中継サーバーに接続し、さらに Kiro または AWS と暗号化通信を確立するため、バックエンドはトークン、API Key、会話を復号できません。',
+  cloudDirectHint: '直結はバックエンドがトークン、API Key、会話を復号し、精密な調査を可能にします。通信は HTTPS と端末間暗号化で伝送されます。',
+  cloudCustom: 'カスタム',
+  cloudAdd: 'クラウド URL を追加',
+  cloudEdit: 'クラウド URL を編集',
+  cloudEditHint: '接続テストに成功した場合のみ元の URL を新しい URL に置き換えます。',
+  cloudDelete: 'クラウド URL を削除',
+  cloudDeleteConfirm: 'カスタム URL {url} を削除しますか？',
+  cloudDeleteActive: 'この URL は使用中です。削除するとクラウドが無効になり、既定の URL {url} に戻ります。',
+  cloudDeleted: 'クラウド URL を削除しました',
+  cloudDeleteFailed: 'クラウド URL を削除できませんでした',
+  cloudDuplicate: 'この URL はすでに登録されています。一覧から選択してください。',
+  cloudTesting: '接続テスト中',
+  cloudAddHint: '接続テストに成功すると URL が一覧に追加されます。一覧から選択し、確認して有効にしてください。',
+  cloudHint: 'URL を選んで確認すると、保存と有効化が同時に行われます。「カスタム」の横の「追加」から自分の中継サーバーを追加できます。',
+  cloudPrivacy: 'どちらのモードも二重の TLS を使用します。オンラインログイン、アカウントと API キーの追加・インポート、モデル取得とチャットのみ中継を使用します。通常のトークン更新と使用量の確認は端末のネットワーク設定に従います。',
+
+  // ============ 内蔵ブラウザ ============
+  browserTitle: '内蔵ブラウザ',
+  browserLocale: 'ブラウザの地域',
+  browserLocaleCustom: 'カスタム…',
+  browserLocaleRestartHint: '地域を変更した後、完全に反映するにはアプリの再起動が必要です',
+  customLocaleTag: 'カスタムタグ',
+  customLocalePlaceholder: '例：zh-Hant-HK',
+  customLocaleCurrent: '現在の設定：{locale}',
+  browserTipScope:
+    'アプリ内で開くすべての Web ページ（「公式サイトを開く」とそこから開くウィンドウを含む）に適用され、Accept-Language とページの地域を決めます。表示言語や価格の通貨に影響します。',
+  browserTipSearch:
+    'ドロップダウンは検索でき、地域名や言語タグで絞り込めます。「カスタム」を選ぶと任意の BCP 47 タグを入力できます。',
+  browserTipApply:
+    'Accept-Language は保存するとすぐに反映されます。ページ内の navigator.language は Chromium の起動パラメーターで決まるため、アプリの再起動が必要です。',
+  browserTipIndependent: 'このアプリ自体の表示言語は変わらず、アカウントの AWS リージョンにも影響しません。',
+
+  // ============ 一括インポート ============
+  importTitle: '一括インポート',
+  importConcurrency: '同時実行数',
+  importConcurrencyHint: '同時に検証するアカウント数です。大きすぎると API のレート制限を受けることがあります',
+  importTipRange:
+    '推奨範囲は 10-100 です。大きすぎると「検証失敗」が大量に出ることがあり、小さすぎるとインポートが遅くなります。',
+  importTipBatches:
+    '数千件をインポートする場合もこの同時実行数で分割して検証し、すべてのリクエストを一度に送ることはありません。',
+  importTipIndependent: '「アカウントの更新」の同時実行数とは独立しており、互いに影響しません。',
+
+  // ============ システムトレイ ============
+  trayTitle: 'システムトレイ',
+  trayEnabled: 'トレイを有効化',
+  trayEnabledHint: 'システムトレイにアイコンを表示します',
+  closeAction: '閉じるボタンの動作',
+  closeActionHint: '閉じるボタンをクリックしたときの動作',
+  closeAsk: '毎回確認する',
+  closeMinimize: 'トレイに最小化',
+  closeQuit: 'アプリを終了',
+  trayTipDoubleClick: 'トレイアイコンをダブルクリックするとメインウィンドウを表示します',
+  trayTipRightClick: 'トレイアイコンを右クリックするとメニューを表示します',
+  trayTipMenu: 'トレイメニューで現在のアカウント情報と使用量を確認できます',
+
+  // ============ データ管理 ============
+  dataTitle: 'データ管理',
+  dataDir: 'データフォルダ',
+  importExport: 'データの入出力',
+  exportData: 'データをエクスポート',
+  importData: 'データをインポート',
+  resetData: '初期化',
+  backupScope: 'アカウント、Kiro API Key、アカウントと API Key の使用量履歴、ローカルプロキシの API Key',
+  dataTipExportScope: 'エクスポート内容：{scope}。設定項目やリバースプロキシの待ち受け設定などは含まれません。',
+  dataTipPlaintext:
+    '平文の .json ファイルとしてエクスポートされ、アカウントの認証情報と各種 API Key を含みます。大切に保管し、他人に渡さないでください。',
+  dataTipImport:
+    'インポートできるのはこのアプリでエクスポートした .json ファイルだけです。この端末の該当するアカウント、API Key、使用量履歴、リバースプロキシの API Key を置き換え、それ以外のデータはそのまま残ります。完了するとアプリは自動で再起動します。バックアップフォルダのファイルもそのままインポートできます。',
+  dataTipReset:
+    '初期化すると、まずこのアプリが変更した外部設定（マシン ID、Kiro IDE のエンドポイント、AI 操作の自動承認、書き込んだデスクトップ agent）を元に戻し、次にすべてのデータ、ログ、履歴、バックアップフォルダを削除して、初回インストール時と同じ状態にします。完了するとアプリは自動で再起動します。',
+  exportFailed: 'エクスポートに失敗しました',
+  exported: 'データをエクスポートしました',
+  readBackupFailed: 'バックアップの読み込みに失敗しました',
+  importAccounts: 'アカウント {count} 件',
+  importApiKeys: 'Kiro API Key {count} 件',
+  importProxyKeys: 'リバースプロキシの API Key {count} 件',
+  importUsageHistory: '使用量履歴',
+  listSeparator: '、',
+  importExportedAt: 'エクスポート日時：{time}',
+  importExportedAtVersion: 'エクスポート日時：{time}（v{version}）',
+  importIncludes: '内容：{items}',
+  importNothing: 'インポートできる内容がありません',
+  importReplaceNote:
+    'ファイルに含まれる部分はこの端末の該当データを置き換え、含まれない部分や設定などその他のデータはそのまま残ります。完了するとアプリは自動で再起動します。',
+  importNewerSchema:
+    'このファイルは新しいバージョンのアプリで作成されています。このバージョンが認識できる部分は通常どおりインポートし、それ以外は無視します。',
+  importOk: 'インポートして再起動',
+  importFailed: 'インポートに失敗しました',
+  resetContent:
+    'すべてのアカウント、API Key、設定、ローカルプロキシの設定とリバースプロキシの API Key、ログ、履歴、バックアップフォルダ内のすべてのバックアップを削除し、初回インストール時と同じ状態にします。',
+  resetIrreversible: 'この操作は元に戻せません。完了するとアプリは自動で再起動します。',
+  resetOk: '初期化する',
+  resetFailed: '初期化に失敗しました',
+
+  // ============ 定期バックアップ ============
+  backupTitle: '定期バックアップ',
+  backupEnabledHint: 'オンにすると下のスケジュールで自動的にバックアップします。内容は「データをエクスポート」と同じです',
+  backupCycle: 'スケジュール',
+  backupHourUnit: '時',
+  backupMinuteUnit: '分',
+  monthDay: '{day} 日',
+  backupNextRun: '· 次回実行 {time}',
+  backupKeep: '保持数',
+  backupKeepPrefix: '最新',
+  backupKeepSuffix: '件',
+  backupKeepHint: '超えた古いバックアップは次回のバックアップ後に自動で削除されます',
+  backupDir: 'バックアップ先',
+  backupStatus: '前回のバックアップ：{last} · 現在 {count} 件',
+  backupLastError: '（{error}）',
+  backupNever: 'まだバックアップしていません',
+  backupLastFailed: '{time}（失敗）',
+  backupNow: '今すぐバックアップ',
+  openBackupDir: 'バックアップフォルダを開く',
+  backupFailed: 'バックアップに失敗しました',
+  backupFailedReason: 'バックアップに失敗しました：{error}',
+  backupDone: 'バックアップフォルダにバックアップしました',
+  backupTipContent:
+    'バックアップファイルは「データをエクスポート」と同じ内容（平文の .json）で、認証情報も含まれます。大切に保管してください。',
+  backupTipMissed:
+    'アプリを開いていない間やスリープ中に逃したバックアップは、次回の起動時または復帰後に 1 回だけ実行し、逃した回数分は繰り返しません。'
+} satisfies Namespace<'settings'>

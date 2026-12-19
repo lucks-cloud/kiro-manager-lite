@@ -28,6 +28,7 @@ import { existsSync } from 'fs'
 import * as os from 'os'
 import * as path from 'path'
 import { log } from './logger'
+import { currentLanguage, t } from './i18n'
 import type { KiroCapability } from '../shared/types'
 
 export type { KiroCapability }
@@ -125,7 +126,7 @@ export async function detectKiroCapability(force = false): Promise<KiroCapabilit
   if (!appRoot) {
     return {
       supportsKeyGateway: true,
-      reason: '未找到 Kiro 安装目录，跳过版本能力检查'
+      reason: t('kiro.capabilityNoInstallDir')
     }
   }
 
@@ -137,7 +138,8 @@ export async function detectKiroCapability(force = false): Promise<KiroCapabilit
     'extension.js'
   )
   const stamp = await extensionStamp(extensionFile)
-  const key = `${appRoot}|${stamp}`
+  // 结果里的 reason 是按当前界面语言生成的，语言变了也要重新生成
+  const key = `${appRoot}|${stamp}|${currentLanguage()}`
   if (!force && cached && cacheKey === key) return cached
 
   const product = await readJson(path.join(appRoot, 'product.json'))
@@ -152,7 +154,7 @@ export async function detectKiroCapability(force = false): Promise<KiroCapabilit
       version,
       agentVersion,
       supportsKeyGateway: true,
-      reason: '未找到 kiro-agent 扩展文件，跳过版本能力检查'
+      reason: t('kiro.capabilityNoExtension')
     }
   } else {
     const supported = await fileContains(extensionFile, CAPABILITY_MARKER)
@@ -163,7 +165,9 @@ export async function detectKiroCapability(force = false): Promise<KiroCapabilit
       supportsKeyGateway: supported,
       reason: supported
         ? undefined
-        : `当前 Kiro${version ? ` ${version}` : ''} 不读取 krsEndpoints / cpsEndpoints 端点覆盖`
+        : version
+          ? t('kiro.capabilityNoOverrideVersion', { version })
+          : t('kiro.capabilityNoOverride')
     }
   }
 
@@ -171,8 +175,8 @@ export async function detectKiroCapability(force = false): Promise<KiroCapabilit
   cacheKey = key
   log(
     result.supportsKeyGateway ? 'info' : 'warn',
-    `[KiroCapability] version=${version ?? '未知'} agent=${agentVersion ?? '未知'} ` +
-      `支持网关=${result.supportsKeyGateway}${result.reason ? ` (${result.reason})` : ''}`
+    `[KiroCapability] version=${version ?? '未知'} agent=${agentVersion ?? '未知'} ` + // i18n-ignore：日志续行
+      `支持网关=${result.supportsKeyGateway}${result.reason ? ` (${result.reason})` : ''}` // i18n-ignore：日志续行
   )
   return result
 }
@@ -181,8 +185,6 @@ export async function detectKiroCapability(force = false): Promise<KiroCapabilit
 export async function assertKeyGatewaySupported(): Promise<void> {
   const cap = await detectKiroCapability()
   if (cap.supportsKeyGateway) return
-  const label = cap.version ? `Kiro ${cap.version}` : '当前 Kiro 版本'
-  throw new Error(
-    `检测到 ${label}，当前版本不支持本地网关。请升级 Kiro 到 0.12.xxx 及以上版本后再使用。`
-  )
+  const label = cap.version ? `Kiro ${cap.version}` : t('kiro.gatewayCurrentKiro')
+  throw new Error(t('kiro.gatewayUnsupported', { label }))
 }

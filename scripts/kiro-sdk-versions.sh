@@ -6,9 +6,9 @@
 #
 # 用法：
 #   scripts/kiro-sdk-versions.sh                   # 增量：只处理输出文件里还没有（或上次失败）的版本
-#   scripts/kiro-sdk-versions.sh 1.5.49 1.5.44     # 只处理指定版本，结果合并进输出文件
+#   scripts/kiro-sdk-versions.sh 1.7.54 1.7.43     # 只处理指定版本，结果合并进输出文件
 #   FORCE=1 scripts/kiro-sdk-versions.sh           # 已成功提取过的版本也重新处理
-#   MERGE=0 scripts/kiro-sdk-versions.sh 1.5.49    # 旧行为：覆盖输出文件，只剩本次处理的版本
+#   MERGE=0 scripts/kiro-sdk-versions.sh 1.7.54    # 旧行为：覆盖输出文件，只剩本次处理的版本
 #
 # 新版本发布后：把版本号加进下面的 VERSIONS 重跑即可，已有条目不会重复下载。
 # 版本列表可对照官网 https://kiro.dev/downloads/ide/ 的更新日志（changelog）。
@@ -25,7 +25,8 @@
 set -u
 
 VERSIONS=(
-  1.6.8 1.6.2
+  1.7.54 1.7.43 1.7.25 1.7.2
+  1.6.42 1.6.32 1.6.8 1.6.2
   1.5.49 1.5.44 1.5.37 1.5.11
   1.4.236 1.4.215 1.4.178 1.4.154
   1.4.121 1.4.62 1.4.51 1.4.26 1.4.10 1.4.5 1.4.0

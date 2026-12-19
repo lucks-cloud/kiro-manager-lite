@@ -101,7 +101,6 @@ body {
   margin-inline-end: 0;
 }
 
-.app-sidebar.collapsed .sidebar-footer .footer-btn .ant-btn-icon,
 .app-sidebar.collapsed .sidebar-footer .footer-btn > .anticon {
   margin-inline-end: 0;
 }
@@ -533,3 +532,62 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(140, 140, 160, 0.6);
 }
+
+/* 账号和 Key 卡片共用分段条。填充与遮罩共用同一个步长，末段不留尾缝。 */
+.segmented-usage {
+  --step: calc((100% + 2px) / var(--segments));
+  background: var(--kal-bar-off) linear-gradient(to right, currentColor, currentColor) left top no-repeat;
+  mask: url('./usage-segment.svg') left center / var(--step) 100% repeat-x;
+}
+
+/* 原生图标按钮复用浏览器的提示和键盘处理，避免为每张卡片创建多套弹层监听。 */
+.card-action-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 4px;
+  color: inherit;
+  background: transparent;
+  font-size: 14px;
+  cursor: pointer;
+}
+.card-action-icon.danger { color: #ff4d4f; }
+.card-action-icon:enabled:hover { background: var(--kal-code-bg); }
+.card-action-icon.danger:enabled:hover { background: rgba(255, 77, 79, 0.1); }
+.card-action-icon:disabled { opacity: .45; cursor: not-allowed; }
+.card-action-icon:focus-visible { outline: 2px solid var(--kal-primary); }
+
+/* A native input keeps keyboard and screen-reader behaviour on recycled cards. */
+.card-selection {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 16px;
+  height: 22px;
+  cursor: pointer;
+}
+.card-selection input {
+  appearance: none;
+  margin: 0;
+  width: 16px;
+  height: 16px;
+  cursor: inherit;
+  border-radius: 4px;
+  background: var(--kal-card-bg);
+  border: 1px solid color-mix(in srgb, currentColor 23%, transparent);
+  color: inherit;
+}
+.card-selection input:hover { border-color: var(--kal-primary); }
+.card-selection input:checked { background: var(--kal-primary); border-color: var(--kal-primary); }
+.card-selection input:checked::after {
+  content: '';
+  display: block;
+  width: 5px;
+  height: 9px;
+  margin: 1px 0 0 5px;
+  border: solid white;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.card-selection input:focus-visible { outline: 2px solid var(--kal-primary); outline-offset: 2px; }
+@media (forced-colors: active) { .card-selection input { appearance: auto; } }

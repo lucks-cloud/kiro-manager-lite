@@ -13,10 +13,9 @@ import {
   ACCOUNT_PRIVACY_OPTIONS,
   DEFAULT_ACCOUNT_PRIVACY_FIELDS,
   DEFAULT_KEY_PRIVACY_FIELDS,
-  KEY_PRIVACY_OPTIONS,
-  LOCKED_ACCOUNT_PRIVACY_FIELDS,
-  LOCKED_KEY_PRIVACY_FIELDS
+  KEY_PRIVACY_OPTIONS
 } from '@shared/privacyFields'
+import { useToolbarPopup } from './useToolbarPopup'
 
 const props = withDefaults(
   defineProps<{ size?: 'small' | 'middle' | 'large'; scope?: 'account' | 'key' }>(),
@@ -32,19 +31,16 @@ function togglePrivacy(): void {
 
 // ============ 打码范围 ============
 const settingsOpen = ref(false)
+const { ready, triggerClass, triggerEvents, PopupAnchor } = useToolbarPopup('popover')
 const isAccount = computed(() => props.scope === 'account')
 const options = computed(() => (isAccount.value ? ACCOUNT_PRIVACY_OPTIONS : KEY_PRIVACY_OPTIONS))
 const defaults = computed<string[]>(() =>
   isAccount.value ? DEFAULT_ACCOUNT_PRIVACY_FIELDS : DEFAULT_KEY_PRIVACY_FIELDS
 )
-/** 锁定项：始终勾选、禁用，不可取消（账号的邮箱、API Key 的 Key） */
-const locked = computed<string[]>(() =>
-  isAccount.value ? LOCKED_ACCOUNT_PRIVACY_FIELDS : LOCKED_KEY_PRIVACY_FIELDS
-)
+/** 每一项都可自由勾选或取消，包括账号的邮箱与 API Key 的 Key */
 const selected = computed<string[]>(() => {
   const s = settingsStore.settings
-  const saved = (isAccount.value ? s.accountPrivacyFields : s.keyPrivacyFields) ?? defaults.value
-  return [...new Set([...locked.value, ...saved])]
+  return [...((isAccount.value ? s.accountPrivacyFields : s.keyPrivacyFields) ?? defaults.value)]
 })
 const isDefault = computed(
   () =>
@@ -54,7 +50,7 @@ const isDefault = computed(
 
 /** 写回时按选项顺序排好，存下来的值稳定，便于比较 */
 function save(next: string[]): void {
-  const wanted = new Set([...locked.value, ...next])
+  const wanted = new Set(next)
   const ordered = options.value.map((o) => o.value).filter((v) => wanted.has(v))
   void settingsStore.update(
     isAccount.value
@@ -71,9 +67,20 @@ function save(next: string[]): void {
         <EyeInvisibleOutlined v-if="privacyMode" />
         <EyeOutlined v-else />
       </template>
-      {{ privacyMode ? '隐私打码中' : '隐私打码' }}
+      {{ privacyMode ? $t('components.privacyOn') : $t('components.privacyOff') }}
+    </a-button>
+    <a-button
+      :size="size"
+      :type="privacyMode ? 'primary' : 'default'"
+      :title="$t('components.privacySettings')"
+      :aria-label="$t('components.privacySettings')"
+      :class="triggerClass"
+      v-bind="triggerEvents"
+    >
+      <template #icon><SettingOutlined /></template>
     </a-button>
     <a-popover
+      v-if="ready"
       v-model:open="settingsOpen"
       trigger="click"
       placement="bottomRight"
@@ -81,9 +88,9 @@ function save(next: string[]): void {
     >
       <template #title>
         <div class="privacy-title">
-          <span>打码内容</span>
+          <span>{{ $t('components.privacyFields') }}</span>
           <a-button type="link" size="small" :disabled="isDefault" @click="save(defaults)">
-            恢复默认
+            {{ $t('components.privacyRestoreDefault') }}
           </a-button>
         </div>
       </template>
@@ -94,26 +101,13 @@ function save(next: string[]): void {
             :value="selected"
             @change="(v: any) => save(v as string[])"
           >
-            <a-checkbox
-              v-for="o in options"
-              :key="o.value"
-              :value="o.value"
-              :disabled="locked.includes(o.value)"
-              :title="locked.includes(o.value) ? '始终打码，不可取消' : undefined"
-            >
+            <a-checkbox v-for="o in options" :key="o.value" :value="o.value">
               {{ o.label }}
             </a-checkbox>
           </a-checkbox-group>
         </div>
       </template>
-      <a-button
-        :size="size"
-        :type="privacyMode ? 'primary' : 'default'"
-        title="设置打码内容"
-        aria-label="设置打码内容"
-      >
-        <template #icon><SettingOutlined /></template>
-      </a-button>
+      <PopupAnchor />
     </a-popover>
   </a-button-group>
 </template>

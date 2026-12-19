@@ -27,6 +27,7 @@ import { cleanChildEnv } from './childEnv'
 import { errorMessage } from '../shared/errors'
 import { compareVersion } from '../shared/kiroVersion'
 import type { UpdateAsset, UpdateProgress } from '../shared/types'
+import { t } from './i18n'
 
 /** 下载目录：系统临时目录下单独一个子目录，启动时清掉上次的残留 */
 const UPDATE_DIR = path.join(tmpdir(), 'kiro-manager-lite-update')
@@ -173,7 +174,7 @@ export function getUpdateProgress(): UpdateProgress {
 
 /** 文件名只允许常规字符，防止拼路径时被带出下载目录 */
 function safeFileName(name: string): string {
-  if (!/^[\w.-]+$/.test(name) || name.includes('..')) throw new Error('安装包文件名不合法')
+  if (!/^[\w.-]+$/.test(name) || name.includes('..')) throw new Error(t('app.updateBadFileName'))
   return name
 }
 
@@ -182,9 +183,9 @@ function safeFileName(name: string): string {
  * 进度经 notify 推送；返回时 phase 为 ready / error / canceled 之一。
  */
 export async function downloadUpdate(version: string): Promise<UpdateProgress> {
-  if (!/^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$/.test(version)) throw new Error('版本号不合法')
+  if (!/^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$/.test(version)) throw new Error(t('app.updateBadVersion'))
   if (state.phase === 'downloading' || state.phase === 'verifying') return state
-  if (state.phase === 'installing') throw new Error('正在安装更新')
+  if (state.phase === 'installing') throw new Error(t('app.updateInstalling'))
   // 同一版本已经下好就不必再下
   if (state.phase === 'ready' && state.version === version && readyFile && existsSync(readyFile)) {
     notify(state)
@@ -238,11 +239,11 @@ export async function downloadUpdate(version: string): Promise<UpdateProgress> {
     const stat = await fsp.stat(partial)
     if (stat.size !== asset.size) {
       discard = true
-      throw new Error(`下载的文件大小不对（${stat.size} / ${asset.size} 字节），可能下载不完整，请重试`)
+      throw new Error(t('app.updateSizeMismatch', { actual: stat.size, expected: asset.size }))
     }
     if (hash !== asset.sha256) {
       discard = true
-      throw new Error('安装包校验失败（sha256 不一致），文件可能损坏或被篡改，已删除，请重试')
+      throw new Error(t('app.updateChecksumMismatch'))
     }
     await fsp.rm(target, { force: true })
     await fsp.rename(partial, target)
@@ -315,7 +316,7 @@ async function streamToFile(asset: UpdateAsset, file: string, signal: AbortSigna
     }
     if (res.status === 206) start = offset
   }
-  if (!res.ok || !res.body) throw new Error(`下载失败：GitHub 返回 ${res.status}`)
+  if (!res.ok || !res.body) throw new Error(t('app.updateDownloadHttpFailed', { status: res.status }))
 
   if (start > 0) await hashPrefix(file, start, hash)
   const out = createWriteStream(file, { flags: start > 0 ? 'a' : 'w' })
@@ -346,7 +347,7 @@ async function streamToFile(asset: UpdateAsset, file: string, signal: AbortSigna
     for (;;) {
       const { done, value } = await reader.read()
       if (done) break
-      if (signal.aborted) throw new Error('已取消')
+      if (signal.aborted) throw new Error(t('app.updateCanceled'))
       armStall()
       hash.update(value)
       received += value.byteLength
@@ -365,12 +366,12 @@ async function streamToFile(asset: UpdateAsset, file: string, signal: AbortSigna
         update({ received, speed })
       }
     }
-    if (signal.aborted) throw new Error('已取消')
-    if (stalled) throw new Error('下载长时间没有进展，已中断，请检查网络或代理后重试')
+    if (signal.aborted) throw new Error(t('app.updateCanceled'))
+    if (stalled) throw new Error(t('app.updateStalled'))
     update({ received })
   } catch (error) {
     if (stalled && !signal.aborted) {
-      throw new Error('下载长时间没有进展，已中断，请检查网络或代理后重试')
+      throw new Error(t('app.updateStalled'))
     }
     throw error
   } finally {
@@ -383,7 +384,7 @@ async function streamToFile(asset: UpdateAsset, file: string, signal: AbortSigna
 
 /** 取消正在进行的下载（已下的部分保留，下次同版本接着下）；已下好等待安装的，一并丢弃 */
 export async function cancelUpdate(): Promise<UpdateProgress> {
-  if (state.phase === 'installing') throw new Error('已开始安装，无法取消')
+  if (state.phase === 'installing') throw new Error(t('app.updateCannotCancel'))
   if (controller) {
     controller.abort()
     return state
@@ -506,10 +507,10 @@ async function launchHelper(file: string): Promise<void> {
   }
   if (process.platform === 'linux') {
     const appImage = process.env.APPIMAGE
-    if (!appImage) throw new Error('当前不是以 AppImage 方式运行，无法自动替换，请前往 GitHub 手动下载')
+    if (!appImage) throw new Error(t('app.updateNotAppImage'))
     // 替换要写 AppImage 所在目录；没权限就别退出应用
     await fsp.access(path.dirname(appImage), fsConstants.W_OK).catch(() => {
-      throw new Error(`没有写入 ${path.dirname(appImage)} 的权限，无法替换 AppImage，请手动更新`)
+      throw new Error(t('app.updateNoWritePermission', { dir: path.dirname(appImage) }))
     })
     // AppImage 运行时会自己重设这几个变量，旧值留着反而可能指向已卸载的挂载点
     for (const key of ['APPIMAGE', 'APPDIR', 'OWD', 'ARGV0']) delete env[key]
@@ -518,7 +519,7 @@ async function launchHelper(file: string): Promise<void> {
     await spawnDetached('/bin/sh', [script], env)
     return
   }
-  throw new Error('当前系统不支持应用内更新')
+  throw new Error(t('app.updateUnsupportedPlatform'))
 }
 
 function spawnDetached(command: string, args: string[], env: NodeJS.ProcessEnv, verbatim = false): Promise<void> {
@@ -530,7 +531,7 @@ function spawnDetached(command: string, args: string[], env: NodeJS.ProcessEnv, 
       windowsVerbatimArguments: verbatim,
       env
     })
-    child.once('error', (error) => reject(new Error(`无法启动安装助手：${errorMessage(error)}`)))
+    child.once('error', (error) => reject(new Error(t('app.updateHelperFailed', { error: errorMessage(error) }))))
     child.once('spawn', () => {
       child.unref()
       resolve()
@@ -547,7 +548,7 @@ function spawnDetached(command: string, args: string[], env: NodeJS.ProcessEnv, 
  */
 export async function installUpdate(): Promise<{ quitting: boolean }> {
   if (state.phase !== 'ready' || !readyFile || !existsSync(readyFile)) {
-    throw new Error('安装包还没有下载完成')
+    throw new Error(t('app.updateNotDownloaded'))
   }
   if (!app.isPackaged) console.warn('[Update] 开发模式：将真实退出并安装正式版')
   await launchHelper(readyFile)

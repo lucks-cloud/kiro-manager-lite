@@ -1,0 +1,23 @@
+name: kiro-cloud-services
+services:
+  relay:
+    build: .
+    image: kiro-cloud-services-relay
+    container_name: kiro-cloud-services-relay
+    restart: unless-stopped
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 384m
+    pids_limit: 64
+    volumes:
+      - relay-data:/app/data
+    ports:
+      - "127.0.0.1:18473:8080"
+    logging:
+      options:
+        max-size: "2m"
+        max-file: "2"
+volumes:
+  relay-data:

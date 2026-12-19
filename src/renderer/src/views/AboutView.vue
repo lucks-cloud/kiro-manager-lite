@@ -7,13 +7,16 @@ import {
   CommentOutlined,
   GithubOutlined,
   HeartFilled,
+  HistoryOutlined,
   InfoCircleFilled,
   SyncOutlined,
   ThunderboltFilled
 } from '@ant-design/icons-vue'
+import ChangelogModal from '@/components/common/ChangelogModal.vue'
 import { useSettingsStore } from '@/stores/settings'
 import { useUpdateStore } from '@/stores/update'
 import { APP_TAGLINE } from '@/utils/appInfo'
+import { t } from '@/i18n'
 import kiroLogo from '@/assets/kiro-logo.png'
 import qqGroup from '@/assets/qq-group.jpg'
 import authorAvatar from '@/assets/author_avatar.jpg'
@@ -30,6 +33,7 @@ const checkResult = computed(() => updateStore.result)
 const checkOpen = ref(false)
 const checkError = ref('')
 const groupOpen = ref(false)
+const changelogOpen = ref(false)
 
 /** 手动检查始终访问 GitHub；先打开状态弹窗，再在弹窗中呈现最终结果。 */
 async function checkUpdate(): Promise<void> {
@@ -43,7 +47,7 @@ async function checkUpdate(): Promise<void> {
   }
   // 发现新版本时关闭状态弹窗，由全局 UpdateAvailableModal 接管更新详情。
   if (response.data?.hasUpdate) checkOpen.value = false
-  else if (!response.data) checkError.value = '没有收到有效的版本检查结果，请稍后重试'
+  else if (!response.data) checkError.value = t('app.aboutCheckEmpty')
 }
 
 function manualUpdate(): void {
@@ -52,26 +56,26 @@ function manualUpdate(): void {
 }
 
 /** 关于页展示的功能清单，按应用的模块顺序排列 */
-const features = [
-  { name: '多账号管理', desc: 'Google / GitHub / Builder ID / Enterprise SSO 在线登录、OIDC 凭证、读取本机登录态五种添加方式；搜索、多维筛选（含总积分与剩余积分）、排序与批量操作，上千账号依然流畅' },
-  { name: 'API Key 管理', desc: '管理 ksk_ 开头的 Kiro API Key，按区域同步额度、测活、查看积分历史；也可用账号凭证直接申请 API Key，支持批量生成' },
-  { name: '分组与展示', desc: '账号与 API Key 共用一套自定义分组，卡片、卡片紧凑、列表三种形态可切换并记住选择' },
-  { name: '快捷登录', desc: '一键把账号写入 Kiro IDE（落盘前实测 profileArn，可自动重启 IDE），也可一键登录 Kiro CLI 与 Kiro Crew，登录前先检测本机安装情况' },
-  { name: '刷新与续期', desc: '密钥与积分各自定时自动刷新，IDE 当前账号的 Token 即将过期前主动续期写盘，避免被登出' },
-  { name: '流式测活', desc: '真实对话测活，模型可搜索、二级可选推理档位，可查看发给官方的每次请求与原始返回' },
-  { name: '订阅与官网', desc: '查看订阅状态与可开通档位、打开 Stripe 账单页、批量生成订阅链接；内置私密浏览器免登录进 Kiro 官网后台' },
-  { name: '本地反代', desc: '账号池或 API Key 池转成 OpenAI / Anthropic / Gemini 兼容接口，轮询选号、失败重试换号、托管联网搜索，带请求日志与按 Key 用量统计' },
-  { name: '客户端接入', desc: 'Claude Code、Codex、Cursor、VS Code 等 12 个命令行与桌面客户端一键写入配置，写入前完整备份、可一键还原' },
-  { name: '本地网关', desc: '把 Kiro IDE 的 AI 请求接管到指定 API Key，运行中可随时换 Key，按真实请求统计请求数、成功率与积分，调用历史可回看' },
-  { name: '用量与历史', desc: '记录每次刷新的积分变化，趋势曲线、明细表与 Excel 导出' },
-  { name: '导入导出', desc: '卡密、JSON、CSV、TXT 互通，可批量导入多个文件、分割导出为压缩包' },
-  { name: '常用工具', desc: '自动同意 AI 操作、网关错误自动续接、机器码重置与恢复、Kiro UA 请求头版本号（按官方真实组合切换 Kiro IDE / AWS SDK 版本）、出站域名统计、出口 IP 与网站连通性检测' },
-  { name: '隐私打码', desc: '一键遮住邮箱、昵称、API Key、备注与分组标签，账号与 API Key 可分别勾选打码内容，截图录屏更安心' },
-  { name: '系统日志', desc: '主进程与界面日志同一时间线，按级别、分类、关键字与时间筛选并可导出' },
-  { name: '个性化设置', desc: '主题风格与主题色、左右 / 上下布局、控件尺寸、HTTP 代理、内置浏览器地区、定时备份与初始化' },
-  { name: '应用内更新', desc: '发现新版本后直接在应用里下载、校验 SHA-256 并安装，显示下载进度，可随时取消' },
-  { name: '桌面端体验', desc: '系统托盘常驻（查看当前账号、刷新、切号）、关闭行为可配、自定义协议唤起、单实例锁' }
-]
+const features = computed(() => [
+  { name: t('app.featureAccountsName'), desc: t('app.featureAccountsDesc') },
+  { name: t('app.featureKeysName'), desc: t('app.featureKeysDesc') },
+  { name: t('app.featureGroupsName'), desc: t('app.featureGroupsDesc') },
+  { name: t('app.featureQuickLoginName'), desc: t('app.featureQuickLoginDesc') },
+  { name: t('app.featureRefreshName'), desc: t('app.featureRefreshDesc') },
+  { name: t('app.featureChatTestName'), desc: t('app.featureChatTestDesc') },
+  { name: t('app.featureSubscriptionName'), desc: t('app.featureSubscriptionDesc') },
+  { name: t('app.featureProxyName'), desc: t('app.featureProxyDesc') },
+  { name: t('app.featureClientsName'), desc: t('app.featureClientsDesc') },
+  { name: t('app.featureGatewayName'), desc: t('app.featureGatewayDesc') },
+  { name: t('app.featureUsageName'), desc: t('app.featureUsageDesc') },
+  { name: t('app.featureImportExportName'), desc: t('app.featureImportExportDesc') },
+  { name: t('app.featureToolsName'), desc: t('app.featureToolsDesc') },
+  { name: t('app.featurePrivacyName'), desc: t('app.featurePrivacyDesc') },
+  { name: t('app.featureLogsName'), desc: t('app.featureLogsDesc') },
+  { name: t('app.featureSettingsName'), desc: t('app.featureSettingsDesc') },
+  { name: t('app.featureUpdateName'), desc: t('app.featureUpdateDesc') },
+  { name: t('app.featureDesktopName'), desc: t('app.featureDesktopDesc') }
+])
 
 /** 本项目仓库地址，头部按钮与检查更新指向同一个仓库 */
 const REPO_URL = 'https://github.com/lucks-cloud/kiro-manager-lite'
@@ -82,44 +86,44 @@ const author = {
   avatar: authorAvatar
 }
 
-const sponsors = [
-  { label: '微信', image: sponsorWechat },
-  { label: '支付宝', image: sponsorAlipay }
-]
+const sponsors = computed(() => [
+  { label: t('app.sponsorWechat'), image: sponsorWechat },
+  { label: t('app.sponsorAlipay'), image: sponsorAlipay }
+])
 
 /** 致谢的开源项目：名称点击跳转 GitHub */
-const credits = [
+const credits = computed(() => [
   {
     name: 'Kiro-account-manager',
     url: 'https://github.com/chaogei/Kiro-account-manager',
-    desc: 'Kiro 多账号管理器，本项目账户管理接口实现的来源（AGPL-3.0）'
+    desc: t('app.creditAccountManager')
   },
   {
     name: 'Kiro-Go',
     url: 'https://github.com/Quorinex/Kiro-Go',
-    desc: '把 Kiro 账号转换为 OpenAI / Anthropic 兼容 API 的 Go 服务'
+    desc: t('app.creditKiroGo')
   },
   {
     name: 'kiro.rs',
     url: 'https://github.com/hank9999/kiro.rs',
-    desc: 'Rust 编写的 Anthropic Claude API 兼容代理，将请求转换为 Kiro API'
+    desc: t('app.creditKiroRs')
   },
   {
     name: 'new-api',
     url: 'https://github.com/QuantumNous/new-api',
-    desc: '连接模型、应用与 Agent 的 AI 网关'
+    desc: t('app.creditNewApi')
   },
   {
     name: 'sub2api',
     url: 'https://github.com/touwaeriol/sub2api',
-    desc: 'AI API 网关平台，订阅配额分发管理'
+    desc: t('app.creditSub2api')
   },
   {
     name: 'Kiro',
     url: 'https://github.com/kirodotdev/Kiro',
-    desc: 'Kiro 官方仓库'
+    desc: t('app.creditKiro')
   }
-]
+])
 
 function open(url: string): void {
   void window.api.openExternal(url)
@@ -128,39 +132,43 @@ function open(url: string): void {
 
 <template>
   <div>
-    <!-- 头部：品牌标识 + 版本 + 检查更新 / 交流群 -->
+    <!-- 头部：品牌标识、版本和快捷操作 -->
     <section class="hero">
       <span class="hero-blob hero-blob-a" />
       <span class="hero-blob hero-blob-b" />
       <div class="hero-main">
         <img class="hero-logo" :src="kiroLogo" alt="Kiro Manager Lite" />
         <h2 class="hero-title">Kiro Manager Lite</h2>
-        <p class="hero-version muted">版本 {{ info?.version || '-' }}</p>
-        <a-space :size="12" wrap class="hero-actions">
+        <p class="hero-version muted">{{ $t('app.aboutVersion', { version: info?.version || '-' }) }}</p>
+        <a-space :size="12" wrap style="justify-content: center">
           <a-button :loading="checking" @click="checkUpdate">
             <template #icon><SyncOutlined /></template>
-            检查更新
+            {{ $t('app.aboutCheckUpdate') }}
           </a-button>
           <a-button @click="groupOpen = true">
             <template #icon><CommentOutlined /></template>
-            加入交流群
+            {{ $t('app.aboutJoinGroup') }}
           </a-button>
           <a-button @click="open(REPO_URL)">
             <template #icon><GithubOutlined /></template>
             GitHub
           </a-button>
+          <a-button @click="changelogOpen = true">
+            <template #icon><HistoryOutlined /></template>
+            {{ $t('app.aboutChangelog') }}
+          </a-button>
         </a-space>
       </div>
     </section>
 
-    <a-card size="small" title="版本信息" style="margin-bottom: 16px">
+    <a-card size="small" :title="$t('app.aboutVersionInfo')" style="margin-bottom: 16px">
       <a-descriptions :column="2" size="small">
-        <a-descriptions-item label="应用版本">{{ info?.version || '-' }}</a-descriptions-item>
-        <a-descriptions-item label="平台">{{ info?.platform || '-' }}</a-descriptions-item>
+        <a-descriptions-item :label="$t('app.aboutAppVersion')">{{ info?.version || '-' }}</a-descriptions-item>
+        <a-descriptions-item :label="$t('app.aboutPlatform')">{{ info?.platform || '-' }}</a-descriptions-item>
         <a-descriptions-item label="Electron">{{ info?.electron || '-' }}</a-descriptions-item>
         <a-descriptions-item label="Chromium">{{ info?.chrome || '-' }}</a-descriptions-item>
         <a-descriptions-item label="Node">{{ info?.node || '-' }}</a-descriptions-item>
-        <a-descriptions-item label="技术栈">Vue 3 · Vite · Pinia · Ant Design Vue · Electron</a-descriptions-item>
+        <a-descriptions-item :label="$t('app.aboutTechStack')">Vue 3 · Vite · Pinia · Ant Design Vue · Electron</a-descriptions-item>
       </a-descriptions>
     </a-card>
 
@@ -168,13 +176,12 @@ function open(url: string): void {
       <template #title>
         <span class="card-title">
           <InfoCircleFilled class="card-title-icon" />
-          关于本应用
+          {{ $t('app.aboutIntroTitle') }}
         </span>
       </template>
       <p class="intro-text">{{ APP_TAGLINE }}</p>
       <p class="intro-text">
-        本应用使用 Electron + Vue 3 + TypeScript 开发，支持 Windows、macOS 和 Linux 平台。
-        所有账号数据均加密保存在本机，不会上传到任何服务器。
+        {{ $t('app.aboutIntroText') }}
       </p>
     </a-card>
 
@@ -182,22 +189,22 @@ function open(url: string): void {
       <template #title>
         <span class="card-title">
           <ThunderboltFilled class="card-title-icon" />
-          主要功能
+          {{ $t('app.aboutFeatures') }}
         </span>
       </template>
       <ul class="feature-list">
         <li v-for="item in features" :key="item.name" class="feature-item">
           <CheckOutlined class="feature-check" />
           <span class="feature-name">{{ item.name }}</span>
-          <span class="feature-sep">：</span>
+          <span class="feature-sep">{{ $t('app.colon') }}</span>
           <span class="feature-desc muted">{{ item.desc }}</span>
         </li>
       </ul>
     </a-card>
 
-    <a-card size="small" title="作者" style="margin-bottom: 16px">
+    <a-card size="small" :title="$t('app.aboutAuthor')" style="margin-bottom: 16px">
       <div class="author">
-        <a-avatar :size="56" :src="author.avatar" alt="作者头像" />
+        <a-avatar :size="56" :src="author.avatar" :alt="$t('app.aboutAuthorAvatar')" />
         <div class="author-main">
           <div class="author-name">{{ author.name }}</div>
           <!-- 保留 href 让链接可聚焦，实际跳转交给系统浏览器 -->
@@ -211,34 +218,34 @@ function open(url: string): void {
         </div>
         <a-button @click="open(author.url)">
           <template #icon><GithubOutlined /></template>
-          GitHub 主页
+          {{ $t('app.aboutGithubHome') }}
         </a-button>
       </div>
     </a-card>
 
-    <a-card size="small" title="赞助支持" style="margin-bottom: 16px">
+    <a-card size="small" :title="$t('app.aboutSponsor')" style="margin-bottom: 16px">
       <p class="muted" style="margin: 0 0 14px">
         <HeartFilled style="color: #eb2f96" />
-        本项目免费开源，如果它帮你省了力气，可以请作者喝杯咖啡，完全自愿。
+        {{ $t('app.aboutSponsorText') }}
       </p>
       <div class="sponsor-grid">
         <div v-for="item in sponsors" :key="item.label" class="sponsor-item">
-          <img class="sponsor-qr" :src="item.image" :alt="`${item.label}收款码`" />
+          <img class="sponsor-qr" :src="item.image" :alt="$t('app.aboutSponsorQrAlt', { name: item.label })" />
           <span class="sponsor-label muted">{{ item.label }}</span>
         </div>
       </div>
     </a-card>
 
-    <a-card size="small" title="致谢与许可" class="credits-card">
+    <a-card size="small" :title="$t('app.aboutCredits')" class="credits-card">
       <p class="muted" style="margin: 0 0 12px">
-        本项目以 AGPL-3.0 许可开源。感谢以下开源项目的先行探索，本项目在它们的基础上学习、借鉴与重新实现：
+        {{ $t('app.aboutCreditsText') }}
       </p>
       <ul class="feature-list">
         <li v-for="item in credits" :key="item.url" class="feature-item">
           <GithubOutlined class="feature-check" />
           <!-- 保留 href 让链接可聚焦，实际跳转交给系统浏览器 -->
           <a class="feature-name credit-link" :href="item.url" @click.prevent="open(item.url)">{{ item.name }}</a>
-          <span class="feature-sep">：</span>
+          <span class="feature-sep">{{ $t('app.colon') }}</span>
           <span class="feature-desc muted">{{ item.desc }}</span>
         </li>
       </ul>
@@ -248,7 +255,7 @@ function open(url: string): void {
     <a-modal
       v-if="checkOpen"
       v-model:open="checkOpen"
-      title="检查更新"
+      :title="$t('app.aboutCheckUpdate')"
       :width="420"
       centered
       :closable="!checking"
@@ -258,45 +265,47 @@ function open(url: string): void {
       <div class="check-result" aria-live="polite">
         <template v-if="checking">
           <a-spin size="large" class="check-spinner" />
-          <div class="check-title">正在检查更新</div>
-          <div class="check-detail muted">正在连接 GitHub 并获取最新版本，请稍候…</div>
+          <div class="check-title">{{ $t('app.aboutChecking') }}</div>
+          <div class="check-detail muted">{{ $t('app.aboutCheckingDetail') }}</div>
         </template>
         <template v-else-if="checkError">
           <CloseCircleFilled class="check-icon error" />
-          <div class="check-title">检查更新失败</div>
+          <div class="check-title">{{ $t('app.aboutCheckFailed') }}</div>
           <div class="check-error">{{ checkError }}</div>
-          <div class="check-detail muted">可以稍后重试，或前往项目主页手动下载最新版本。</div>
+          <div class="check-detail muted">{{ $t('app.aboutCheckFailedDetail') }}</div>
         </template>
         <template v-else>
           <CheckCircleFilled class="check-icon ok" />
-          <div class="check-title">已是最新版本</div>
+          <div class="check-title">{{ $t('app.aboutUpToDate') }}</div>
           <div class="check-detail muted">
-            当前版本 v{{ checkResult?.current || info?.version || '-' }}
+            {{ $t('app.aboutCurrentVersion', { version: checkResult?.current || info?.version || '-' }) }}
           </div>
         </template>
       </div>
       <template #footer>
-        <span v-if="checking" class="check-footer-loading muted">正在检查，请勿关闭…</span>
+        <span v-if="checking" class="check-footer-loading muted">{{ $t('app.aboutCheckingFooter') }}</span>
         <template v-else-if="checkError">
-          <a-button @click="checkOpen = false">关闭</a-button>
+          <a-button @click="checkOpen = false">{{ $t('common.close') }}</a-button>
           <a-button @click="checkUpdate">
             <template #icon><SyncOutlined /></template>
-            重新检查
+            {{ $t('app.aboutRecheck') }}
           </a-button>
           <a-button type="primary" @click="manualUpdate">
             <template #icon><GithubOutlined /></template>
-            手动更新
+            {{ $t('app.aboutManualUpdate') }}
           </a-button>
         </template>
-        <a-button v-else type="primary" @click="checkOpen = false">好的</a-button>
+        <a-button v-else type="primary" @click="checkOpen = false">{{ $t('app.aboutGotIt') }}</a-button>
       </template>
     </a-modal>
 
+    <ChangelogModal v-model:open="changelogOpen" :repo-url="REPO_URL" />
+
     <!-- 用户交流群 -->
-    <a-modal v-model:open="groupOpen" title="用户交流群" :width="440" centered :footer="null">
+    <a-modal v-model:open="groupOpen" :title="$t('app.aboutGroupTitle')" :width="440" centered :footer="null">
       <div class="group-box">
-        <img class="group-qr" :src="qqGroup" alt="QQ 交流群二维码" />
-        <span class="muted group-tip">用 QQ 扫码加入交流群</span>
+        <img class="group-qr" :src="qqGroup" :alt="$t('app.aboutGroupQrAlt')" />
+        <span class="muted group-tip">{{ $t('app.aboutGroupTip') }}</span>
       </div>
     </a-modal>
   </div>

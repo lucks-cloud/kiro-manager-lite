@@ -13,6 +13,7 @@ import { computed } from 'vue'
 import chatgptSvg from '@/assets/agents/chatgpt.svg?raw'
 import claudeSvg from '@/assets/agents/claude.svg?raw'
 import cursorSvg from '@/assets/agents/cursor.svg?raw'
+import kiroSvg from '@/assets/agents/kiro.svg?raw'
 import vscodeSvg from '@/assets/agents/vscode.svg?raw'
 import deepseekSvg from '@/assets/agents/deepseek.svg?raw'
 // WorkBuddy 取自它 app.asar 里的官方图标，内部 id 加了 wb- 前缀：
@@ -35,6 +36,7 @@ const ICONS: Record<ProxyClientTarget, string> = {
   codex: chatgptSvg,
   codexApp: chatgptSvg,
   cursor: cursorSvg,
+  kiroIde: kiroSvg,
   vscode: vscodeSvg,
   deepseek: deepseekSvg,
   deepseekApp: deepseekSvg,

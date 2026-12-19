@@ -26,13 +26,13 @@ export interface BatchModelsField<T> {
  * 批量获取模型列表的公共弹窗：账号版（BatchModelsModal）与 API Key 版（BatchKeyModelsModal）
  * 共用这一套，两边只在拉取方式、行头展示、条目导出弹窗和文案上不同，由调用方传入。
  *
- * 执行框架复用 useBatchRun：点「开始获取」后串行逐个、单个失败不影响后续、
+ * 执行框架复用 useBatchRun：点「开始获取」后按底部设置的并发数执行、单个失败不影响后续、
  * 可中止、可重试失败项、全部完成后可「重新获取」。
  *
  * 获取后按模型数量归类（8 个 / 9 个 / 10 个…），点某一档只看那些条目；
  * 下载对象都是当前筛选下获取成功的条目：
  *  - 主按钮：打开条目导出弹窗（具名插槽 export），按所选导出模式导出这批条目本身
- *  - txt / xlsx（更多）：导出模型清单，下载前先选字段
+ *  - txt / xlsx / 复制到剪贴板（更多）：导出模型清单，先选字段；复制的内容与 txt 相同
  */
 import { computed, ref, type Ref } from 'vue'
 import { message } from 'ant-design-vue'
@@ -40,6 +40,7 @@ import {
   BranchesOutlined,
   CheckCircleFilled,
   CloseCircleFilled,
+  CopyOutlined,
   DownOutlined,
   UploadOutlined,
   FileExcelOutlined,
@@ -49,6 +50,10 @@ import {
 } from '@ant-design/icons-vue'
 import { useSettingsStore } from '@/stores/settings'
 import { useBatchRun } from '@/utils/batchRun'
+import { copyText } from '@/utils/ui'
+import { DEFAULT_SETTINGS } from '@shared/types'
+import BatchConcurrencyInput from './BatchConcurrencyInput.vue'
+import { t } from '@/i18n'
 
 const props = defineProps<{
   /** 由调用方按界面顺序传入 */
@@ -88,9 +93,9 @@ const settingsStore = useSettingsStore()
 type Row = BatchModelsRow<T>
 
 /** 名词是英文（如 Key）时与中文之间留一个空格 */
-const nounGap = /^[A-Za-z]/.test(props.noun) ? ' ' : ''
-/** 「个」接名词：「个账号」「个 Key」 */
-const unit = `个${nounGap}${props.noun}`
+const nounGap = computed(() => (/^[A-Za-z]/.test(props.noun) ? ' ' : ''))
+/** 「个」接名词：「个账号」「个 Key」，作为插值参数（noun / gap）传给文案 */
+const unit = computed(() => ({ noun: props.noun, gap: nounGap.value }))
 
 // 泛型行类型过不了 UnwrapRef 的推导，按 Ref<Row[]> 断言；运行时与 ref<Row[]>() 相同
 const rows = ref(props.items.map((item): Row => ({ item, state: 'pending' }))) as Ref<Row[]>
@@ -100,6 +105,7 @@ const { running, aborted, stat, started, start, abort, stopSilently } = useBatch
   rows,
   listRef,
   messageKey: props.messageKey,
+  concurrency: () => settingsStore.settings.batchConcurrency || DEFAULT_SETTINGS.batchConcurrency,
   async runOne(row) {
     const res = await props.fetchModels(row.item)
     if (res.success && res.data?.length) {
@@ -107,7 +113,7 @@ const { running, aborted, stat, started, start, abort, stopSilently } = useBatch
       row.models = res.data.map((model) => model.modelId)
     } else {
       row.state = 'fail'
-      row.error = res.error || '官方没有返回任何可用模型'
+      row.error = res.error || t('components.noModelsReturned')
     }
   }
 })
@@ -122,8 +128,8 @@ const got = computed(() => rows.value.filter((row) => row.state === 'ok' && row.
  */
 const allDone = computed(() => started.value && !stat.value.pending && !stat.value.fail)
 const actionLabel = computed(() => {
-  if (started.value && stat.value.fail) return '重试失败项'
-  return allDone.value ? '重新获取' : '开始获取'
+  if (started.value && stat.value.fail) return t('components.batchModelsRetryFailed')
+  return allDone.value ? t('components.refetch') : t('components.batchModelsStart')
 })
 
 function runAction(): void {
@@ -214,16 +220,32 @@ function openItemExport(): void {
 const MODEL_FIELDS: BatchModelsField<T>[] = [
   {
     key: 'count',
-    label: '模型数量',
+    get label() {
+      return t('components.modelCount')
+    },
     text: (row) => String(row.models!.length),
-    column: { title: '模型数量', width: 10, format: 'number', decimals: 0 },
+    column: {
+      get title() {
+        return t('components.modelCount')
+      },
+      width: 10,
+      format: 'number',
+      decimals: 0
+    },
     cell: (row) => row.models!.length
   },
   {
     key: 'models',
-    label: '模型列表',
+    get label() {
+      return t('components.modelList')
+    },
     text: (row) => row.models!.join(','),
-    column: { title: '模型列表', width: 120 },
+    column: {
+      get title() {
+        return t('components.modelList')
+      },
+      width: 120
+    },
     cell: (row) => row.models!.join(', ')
   }
 ]
@@ -231,15 +253,36 @@ const MODEL_FIELDS: BatchModelsField<T>[] = [
 /** 邮箱、Key 都写完整值，不做隐私打码：导出的清单是给人核对用的 */
 const EXPORT_FIELDS = [...props.fields, ...MODEL_FIELDS]
 
-/** 正在为哪种格式选字段；null 表示选字段弹窗没开 */
-const exportKind = ref<'txt' | 'xlsx' | null>(null)
-/** 勾选的字段，默认全选；跨两次下载保留，下次打开还是上次的选择 */
-const exportKeys = ref<string[]>(EXPORT_FIELDS.map((field) => field.key))
-const exportOptions = EXPORT_FIELDS.map((field) => ({ label: field.label, value: field.key }))
-/** 选字段弹窗里的说明，字段顺序与导出顺序一致 */
-const exportTip = `选择要导出的字段，按 ${EXPORT_FIELDS.map((field) => field.label).join(' → ')} 的顺序排列。`
+/** 「更多」里的三种去向：下载 txt、下载 xlsx、复制到剪贴板（内容同 txt） */
+type ExportKind = 'txt' | 'xlsx' | 'copy'
 
-function openExport(kind: 'txt' | 'xlsx'): void {
+/** 正在为哪种去向选字段；null 表示选字段弹窗没开 */
+const exportKind = ref<ExportKind | null>(null)
+/** 勾选的字段，默认全选；下载与复制共用，下次打开还是上次的选择 */
+const exportKeys = ref<string[]>(EXPORT_FIELDS.map((field) => field.key))
+const exportOptions = computed(() => EXPORT_FIELDS.map((field) => ({ label: field.label, value: field.key })))
+/** 字段顺序说明，与导出顺序一致 */
+const fieldOrder = computed(() => EXPORT_FIELDS.map((field) => field.label).join(' → '))
+
+/** 选字段弹窗的标题、说明与确认按钮随去向变化 */
+const picker = computed(() => {
+  const params = { ...unit.value, count: downloadable.value.length }
+  const order = fieldOrder.value
+  if (exportKind.value === 'copy') {
+    return {
+      title: t('components.batchModelsCopyTitle', params),
+      tip: t('components.batchModelsCopyTip', { order }),
+      ok: t('common.copy')
+    }
+  }
+  return {
+    title: t('components.batchModelsDownloadTitle', { ...params, kind: exportKind.value ?? '' }),
+    tip: t('components.batchModelsExportTip', { order }),
+    ok: t('components.download')
+  }
+})
+
+function openExport(kind: ExportKind): void {
   if (noDownload.value) return
   exportKind.value = kind
 }
@@ -249,13 +292,19 @@ const moreOpen = ref(false)
 
 function onMorePick({ key }: { key: string | number }): void {
   moreOpen.value = false
-  openExport(key as 'txt' | 'xlsx')
+  openExport(key as ExportKind)
+}
+
+/** txt 与剪贴板的正文：一行一个条目，字段之间用 ---- 连接，模型列表用逗号分隔 */
+function textLines(list: Row[], fields: BatchModelsField<T>[]): string {
+  return list.map((row) => fields.map((field) => field.text(row)).join('----')).join('\n')
 }
 
 /**
  * 按勾选的字段导出当前筛选下的成功条目；字段顺序固定为 EXPORT_FIELDS 的顺序，
  * 与勾选的先后无关。
- * - txt：一行一个条目，字段之间用 ---- 连接，模型列表用逗号分隔
+ * - txt：textLines 的内容，末尾补一个换行
+ * - copy：与 txt 同样的内容直接写进剪贴板，末尾不带换行，粘贴时不会多出空行
  * - xlsx：每个字段一列
  */
 async function download(): Promise<void> {
@@ -264,28 +313,36 @@ async function download(): Promise<void> {
   const fields = EXPORT_FIELDS.filter((field) => exportKeys.value.includes(field.key))
   if (!kind || !list.length || !fields.length) return
 
+  if (kind === 'copy') {
+    copyText(textLines(list, fields), t('components.batchModelsCopied', { ...unit.value, count: list.length }))
+    exportKind.value = null
+    return
+  }
+
   const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14)
-  const filename = `${props.filePrefix}${list.length}个-${stamp}.${kind}`
+  const filename = t('components.batchModelsFilename', {
+    prefix: props.filePrefix,
+    count: list.length,
+    stamp,
+    ext: kind
+  })
 
   const res =
     kind === 'txt'
-      ? await window.api.exportToFile(
-          `${list.map((row) => fields.map((field) => field.text(row)).join('----')).join('\n')}\n`,
-          filename
-        )
+      ? await window.api.exportToFile(`${textLines(list, fields)}\n`, filename)
       : await window.api.exportToXlsx(
           {
-            name: '模型列表',
+            name: t('components.modelList'),
             columns: fields.map((field) => field.column),
             rows: list.map((row) => fields.map((field) => field.cell(row)))
           },
           filename
         )
 
-  if (!res.success) return void message.error(res.error || '下载失败')
+  if (!res.success) return void message.error(res.error || t('components.downloadFailed'))
   // 保存对话框取消时也关掉选字段弹窗：用户已经做过选择了，不必再停在这里
   exportKind.value = null
-  if (res.data?.saved) message.success(`已导出 ${list.length} ${unit}${nounGap}的模型列表`)
+  if (res.data?.saved) message.success(t('components.batchModelsExported', { ...unit.value, count: list.length }))
 }
 
 function close(): void {
@@ -298,7 +355,7 @@ function close(): void {
   <!-- 模型列表完整换行显示，弹窗比订阅链接那个宽一些，行不至于折得太高 -->
   <a-modal :open="true" width="900px" centered :footer="null" :mask-closable="!running" @cancel="close">
     <template #title>
-      <span class="title"><BranchesOutlined />批量获取模型</span>
+      <span class="title"><BranchesOutlined />{{ $t('components.batchModelsTitle') }}</span>
     </template>
 
     <a-alert
@@ -309,19 +366,19 @@ function close(): void {
     />
 
     <div class="summary">
-      <span class="count-text">共 {{ stat.total }} {{ unit }}</span>
-      <a-tag v-if="stat.ok" color="green" :bordered="false">成功 {{ stat.ok }}</a-tag>
-      <a-tag v-if="stat.fail" color="red" :bordered="false">失败 {{ stat.fail }}</a-tag>
-      <a-tag v-if="stat.pending" :bordered="false">未获取 {{ stat.pending }}</a-tag>
+      <span class="count-text">{{ $t('components.batchModelsTotal', { ...unit, count: stat.total }) }}</span>
+      <a-tag v-if="stat.ok" color="green" :bordered="false">{{ $t('components.batchModelsOk', { count: stat.ok }) }}</a-tag>
+      <a-tag v-if="stat.fail" color="red" :bordered="false">{{ $t('components.batchModelsFail', { count: stat.fail }) }}</a-tag>
+      <a-tag v-if="stat.pending" :bordered="false">{{ $t('components.batchModelsPending', { count: stat.pending }) }}</a-tag>
       <span class="spacer" />
       <span v-if="running" class="count-text">
-        正在获取 {{ stat.ok + stat.fail + 1 }}/{{ stat.total }}
+        {{ $t('components.batchModelsProgress', { current: stat.ok + stat.fail + 1, total: stat.total }) }}
       </span>
     </div>
 
     <!-- 按模型数量归类：有结果后才出现，点某一档只看那些条目，下载也只导出这一档 -->
     <div v-if="countGroups.length || stat.fail" class="filter-bar">
-      <span class="filter-label">按模型数量</span>
+      <span class="filter-label">{{ $t('components.batchModelsFilterLabel') }}</span>
       <!-- 显示的是生效值（选中的档位消失时会退回全部），写回的是用户的选择 -->
       <a-radio-group
         :value="countFilter"
@@ -329,11 +386,11 @@ function close(): void {
         button-style="solid"
         @update:value="(v: CountFilter) => (pickedFilter = v)"
       >
-        <a-radio-button value="all">全部（{{ stat.total }}）</a-radio-button>
+        <a-radio-button value="all">{{ $t('components.batchModelsFilterAll', { count: stat.total }) }}</a-radio-button>
         <a-radio-button v-for="[n, count] in countGroups" :key="n" :value="n">
-          {{ n }} 个模型（{{ count }}）
+          {{ $t('components.batchModelsFilterCount', { n, count }) }}
         </a-radio-button>
-        <a-radio-button v-if="stat.fail" value="fail">获取失败（{{ stat.fail }}）</a-radio-button>
+        <a-radio-button v-if="stat.fail" value="fail">{{ $t('components.batchModelsFilterFail', { count: stat.fail }) }}</a-radio-button>
       </a-radio-group>
     </div>
 
@@ -352,15 +409,15 @@ function close(): void {
           <span class="spacer" />
           <div class="kal-batch-row-state">
             <template v-if="row.state === 'pending'">
-              <span class="muted">等待获取</span>
+              <span class="muted">{{ $t('components.batchModelsWaiting') }}</span>
             </template>
             <template v-else-if="row.state === 'running'">
               <a-spin size="small" />
-              <span class="running-text">获取中</span>
+              <span class="running-text">{{ $t('components.batchModelsRunning') }}</span>
             </template>
             <template v-else-if="row.state === 'ok'">
               <CheckCircleFilled class="ok-icon" />
-              <span class="ok-text">{{ row.models?.length ?? 0 }} 个模型</span>
+              <span class="ok-text">{{ $t('components.batchModelsModelCount', { count: row.models?.length ?? 0 }) }}</span>
             </template>
             <template v-else>
               <CloseCircleFilled class="fail-icon" />
@@ -373,7 +430,7 @@ function close(): void {
           放不下就在两个模型之间换行。
         -->
         <div v-if="row.models" class="row-models mono">
-          <span v-for="(id, i) in row.models" :key="id" class="model-id">{{ id }}{{ i < row.models.length - 1 ? '、' : '' }}</span>
+          <span v-for="(id, i) in row.models" :key="id" class="model-id">{{ id }}{{ i < row.models.length - 1 ? $t('components.listSeparator') : '' }}</span>
         </div>
       </div>
     </div>
@@ -381,7 +438,7 @@ function close(): void {
     <div class="kal-batch-footer">
       <!--
         按钮组：主按钮走条目导出弹窗（导出这批条目本身），
-        右侧下箭头展开 txt / xlsx（导出模型清单，下载前先选字段）。
+        右侧下箭头展开 txt / xlsx / 复制到剪贴板（导出模型清单，先选字段）。
 
         注意：a-space-compact 里**不要**夹 HTML 注释。它会遍历子节点逐个包装来算
         首尾圆角，注释节点混进去会让它错位，右侧下拉因此收不到点击、点箭头毫无反应。
@@ -390,31 +447,36 @@ function close(): void {
       <a-space-compact :size="settingsStore.compactSize">
         <a-button :disabled="noDownload" @click="openItemExport">
           <template #icon><UploadOutlined /></template>
-          {{ props.exportLabel }}（{{ downloadable.length }}）
+          {{ $t('components.labelCount', { label: props.exportLabel, count: downloadable.length }) }}
         </a-button>
         <a-dropdown v-model:open="moreOpen" :disabled="noDownload" placement="topRight" :trigger="['click']">
-          <a-button :disabled="noDownload" aria-label="更多下载格式">
+          <a-button :disabled="noDownload" :aria-label="$t('components.batchModelsMoreFormats')">
             <template #icon><DownOutlined /></template>
           </a-button>
           <template #overlay>
             <a-menu @click="onMorePick">
               <a-menu-item key="txt">
                 <FileTextOutlined />
-                下载 txt（{{ downloadable.length }}）
+                {{ $t('components.batchModelsDownloadTxt', { count: downloadable.length }) }}
               </a-menu-item>
               <a-menu-item key="xlsx">
                 <FileExcelOutlined />
-                下载 xlsx（{{ downloadable.length }}）
+                {{ $t('components.batchModelsDownloadXlsx', { count: downloadable.length }) }}
+              </a-menu-item>
+              <a-menu-item key="copy">
+                <CopyOutlined />
+                {{ $t('components.batchModelsCopyToClipboard', { count: downloadable.length }) }}
               </a-menu-item>
             </a-menu>
           </template>
         </a-dropdown>
       </a-space-compact>
       <span class="spacer" />
-      <a-button @click="close">关闭</a-button>
+      <BatchConcurrencyInput :disabled="running" />
+      <a-button @click="close">{{ $t('common.close') }}</a-button>
       <a-button v-if="running" danger :loading="aborted" @click="abort">
         <template v-if="!aborted" #icon><StopOutlined /></template>
-        {{ aborted ? '正在中止' : '中止' }}
+        {{ aborted ? $t('components.batchModelsAborting') : $t('components.batchModelsAbort') }}
       </a-button>
       <a-button v-else type="primary" @click="runAction">
         <template #icon><ReloadOutlined /></template>
@@ -422,18 +484,18 @@ function close(): void {
       </a-button>
     </div>
 
-    <!-- 下载前选要导出的字段；至少勾一个才能下载 -->
+    <!-- 下载 / 复制前选字段；至少勾一个才能确认 -->
     <a-modal
       :open="!!exportKind"
-      :title="`下载 ${exportKind ?? ''}（${downloadable.length}${unit}）`"
+      :title="picker.title"
       centered
       width="420px"
-      ok-text="下载"
+      :ok-text="picker.ok"
       :ok-button-props="{ disabled: !exportKeys.length }"
       @ok="download"
       @cancel="exportKind = null"
     >
-      <p class="muted export-tip">{{ exportTip }}</p>
+      <p class="muted export-tip">{{ picker.tip }}</p>
       <a-checkbox-group v-model:value="exportKeys" :options="exportOptions" class="export-fields" />
     </a-modal>
 

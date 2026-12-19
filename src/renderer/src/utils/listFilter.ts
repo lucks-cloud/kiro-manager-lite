@@ -26,3 +26,22 @@ export function daysInRange(
   if (min != null && (days ?? Number.NEGATIVE_INFINITY) < min) return false
   return true
 }
+
+/** 筛选条件来自响应式多选框，每次变更只读取一次选项。 */
+export function selectionSet<T>(items: readonly T[]): Set<T> | null {
+  return items.length ? new Set(items) : null
+}
+
+/** 全部命中时沿用原列表，避免宽泛的搜索触发排序和虚拟网格重建。 */
+export function filterList<T>(items: T[], matches: (item: T) => boolean): T[] {
+  let result: T[] | undefined
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i]
+    if (matches(item)) {
+      result?.push(item)
+    } else {
+      result ??= items.slice(0, i)
+    }
+  }
+  return result ?? items
+}

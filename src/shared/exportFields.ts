@@ -3,6 +3,7 @@
 // 四种格式都是「每个账号一行、字段按顺序用分隔符拼起来」，差别只在分隔符与有没有表头，
 // 所以共用同一套字段定义；用户在导出弹窗里勾选、拖动排序，结果按格式分别记在设置里。
 import type { AccountExportFormat } from './types'
+import { t } from './i18n'
 
 export type ExportFieldKey =
   | 'email'
@@ -17,7 +18,7 @@ export type ExportFieldKey =
   | 'totalCredits'
   | 'status'
 
-export interface ExportFieldOption {
+interface ExportFieldOption {
   key: ExportFieldKey
   /** 界面上的名字，也是 CSV 表头（能被导入解析认出的要和 HEADER_ALIASES 对得上） */
   label: string
@@ -27,24 +28,25 @@ export interface ExportFieldOption {
   note?: string
 }
 
-export const EXPORT_FIELDS: readonly ExportFieldOption[] = [
-  { key: 'email', label: '邮箱', importable: true },
-  { key: 'password', label: '密码', importable: true },
+// label / note 写成 getter：每次读取都取当前语言的文案（CSV 表头不读这里，见 renderer/utils/transfer.ts 的 CSV_HEADER_LABELS）
+const EXPORT_FIELDS: readonly ExportFieldOption[] = [
+  { key: 'email', get label() { return t('shared.exportFieldEmail') }, importable: true },
+  { key: 'password', get label() { return t('shared.exportFieldPassword') }, importable: true },
   {
     key: 'refreshToken',
     label: 'RefreshToken',
     importable: true,
     // IdC / Enterprise 账号刷新必须带 ClientId 与 ClientSecret，社交账号没有；跟着 RefreshToken 走，不单独勾
-    note: '有 ID / Secret 的账号自动跟在后面'
+    get note() { return t('shared.exportFieldRefreshTokenNote') }
   },
-  { key: 'provider', label: '登录方式', importable: true },
+  { key: 'provider', get label() { return t('shared.exportFieldProvider') }, importable: true },
   { key: 'accessToken', label: 'AccessToken', importable: false },
-  { key: 'nickname', label: '昵称', importable: true },
-  { key: 'region', label: '区域', importable: true },
-  { key: 'subscription', label: '订阅', importable: false },
-  { key: 'usedCredits', label: '已用积分', importable: false },
-  { key: 'totalCredits', label: '总积分', importable: false },
-  { key: 'status', label: '状态', importable: false }
+  { key: 'nickname', get label() { return t('shared.exportFieldNickname') }, importable: true },
+  { key: 'region', get label() { return t('shared.exportFieldRegion') }, importable: true },
+  { key: 'subscription', get label() { return t('shared.exportFieldSubscription') }, importable: false },
+  { key: 'usedCredits', get label() { return t('shared.exportFieldUsedCredits') }, importable: false },
+  { key: 'totalCredits', get label() { return t('shared.exportFieldTotalCredits') }, importable: false },
+  { key: 'status', get label() { return t('shared.exportFieldStatus') }, importable: false }
 ]
 
 export const EXPORT_FIELD_META: Record<ExportFieldKey, ExportFieldOption> = Object.fromEntries(
@@ -60,7 +62,7 @@ export interface ExportFieldSelection {
 /** 支持按字段勾选与排序的格式 */
 export type FieldExportFormat = Extract<AccountExportFormat, 'kami' | 'txt' | 'csv' | 'clipboard'>
 
-export const FIELD_EXPORT_FORMATS: readonly FieldExportFormat[] = ['kami', 'txt', 'csv', 'clipboard']
+const FIELD_EXPORT_FORMATS: readonly FieldExportFormat[] = ['kami', 'txt', 'csv', 'clipboard']
 
 export function isFieldExportFormat(format: AccountExportFormat): format is FieldExportFormat {
   return (FIELD_EXPORT_FORMATS as readonly string[]).includes(format)

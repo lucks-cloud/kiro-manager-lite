@@ -3,6 +3,8 @@
 // 与 kiroApi.ts 里的用量 / 模型接口不同，这里走的是 management 域名的
 // x-amz-target 风格调用：路径固定为根路径，操作名放在头里，参数走 JSON body。
 import { errorMessage } from '../shared/errors'
+import { keyRequestId, sharePendingQueries } from './keyRequests'
+import { mayRetryProfile, profileCandidates } from './kiroProfileArn'
 import { refreshAccountToken } from './accountService'
 import {
   AWS_SINGLE_ATTEMPT_HEADERS,
@@ -11,13 +13,8 @@ import {
   kiroUserAgent,
   serviceRegion
 } from './kiroEndpoints'
-import { isAuthScopeError, listAvailableProfiles } from './kiroApi'
-import {
-  isSocialLogin,
-  KIRO_BUILDER_ID_PLACEHOLDER_ARN,
-  KIRO_SOCIAL_PROFILE_ARN
-} from './kiroAuth'
 import { httpRequest } from './net'
+import { t } from './i18n'
 import { DEFAULT_REGION } from '../shared/regions'
 import type {
   Account,
@@ -62,52 +59,11 @@ async function callControlPlane<T>(
   })
   if (!res.ok) {
     const text = (await res.text()).slice(0, 300)
-    console.warn(`[KiroApiKey] ${target} → ${res.status}: ${text}`)
-    throw new Error(`HTTP ${res.status}: ${text}`)
+    console.warn('[KiroApiKey]', target, res.status)
+    throw Object.assign(new Error('HTTP ' + res.status + ': ' + text), { status: res.status })
   }
   console.debug(`[KiroApiKey] ${target} → ${res.status}`)
   return res.json<T>()
-}
-
-/**
- * 给出可以依次尝试的 profileArn。
- *
- * 控制面（CreateApiKey / ListApiKeys）把 profileArn 当必填项，不带就回
- * 400 "Value null at 'profileArn' ... must not be null"。所以这里**不能**剥离
- * Builder ID 占位符——实测控制面对 Builder ID 恰恰要带那个占位符才通，
- * 与用量、模型列表接口是同一套口径。
- *
- * 社交账号用后端固定的 social ARN；Enterprise 先问真实 profile，
- * 问不到再退回占位符兜底。
- */
-async function arnCandidates(
-  account: Account,
-  accessToken: string
-): Promise<(string | undefined)[]> {
-  const { authMethod, provider, region } = account.credentials
-  const out: (string | undefined)[] = []
-  const push = (arn?: string): void => {
-    if (arn && !out.includes(arn)) out.push(arn)
-  }
-
-  // 账号已存的 ARN 最可信：来自上游或切号时实测过
-  push(account.profileArn || account.credentials.profileArn)
-
-  if (isSocialLogin({ authMethod, provider })) {
-    push(KIRO_SOCIAL_PROFILE_ARN)
-  } else if (provider === 'Enterprise') {
-    const profiles = await listAvailableProfiles(accessToken, region).catch(() => [])
-    for (const arn of profiles) push(arn)
-    // Enterprise 问不到真实 profile 时，占位符至少能满足「必填」，让上游给出更准的报错
-    push(KIRO_BUILDER_ID_PLACEHOLDER_ARN)
-  } else {
-    // Builder ID / 其它 IdC：控制面认这个硬编码占位符
-    push(KIRO_BUILDER_ID_PLACEHOLDER_ARN)
-  }
-
-  // 兜底：留一次「不带」的机会，仅用于后端哪天改回可选
-  if (!out.length) out.push(undefined)
-  return out
 }
 
 interface InvokeOutcome<T> {
@@ -119,7 +75,10 @@ interface InvokeOutcome<T> {
 
 /**
  * 带账号凭证调用控制面：
- * accessToken 过期（401）时自动刷新一次重试，profileArn 维度报错时换候选重试。
+ * accessToken 失效时自动刷新一次重试，profileArn 维度报错时换候选重试。
+ *
+ * 控制面对失效 token 不一定回 401：实测会回 400 AccessDeniedException "Invalid token"。
+ * 渲染层调用前已按本地过期时间续过期，这里兜住「本地看没过期、服务端已不认」的情况。
  */
 async function invokeWithAccount<T>(
   account: Account,
@@ -129,7 +88,7 @@ async function invokeWithAccount<T>(
   const region = account.credentials.region || DEFAULT_REGION
   let accessToken = account.credentials.accessToken
   let refreshed: RefreshTokenResult | undefined
-  if (!accessToken && !account.credentials.refreshToken) throw new Error('账号缺少凭证')
+  if (!accessToken && !account.credentials.refreshToken) throw new Error(t('kiro.accountNoCredentials'))
 
   const renew = async (): Promise<void> => {
     const result = await refreshAccountToken(account)
@@ -139,41 +98,33 @@ async function invokeWithAccount<T>(
 
   if (!accessToken) await renew()
 
-  const candidates = await arnCandidates(account, accessToken)
-  let lastError: unknown
-  let retriedWithNewToken = false
-
-  for (const candidate of candidates) {
-    const body = { ...extraBody, ...(candidate ? { profileArn: candidate } : {}) }
+  const identity = {
+    region,
+    idp: account.credentials.provider || account.idp,
+    authMethod: account.credentials.authMethod,
+    profileArn: account.profileArn || account.credentials.profileArn
+  }
+  // 只有上游明确拒绝身份或 ARN 才允许重试写操作，超时、断网和 5xx 均不重放。
+  while (true) {
     try {
-      const payload = await callControlPlane<T>(target, accessToken, body, region)
-      return { payload, region, profileArn: candidate, refreshed }
-    } catch (error) {
-      lastError = error
-      const msg = errorMessage(error)
-
-      // 凭证过期只值得刷新重试一次，之后仍失败就是别的原因
-      if (msg.includes('401') && !retriedWithNewToken && account.credentials.refreshToken) {
-        retriedWithNewToken = true
+      let rejected: unknown
+      for await (const profileArn of profileCandidates(accessToken, identity, 'control')) {
         try {
-          await renew()
-          const payload = await callControlPlane<T>(target, accessToken, body, region)
-          return { payload, region, profileArn: candidate, refreshed }
-        } catch (retryError) {
-          lastError = retryError
-          if (!isAuthScopeError(errorMessage(retryError))) throw retryError
-          continue
+          const payload = await callControlPlane<T>(target, accessToken, { ...extraBody, profileArn }, region)
+          return { payload, region, profileArn, refreshed }
+        } catch (error) {
+          if (!mayRetryProfile(error)) throw error
+          rejected = error
         }
       }
-
-      // 只有授权维度的错误换 ARN 才有意义，网络或参数问题换了也一样
-      if (!isAuthScopeError(msg)) throw error
+      throw rejected ?? new Error(t('kiro.controlPlaneFailed'))
+    } catch (error) {
+      const status = (error as { status?: number })?.status
+      const expired = status === 401 || (status === 400 && /invalid token/i.test(errorMessage(error)))
+      if (!expired || refreshed || !account.credentials.refreshToken) throw error
+      await renew()
     }
   }
-
-  throw lastError instanceof Error
-    ? lastError
-    : new Error(errorMessage(lastError, '调用 Kiro 控制面失败'))
 }
 
 /**
@@ -230,8 +181,8 @@ export async function createAccountApiKey(
   label: string
 ): Promise<CreateApiKeyResult> {
   const name = String(label || '').trim()
-  if (!name) throw new Error('密钥名称不能为空')
-  if (name.length > 64) throw new Error('密钥名称不能超过 64 个字符')
+  if (!name) throw new Error(t('kiro.apiKeyNameRequired'))
+  if (name.length > 64) throw new Error(t('kiro.apiKeyNameTooLong'))
 
   const { payload, region, profileArn, refreshed } = await invokeWithAccount<
     Record<string, unknown>
@@ -240,7 +191,7 @@ export async function createAccountApiKey(
   const apiKey = pickRawKey(payload)
   if (!apiKey) {
     console.warn('[KiroApiKey] CreateApiKey 返回 200 但未能识别 rawKey 字段')
-    throw new Error('上游返回成功但没有可识别的完整 API Key，请稍后重试')
+    throw new Error(t('kiro.apiKeyNoRawKey'))
   }
   /*
    * 兜底校验：keyPrefix 同样以 ksk_ 开头，一旦拿它当结果，用户会复制到一个
@@ -249,14 +200,14 @@ export async function createAccountApiKey(
   const prefix = asString(payload.keyPrefix)
   if (prefix && apiKey.length <= prefix.length) {
     console.warn('[KiroApiKey] CreateApiKey 返回的疑似前缀而非完整 Key')
-    throw new Error('上游只返回了 Key 前缀，没有完整明文，请稍后重试')
+    throw new Error(t('kiro.apiKeyPrefixOnly'))
   }
   console.info('[KiroApiKey] 已生成 1 个 API Key')
 
   return {
     apiKey,
     label: asString(payload.label) ?? name,
-    apiKeyId: asString(payload.keyId),
+    apiKeyId: asString(payload.keyId) ?? asString(payload.id),
     keyPrefix: asString(payload.keyPrefix),
     createdAt: toMillis(payload.createdAt) || Date.now(),
     region,
@@ -265,24 +216,33 @@ export async function createAccountApiKey(
   }
 }
 
-/** 删除该账号的一个 API Key，删除后调用方应重新拉列表刷新界面 */
+/** 删除成功后，调用方按返回的 keyId 移除对应行 */
 export async function deleteAccountApiKey(
   account: Account,
   keyId: string
 ): Promise<DeleteApiKeyResult> {
   const id = String(keyId || '').trim()
-  if (!id) throw new Error('缺少要删除的 keyId')
+  if (!id) throw new Error(t('kiro.apiKeyIdMissing'))
 
-  const { refreshed } = await invokeWithAccount<Record<string, unknown>>(account, 'DeleteApiKey', {
+  const { refreshed, profileArn } = await invokeWithAccount<Record<string, unknown>>(account, 'DeleteApiKey', {
     keyId: id
   })
   console.info('[KiroApiKey] 已删除 1 个 API Key')
-  return { keyId: id, refreshed }
+  return { keyId: id, profileArn, refreshed }
 }
 
-/** 列出该账号已创建的 API Key（只返回前缀，拿不到完整明文） */
-export async function listAccountApiKeys(account: Account): Promise<AccountApiKeyList> {
-  const { payload, region, refreshed } = await invokeWithAccount<{ keys?: unknown[] }>(
+const pendingLists = sharePendingQueries<AccountApiKeyList>()
+
+/** 仅合并同一账号正在进行的列表查询。创建、删除和后续手动刷新独立执行。 */
+export function listAccountApiKeys(account: Account): Promise<AccountApiKeyList> {
+  const c = account.credentials
+  const id = keyRequestId(c.accessToken || c.refreshToken, c.region || DEFAULT_REGION, account.id,
+    c.provider || account.idp, c.authMethod || '', account.profileArn || c.profileArn || '')
+  return pendingLists(id, () => fetchAccountApiKeys(account))
+}
+
+async function fetchAccountApiKeys(account: Account): Promise<AccountApiKeyList> {
+  const { payload, region, profileArn, refreshed } = await invokeWithAccount<{ keys?: unknown[] }>(
     account,
     'ListApiKeys'
   )
@@ -291,5 +251,5 @@ export async function listAccountApiKeys(account: Account): Promise<AccountApiKe
     .filter((item): item is AccountApiKeyItem => item !== null)
     // 新创建的排在最前，与界面上「刚生成的最容易被找」的预期一致
     .sort((a, b) => b.createdAt - a.createdAt)
-  return { keys, region, refreshed }
+  return { keys, region, profileArn, refreshed }
 }

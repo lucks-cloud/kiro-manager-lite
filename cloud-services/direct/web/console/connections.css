@@ -1,0 +1,51 @@
+.logs {overflow:hidden}
+.table-wrap {overflow:auto}
+.logs table {width:100%;text-align:left;font-size:13px;border-spacing:0;color:var(--copy);white-space:nowrap}
+.logs :is(th,td) {padding:11px 10px;border-top:1px solid var(--line)}
+.logs th {color:var(--muted);background:var(--hover);font-size:12px;font-weight:500}
+.logs :is(th,td):first-child {padding-left:24px}
+.logs :is(th,td):last-child {padding:0 14px 0 0;width:40px;color:var(--muted)}
+.logs .icon-button {color:var(--muted);width:30px}
+.logs tbody tr {cursor:pointer}
+.logs tbody tr:is(:hover,:focus-within) {background:var(--hover)}
+.logs tbody tr:hover button {color:var(--brand)}
+.domain {max-width:165px;text-overflow:ellipsis;overflow:hidden}
+.dest small {display:block;font-size:12px;color:var(--muted)}
+.traffic span {color:var(--muted);padding:0 2px}
+.operation,.badge {display:inline-flex;gap:7px;align-items:center;vertical-align:middle}
+.operation .lucide {width:16px;height:16px;color:var(--muted)}
+.models .lucide {color:var(--brand)}
+.chat .lucide {color:var(--violet)}
+.import .lucide {color:var(--ok)}
+.login .lucide {color:var(--amber)}
+.badge {font-size:12px;padding:3px 9px;gap:6px;color:var(--muted);background:var(--subtle);border-radius:7px}
+.badge::before {width:6px;height:6px}
+.badge.done {color:var(--ok);background:var(--ok-bg)}
+.badge:is(.active,.opening) {color:var(--brand);background:var(--brand-bg)}
+.badge:is(.timeout,.failed) {color:var(--danger);background:var(--danger-bg)}
+.detail-head {display:flex;align-items:center;justify-content:space-between;margin-bottom:22px}
+.detail-head .operation {font-weight:600;font-size:16px}
+.fields {border-top:1px solid var(--line);padding:19px 0}
+.fields dl {display:grid;grid-template-columns:auto 1fr;gap:13px;margin:15px 0 0;font-size:13px}
+.fields dt {color:var(--muted)}
+.fields dd {margin:0;text-align:right;overflow-wrap:anywhere}
+.fields .request-id {font:13px/1.55 ui-monospace,Menlo,Consolas,monospace;user-select:all}
+.fields h3 {font-size:14px}
+@media(max-width:1160px) {
+  .logs .traffic,.date {display:none}
+}
+@media(max-width:940px) {
+  .logs .route,.logs .latency {display:none}
+}
+@media(max-width:760px) {
+  .logs .domain,.logs .duration {display:none}
+  .logs table {font-size:12px}
+  .logs :is(th,td) {padding:10px 5px}
+  .logs :is(th,td):first-child {padding-left:15px}
+  .logs :is(th,td):last-child {padding-right:6px;width:30px}
+}
+@media(max-width:480px) {
+  .logs .dest {display:none}
+  .operation {gap:4px}
+  .operation .lucide {width:14px;height:14px}
+}

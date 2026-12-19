@@ -1,3 +1,8 @@
-/** 应用一句话介绍：首页欢迎横幅与关于页「关于本应用」共用，改一处两边一致 */
-export const APP_TAGLINE =
-  'Kiro 多账号 / APIKey管理 · 快捷登录 Kiro IDE / CLI / Crew · 本地反代与客户端接入 · 本地网关与调用统计 · 自动刷新密钥/积分 · 常用工具 · 内置隐私浏览器 · 托盘常驻'
+import { computed } from 'vue'
+import { t } from '@/i18n'
+
+/**
+ * 应用一句话介绍：首页欢迎横幅与关于页「关于本应用」共用，改一处两边一致。
+ * 用 computed 跟着界面语言变；模板里直接 {{ APP_TAGLINE }}，会自动解包。
+ */
+export const APP_TAGLINE = computed(() => t('app.appTagline'))

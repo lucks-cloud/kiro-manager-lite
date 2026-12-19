@@ -1,0 +1,143 @@
+// English · accountTasks：账号的刷新任务日志、积分历史、测活、切号结果、批量获取模型、筛选面板
+import type { Namespace } from '../types'
+
+export default {
+  // ============ Shared ============
+  refreshKeyFailed: 'Token refresh failed: {error}',
+  refreshUsageFailed: 'Usage refresh failed: {error}',
+  failureSeparator: '; ',
+  unknownError: 'Unknown error',
+  exportFailed: 'Export failed',
+  abort: 'Abort',
+  triggerAuto: 'Auto',
+  triggerManual: 'Manual',
+  time: 'Time',
+  keyStep: 'Token refresh',
+  usageStep: 'Usage & credits refresh',
+  nounAccount: 'account',
+  clickToCopy: 'Click to copy',
+
+  // ============ refreshTaskMeta ============
+  kindKey: 'Refresh tokens',
+  kindUsage: 'Refresh usage & credits',
+  kindBoth: 'Refresh tokens, usage & credits',
+  kindApiKey: 'Refresh API Key usage & credits',
+  statusRunning: 'Running',
+  statusDone: 'Completed',
+  statusAborted: 'Aborted',
+
+  // ============ RefreshTaskLogModal ============
+  taskLogTitle: 'Tasks',
+  taskScopeAccount: 'account refresh tasks',
+  taskScopeApiKey: 'API Key refresh tasks',
+  taskLogSubtitle: 'Keeps the last 30 {name}',
+  taskLogTotal: '{count} total',
+  reload: 'Reload',
+  clearTaskLogsConfirm: 'Clear all task logs? Running tasks are kept.',
+  clearedTaskLogs: 'Cleared {count} task log(s)',
+  aborting: 'Aborting…',
+  abortConfirm: 'Abort this refresh round? The remaining accounts will be skipped this round.',
+  abortOk: 'Abort',
+  abortRequested: 'Abort requested. It stops once the in-flight requests return',
+  colStartedAt: 'Started',
+  colKind: 'Type',
+  colTrigger: 'Trigger',
+  colKeyTotal: 'Keys',
+  colAccountTotal: 'Accounts',
+  colDuration: 'Duration',
+  colActions: 'Actions',
+  durationSeconds: '{seconds}s',
+  durationMinutes: '{minutes}m {seconds}s',
+  durationHours: '{hours}h {minutes}m',
+
+  // ============ RefreshTaskDetailModal ============
+  refreshResultTitle: 'Refresh results',
+  colEmailOrApiKey: 'Email / API Key',
+  searchEmail: 'Search email',
+  plannedCount: '{count} planned',
+  exportFilteredTooltip: 'Export the filtered results to Excel',
+  clickToViewFull: 'Click to view the full message',
+  keyStepFailReason: 'Token refresh error',
+  usageStepFailReason: 'Usage & credits refresh error',
+  exportedResults: 'Exported {count} result(s)',
+
+  // ============ UsageHistoryModal ============
+  usageHistoryTitle: 'Credit history',
+  nounSubject: 'item',
+  clearFailed: 'Clear failed',
+  clearedRecords: 'Cleared {count} record(s)',
+  exportedRecords: 'Exported {count} record(s)',
+  colUsedCredits: 'Credits used',
+  colTotalQuota: 'Total quota',
+  colDelta: 'Change',
+  colPercent: 'Share',
+  colBreakdown: 'Quota breakdown',
+  breakdownBase: 'Base {value}',
+  breakdownTrial: 'Trial {value}',
+  breakdownBonus: 'Bonus {value}',
+  summaryCount: '{count} records',
+  summarySince: 'Since {time}',
+  summaryConsumed: 'Used in period: {value}',
+  summaryLatest: 'Latest {value}',
+  historyEmptyHint: 'No records yet. They start building up after the next usage refresh',
+  exportExcelTooltip: 'Export to Excel',
+  reloadLogs: 'Reload history',
+  clearHistoryConfirm: 'Clear all credit history for this {noun}?',
+  chartEmpty: 'No credit history yet',
+  tooltipUsed: 'Used {current} / {limit}',
+  tooltipDelta: 'Change {value}',
+
+  // ============ AccountTestModal ============
+  testTitle: 'Account health check',
+  testOkLabel: 'Account works',
+  testCurrentAccount: 'Current account: {account}',
+  testRenewingToken: 'Renewing the Token for this account…',
+  testLoadingModels: 'Fetching the models available to this account…',
+  testModelsFailed: 'Failed to load the model list',
+  testNoModels: 'Kiro returned no available models',
+  testNoTokenAfterRefresh: 'Still no accessToken after refreshing',
+  testCancelled: 'Cancelled',
+  testFailed: 'Test failed',
+  testModelLabel: 'Model ({count})',
+  testReloadModels: 'Reload the model list from Kiro',
+  testInputLabel: 'Message',
+  testWaiting: 'Waiting for the model…',
+  testOutputHint: 'Click "Start test" and the streamed reply will appear here',
+  testStart: 'Start test',
+
+  // ============ SwitchResultModal ============
+  openDirFailed: 'Failed to open the folder',
+  switchOk: 'Switched',
+  switchVerifyFailed: 'Written, but verification failed',
+  switchVerifyUnknown: 'Written, but no verification result',
+  switchLead: 'The credentials of account {account} have been written to Kiro IDE.',
+  switchVerifyOkMessage: 'The new Token passed a live usage API check. The credentials work',
+  switchVerifyFailedMessage: 'Verification failed: {error}',
+  switchVerifyNoResult: 'The usage API returned no recognizable result',
+  switchVerifyFailedDesc:
+    'The credentials are saved to disk and may still work after the IDE restarts. If the IDE reports Invalid token, refresh this account’s usage and switch again.',
+  switchVerifyUnknownMessage: 'The main process returned no verification result',
+  switchVerifyUnknownDesc:
+    'Usually the app is still running an old main process. Quit the app completely (including the tray), start it again, and switch once more to see the live check result.',
+  switchTokenFile: 'Token file',
+  switchClientRegistration: 'Client registration',
+  switchNotWritten: '(not written)',
+  switchRestartTip:
+    'A running IDE still holds the previous account’s Token. Restart it to reload the credentials.',
+  switchRestartLater: 'Restart manually later',
+  switchRestartIde: 'Restart Kiro IDE',
+
+  // ============ BatchModelsModal ============
+  modelsAlert:
+    'Queries Kiro for the models available to each account one by one in list order. A single failure does not affect the rest. Different subscription tiers may have different models.',
+  modelsEmpty: 'No accounts in this group',
+  modelsExportLabel: 'Download JSON',
+  modelsGone: 'These accounts are no longer in the account list',
+  clickToCopyEmail: 'Click to copy the email',
+  emailCopied: 'Email copied',
+
+  // ============ AccountFilterPanel ============
+  filterMatched: '{count} account(s) matched',
+  filterSignInMethod: 'Sign-in method',
+  filterTokenState: 'Token status'
+} satisfies Namespace<'accountTasks'>

@@ -1,12 +1,22 @@
+import { registerLookupIpc } from './lookupIpc'
 import { app, dialog, ipcMain, nativeImage, screen, shell, BrowserWindow } from 'electron'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
+import { registerDesktopIpc } from './desktopIpc'
+import { registerHistoryIpc } from './historyIpc'
+import { getIpInfo, testSite } from './networkCheck'
+import type { Account, SiteTestId } from '../shared/types'
+import { registerUpdateIpc } from './updateIpc'
+import { registerProfileIpc } from './profileIpc'
+import { handle, ok } from './ipcCore'
 import { applyRuntimeSettings, registerIpc } from './ipc'
 import { flushStore, getSettings } from './store'
 import { normalizePortalLocale } from '../shared/portalLocale'
-import { closePortalWindow } from './kiroPortal'
+import { closePortalWindow, openAccountPortal, openInAppUrl, setInAppLocale } from './kiroPortal'
 import {
   cancelLogin,
+  completeSocialLogin,
+  startSocialLogin,
   handleProtocolUrl,
   registerLoginFocusHandler,
   shutdownLoginServers,
@@ -28,13 +38,21 @@ import {
 import { flushUsageHistory } from './usageHistory'
 import { flushRefreshTaskLog } from './refreshTaskLog'
 import { flushGatewayHistory } from './gatewayHistory'
-import { initLogger, installConsoleBridge, log, shutdownLogger } from './logger'
+import { setActivity, watching } from './activity'
+import { installConsoleBridge } from './consoleBridge'
+import { initLogger, log, shutdownLogger } from './logger'
 import { sendToRenderer } from './utils'
 import { initializeKeyService, shutdownKeyServiceSync } from './keyService'
 import { initProxyServer, shutdownProxySync } from './proxyServer'
+import { pauseIde } from './kiroIde'
+import { relayModelMetadata } from './relayModelMeta'
+import { fetchRelayModels, testRelayLatency } from './relayProviders'
+import type { RelayModelFetchInput, RelayModelMetaInput } from '../shared/types'
+import { initRelayServer, shutdownRelaySync } from './relayServer'
 import { applyThemeMode, windowBackground } from './appearance'
 import { initBackupScheduler, stopBackupScheduler } from './backupScheduler'
 import { warmKiroMachineId } from './kiroEndpoints'
+import { t } from './i18n'
 
 /*
  * 按设置里的地区指定 Chromium 区域。
@@ -97,6 +115,25 @@ function createWindow(): void {
   })
 
   mainWindow.on('ready-to-show', () => mainWindow?.show())
+  const win = mainWindow
+  setActivity([])
+  const contents = win.webContents
+  contents.ipc.on('app:activity', (event, names: unknown) => {
+    if (win === mainWindow && event.senderFrame === contents.mainFrame) setActivity(names)
+  })
+  contents.on('did-start-navigation', event => {
+    if (event.isMainFrame && !event.isSameDocument && win === mainWindow) setActivity([])
+  })
+  contents.on('render-process-gone', () => {
+    if (win === mainWindow) setActivity([])
+  })
+  function notifyVisibility(): void {
+    if (!win.isDestroyed()) win.webContents.send('app:visibility', win.isVisible() && !win.isMinimized())
+  }
+  win.on('hide', notifyVisibility)
+  win.on('show', notifyVisibility)
+  win.on('minimize', notifyVisibility)
+  win.on('restore', notifyVisibility)
 
   // 渲染进程加载失败时留下线索：dev 模式下最常见的原因是 Vite dev server 已停止
   mainWindow.webContents.on('did-fail-load', (_e, code, desc, url) => {
@@ -137,12 +174,12 @@ function createWindow(): void {
     if (action === 'ask') {
       const choice = dialog.showMessageBoxSync(mainWindow!, {
         type: 'question',
-        buttons: ['最小化到托盘', '退出程序', '取消'],
+        buttons: [t('app.closeMinimize'), t('app.closeQuit'), t('app.closeCancel')],
         defaultId: 0,
         cancelId: 2,
-        title: '关闭窗口',
-        message: '关闭窗口后要如何处理？',
-        detail: '可以在「设置 - 系统托盘」里固定这个行为，不再每次询问。'
+        title: t('app.closeTitle'),
+        message: t('app.closeMessage'),
+        detail: t('app.closeDetail')
       })
       if (choice === 2) {
         event.preventDefault()
@@ -157,6 +194,7 @@ function createWindow(): void {
 
   // 窗口真正销毁后清空引用，避免后续访问已销毁对象（Object has been destroyed）
   mainWindow.on('closed', () => {
+    setActivity([])
     mainWindow = null
   })
 
@@ -229,8 +267,10 @@ app.whenReady().then(() => {
   electronApp.setAppUserModelId('dev.kiro.account.lite')
 
   // 日志中心要最先启动，后面各模块的启动日志才不会漏
-  initLogger((total) => sendToRenderer(mainWindow, 'log:appended', total))
-  installConsoleBridge()
+  initLogger((total) => {
+    if (watching('log:appended')) sendToRenderer(mainWindow, 'log:appended', total)
+  })
+  installConsoleBridge(log)
   // UA 里的机器码首次计算要跑 ioreg / REG，提前异步算好，免得第一个请求同步阻塞主线程
   warmKiroMachineId()
 
@@ -243,13 +283,43 @@ app.whenReady().then(() => {
   app.on('browser-window-created', (_, window) => optimizer.watchWindowShortcuts(window))
 
   // 本应用自有协议，常驻注册（区别于社交登录临时接管的 kiro://）
-  registerAppProtocol()
+  if (!app.commandLine.hasSwitch('no-register-protocols')) registerAppProtocol()
 
-  applyRuntimeSettings(getSettings())
+  const initialSettings = getSettings()
+  applyRuntimeSettings(initialSettings)
+  setInAppLocale(initialSettings.portalLocale)
   // 授权回调页的「返回应用」按钮靠这个回调把主窗口带到前台
   registerLoginFocusHandler(focusWindow)
   initProactiveRenewal(() => mainWindow)
-  registerIpc(() => mainWindow)
+  const getWindow = () => mainWindow
+  registerLookupIpc()
+  registerIpc(registerProfileIpc(getWindow, { setTrayEnabled, setInAppLocale }))
+  handle('accounts:open-portal', async (_e, account: Account) =>
+    ok(await openAccountPortal(account))
+  )
+
+  /** 用内置浏览器打开链接（Stripe 账单 / 结算页） */
+  handle('app:open-in-app-browser', async (_e, url: string, title?: string) =>
+    ok(await openInAppUrl(url, title || 'Kiro'))
+  )
+
+  handle('login:start-social', async (_e, provider: 'Google' | 'Github', privateMode?: boolean) =>
+    ok(await startSocialLogin(provider, privateMode))
+  )
+
+  handle('login:complete-social', async (_e, code: string, state: string) =>
+    ok(await completeSocialLogin(code, state))
+  )
+
+  registerUpdateIpc(() => mainWindow)
+  handle('tools:ip-info', async () => ok(await getIpInfo()))
+  handle('tools:site-test', async (_e, id: SiteTestId) => ok(await testSite(id)))
+  handle('relay:fetch-models', async (_e, input: RelayModelFetchInput) => ok(await fetchRelayModels(input)))
+  handle('relay:model-metadata', async (_e, input: RelayModelMetaInput) => ok(await relayModelMetadata(input)))
+  handle('relay:test-latency', async (_e, baseUrl: string) => ok(await testRelayLatency(String(baseUrl ?? ''))))
+  registerHistoryIpc()
+  registerDesktopIpc(() => mainWindow)
+  pauseIde()
   // 恢复上次的 API Key 接管；状态变化主动推送给渲染进程。
   void initializeKeyService((status) => sendToRenderer(mainWindow, 'key-gateway:changed', status))
   // 本地反代：状态与请求日志主动推给界面；配置里开了自动启动就直接起服务
@@ -257,6 +327,8 @@ app.whenReady().then(() => {
     (event, payload) => sendToRenderer(mainWindow, `proxy:${event}`, payload),
     app.getVersion()
   )
+  // API反代的本机转发服务：有供应商就起，状态与请求日志同样主动推给界面
+  initRelayServer((event, payload) => sendToRenderer(mainWindow, `relay:${event}`, payload))
   // macOS 顶部菜单栏（中文菜单 + 页面导航），其他平台维持默认
   setupAppMenu({ focusWindow, getWindow: () => mainWindow })
   createWindow()
@@ -323,8 +395,10 @@ app.on('will-quit', () => {
   flushRefreshTaskLog()
   flushGatewayHistory()
   // 同步还原 Kiro IDE 端点后再退出，避免 IDE 指向已停止的本地网关。
+  pauseIde()
   shutdownKeyServiceSync()
   shutdownProxySync()
+  shutdownRelaySync()
   // 内置浏览器是 BaseWindow，不受主窗口关闭影响，得显式收掉
   closePortalWindow()
   destroyTray()

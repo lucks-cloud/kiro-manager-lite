@@ -79,16 +79,42 @@ export function getTotals(keyId: string): KeyGatewayUsageStats {
   return hit ? { ...blankStats(), ...hit } : blankStats()
 }
 
-export function getAllTotals(): TotalsMap {
+// Only the most recent acknowledged baseline is eligible for a delta.
+// A missing or out-of-date cursor always gets a full, self-contained table.
+// Do not retain a change log while the page is closed or after bulk changes.
+let revision = 0
+let changed: Set<string> | undefined
+export function markStatsChanged(id?: string): void {
+  if (!changed) return
+  if (id === undefined) changed = undefined
+  else {
+    changed.add(id)
+    if (changed.size > 512) changed = undefined
+  }
+}
+
+export function readGatewayTotals(since?: number): { data: TotalsMap; partial?: boolean; revision?: number } {
   const all = totals()
-  const out: TotalsMap = {}
-  for (const [id, v] of Object.entries(all)) out[id] = { ...blankStats(), ...v }
-  return out
+  const data: TotalsMap = Object.create(null)
+  const delta = since === revision ? changed : undefined
+  if (delta) {
+    for (const id of delta) {
+      if (Object.hasOwn(all, id)) data[id] = { ...blankStats(), ...all[id] }
+    }
+  } else {
+    for (const id of Object.keys(all)) data[id] = { ...blankStats(), ...all[id] }
+  }
+  if (!Number.isSafeInteger(since)) return { data }
+  if (!changed || changed.size) revision++
+  changed ??= new Set()
+  changed.clear()
+  return { data, partial: !!delta, revision }
 }
 
 /** 把累计值整体写回（调用方基于 getTotals 的结果修改） */
 export function setTotals(keyId: string, next: KeyGatewayUsageStats): void {
   totals()[keyId] = next
+  markStatsChanged(keyId)
   scheduleFlush()
 }
 
@@ -150,13 +176,23 @@ export function addPoint(
 
 /** 清空某个 Key 的统计与历史；不传 keyId 则清全部 */
 export function clearGatewayHistory(keyId?: string): void {
-  if (keyId) {
-    delete totals()[keyId]
-    delete points()[keyId]
-  } else {
-    totalsCache = {}
-    pointsCache = {}
+  if (keyId) return clearGatewayHistories([keyId])
+  markStatsChanged()
+  totalsCache = {}
+  pointsCache = {}
+  flushGatewayHistory()
+}
+
+/** 删除后下次轮询需返回全量统计，累计和分钟桶合在一次写入中。 */
+export function clearGatewayHistories(ids: readonly string[]): void {
+  if (!ids.length) return
+  const stats = totals()
+  const buckets = points()
+  for (const id of ids) {
+    delete stats[id]
+    delete buckets[id]
   }
+  markStatsChanged()
   flushGatewayHistory()
 }
 
@@ -171,6 +207,9 @@ export function pruneGatewayHistory(keepKeyIds: string[]): number {
       removed++
     }
   }
-  if (removed) flushGatewayHistory()
+  if (removed) {
+    markStatsChanged()
+    flushGatewayHistory()
+  }
   return removed
 }

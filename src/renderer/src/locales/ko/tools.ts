@@ -1,0 +1,252 @@
+// 한국어 · tools：常用工具 components/tools/* 与 views/ToolDetailView.vue、views/ToolsView.vue
+import type { Namespace } from '../types'
+
+export default {
+  // ============ 도구 홈과 상세 페이지 ============
+  toolsHome: '도구',
+  notFoundTitle: '이 도구를 찾을 수 없습니다',
+  notFoundDesc: '삭제되었거나 이름이 바뀌었을 수 있습니다',
+  backToTools: '도구로 돌아가기',
+  openDirFailed: '폴더를 열지 못했습니다',
+
+  // ============ 도구 목록: 카드 제목과 설명(registry.ts) ============
+  autoApproveTitle: 'AI 작업 자동 승인',
+  autoApproveDesc:
+    'Kiro가 터미널 명령 실행, 파일 읽기/쓰기, 웹 요청과 검색을 할 때마다 확인 창을 띄우지 않습니다. 끄면 원래 설정으로 복원됩니다',
+  machineIdTitle: '머신 ID 초기화 및 복원',
+  machineIdDesc: 'Kiro IDE용 새 기기 식별자 세트를 생성하거나, 백업해 둔 원래 머신 ID를 다시 씁니다',
+  kiroVersionTitle: 'Kiro UA 헤더 버전',
+  kiroVersionDesc:
+    '요청 UA에 보고되는 Kiro IDE와 AWS SDK 버전을 직접 지정합니다. 리버스 프록시, 상태 확인, 사용량, 게이트웨이에서 공통으로 사용합니다',
+  outboundTitle: '외부 연결 도메인 통계',
+  outboundDesc: '이 앱이 접속한 모든 도메인을 전체 호스트 이름 기준으로 중복 없이 기록하며, 도메인별 외부 연결 내역을 볼 수 있습니다',
+  networkTitle: '네트워크 진단',
+  networkDesc: '현재 출구 IP를 확인하고 자주 쓰는 사이트의 연결 상태와 지연 시간을 테스트합니다',
+  creditsTitle: '요금제 크레딧 계산기',
+  creditsDesc:
+    'UTC 기준 이번 달 남은 시간으로 Free에서 각 요금제로 업그레이드할 때의 이번 달 비용과 받을 수 있는 크레딧을 계산합니다. 시간 지정도 지원합니다',
+
+  // ============ AI 작업 자동 승인 ============
+  autoApproveCardTitle: 'AI 작업 자동 승인(명령 / 파일 / 네트워크)',
+  autoApprovePartial: '일부 적용',
+  autoApproveCardDesc:
+    '켜면 Kiro가 터미널 명령 실행, 파일 읽기/쓰기, 네트워크 요청과 웹 검색을 할 때 매번 확인 창을 띄우지 않고 바로 허용합니다.',
+  autoApproveHint:
+    'Kiro는 버전에 따라 두 가지 방식을 사용하므로 이 도구는 두 곳 모두에 기록합니다. 0.x는 IDE 설정 {trusted}를 사용합니다(와일드카드 {wildcard}를 추가하고 우선순위가 더 높은 {denylist}를 임시로 비우며, 터미널 명령에만 적용). 1.0+는 {permissions}를 사용합니다(match가 없는 {tools} allow 규칙을 추가). 기존 설정은 모두 백업되며 스위치를 끄면 복원됩니다.',
+  autoApproveDenyConflict: '우선순위가 더 높은 거부 규칙이 있어 명령이 여전히 차단될 수 있습니다',
+  autoApproveExternalAllow:
+    '직접 설정한 허용 규칙이 감지되었습니다(shell, 파일 읽기/쓰기, 네트워크 요청과 검색이 모두 match 없는 allow). 이 작업들은 원래부터 확인 창이 뜨지 않습니다. 이 규칙은 이 앱이 만든 것이 아니므로 스위치를 꺼도 변경하지 않습니다.',
+  autoApproveUnavailable: '사용 불가',
+  autoApproveApplied: '적용됨',
+  autoApproveNotWritten: '기록 안 됨',
+  autoApproveNoRestartTip: '변경 사항은 Kiro에 바로 적용되며 재시작할 필요가 없습니다',
+  autoApproveRecheck: '다시 확인',
+  autoApproveReadFailed: '권한 설정을 읽지 못했습니다',
+  autoApproveRechecked: '권한 설정을 다시 확인했습니다',
+  autoApproveFileMissing: '이 파일은 아직 없어서 파일이 있을 폴더를 열었습니다',
+  autoApproveEnableFailed: '켜지 못했습니다',
+  autoApproveEnabled: '켰습니다. Kiro에 바로 적용되며 재시작할 필요가 없습니다',
+  autoApproveDisableFailed: '끄지 못했습니다',
+  autoApproveDisabledRestored: '끄고 켜기 전의 설정으로 복원했습니다',
+  autoApproveDisabledRemoved: '끄고 이 앱이 기록한 허용 항목을 제거했습니다',
+  autoApproveConfirmTitle: '켜기 전에 위험을 확인하세요',
+  autoApproveConfirmLead:
+    '켜면 Kiro가 터미널 명령 실행, 파일 읽기/쓰기, 네트워크 요청과 웹 검색을 할 때 더 이상 하나하나 확인받지 않습니다.',
+  autoApproveRiskTitle: '터미널, 파일 시스템, 네트워크 접근을 모두 AI에게 맡기는 것과 같습니다',
+  autoApproveRiskDesc:
+    'rm -rf, del, Remove-Item 같은 파괴적인 명령과 모든 파일의 읽기/쓰기, 모든 URL로의 요청이 바로 실행되며, 켜져 있는 동안 명령 거부 목록이 임시로 비워집니다. AI가 웹 페이지 등 외부 콘텐츠의 지시에 속더라도 사람이 확인하는 단계가 없습니다.',
+  autoApprovePointWrite:
+    'Kiro IDE 설정의 {trusted}와 {permissions}에 기록합니다(shell, 파일 읽기/쓰기, 네트워크 요청과 검색 허용). 모두 추가하는 방식이며 기존 항목은 그대로 유지됩니다.',
+  autoApprovePointBackup: '켜기 전의 원래 값은 모두 백업되며, 끄면 그대로 복원됩니다(원래 없던 키나 파일은 삭제됩니다).',
+  autoApprovePointHotReload: 'Kiro는 설정을 실시간으로 읽고 권한 파일을 감시하므로 {noRestart}.',
+  autoApproveNoRestart: '재시작할 필요가 없습니다',
+  autoApprovePointTrust: '신뢰하는 프로젝트에서만 잠시 켜고, 다 쓰면 바로 끄는 것을 권장합니다.',
+  autoApproveConfirmOk: '위험을 이해했으며 켜겠습니다',
+
+  // ============ 머신 ID 초기화 및 복원 ============
+  machineIdStateLoading: '읽는 중',
+  machineIdStateNoBackup: '백업 없음',
+  machineIdStateOriginal: '원래 머신 ID',
+  machineIdStateReset: '초기화됨',
+  machineIdReadFailed: '머신 ID를 읽지 못했습니다',
+  machineIdReread: '머신 ID를 다시 읽었습니다',
+  machineIdIdeRestarted: '{done}. Kiro IDE를 재시작했습니다',
+  machineIdIdeClosed: '{done}. Kiro IDE를 종료했습니다. 직접 실행해 주세요',
+  machineIdIdeNextStart: '{done}. 다음에 Kiro IDE를 시작할 때 적용됩니다',
+  machineIdPartialWritten: '{result}. 일부 위치에 기록하지 못했습니다: {warnings}',
+  machineIdWarningSep: '; ',
+  machineIdResetConfirmTitle: 'Kiro 머신 ID를 초기화할까요?',
+  machineIdResetConfirmBackedUp:
+    '새 기기 식별자 세트를 생성합니다. 원래 백업은 그대로 유지되며 언제든 복원할 수 있습니다. Kiro IDE가 실행 중이면 먼저 종료하고, 기록한 뒤 다시 실행합니다.',
+  machineIdResetConfirmFirst:
+    '새 기기 식별자 세트를 생성합니다. 처음 초기화하기 전에 현재 머신 ID를 자동으로 백업하므로 나중에 언제든 복원할 수 있습니다. Kiro IDE가 실행 중이면 먼저 종료하고, 기록한 뒤 다시 실행합니다.',
+  machineIdResetOk: '초기화',
+  machineIdResetFailed: '초기화하지 못했습니다',
+  machineIdResetDone: '머신 ID를 초기화했습니다',
+  machineIdRestoreConfirmTitle: '원래 머신 ID를 복원할까요?',
+  machineIdRestoreConfirmContent:
+    '{time}에 백업한 머신 ID를 다시 씁니다. Kiro IDE가 실행 중이면 먼저 종료하고, 기록한 뒤 다시 실행합니다.',
+  machineIdRestoreOk: '복원',
+  machineIdRestoreFailed: '복원하지 못했습니다',
+  machineIdRestoreDone: '원래 머신 ID를 복원했습니다',
+  machineIdRereadBtn: '다시 읽기',
+  machineIdRestoreBtn: '원래대로 복원',
+  machineIdResetBtn: '머신 ID 초기화',
+  machineIdCardDesc: 'Kiro IDE용 새 기기 식별자 세트를 생성하거나, 백업해 둔 원래 머신 ID를 다시 씁니다.',
+  machineIdBackupAt: '원래 백업: {time}',
+  machineIdNoBackup: '아직 백업이 없습니다. 처음 초기화하기 전에 자동으로 백업합니다',
+  machineIdHint:
+    'Kiro의 기기 식별자는 {storage}, {machineid} 파일, {state}, Microsoft DeveloperTools의 공유 {deviceid} 네 곳에 나뉘어 있습니다. 한 곳만 바꾸면 IDE가 시작할 때 다른 곳에서 다시 읽어 오므로 여기서는 함께 바꿉니다. 공유 deviceid는 VS Code 같은 도구도 사용하므로 초기화 후에는 이들의 기기 식별자도 함께 바뀝니다. IDE는 종료할 때 메모리의 값을 디스크에 다시 쓰므로, 기록하기 전에 실행 중인 Kiro IDE를 먼저 종료합니다.',
+  machineIdKiroMissing: 'Kiro 데이터 폴더를 찾을 수 없습니다. 먼저 Kiro IDE를 설치하고 한 번 실행하세요',
+  machineIdValueEmpty: '(비어 있음)',
+  machineIdValueMissing: '(없음)',
+  machineIdChanged: '원래 백업과 다릅니다',
+  machineIdRegistry: '레지스트리',
+
+  // ============ Kiro UA 헤더 버전 ============
+  versionRecommended: '{version}(권장)',
+  versionIdeLabel: 'Kiro IDE 버전',
+  versionSdkLabel: 'AWS SDK 버전',
+  versionSelectSdk: 'AWS SDK 버전까지 선택하세요',
+  versionChanged: 'KiroIDE {ide} / aws-sdk-js {sdk}(으)로 변경했습니다. 이후 요청에 바로 적용됩니다',
+  versionUaMachineId: '머신 ID',
+  versionResetDone: '기본 버전으로 복원했습니다. 이후 요청에 바로 적용됩니다',
+  versionCardDesc:
+    '외부 요청의 UA에 보고되는 Kiro IDE 버전과 AWS SDK 버전을 직접 지정합니다. 리버스 프록시, 상태 확인, 사용량, 토큰 갱신, 게이트웨이에서 공통으로 사용합니다.',
+  versionHint:
+    '먼저 IDE 버전을 고른 다음, 해당 버전의 공식 설치 패키지에 실제로 포함된 {pkg} 버전을 고릅니다. 그러면 두 버전이 항상 짝을 이루어, 공식적으로 출시된 적 없는 조합이 만들어지지 않습니다. 서버는 UA 버전으로 접근을 제한하며, 너무 오래된 버전은 Builder ID / IdC 계정에 403을 반환합니다.',
+  versionAlreadyDefault: '이미 기본 버전입니다',
+  versionResetDefault: '기본값으로 복원',
+  versionPlaceholder: 'IDE 버전 / AWS SDK 버전 선택',
+  versionEdit: '변경',
+  versionEditAria: 'Kiro UA 헤더 버전 변경',
+  versionSaveAria: 'Kiro UA 헤더 버전 저장',
+  versionCancelAria: 'Kiro UA 헤더 버전 변경 취소',
+  versionCurrent: '현재 적용: {ua}',
+  versionConfirmTitle: 'Kiro UA 헤더 버전 변경 확인',
+  versionDowngrade: '다운그레이드',
+  versionNotRecommended: '비권장',
+  versionUaAfterChange: '변경 후 UA: {ua}',
+  versionRiskTitle: 'Kiro UA 헤더 버전을 바꾸면 계정 요청이 실패할 수 있습니다',
+  versionRiskDesc:
+    '이 값은 리버스 프록시, 계정 상태 확인, 모델 목록, 사용량 조회, 토큰 갱신, API Key 게이트웨이의 모든 요청 헤더에 기록되며, 저장하면 이후 요청에 바로 적용됩니다.',
+  versionPoint403:
+    '서버는 UA 버전으로 접근을 제한합니다. 버전이 너무 오래되면 Builder ID / IdC 계정이 거부되어 403 "User is not authorized to make this call."이 반환됩니다.',
+  versionPointDowngrade: '이번 변경은 다운그레이드이므로 위의 403이 발생할 가능성이 더 높습니다.',
+  versionPointNotRecommended: '이 IDE 버전에는 SDK가 여러 개 포함되어 있으며, 선택한 것은 권장하는 최신 버전이 아닙니다.',
+  versionPointRestore: '문제가 생기면 언제든 "기본값으로 복원"을 눌러 {version}(으)로 되돌릴 수 있습니다.',
+  versionAck: '위의 위험을 이해했으며 변경하겠습니다',
+  versionConfirmChange: '변경 확인',
+  versionResetConfirmTitle: '기본 버전 복원 확인',
+  versionUaAfterReset: '복원 후 UA: {ua}',
+  versionDefaultPair: '기본 조합 {ide} / {sdk}는 공식 설치 패키지에 실제로 포함된 조합입니다.',
+  versionDefaultPairUnlisted:
+    '기본 조합 {ide} / {sdk}는 공식 설치 패키지에 실제로 포함된 조합입니다(드롭다운 대조표의 {count}개 버전에는 없으므로 복원 후 선택 상자에 원래 값이 그대로 표시됩니다).',
+  versionResetPointApply: '저장하면 리버스 프록시, 상태 확인, 사용량, 토큰 갱신, 게이트웨이의 이후 요청에 바로 적용됩니다.',
+  versionResetPointDiscard: '편집 중이며 저장하지 않은 변경 사항은 함께 버려집니다.',
+  versionConfirmReset: '복원 확인',
+
+  // ============ 외부 연결 도메인 통계 ============
+  outboundClearFailed: '비우지 못했습니다',
+  outboundCleared: '외부 연결 도메인 통계를 비웠습니다',
+  outboundDetailTitleHost: '외부 연결 내역 · {host}',
+  outboundDetailTitleAll: '외부 연결 내역 · 전체 도메인',
+  outboundSheetName: '외부 연결 내역',
+  outboundColTime: '시간',
+  outboundColHost: '도메인',
+  outboundColUrl: '전체 URL',
+  outboundExportFailed: '내보내지 못했습니다',
+  outboundExported: '내역을 내보냈습니다',
+  outboundHostCount: '도메인 {count}개',
+  outboundCardDesc:
+    '이 앱이 접속한 모든 도메인을 전체 호스트 이름 기준으로 중복 없이 기록합니다. 계정 / 키의 토큰 갱신, 크레딧과 사용량 조회, 온라인 로그인, 대화 전달, 내장 브라우저로 연 페이지(Stripe 청구서, Kiro 공식 사이트 관리 화면 등)가 포함됩니다.',
+  outboundHint:
+    '이 앱이 외부로 요청을 보내거나 내장 브라우저가 페이지를 열면 대상 도메인이 여기에 기록됩니다(2 / 3 / 4단계 하위 도메인은 각각 중복 없이 기록). 도메인, URL, 시간만 기록하며 요청 내용과 쿼리 매개변수는 기록하지 않습니다. 통계는 메모리에 저장되며 앱을 재시작하면 초기화됩니다.',
+  outboundDetail: '내역',
+  outboundSummary: '도메인 총 {hosts}개, 외부 요청 {requests}회',
+  outboundHostTip: '{sample}\n(클릭하면 이 도메인의 외부 연결 내역을 봅니다)',
+  outboundEmpty: '아직 외부 연결 기록이 없습니다. 앱이 외부로 요청을 보내거나 내장 브라우저가 페이지를 열면 여기에 표시됩니다.',
+  outboundDetailCount: '기록 총 {count}건(최신순)',
+  outboundUrlTip: '{url}\n(클릭하여 복사)',
+  outboundUrlCopied: 'URL을 복사했습니다',
+  outboundNoDetail: '내역이 없습니다.',
+  outboundDownload: '내역 다운로드',
+
+  // ============ 네트워크 진단 ============
+  networkIpFailed: 'IP를 조회하지 못했습니다',
+  networkTestFailed: '테스트 실패',
+  networkNoIpYet: '아직 IP를 조회하지 않았습니다',
+  networkCardDesc: '현재 출구 IP를 확인하고 자주 쓰는 사이트의 연결 상태와 지연 시간을 테스트합니다.',
+  networkHint:
+    '이 진단은 로컬 네트워크 또는 설정된 프록시를 사용합니다. 클라우드 연결은 설정에서 따로 테스트하세요. 지연 시간에는 DNS, TCP, TLS 핸드셰이크가 포함되며 HTTP 응답이 오면 연결된 것으로 봅니다.',
+  networkRetestAll: '모두 다시 테스트',
+  networkIpSource: '출처 {source}',
+  networkNoIp: '아직 출구 IP를 조회하지 않았습니다',
+  networkRetestSite: '클릭하여 {host} 다시 테스트',
+  networkUnreachable: '연결 불가',
+
+  // ============ 요금제 크레딧 계산기 ============
+  creditsCurrencyUsd: '미국 달러',
+  creditsCurrencyCny: '위안화 · 환율 {rate}',
+  creditsZoneLocal: '로컬 시간({offset})',
+  creditsBeforeEffective: '이 표의 규칙은 2026-11-01 00:00 UTC부터 적용되므로 적용 시점으로 조정했습니다',
+  creditsStatusCustom: '지정한 시간 기준 추정: UTC {time}',
+  creditsStatusLive: '로컬 시계를 UTC로 환산해 추정, 매초 업데이트',
+  creditsStatusWithRate: '{status}; 금액은 1달러 = {rate}위안으로 환산',
+  creditsColPlan: '요금제',
+  creditsColFullMonth: '한 달',
+  creditsColPrice: '정가',
+  creditsColPlanCredits: '요금제 크레딧',
+  creditsColUpgradeFee: '이번 달 업그레이드 비용',
+  creditsColFee: '일할 요금',
+  creditsColDiscount: '첫 구독 할인',
+  creditsColDue: '예상 결제액',
+  creditsColMonthCredits: '이번 달 받을 크레딧',
+  creditsColTrial: '체험 크레딧',
+  creditsColTotal: '합계',
+  creditsColHourlyDrop: '시간당 감소',
+  creditsColCredits: '크레딧',
+  creditsColRenew: '다음 달 갱신',
+  creditsRuleProrate:
+    '이번 달 비용과 요금제 크레딧은 모두 UTC 기준 달력 월의 남은 초를 기준으로 일할 계산됩니다. 첫 업그레이드 할인도 Pro 월 요금 {price}을(를) 같은 비율로 일할 계산합니다. 다음 달 1일에 한 달 요금으로 갱신되며, 요금제 크레딧은 매달 초기화됩니다.',
+  creditsRuleTrial:
+    '첫 업그레이드 시 추가로 주는 체험 크레딧 {trial}은(는) 따로 계산되며, 유효 기간은 {months}개월이고 이번 달 남은 시간으로 일할 계산하지 않습니다. Kiro는 요금제 크레딧을 먼저 차감한 뒤 체험 크레딧을 차감합니다. Free는 50 크레딧으로 고정되며 유료 업그레이드 혜택이 없습니다.',
+  creditsRuleHourly:
+    '"시간당 감소"는 업그레이드로 받을 수 있는 이번 달 요금제 크레딧과 일할 요금이 한 시간마다 줄어드는 양입니다. 이미 지급된 요금제 크레딧은 다음 월간 초기화 전까지 실제 사용량만큼 차감되며, 계정의 사용 가능 잔액은 Kiro 계정 페이지 기준입니다.',
+  creditsRuleLegacy:
+    '11월 1일 전에 업그레이드한 계정은 기존 $20 혜택과 사용하지 않은 크레딧을 유지하고 기존 규칙을 따르므로 이 표의 추정이 적용되지 않습니다. 시간 지정도 2026-11-01 00:00 UTC 이후만 선택할 수 있습니다.',
+  creditsRuleEstimate:
+    '금액과 크레딧은 모두 부동소수점 추정치이며 크레딧은 소수점 넷째 자리까지 표시합니다. 실시간 모드는 로컬 시계를 사용하므로 시계가 정확하지 않으면 결과에 오차가 생깁니다. 세금, 자격, 실제 지급액은 Kiro 기준입니다.',
+  creditsSourceBilling: 'Kiro 요금 안내 문서',
+  creditsSourceTrial: '500 체험 크레딧 공지',
+  creditsOverviewTitle: 'Kiro 실시간 가격과 크레딧',
+  creditsOverviewDesc:
+    '소셜 로그인(GitHub / Google) 또는 AWS Builder ID 개인 계정용: Free에서 업그레이드할 때 각 요금제의 이번 달 비용과 받을 수 있는 크레딧 참고값입니다(공식 가격은 미국 달러 기준).',
+  creditsModeLive: '실시간',
+  creditsModeCustom: '시간 지정',
+  creditsPickedTime: '지정 시간(UTC)',
+  creditsNowTime: '현재 시간(UTC)',
+  creditsMonthLeft: 'UTC 이번 달 남은 시간',
+  creditsLeftRatio: '남은 시간 비율',
+  creditsNextRenew: '다음 한 달 갱신(UTC)',
+  creditsTableTitleCustom: '지정 시간에 업그레이드할 때의 비용과 크레딧',
+  creditsTableTitleLive: '지금 업그레이드할 때의 비용과 크레딧',
+  creditsFirstUpgrade: '첫 업그레이드',
+  creditsNotFirstUpgrade: '첫 업그레이드 아님',
+  creditsMenuUsd: '미국 달러(USD)',
+  creditsMenuCny: '위안화(CNY)',
+  creditsNoteFirstTitle: 'Free에서 첫 업그레이드',
+  creditsNoteFirst: '{title}: 이번 달 Pro 일할 요금이 할인되고, 체험 크레딧 {trial}을(를) 추가로 받습니다.',
+  creditsNoteNotFirst: '{title}: 남은 시간에 따라 정가를 일할 계산하며, 할인과 체험 크레딧이 없습니다.',
+  creditsFree: '무료',
+  creditsRulesTitle: '2026년 11월 1일부터 적용되는 업그레이드 규칙',
+  creditsSources: '출처:',
+  creditsSourceSep: ', ',
+  creditsRateModalTitle: '위안화 환율 설정',
+  creditsRateUsd: '1달러 =',
+  creditsCny: '위안',
+  creditsRateTip:
+    '표의 달러 금액을 이 환율로 위안화로 환산하며, 추정용으로만 사용합니다. Kiro는 Stripe로 결제를 받고 Stripe 정산 환율은 시장 달러 환율보다 높기 때문에 기본값은 {rate}입니다. 실제 결제 금액은 당시 Stripe 또는 은행 환율을 따릅니다.',
+  creditsFillDefault: '기본값 입력',
+  creditsLeftText: '{days}일 {time}'
+} satisfies Namespace<'tools'>

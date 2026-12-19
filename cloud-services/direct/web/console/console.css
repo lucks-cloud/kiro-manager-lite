@@ -1,0 +1,70 @@
+.wrap {width:min(1240px,92%);margin-inline:auto}
+.topbar {background:var(--surface);border-bottom:1px solid var(--line)}
+.topbar .wrap,.brand,nav,nav a,.account,.account button,.outlet,.tools,.section-head,.heading,.more {
+  display:flex;align-items:center
+}
+.topbar .wrap {min-height:70px;gap:clamp(24px,5vw,76px)}
+.brand {gap:10px;white-space:nowrap;font-size:20px;letter-spacing:-.045em;font-weight:670}
+.brand .mark {width:39px}
+nav {align-self:stretch;gap:clamp(20px,2.6vw,42px)}
+nav a {align-self:stretch;gap:8px;position:relative;color:var(--muted);font-weight:550;white-space:nowrap;padding:0 2px}
+nav a:hover,nav a[aria-current],.more {color:var(--brand)}
+nav a[aria-current]::after {content:"";position:absolute;bottom:-1px;left:0;right:0;height:3px;border-radius:4px 4px 0 0;background:currentColor}
+.account {margin-left:auto;gap:8px}
+.account button {justify-content:center}
+.outlet {gap:8px;color:var(--ok);font-size:13px;margin-right:12px}
+.outlet::before,.badge::before,.legend i,.tip i {content:"";display:inline-block;border-radius:50%;width:7px;height:7px;background:currentColor}
+.outlet::before {box-shadow:0 0 0 4px var(--ok-bg)}
+.account .logout {width:auto;padding:0 8px;gap:7px;font-size:13px}
+main.wrap {display:grid;grid-template-columns:minmax(0,1fr);gap:20px;padding:32px 0 52px}
+.heading,.section-head {justify-content:space-between;gap:16px}
+.heading {margin-bottom:5px}
+h1 {font-size:26px;font-weight:650;letter-spacing:-.025em}
+h2 {font-size:16px;font-weight:620}
+.heading p,.hint,.empty {font-size:13px;color:var(--muted)}
+.heading p {margin-top:4px}
+.tools {gap:10px}
+.tools .lucide,.more .lucide {width:16px;height:16px}
+.tools .ant-select-prefix {display:flex;align-items:center;color:var(--muted);margin-inline-end:8px}
+.tools .filter-domain {min-width:144px;max-width:225px}
+.tools .filter-range {width:156px}
+.tools button {flex:none}
+.panel {background:var(--surface);border:1px solid var(--line);border-radius:16px;min-width:0}
+.section-head {padding:21px 24px}
+.more {gap:6px;font-size:13px;font-weight:500}
+.more:hover {text-decoration:underline}
+.empty {display:grid;place-items:center;min-height:160px}
+@media(max-width:960px) {
+  .topbar .wrap {gap:24px}
+  .brand {font-size:18px;gap:8px}
+  .brand .mark {width:34px}
+  .account .outlet,.logout span {display:none}
+  .tools .filter-domain {max-width:165px}
+}
+@media(max-width:760px) {
+  .wrap {width:calc(100% - 32px)}
+  .topbar .wrap {flex-wrap:wrap;gap:0;padding-top:12px}
+  nav {order:3;width:100%;justify-content:space-around;gap:4px;height:50px;margin-top:6px}
+  nav a {font-size:13px;gap:6px}
+  nav .lucide {width:16px}
+  .account {gap:0}
+  main.wrap {padding:20px 0 32px;gap:14px}
+  .heading {flex-wrap:wrap;gap:12px}
+  h1 {font-size:22px}
+  .heading p {font-size:12px}
+  .heading .tools:has(.ant-select) {width:100%}
+  .tools {gap:7px}
+  .tools .filter-domain,.tools .filter-range {min-width:0;flex:1;max-width:none}
+  .tools .ant-select-prefix {display:none}
+  .section-head {padding:16px;flex-wrap:wrap;gap:12px}
+  .panel {border-radius:13px}
+  h2 {font-size:15px}
+}
+@media(max-width:365px) {
+  .heading .tools:has(.filter-domain) {display:grid;grid-template-columns:1fr 38px}
+  .heading .tools .ant-select {width:100%;grid-column:1}
+  .heading .tools .ant-btn {grid-column:2}
+  .heading .tools button:first-of-type {grid-row:1}
+}
+/* Mount Ant overlays at #root and lock scrolling without injecting an inline style. */
+body:has(#root [role="dialog"]) {overflow:hidden}

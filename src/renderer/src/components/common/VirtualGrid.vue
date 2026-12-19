@@ -1,378 +1,248 @@
 <script setup lang="ts" generic="T">
-/**
- * 网格虚拟滚动。
- *
- * 只渲染视口内（外加若干缓冲行）的单元格，DOM 数量与数据量无关，
- * 十万条也只维持几十个节点，滚动开销恒定。
- *
- * 关键点：
- *  - 列数由容器宽度算出；基础行高统一，个别行可以按 itemExtra 加高
- *  - 行顶偏移预先算成前缀和，任意 scrollTop 二分即可定位首行
- *  - 用 transform 平移可见区域，避免逐格 top 触发大量重排
- *  - 基础高度先用预估值，挂载后按真实内容校正一次，不需要调用方写死
- *  - scroll 回调走 rAF 合并，一帧最多计算一次
- */
-import { computed, onBeforeUnmount, onMounted, ref, watch, nextTick } from 'vue'
+import GridCells from './GridCells'
+import { gridLayout, pruneMeasurements, RowOffsets, visibleRows } from '@/utils/rowOffsets'
+import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, ref, watch, type ObjectDirective, type VNode } from 'vue'
 
-const props = withDefaults(
-  defineProps<{
-    items: T[]
-    /** 单元格预估高度，挂载后会用真实高度校正 */
-    estimatedHeight?: number
-    /** 单列最小宽度，决定列数 */
-    minColumnWidth?: number
-    gap?: number
-    /** 视口上下各额外渲染的行数，越大滚动越不易见白但 DOM 越多 */
-    bufferRows?: number
-    /** 单元格 key，缺省用索引（列表会变动时务必传） */
-    itemKey?: (item: T, index: number) => string | number
-    /**
-     * 某个单元格在基础高度之上还需要多少像素（同一行取最大值）。
-     *
-     * 用于「少数单元格比别人高一截」的情形：卡片多了一行报错时只让它所在的
-     * 那一行加高，其余行保持原高。不传则所有行等高，即普通定高网格。
-     *
-     * 这里要的是调用方能算出的确定值，而不是量出来的 —— 单元格会被同行更高的
-     * 兄弟拉伸，量到的是行高而不是自身内容高度，测不出「谁比谁高多少」。
-     */
-    itemExtra?: (item: T) => number
-  }>(),
-  {
-    estimatedHeight: 320,
-    minColumnWidth: 320,
-    gap: 14,
-    bufferRows: 2,
-    itemKey: undefined,
-    itemExtra: undefined
-  }
-)
+const slots = defineSlots<{ default(props: { item: T; index: number }): VNode[] }>()
 
-const viewport = ref<HTMLElement | null>(null)
-const grid = ref<HTMLElement | null>(null)
+const props = withDefaults(defineProps<{
+  items: T[]
+  estimatedHeight?: number
+  minColumnWidth?: number
+  singleColumn?: boolean
+  gap?: number
+  bufferRows?: number
+  itemKey?: (item: T, index: number) => string | number
+  /** 未挂载行的额外高度估值。挂载后以该行实际尺寸为准。 */
+  itemExtra?: (item: T) => number
+}>(), { estimatedHeight: 320, minColumnWidth: 320, gap: 14, bufferRows: 1 })
 
-const viewportWidth = ref(0)
-const viewportHeight = ref(0)
-const scrollTop = ref(0)
-const itemHeight = ref(props.estimatedHeight)
-/** 首帧还没量到真实高度时不锁定单元格高度，量完再锁 */
-const measured = ref(false)
-
+const viewport = ref<HTMLElement>()
+const width = ref(0)
+const height = ref(0)
+const top = ref(0)
 const columns = computed(() => {
-  const w = viewportWidth.value
-  if (!w) return 1
-  return Math.max(1, Math.floor((w + props.gap) / (props.minColumnWidth + props.gap)))
+  const w = width.value
+  if (!w) return 0
+  return props.singleColumn ? 1 : Math.max(1, Math.floor((w + props.gap) / (props.minColumnWidth + props.gap)))
 })
-
-const totalRows = computed(() => Math.ceil(props.items.length / columns.value))
-
-/**
- * 量出来的额外高度，按单元格 key 记录。
- *
- * 有些加高没法由调用方事先算出：多个分组标签一行放不下折到第二行，
- * 折不折行取决于标签文字宽度与当前列宽。这类区块在插槽里标上 data-vg-grow，
- * 这里量「区块实际高度 − 它第一个子元素的高度」，即多出来的那几行。
- * 区块本身不会被同行更高的兄弟拉伸（拉伸的是卡片，富余高度落在卡片底部动作区上方），
- * 所以量到的是它自己的内容高度，与 itemExtra 一样只让所在行加高。
- *
- * 普通 Map + 版本号：只在数值真变了时让依赖它的行高重算。
- */
-const grown = new Map<string | number, number>()
-const grownVersion = ref(0)
-
-function keyAt(item: T, index: number): string | number {
-  return props.itemKey ? props.itemKey(item, index) : index
-}
-
-/** 每行额外需要的高度：取该行各单元格（itemExtra + 量到的加高）的最大值 */
-const rowExtras = computed<number[]>(() => {
-  void grownVersion.value
-  const rows = totalRows.value
-  const list = new Array<number>(rows).fill(0)
-  const extraOf = props.itemExtra
-  if (!extraOf && grown.size === 0) return list
-
-  const cols = columns.value
-  const count = props.items.length
-  for (let row = 0; row < rows; row++) {
-    let max = 0
-    const end = Math.min(count, (row + 1) * cols)
-    for (let i = row * cols; i < end; i++) {
-      const item = props.items[i]
-      const extra = (extraOf ? extraOf(item) || 0 : 0) + (grown.size ? grown.get(keyAt(item, i)) ?? 0 : 0)
-      if (extra > max) max = extra
-    }
-    list[row] = max
+// 每行独立布局、独立测量。排序、换列后按整行的成员和状态匹配，绝不从某行推高全表。
+const sizes = new Map<string, number>()
+const layout = computed<ReturnType<typeof gridLayout> | undefined>(previous => {
+  // A fractional correction to clientWidth or a same-column resize cannot
+  // change row membership. Only actual measurements depend on the width.
+  const count = columns.value
+  if (!count) return undefined
+  return gridLayout(previous, props.items, count, props.itemKey, props.itemExtra, sizes)
+})
+const rows = computed(() => layout.value?.rows ?? [])
+const revision = ref(0)
+const measurementReset = ref(0)
+watch(width, () => {
+  if (!sizes.size) return
+  sizes.clear()
+  measurementReset.value++
+}, { flush: 'sync' })
+watch(width, () => {
+  // Newly mounted or recycled rows already await a first report. Restart
+  // only previous observations, including rows whose height stays the same.
+  for (const el of reported.keys()) {
+    observer.unobserve(el)
+    observer.observe(el)
   }
-  return list
+  reported.clear()
+  observed.clear()
+}, { flush: 'post' })
+watch(rows, list => pruneMeasurements(list, sizes))
+const offsets = computed(() => {
+  void measurementReset.value
+  const list = rows.value
+  const { estimatedHeight, gap } = props
+  if (!sizes.size) return new RowOffsets(list.length, i => estimatedHeight + list[i].extra + gap)
+  return new RowOffsets(list.length, i => (sizes.get(list[i].id) ?? estimatedHeight + list[i].extra) + gap)
 })
-
-/**
- * 每行顶边的 y 偏移，前缀和。
- * 长度为 rows + 1，最后一项就是画布总高度（末行不带 gap）。
- * 行高不一定统一，所以不能用除法反推首行，只能对这张表二分。
- */
-const rowOffsets = computed<number[]>(() => {
-  const rows = totalRows.value
-  const extras = rowExtras.value
-  const base = itemHeight.value
-  const offsets = new Array<number>(rows + 1)
-  let y = 0
-  for (let row = 0; row < rows; row++) {
-    offsets[row] = y
-    y += base + extras[row] + props.gap
-  }
-  offsets[rows] = Math.max(0, y - props.gap)
-  return offsets
-})
-
-const totalHeight = computed(() => rowOffsets.value[totalRows.value] ?? 0)
-
-/** 落在给定 y 上的行号 */
 function rowAt(y: number): number {
-  const offsets = rowOffsets.value
-  let lo = 0
-  let hi = totalRows.value - 1
-  let hit = 0
-  while (lo <= hi) {
-    const mid = (lo + hi) >> 1
-    if (offsets[mid] <= y) {
-      hit = mid
-      lo = mid + 1
-    } else {
-      hi = mid - 1
-    }
-  }
-  return hit
+  void revision.value
+  return offsets.value.rowAt(y)
 }
-
-const firstVisibleRow = computed(() => rowAt(scrollTop.value))
-const startRow = computed(() => Math.max(0, firstVisibleRow.value - props.bufferRows))
-const endRow = computed(() => {
-  const offsets = rowOffsets.value
-  const bottom = scrollTop.value + viewportHeight.value
-  let row = firstVisibleRow.value
-  // 行高不等，只能顺着偏移表往下走；循环次数就是视口里的行数
-  while (row < totalRows.value && offsets[row] < bottom) row++
-  return Math.min(totalRows.value, row + props.bufferRows)
+// 滚动像素发生变化但首尾行不变时不更新插槽。
+const firstRow = computed(() => rowAt(top.value))
+const lastRow = computed(() => rowAt(top.value + height.value))
+// 将相邻视口的行映射到固定数量的槽。跨屏时更新整张卡片的 props，
+// 不为每个账号重新挂载复选框、菜单、标签和操作按钮。
+const rowStyle = computed(() => ({
+  gridTemplateColumns: 'repeat(' + columns.value + ', minmax(0, 1fr))',
+  columnGap: props.gap + 'px'
+}))
+const rendered = computed<ReturnType<typeof visibleRows<T>>>(previous => {
+  const grid = layout.value
+  if (!grid || !height.value) return []
+  const total = grid.rows.length
+  const visible = Math.max(
+    Math.ceil(height.value / (props.estimatedHeight + props.gap)) + 1,
+    lastRow.value - firstRow.value + 1
+  )
+  const capacity = Math.min(total, visible + 2 * props.bufferRows)
+  const start = Math.max(0, Math.min(firstRow.value - props.bufferRows, total - capacity))
+  return visibleRows(previous, grid, props.items, start, capacity)
 })
 
-const startIndex = computed(() => startRow.value * columns.value)
-const endIndex = computed(() => Math.min(props.items.length, endRow.value * columns.value))
-const visibleItems = computed(() => props.items.slice(startIndex.value, endIndex.value))
+// 只用估值撑开视口外的空间。已挂载的行交给正常文档流排列，首次测量前也不会重叠或留白。
+const canvasStyle = computed<{ paddingTop: string; paddingBottom: string; rowGap: string }>(previous => {
+  void revision.value
+  const start = rendered.value[0]?.index ?? 0
+  const end = start + rendered.value.length
+  const paddingTop = offsets.value.offset(start) + 'px'
+  const paddingBottom = offsets.value.offset(rows.value.length) - offsets.value.offset(end) + 'px'
+  const rowGap = props.gap + 'px'
+  // Measuring a visible row usually changes neither spacer. Reuse the
+  // same style object so Vue can skip patching the canvas on that frame.
+  return previous && previous.paddingTop === paddingTop && previous.paddingBottom === paddingBottom &&
+    previous.rowGap === rowGap ? previous : { paddingTop, paddingBottom, rowGap }
+})
 
-const gridStyle = computed(() => ({
-  transform: `translateY(${rowOffsets.value[startRow.value] ?? 0}px)`,
-  gridTemplateColumns: `repeat(${columns.value}, minmax(0, 1fr))`,
-  gap: `${props.gap}px`
-}))
-
-function keyOf(item: T, offset: number): string | number {
-  return keyAt(item, startIndex.value + offset)
-}
-
-/** 可见单元格所在的行号：可见区正好从 startRow 整行开始 */
-function rowOfOffset(offset: number): number {
-  return startRow.value + Math.floor(offset / columns.value)
-}
-
-/**
- * 单元格最小高度 = 基础高度 + 所在行的额外高度。
- * 首帧还没量到真实高度时不锁高，让内容自然铺开，量完再锁。
- */
-function cellStyle(offset: number): Record<string, string> | undefined {
-  if (!measured.value) return undefined
-  const extra = rowExtras.value[rowOfOffset(offset)] ?? 0
-  return { minHeight: `${itemHeight.value + extra}px` }
-}
-
-// ============ 滚动 ============
-
-let ticking = false
 function onScroll(): void {
-  if (ticking) return
-  ticking = true
-  requestAnimationFrame(() => {
-    scrollTop.value = viewport.value?.scrollTop ?? 0
-    ticking = false
-  })
+  // 切换筛选时视口可能已卸载，浏览器仍会派发最后一个滚动事件。
+  if (viewport.value) top.value = viewport.value.scrollTop
 }
 
-function scrollToTop(): void {
-  viewport.value?.scrollTo({ top: 0 })
-  scrollTop.value = 0
-}
-
-defineExpose({ scrollToTop })
-
-// ============ 尺寸测量 ============
-
-/**
- * 校正基础行高。
- *
- * 取可见单元格里内容最高的那个：卡片内容行数可能不同（多一条额度明细就高一截），
- * 只看第一个会让更高的行重叠到下一行。首帧不给单元格 min-height，
- * 这样量到的是内容自然高度；之后只允许变高，避免来回抖动导致滚动位置跳。
- *
- * 量到的是单元格盒子高度，加高行里的单元格会被撑到「基础 + 额外」那么高，
- * 所以要先把所在行的额外高度减掉，否则加高行会把基础高度一路顶上去，
- * 最后所有行都变高 —— 那正是这套 itemExtra 想避免的事。
- */
-/**
- * 量可见单元格里 data-vg-grow 区块的加高，更新到 grown。
- *
- * 视口上方的行变高 / 变矮会把正在看的内容整体推开，
- * 这里按首个可见行的偏移变化同步修正 scrollTop，画面保持不动。
- */
-function measureGrow(children: HTMLElement[]): void {
-  const items = visibleItems.value
+let frame = 0
+function measure(entries: Iterable<readonly [HTMLElement, number]>): void {
+  const anchor = rowAt(top.value)
+  const previous = offsets.value.offset(anchor)
   let changed = false
-  for (let i = 0; i < children.length && i < items.length; i++) {
-    let extra = 0
-    for (const block of children[i].querySelectorAll<HTMLElement>('[data-vg-grow]')) {
-      const first = block.firstElementChild as HTMLElement | null
-      if (first) extra += Math.max(0, block.offsetHeight - first.offsetHeight)
-    }
-    // 1px 以内的差是取整误差，不算折行
-    if (extra <= 1) extra = 0
-    const key = keyOf(items[i], i)
-    if ((grown.get(key) ?? 0) === extra) continue
-    if (extra) grown.set(key, extra)
-    else grown.delete(key)
+  for (const [el, size] of entries) {
+    const id = el.dataset.row
+    if (!el.isConnected || !id || !size || sizes.get(id) === size) continue
+    const index = Number(el.dataset.index)
+    const row = rows.value[index]
+    if (!row || row.id !== id) continue
+    const prior = sizes.get(id) ?? props.estimatedHeight + row.extra
+    sizes.set(id, size)
+    if (prior === size) continue
+    offsets.value.add(index, size - prior)
     changed = true
   }
   if (!changed) return
-
-  const anchor = firstVisibleRow.value
-  const before = rowOffsets.value[anchor] ?? 0
-  grownVersion.value++
-  const delta = (rowOffsets.value[anchor] ?? 0) - before
-  const el = viewport.value
-  if (delta && el && el.scrollTop > 0) {
-    el.scrollTop += delta
-    scrollTop.value = el.scrollTop
+  revision.value++
+  // 锚点以前的卡片伸缩时让当前内容停在原处。
+  const delta = offsets.value.offset(anchor) - previous
+  if (delta && viewport.value) {
+    const old = viewport.value.scrollTop
+    const adjusted = Math.max(0, old + delta)
+    top.value = adjusted
+    void nextTick(() => {
+      if (viewport.value && viewport.value.scrollTop === old && top.value === adjusted) viewport.value.scrollTop = adjusted
+    })
   }
 }
-
-function measure(): void {
-  const el = grid.value
-  if (!el || el.children.length === 0) return
-
-  const children = Array.from(el.children) as HTMLElement[]
-  // 先记下折行带来的加高，下面量基础高度时才能把它从单元格高度里减掉
-  measureGrow(children)
-
-  let max = 0
-  for (let i = 0; i < children.length; i++) {
-    const extra = rowExtras.value[rowOfOffset(i)] ?? 0
-    max = Math.max(max, children[i].scrollHeight - extra)
+// 延后写布局，避免在 ResizeObserver 的同一轮内触发新的测量。
+// A fresh observation already targets the next layout. Several slot changes
+// before that callback need only one subscription, even for equal-height rows.
+const reported = new Map<HTMLElement, number>()
+const observed = new Map<HTMLElement, number>()
+const observer = new ResizeObserver(entries => {
+  for (const entry of entries) {
+    const el = entry.target as HTMLElement
+    const size = entry.borderBoxSize[0]?.blockSize ?? entry.contentRect.height
+    reported.set(el, size)
+    observed.set(el, size)
   }
-  if (max <= 0) return
-
-  if (!measured.value) {
-    itemHeight.value = max
-    measured.value = true
-  } else if (max > itemHeight.value + 1) {
-    itemHeight.value = max
-  }
+  if (!frame) frame = requestAnimationFrame(measureObserved)
+})
+function measureObserved(): void {
+  frame = 0
+  if (observed.size) measure(observed)
+  observed.clear()
 }
-
-let viewportObserver: ResizeObserver | null = null
-let gridObserver: ResizeObserver | null = null
-let measureFrame = 0
-
-/**
- * 把 measure 推到下一帧再执行。
- *
- * measure 会改 itemHeight，grid 高度随之变化，又会触发同一个 ResizeObserver；
- * 在回调里同步改尺寸，Chromium 判定为「这一帧还有没派发完的通知」，
- * 往控制台打一条 ResizeObserver loop completed with undelivered notifications。
- * 那条提示本身无害（浏览器会顺延到下一帧），但会刷满错误日志。
- * 放到下一帧量，写入就不在观察回调内，提示不再出现，校正效果不变。
- */
-function scheduleMeasure(): void {
-  if (measureFrame) return
-  measureFrame = requestAnimationFrame(() => {
-    measureFrame = 0
-    measure()
+// 复用的行即使高度未变也需要登记新成员的实测值。切换数据时关闭
+// 过渡，避免新卡片的用量条、选中状态从上一张卡片渐变过来。
+const settling = new Set<HTMLElement>()
+let settleTimer: ReturnType<typeof setTimeout> | undefined
+function restoreTransitions(): void {
+  for (const row of settling) row.classList.remove('vg-recycled')
+  settling.clear()
+  settleTimer = undefined
+}
+// Only reset the timer once for a render, even on a full viewport jump.
+let reused = false
+onUpdated(() => {
+  if (!reused) return
+  reused = false
+  clearTimeout(settleTimer)
+  settleTimer = setTimeout(restoreTransitions, 100)
+})
+const vMeasure: ObjectDirective<HTMLElement, string> = {
+  mounted(el) { observer.observe(el) },
+  beforeUpdate(el, binding) {
+    if (binding.value === binding.oldValue) return
+    if (el.contains(document.activeElement)) (document.activeElement as HTMLElement)?.blur()
+    if (!settling.has(el)) {
+      el.classList.add('vg-recycled')
+      settling.add(el)
+    }
+    // scroll 事件和 rAF 可能在同一次绘制以前触发。等滚动停稳再恢复过渡。
+    reused = true
+  },
+  updated(el, binding) {
+    if (binding.value === binding.oldValue) return
+    const last = reported.get(el)
+    if (last === undefined) return
+    observed.delete(el)
+    // A previously measured row of exactly the same height already has
+    // the correct offset. Keep its observer for any later size changes.
+    if (last > 0 && sizes.get(binding.value) === last) return
+    reported.delete(el)
+    // An unseen row needs an initial report even if its height is unchanged.
+    observer.unobserve(el)
+    observer.observe(el)
+  },
+  beforeUnmount(el) { observer.unobserve(el); reported.delete(el); observed.delete(el); settling.delete(el) }
+}
+let resizeFrame = 0
+const container = new ResizeObserver(([entry]) => {
+  // WebKit 在长列表的大偏移量下，视口高度会来回浮动约 1/32 像素。
+  // 与首次 clientHeight 的精度保持一致。行高仍保留小数，避免累积误差。
+  const w = entry.contentRect.width
+  const h = Math.round(entry.contentRect.height)
+  cancelAnimationFrame(resizeFrame)
+  if (w === width.value && h === height.value) return
+  resizeFrame = requestAnimationFrame(() => {
+    width.value = w
+    height.value = h
   })
-}
-
+})
 onMounted(() => {
-  const el = viewport.value
-  if (!el) return
-
-  viewportObserver = new ResizeObserver(() => {
-    viewportWidth.value = el.clientWidth
-    viewportHeight.value = el.clientHeight
-  })
-  viewportObserver.observe(el)
-  viewportWidth.value = el.clientWidth
-  viewportHeight.value = el.clientHeight
-
-  // 内容变高会带动 grid 尺寸变化，借此触发一次校正
-  if (grid.value) {
-    gridObserver = new ResizeObserver(scheduleMeasure)
-    gridObserver.observe(grid.value)
-  }
-  void nextTick(measure)
+  const el = viewport.value!
+  const css = getComputedStyle(el)
+  width.value = el.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight)
+  height.value = el.clientHeight - parseFloat(css.paddingTop) - parseFloat(css.paddingBottom)
+  container.observe(el)
 })
-
 onBeforeUnmount(() => {
-  viewportObserver?.disconnect()
-  gridObserver?.disconnect()
-  if (measureFrame) cancelAnimationFrame(measureFrame)
+  cancelAnimationFrame(resizeFrame)
+  cancelAnimationFrame(frame)
+  reported.clear()
+  observed.clear()
+  container.disconnect()
+  observer.disconnect()
+  clearTimeout(settleTimer)
+  settling.clear()
 })
-
-// 列数变化时卡片宽度变了，内容换行情况可能不同，重新量一次
-watch(columns, () => void nextTick(measure))
-
-/*
- * 可见内容变了（滚动到新的卡片、数据更新导致分组增减）就量一次折行。
- * 单元格带着 min-height，折行变化不一定改变网格尺寸，靠 ResizeObserver 捕捉不全。
- */
-watch(visibleItems, scheduleMeasure)
-
-/*
- * 视口宽度变化后重量一次，并且允许「变矮」。
- *
- * 单元格高度可能是随宽度变的：列表形态的卡片窄屏折行、宽屏收回一行。
- * 而 measure() 平时只允许变高（避免行高来回跳导致滚动位置乱窜），
- * 光调用它的话，窗口拉窄再拉回来，行高会一直卡在最宽的那个值上。
- *
- * 所以这里先把 measured 放掉：那一帧单元格不带 min-height、恢复自然高度，
- * 量到的就是当前宽度下的真实高度。拖动窗口会连续触发，用定时器等它停下来。
- */
-let remeasureTimer: ReturnType<typeof setTimeout> | undefined
-
-watch(viewportWidth, () => {
-  if (remeasureTimer) clearTimeout(remeasureTimer)
-  remeasureTimer = setTimeout(() => {
-    measured.value = false
-    // 宽度变了，标签折不折行要按新宽度重来；没在视口里的等滚到时再量
-    grown.clear()
-    grownVersion.value++
-    void nextTick(measure)
-  }, 150)
-})
-
-onBeforeUnmount(() => {
-  if (remeasureTimer) clearTimeout(remeasureTimer)
-})
+function scrollToTop(): void {
+  if (viewport.value) viewport.value.scrollTop = 0
+  top.value = 0
+}
+defineExpose({ scrollToTop })
 </script>
 
 <template>
   <div ref="viewport" class="vg-viewport" @scroll.passive="onScroll">
-    <div class="vg-canvas" :style="{ height: `${totalHeight}px` }">
-      <div ref="grid" class="vg-grid" :style="gridStyle">
-        <div
-          v-for="(item, i) in visibleItems"
-          :key="keyOf(item, i)"
-          class="vg-cell"
-          :style="cellStyle(i)"
-        >
-          <slot :item="item" :index="startIndex + i" />
-        </div>
-      </div>
+    <div class="vg-canvas" :class="{ 'vg-list': singleColumn }" :style="canvasStyle">
+      <GridCells
+        v-for="row in rendered" :key="row.slot"
+        :row="row" :row-style="rowStyle" :measure="vMeasure" :cell="slots.default"
+      />
     </div>
   </div>
 </template>
@@ -383,39 +253,18 @@ onBeforeUnmount(() => {
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  /* hover 时卡片会上移并带投影，留点内边距免得被裁掉 */
+  overflow-anchor: none;
   padding: 3px 3px 8px;
 }
-
-.vg-canvas {
-  position: relative;
-  width: 100%;
-}
-
-.vg-grid {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  display: grid;
-  /* 平移整块可见区域，比逐格定位省一大截重排 */
-  will-change: transform;
-}
-
-.vg-cell {
-  display: flex;
-  min-width: 0;
-  /*
-   * 单元格同时是尺寸查询容器：插槽里的卡片可以按「自己实际拿到的宽度」分档排版
-   * （见账号 / API Key 卡片里的 @container）。
-   * 不用媒体查询是因为侧栏能折叠、列数也会变，窗口宽度并不等于单元格宽度。
-   */
-  container-type: inline-size;
-}
-
-/* 让插槽内容撑满单元格，同排卡片高度一致 */
-.vg-cell > :deep(*) {
-  flex: 1 1 auto;
-  min-width: 0;
-}
+/* 卡片视口由外层 flex 分配宽高。只隔离滚动容器，保留每行的自然高度和测量。 */
+.vg-viewport.vg-cards { contain: strict; }
+.vg-canvas { display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; }
+.vg-row { display: grid; contain: layout style; }
+/* 只有单列列表需要按可用宽度调整布局。整列共享一个查询容器。 */
+.vg-list { container-type: inline-size; }
+.vg-row > :deep(.vg-cell) { display: flex; min-width: 0; }
+/* 卡片直接参与行网格布局，保留复用槽的 DOM 与 key。 */
+.vg-cards .vg-row > :deep(.vg-cell) { display: contents; }
+.vg-row > :deep(.vg-cell > *) { flex: 1 1 auto; min-width: 0; }
+.vg-recycled :deep(.account-card), .vg-recycled :deep(.key-card), .vg-recycled :deep(.ant-tag) { transition: none; }
 </style>

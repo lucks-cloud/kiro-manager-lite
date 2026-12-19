@@ -11,6 +11,7 @@ import { sleep, waitUntil } from './utils'
 import type { RestartIdeResult } from '../shared/types'
 import { cleanChildEnv } from './childEnv'
 import { log } from './logger'
+import { t } from './i18n'
 import { locateApp } from './proxyClientInstall'
 
 /** 每轮等待 IDE 退出的间隔 */
@@ -197,17 +198,17 @@ interface IdeActionResult {
 export async function openKiroIde(): Promise<IdeActionResult> {
   const running = await isKiroRunning()
   if (await startKiro()) {
-    return { ok: true, message: running ? 'Kiro IDE 已切换到前台' : 'Kiro IDE 已启动' }
+    return { ok: true, message: running ? t('kiro.ideBroughtToFront') : t('kiro.ideStarted') }
   }
-  return { ok: false, message: '没找到 Kiro IDE 可执行文件，请手动打开' }
+  return { ok: false, message: t('kiro.ideExecutableNotFound') }
 }
 
 /** 关闭 Kiro IDE；没在运行时直接返回 */
 export async function closeKiroIde(): Promise<IdeActionResult> {
-  if (!(await isKiroRunning())) return { ok: true, message: 'Kiro IDE 当前没有在运行' }
+  if (!(await isKiroRunning())) return { ok: true, message: t('kiro.ideNotRunning') }
   return (await quitKiro())
-    ? { ok: true, message: 'Kiro IDE 已关闭' }
-    : { ok: false, message: '未能关闭 Kiro IDE，请手动退出' }
+    ? { ok: true, message: t('kiro.ideClosed') }
+    : { ok: false, message: t('kiro.ideCloseFailed') }
 }
 
 /**
@@ -222,7 +223,7 @@ export async function restartKiroIde(): Promise<RestartIdeResult> {
     return {
       quit: false,
       started: false,
-      message: '未能退出 Kiro IDE，请手动关闭后再打开，凭证已经写入磁盘'
+      message: t('kiro.ideQuitFailed')
     }
   }
 
@@ -234,15 +235,13 @@ export async function restartKiroIde(): Promise<RestartIdeResult> {
     return {
       quit,
       started: false,
-      message: quit
-        ? '已关闭 Kiro IDE，但没找到可执行文件，请手动打开'
-        : '没找到 Kiro IDE 可执行文件，请手动打开'
+      message: quit ? t('kiro.ideClosedButNotFound') : t('kiro.ideExecutableNotFound')
     }
   }
 
   return {
     quit,
     started: true,
-    message: quit ? 'Kiro IDE 已重启' : 'Kiro IDE 已启动'
+    message: quit ? t('kiro.ideRestarted') : t('kiro.ideStarted')
   }
 }

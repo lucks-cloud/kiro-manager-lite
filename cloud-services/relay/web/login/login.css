@@ -1,0 +1,48 @@
+.login {
+  position:relative;isolation:isolate;min-height:100vh;min-height:100svh;
+  display:grid;grid-template-rows:1fr auto 1fr;justify-items:center;align-items:center;
+  background:#fff;overflow:hidden;padding-inline:20px;
+}
+[data-theme="dark"] .login {background:#0c0e14}
+.login canvas {position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+.login-theme {position:absolute;top:clamp(18px,3vw,36px);right:clamp(18px,3vw,40px)}
+.login-theme .icon-button {
+  border:1px solid var(--line);border-radius:50%;background:var(--surface);width:39px;height:39px;
+}
+.login-theme .icon-button:hover {background:var(--subtle)}
+#signin {grid-row:2;text-align:center;padding-block:88px 66px;width:min(100%,530px)}
+#signin .mark {width:78px;margin:0 auto 20px}
+#signin h1 {font-size:clamp(24px,7.85vw,44px);letter-spacing:normal;font-weight:640;line-height:1.2}
+#signin p {font-size:16px;color:var(--muted);margin-top:12px;letter-spacing:.06em}
+.login-fields {width:min(100%,390px);margin:38px auto 0;text-align:left}
+#signin .ant-input-affix-wrapper {padding:0 9px 0 18px;height:54px;border-radius:15px;font-size:15px}
+#signin .ant-input-suffix button {color:var(--muted)}
+#keyInput:is(:autofill, :-webkit-autofill) {
+  -webkit-background-clip:text;
+  background-clip:text;
+  box-shadow:inset 0 0 0 100px var(--surface);
+  -webkit-text-fill-color:var(--ink);
+  caret-color:var(--ink);
+  filter:none;
+}
+#signin input::-ms-reveal {display:none}
+#loginError {color:var(--danger);font-size:13px;margin:10px 0 0 5px}
+#enter.ant-btn {
+  margin-top:16px;height:52px;width:100%;border-radius:15px;font-weight:560;font-size:16px;letter-spacing:.04em;
+  background:var(--strong);color:var(--on-strong);border:0;gap:10px;
+}
+#enter.ant-btn:hover {opacity:.89}
+#enter .lucide {transition:transform .18s}
+#enter:hover .lucide {transform:translateX(4px)}
+.login footer {
+  grid-row:3;align-self:end;margin-bottom:clamp(20px,4.6vh,48px);
+  display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px;padding:6px 10px;
+}
+.login footer a {color:var(--brand);font-weight:550;text-underline-offset:3px}
+.login footer a:is(:hover,:focus-visible) {text-decoration:underline}
+@media(max-width:540px) {
+  #signin .mark {width:65px}
+  #signin p {font-size:14px}
+  #signin .ant-input-affix-wrapper {font-size:16px}
+  .login-fields {margin-top:32px}
+}

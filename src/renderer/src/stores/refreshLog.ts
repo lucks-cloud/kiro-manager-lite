@@ -1,9 +1,11 @@
 import { acceptHMRUpdate, defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, ref, shallowRef, toRaw } from 'vue'
 import {
   REFRESH_TASK_LOG_LIMIT,
   refreshTaskScopeOf,
+  type RefreshDetailQuery,
   type RefreshStepResult,
+  type RefreshTaskDetail,
   type RefreshTaskKind,
   type RefreshTaskLog,
   type RefreshTaskScope,
@@ -11,9 +13,11 @@ import {
   type RefreshTaskTrigger
 } from '@shared/types'
 import { toPlain } from '@/utils/ipc'
+import { t } from '@/i18n'
 
 /** 任务进行中时多久落一次盘：中途退出也能留下大部分结果 */
 const RUNNING_SAVE_MS = 10_000
+export const DETAIL_PAGE_SIZE = 50
 
 /** 一个账号的分步结果；没有执行的步骤不传 */
 export interface RefreshSteps {
@@ -22,15 +26,34 @@ export interface RefreshSteps {
 }
 
 /** 一条进行中的任务日志的写入句柄 */
-export interface RefreshTaskRecorder {
+interface RefreshTaskRecorder {
   /** 这条日志的 id，界面上点进度条打开它 */
   readonly id: string
   record(accountId: string, email: string, steps: RefreshSteps): void
   finish(status: Exclude<RefreshTaskStatus, 'running'>): void
 }
 
-const KEY_STEP_LABEL = '刷新密钥'
-const USAGE_STEP_LABEL = '刷新用量'
+interface TaskWrite {
+  offset: number
+  pending: boolean
+  writing?: Promise<void>
+}
+
+/** 仅复制这次要发的明细。旧主进程全量写成功但不回报长度，后续仍发全量。 */
+async function send(entry: RefreshTaskLog, offset: number): Promise<'saved' | 'legacy' | null> {
+  const raw = toRaw(entry)
+  const count = raw.items.length
+  try {
+    const result = offset
+      ? await window.api.upsertRefreshTaskLog(toPlain({ ...raw, items: raw.items.slice(offset) }), offset)
+      : await window.api.upsertRefreshTaskLog(toPlain(raw))
+    if (!result.success) return null
+    if (result.data?.savedItems === count) return 'saved'
+    return !offset && result.data == null ? 'legacy' : null
+  } catch {
+    return null
+  }
+}
 
 /** 这类任务会执行哪些步骤 */
 export function kindSteps(kind: RefreshTaskKind): { key: boolean; usage: boolean } {
@@ -47,16 +70,71 @@ function trimPerScope(list: RefreshTaskLog[]): RefreshTaskLog[] {
   })
 }
 
-/**
- * 账号刷新任务日志（设置 → 账号刷新 → 任务管理）。
- * 数据落在主进程的独立 store 里，这里持有一份最新在前的副本供界面展示。
- */
+function validPage(entry: RefreshTaskDetail, requested: number): boolean {
+  const page = entry.detailPage
+  if (!page || typeof page.version !== 'string' || !page.version || !Array.isArray(page.indices)) return false
+  const { total, matched, okCount, indices } = page
+  if (![total, matched, okCount].every(n => Number.isSafeInteger(n) && n >= 0)
+    || matched > total || okCount > total) return false
+  const actual = Math.min(requested, Math.max(1, Math.ceil(matched / DETAIL_PAGE_SIZE)))
+  return page.page === actual && entry.items.length === indices.length
+    && indices.length === Math.min(DETAIL_PAGE_SIZE, matched - (actual - 1) * DETAIL_PAGE_SIZE)
+    && indices.every((n, i) => Number.isSafeInteger(n) && n >= 0 && n < (i ? indices[i - 1] : total))
+}
+
+/** 旧版可能忽略参数返回整表，也可能拒绝额外参数。仅在用户主动读历史时兼容它。 */
+async function readHistory(
+  current: () => boolean,
+  id?: string,
+  query: RefreshDetailQuery = { page: 1, filter: 'all', keyword: '' }
+): Promise<RefreshTaskDetail[] | null> {
+  for (const legacy of [false, true]) {
+    if (!current()) return null
+    try {
+      const result = legacy
+        ? await window.api.listRefreshTaskLogs()
+        : id === undefined
+          ? await window.api.listRefreshTaskLogs('summary')
+          : await window.api.listRefreshTaskLogs('detail', id, query)
+      if (!current()) return null
+      if (!result.success || !Array.isArray(result.data)) continue
+      if (id === undefined) return result.data.map((log) => ({ ...log, items: [] }))
+      const match = result.data.find((log) => log.id === id)
+      if (!match) return []
+      if (!Array.isArray(match.items)) continue
+      if (match.detailPage) {
+        if (!legacy && validPage(match, query.page)) return [match]
+        continue
+      }
+      if (match.items.length >= match.success + match.failed) return [match]
+    } catch {
+      // 旧协议也读不到时由弹窗显示失败，允许重试。
+    }
+  }
+  return null
+}
+
 export const useRefreshLogStore = defineStore('refreshLog', () => {
-  const logs = ref<RefreshTaskLog[]>([])
-  let loaded: Promise<void> | null = null
+  // 只有本页创建的记录可以写回。旧记录只缓存摘要，逐条结果随详情弹窗释放。
+  const local = ref<RefreshTaskLog[]>([])
+  const summaries = shallowRef<RefreshTaskLog[]>([])
+  const released = new WeakSet<RefreshTaskLog>()
+  const writes = new Map<RefreshTaskLog, TaskWrite>()
+  const clearing = { account: 0, apikey: 0 }
+  const logs = computed(() => {
+    const own = new Set(local.value.map((log) => log.id))
+    const merged = [...local.value, ...summaries.value.filter((log) => !own.has(log.id))]
+    return trimPerScope(merged.sort((a, b) => b.startedAt - a.startedAt))
+  })
+  let revision = 0
+  const clearedAt = { account: 0, apikey: 0 }
 
   /** 正在查看「刷新结果」的任务 id；任何地方（任务管理、标题栏进度）都可以设置它来打开详情 */
   const detailId = ref<string | null>(null)
+  const detail = shallowRef<RefreshTaskDetail | null>(null)
+  const detailError = ref(false)
+  const detailLoading = ref(false)
+  let detailRequest = 0
 
   /** 某一类的日志（最新在前） */
   function logsOf(scope: RefreshTaskScope): RefreshTaskLog[] {
@@ -65,51 +143,113 @@ export const useRefreshLogStore = defineStore('refreshLog', () => {
 
   /** API Key 刷新当前进行中的那条（同一时间只有一轮在跑）；账号刷新的日志 id 由 accounts store 按通道记录 */
   const runningApiKeyLog = computed(
-    () => logs.value.find((log) => log.status === 'running' && log.kind === 'apikey') ?? null
+    () => local.value.find((log) => log.status === 'running' && log.kind === 'apikey') ?? null
   )
 
-  function openDetail(id: string): void {
+  function openDetail(id: string): Promise<void> {
+    detailRequest = 0
+    detail.value = null
+    detailError.value = false
+    detailLoading.value = false
     detailId.value = id
+    detail.value = local.value.find((log) => log.id === id && !released.has(log)) ?? null
+    return detail.value ? Promise.resolve() : requestDetail(id)
+  }
+
+  async function requestDetail(id: string, query?: RefreshDetailQuery): Promise<void> {
+    const request = ++revision
+    detailRequest = request
+    detailLoading.value = true
+    const entry = (await readHistory(() => request === detailRequest, id, query))?.[0]
+    if (request !== detailRequest) return
+    detailLoading.value = false
+    if (!entry) {
+      detail.value = null
+      detailError.value = true
+    } else if (clearedAt[refreshTaskScopeOf(entry.kind)] > request) closeDetail()
+    else detail.value = entry
+  }
+
+  async function loadDetailPage(query: RefreshDetailQuery): Promise<void> {
+    if (detail.value?.detailPage) await requestDetail(detail.value.id, query)
   }
 
   function closeDetail(): void {
+    detailRequest = 0
+    detail.value = null
     detailId.value = null
+    detailLoading.value = false
+    detailError.value = false
   }
 
-  function load(force = false): Promise<void> {
-    if (!loaded || force) {
-      /*
-       * 本页面的第一次加载顺带清理残留：强制重新加载页面时主进程没重启，
-       * 上一个页面开的任务在主进程里仍是「进行中」，却再也不会有人更新它。
-       * 只保留本页面自己开的任务（内存里的），其余「进行中」一律标成已中止。
-       * 关闭软件后冷启动的情况由主进程读盘时处理。
-       */
-      const request = loaded
-        ? window.api.listRefreshTaskLogs()
-        : window.api.abortStaleRefreshTaskLogs(logs.value.map((log) => log.id))
-      loaded = request.then((res) => {
-        if (!res.success || !res.data) return
-        // 加载期间可能已经开了新任务，按 id 合并，内存里的优先
-        const local = new Map(logs.value.map((log) => [log.id, log]))
-        const merged = [...logs.value]
-        for (const log of res.data) if (!local.has(log.id)) merged.push(log)
-        merged.sort((a, b) => b.startedAt - a.startedAt)
-        logs.value = trimPerScope(merged)
-      })
+  async function cleanup(legacy = false): Promise<boolean> {
+    try {
+      const result = legacy
+        ? await window.api.abortStaleRefreshTaskLogs(local.value.map((log) => log.id))
+        : await window.api.abortStaleRefreshTaskLogs([], 'cleanup')
+      return result.success
+    } catch {
+      return false
     }
-    return loaded
   }
 
-  // 应用启动即清理一次，不必等用户打开任务管理
-  void load()
+  // 页面重载后先中止上个页面残留的任务。启动不读取历史，也不把旧版返回的整表留在 Promise 里。
+  let cleaned = cleanup()
+  let loaded: Promise<boolean> | null = null
+  function load(force = false): Promise<boolean> {
+    if (loaded && !force) return loaded
+    const started = ++revision
+    const request: Promise<boolean> = cleaned.then(async (ok) => {
+      if (loaded !== request) return true
+      if (!ok) cleaned = cleanup(true)
+      const rows = (ok || (await cleaned)) ? await readHistory(() => loaded === request) : null
+      if (loaded !== request) return true
+      if (!rows) {
+        loaded = null
+        return false
+      }
+      // 清空与读取交错时，只丢弃被清空的那一类旧摘要。
+      summaries.value = rows.filter((row) => clearedAt[refreshTaskScopeOf(row.kind)] < started)
+      return true
+    })
+    loaded = request
+    return request
+  }
+
+  // 同一任务只允许一个在途写入。等待期间仅标记需要再写，不保存中间副本。
+  async function flush(entry: RefreshTaskLog, state: TaskWrite, scope: RefreshTaskScope): Promise<void> {
+    while (state.pending && !clearing[scope]) {
+      state.pending = false
+      const count = entry.items.length
+      const final = entry.status !== 'running'
+      const offset = state.offset
+      const result = await send(entry, offset)
+      state.offset = result === 'saved' ? count : 0
+      // 增量基线丢失或回复不完整时，用最新状态重发一次全量。
+      if (!result && offset) state.pending = true
+      if (final && !state.pending) {
+        writes.delete(entry)
+        if (result) {
+          // 已打开的弹窗继续持有明细，关掉后只剩摘要。
+          if (detail.value === entry) detail.value = { ...entry }
+          released.add(entry)
+          entry.items = []
+        }
+      }
+    }
+    state.writing = undefined
+  }
 
   function save(entry: RefreshTaskLog): void {
-    void window.api.upsertRefreshTaskLog(toPlain(entry))
+    const state = writes.get(entry)
+    if (!state) return
+    state.pending = true
+    const scope = refreshTaskScopeOf(entry.kind)
+    if (!state.writing && !clearing[scope]) state.writing = flush(entry, state, scope)
   }
 
   function begin(kind: RefreshTaskKind, trigger: RefreshTaskTrigger, total: number): RefreshTaskRecorder {
-    void load()
-    logs.value.unshift({
+    local.value.unshift({
       id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
       kind,
       trigger,
@@ -122,25 +262,31 @@ export const useRefreshLogStore = defineStore('refreshLog', () => {
       status: 'running',
       items: []
     })
-    logs.value = trimPerScope(logs.value)
+    local.value = trimPerScope(local.value)
     // 取回响应式代理，后续修改才会刷新界面
-    const entry = logs.value[0]
+    const entry = local.value[0]
+    writes.set(entry, { offset: 0, pending: false })
     save(entry)
 
     let lastSave = Date.now()
     return {
       id: entry.id,
       record(accountId, email, steps) {
+        if (entry.status !== 'running') return
         const { key, usage } = steps
         const failures: string[] = []
-        if (key && !key.ok) failures.push(`${KEY_STEP_LABEL}失败：${key.error || '未知错误'}`)
-        if (usage && !usage.ok) failures.push(`${USAGE_STEP_LABEL}失败：${usage.error || '未知错误'}`)
+        if (key && !key.ok) {
+          failures.push(t('accountTasks.refreshKeyFailed', { error: key.error || t('accountTasks.unknownError') }))
+        }
+        if (usage && !usage.ok) {
+          failures.push(t('accountTasks.refreshUsageFailed', { error: usage.error || t('accountTasks.unknownError') }))
+        }
         const ok = failures.length === 0
         entry.items.push({
           accountId,
           email,
           ok,
-          error: ok ? undefined : failures.join('；'),
+          error: ok ? undefined : failures.join(t('accountTasks.failureSeparator')),
           key,
           usage,
           at: Date.now()
@@ -155,6 +301,7 @@ export const useRefreshLogStore = defineStore('refreshLog', () => {
         }
       },
       finish(status) {
+        if (entry.status !== 'running') return
         entry.status = status
         entry.finishedAt = Date.now()
         save(entry)
@@ -163,19 +310,48 @@ export const useRefreshLogStore = defineStore('refreshLog', () => {
   }
 
   /** 只清这一类；进行中的任务还会继续写，保留它们 */
-  async function clear(scope: RefreshTaskScope): Promise<number> {
-    const keep = logs.value.filter(
-      (log) => refreshTaskScopeOf(log.kind) !== scope || log.status === 'running'
-    )
-    const running = keep.filter((log) => refreshTaskScopeOf(log.kind) === scope)
-    const res = await window.api.clearRefreshTaskLogs(scope)
-    logs.value = keep
-    for (const log of running) save(log)
-    if (detailId.value && !keep.some((log) => log.id === detailId.value)) detailId.value = null
-    return Math.max(0, (res.data?.cleared ?? 0) - running.length)
+  async function clear(scope: RefreshTaskScope): Promise<number | null> {
+    const own = [...new Set([...local.value, ...writes.keys()])].filter((log) => refreshTaskScopeOf(log.kind) === scope)
+    const running = own.filter((log) => log.status === 'running')
+    const remove = new Set(own.filter((log) => log.status !== 'running').map((log) => log.id))
+    // 先等本类已发的写入返回。清理期间开始或完成的任务在清理后再写，另一类照常运行。
+    clearing[scope]++
+    try {
+      const pending = own.map((log) => writes.get(log)?.writing).filter(Boolean)
+      if (pending.length) await Promise.all(pending)
+      const res = await window.api.clearRefreshTaskLogs(scope).catch(() => null)
+      if (!res?.success || !res.data) return null
+      clearedAt[scope] = ++revision
+      const opened = detail.value ?? logs.value.find((log) => log.id === detailId.value)
+      local.value = local.value.filter((log) => !remove.has(log.id))
+      summaries.value = summaries.value.filter((log) => refreshTaskScopeOf(log.kind) !== scope)
+      for (const log of own) {
+        const state = writes.get(log)
+        if (!state) continue
+        if (remove.has(log.id)) writes.delete(log)
+        else {
+          state.offset = 0
+          state.pending = true
+        }
+      }
+      if (opened && refreshTaskScopeOf(opened.kind) === scope && !local.value.some((log) => log.id === opened.id)) {
+        closeDetail()
+      }
+      return Math.max(0, res.data.cleared - running.length)
+    } finally {
+      clearing[scope]--
+      if (!clearing[scope]) {
+        for (const [log, state] of writes) {
+          if (state.pending && refreshTaskScopeOf(log.kind) === scope) save(log)
+        }
+      }
+    }
   }
 
-  return { logs, logsOf, runningApiKeyLog, detailId, openDetail, closeDetail, load, begin, clear }
+  return {
+    logs, logsOf, runningApiKeyLog, detailId, detail, detailError, detailLoading,
+    openDetail, loadDetailPage, closeDetail, load, begin, clear
+  }
 })
 
 if (import.meta.hot) import.meta.hot.accept(acceptHMRUpdate(useRefreshLogStore, import.meta.hot))

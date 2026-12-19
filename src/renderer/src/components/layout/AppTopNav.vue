@@ -8,29 +8,42 @@ import ThemeModeIcon from '@/components/common/ThemeModeIcon.vue'
 import { useSettingsStore } from '@/stores/settings'
 import { useUpdateStore } from '@/stores/update'
 import { useAppNav } from './useAppNav'
+import { useOverflowMenu } from './useOverflowMenu'
 
 const settingsStore = useSettingsStore()
 const updateStore = useUpdateStore()
-const { items, selectedKeys, navigate, goHome, darkModeLabel, toggleDark } = useAppNav()
+const { items, selectedKeys, navigate, preparePage, goHome, darkModeLabel, toggleDark } = useAppNav()
+
+const { Menu, failed, loadMenu } = useOverflowMenu()
 </script>
 
 <template>
   <header class="app-topnav">
     <!-- 点 logo 回主页；点「新版本」角标打开更新弹窗 -->
-    <div class="topnav-logo" role="link" aria-label="回到主页" @click="goHome">
+    <div class="topnav-logo" role="link" :aria-label="$t('app.backHome')" @click="goHome">
       <img class="brand-logo" :src="kiroLogo" alt="Kiro Manager Lite" />
-      <span v-if="updateStore.hasUpdate" class="topnav-badge" @click.stop="updateStore.showModal">新版本</span>
+      <span v-if="updateStore.hasUpdate" class="topnav-badge" @click.stop="updateStore.showModal">{{ $t('app.newVersionBadge') }}</span>
     </div>
 
-    <a-menu
+    <Menu
+      v-if="Menu"
       :selected-keys="selectedKeys"
       mode="horizontal"
       class="topnav-menu"
       @click="navigate"
     >
       <!-- 顶部横排只放文字，不带图标：一行能多放几项，也更干净 -->
-      <a-menu-item v-for="item in items" :key="item.key">{{ item.label }}</a-menu-item>
-    </a-menu>
+      <template v-for="item in items" :key="item.key">
+        <!-- 分组（大模型网关）：悬停展开下拉的二级菜单 -->
+        <Menu.SubMenu v-if="item.children" :key="item.key" :title="item.label">
+          <Menu.Item v-for="child in item.children" :key="child.key" @pointerdown.left="preparePage(child.key)">{{ child.label }}</Menu.Item>
+        </Menu.SubMenu>
+        <Menu.Item v-else :key="item.key" @pointerdown.left="preparePage(item.key)">{{ item.label }}</Menu.Item>
+      </template>
+    </Menu>
+    <div v-else class="topnav-menu" :aria-busy="!failed">
+      <button v-if="failed" type="button" @click="loadMenu">{{ $t('common.retry') }}</button>
+    </div>
 
     <a-tooltip :title="darkModeLabel" placement="bottomRight">
       <!--

@@ -272,11 +272,11 @@ onBeforeUnmount(endDrag)
 <template>
   <div class="field-picker">
     <div class="field-head">
-      <span class="field-title">导出字段</span>
+      <span class="field-title">{{ $t('accountIo.fieldsTitle') }}</span>
       <span class="field-actions">
-        <span class="muted">已选 {{ checkedCount }} 项 · 点击勾选，长按拖动排序</span>
+        <span class="muted">{{ $t('accountIo.fieldsHint', { count: checkedCount }) }}</span>
         <a-button v-if="!isDefault" type="link" size="small" class="reset-link" @click="resetDefault">
-          恢复默认
+          {{ $t('accountIo.restoreDefault') }}
         </a-button>
       </span>
     </div>
@@ -290,14 +290,14 @@ onBeforeUnmount(endDrag)
         :class="{ on: field.on, lifted: dragKey === field.key }"
         :data-key="field.key"
         :style="chipStyle(field.key)"
-        :title="noteOf(field.key) ?? (showImportHint && !importable(field.key) ? '仅用于查看，导入时不会读取' : undefined)"
+        :title="noteOf(field.key) ?? (showImportHint && !importable(field.key) ? $t('accountIo.fieldViewOnlyTip') : undefined)"
         @mousedown="startPress(field.key, $event)"
         @click="onChipClick(field.key)"
       >
         <HolderOutlined class="chip-handle" />
         <a-checkbox :checked="field.on" class="chip-check" tabindex="-1" @click.prevent />
         <span class="chip-label">{{ labelOf(field.key) }}</span>
-        <span v-if="showImportHint && !importable(field.key)" class="chip-note">查看</span>
+        <span v-if="showImportHint && !importable(field.key)" class="chip-note">{{ $t('accountIo.fieldViewOnly') }}</span>
       </button>
       </template>
     </div>

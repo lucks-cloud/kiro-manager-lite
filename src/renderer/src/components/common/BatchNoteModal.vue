@@ -7,6 +7,7 @@
  */
 import { computed, ref } from 'vue'
 import { message } from 'ant-design-vue'
+import { t } from '@/i18n'
 
 const props = defineProps<{
   ids: string[]
@@ -26,7 +27,7 @@ const note = ref(props.initial ?? '')
 const single = computed(() => props.ids.length === 1)
 
 function submit(): void {
-  if (!props.ids.length) return void message.info(`没有选中的${props.entity}`)
+  if (!props.ids.length) return void message.info(t('components.noSelection', { entity: props.entity }))
   emit('submit', note.value)
 }
 </script>
@@ -34,27 +35,25 @@ function submit(): void {
 <template>
   <a-modal
     :open="true"
-    :title="single ? '设置备注' : '批量设置备注'"
+    :title="single ? $t('components.noteSet') : $t('components.noteBatchSet')"
     centered
     width="520px"
-    ok-text="保存"
-    cancel-text="取消"
+    :ok-text="$t('common.save')"
+    :cancel-text="$t('common.cancel')"
     :confirm-loading="props.saving"
     @ok="submit"
     @cancel="emit('close')"
   >
     <p class="muted tip">
-      <template v-if="single">留空则清空该{{ props.entity }}的备注。</template>
+      <template v-if="single">{{ $t('components.noteSingleTip', { entity: props.entity }) }}</template>
       <template v-else>
-        将覆盖所选 {{ props.ids.length }} 个{{ props.entity }}的备注；留空则清空这些{{
-          props.entity
-        }}的备注。
+        {{ $t('components.noteBatchTip', { count: props.ids.length, entity: props.entity }) }}
       </template>
     </p>
     <a-textarea
       v-model:value="note"
       :rows="3"
-      :placeholder="props.placeholder ?? '例如：主力号 / 待观察 / 某渠道'"
+      :placeholder="props.placeholder ?? $t('components.notePlaceholder')"
       allow-clear
       @press-enter="submit"
     />

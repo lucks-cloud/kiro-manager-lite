@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { visibleInterval } from '@/utils/visibleInterval'
+import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue'
 import { message } from 'ant-design-vue'
 import {
-  BarChartOutlined,
   DeleteOutlined,
   DownloadOutlined,
   GlobalOutlined,
@@ -11,29 +11,46 @@ import {
 import { formatDateTime } from '@/utils/format'
 import { copyText } from '@/utils/ui'
 import type { OutboundDomainEntry, OutboundRequestEvent } from '@shared/types'
+import { t } from '@/i18n'
 
-const list = ref<OutboundDomainEntry[]>([])
-let timer: ReturnType<typeof setInterval> | null = null
-/** 上一次列表的内容签名：内容没变就不重新赋值，避免 2 秒轮询把整块重渲染 */
-let lastSig = ''
+const list = shallowRef<OutboundDomainEntry[]>([])
+let stop: (() => void) | undefined
+let current: ReturnType<typeof window.api.getOutboundDomains> | undefined
 
-async function load(): Promise<void> {
-  const res = await window.api.getOutboundDomains()
-  if (!res.success || !res.data) return
-  // 固定按「首次出现时间」升序：新域名追加到末尾，已有的不随 lastAt 变化而跳位，消除闪烁
-  const next = [...res.data].sort((a, b) => a.firstAt - b.firstAt)
-  const sig = next.map((d) => `${d.host}:${d.count}`).join('|')
-  if (sig === lastSig) return
-  lastSig = sig
-  list.value = next
+function invalidate(): void {
+  current = undefined
+}
+
+async function load(): Promise<boolean | undefined> {
+  if (current) return
+  const request = window.api.getOutboundDomains()
+  current = request
+  try {
+    const res = await request
+    if (current !== request) return
+    if (!res.success || !res.data) return false
+    // 首次出现时间相同时沿用后台顺序，避免更新访问次数时条目来回跳动。
+    const next = res.data.sort((a, b) => a.firstAt - b.firstAt)
+    const old = list.value
+    if (old.length !== next.length || next.some((d, i) => {
+      const prev = old[i]
+      return d.host !== prev.host || d.count !== prev.count || d.firstAt !== prev.firstAt ||
+        d.lastAt !== prev.lastAt || d.sample !== prev.sample || d.apex !== prev.apex
+    })) list.value = next
+    return true
+  } catch {
+    return false
+  } finally {
+    if (current === request) invalidate()
+  }
 }
 
 async function clear(): Promise<void> {
   const res = await window.api.clearOutboundDomains()
-  if (!res.success) return void message.error(res.error || '清空失败')
+  if (!res.success) return void message.error(res.error || t('tools.outboundClearFailed'))
+  invalidate()
   list.value = []
-  lastSig = ''
-  message.success('已清空出站域名统计')
+  message.success(t('tools.outboundCleared'))
 }
 
 const totalHosts = computed(() => list.value.length)
@@ -58,7 +75,9 @@ async function openDetail(host?: string): Promise<void> {
 }
 
 const detailTitle = computed(() =>
-  detailHost.value ? `出站明细 · ${detailHost.value}` : '出站明细 · 全部域名'
+  detailHost.value
+    ? t('tools.outboundDetailTitleHost', { host: detailHost.value })
+    : t('tools.outboundDetailTitleAll')
 )
 
 /** 时间戳（yyyymmdd-hhmmss），用于导出文件名 */
@@ -72,27 +91,27 @@ function stamp(): string {
 async function downloadDetail(): Promise<void> {
   if (!events.value.length) return
   const sheet = {
-    name: '出站明细',
+    name: t('tools.outboundSheetName'),
     columns: [
-      { title: '时间', width: 22, format: 'datetime' as const },
-      { title: '域名', width: 34 },
-      { title: '完整地址', width: 90, format: 'link' as const }
+      { title: t('tools.outboundColTime'), width: 22, format: 'datetime' as const },
+      { title: t('tools.outboundColHost'), width: 34 },
+      { title: t('tools.outboundColUrl'), width: 90, format: 'link' as const }
     ],
     rows: events.value.map((e) => [e.at, e.host, e.url])
   }
   const scope = detailHost.value ? detailHost.value.replace(/[^\w.-]/g, '_') : 'all'
   const res = await window.api.exportToXlsx(sheet, `outbound-${scope}-${stamp()}.xlsx`)
-  if (!res.success) message.error(res.error || '导出失败')
-  else if (res.data?.saved) message.success('明细已导出')
+  if (!res.success) message.error(res.error || t('tools.outboundExportFailed'))
+  else if (res.data?.saved) message.success(t('tools.outboundExported'))
 }
 
 onMounted(() => {
-  void load()
-  // 边用边更新：应用发起新请求 / 内置浏览器导航后，这里每 2 秒刷新一次
-  timer = setInterval(() => void load(), 2000)
+  stop = visibleInterval(load, 2000)
 })
 onUnmounted(() => {
-  if (timer) clearInterval(timer)
+  stop?.()
+  stop = undefined
+  invalidate()
 })
 </script>
 
@@ -102,46 +121,48 @@ onUnmounted(() => {
       <div class="kal-tool-main">
         <div class="kal-tool-title">
           <GlobalOutlined />
-          <strong>出站域名统计</strong>
-          <a-tag color="blue">{{ totalHosts }} 个域名</a-tag>
+          <strong>{{ $t('tools.outboundTitle') }}</strong>
+          <a-tag color="blue">{{ $t('tools.outboundHostCount', { count: totalHosts }) }}</a-tag>
         </div>
         <div class="kal-tool-desc">
-          记录本应用对外访问过的所有域名，按完整主机名去重。涵盖账号 / 密钥的令牌刷新、积分与用量查询、
-          在线登录、对话转发，以及内置浏览器打开的页面（如 Stripe 账单、Kiro 官网后台）。
+          {{ $t('tools.outboundCardDesc') }}
         </div>
         <div class="kal-tool-hint">
-          只要本应用对外发起请求、或内置浏览器打开某个页面，其目标域名就会登记在这里（含二 / 三 / 四级子域各自去重）。
-          只记录域名、地址与时间，不记录请求内容与查询参数；统计保存在内存中，重启应用后清零。
+          {{ $t('tools.outboundHint') }}
         </div>
       </div>
       <a-space>
         <a-button size="small" :disabled="!totalRequests" @click="openDetail()">
           <template #icon><ProfileOutlined /></template>
-          明细
+          {{ $t('tools.outboundDetail') }}
         </a-button>
         <a-button size="small" danger :disabled="!totalHosts" @click="clear">
           <template #icon><DeleteOutlined /></template>
-          清空
+          {{ $t('common.clear') }}
         </a-button>
       </a-space>
     </div>
 
     <div v-if="totalHosts" class="summary muted">
-      共 {{ totalHosts }} 个域名、{{ totalRequests }} 次出站请求
+      {{ $t('tools.outboundSummary', { hosts: totalHosts, requests: totalRequests }) }}
     </div>
 
     <!-- 一个域名一个标签 -->
     <div v-if="totalHosts" class="domain-tags">
       <span v-for="d in list" :key="d.host" class="domain-tag">
-        <span class="dt-host mono" :title="d.sample">{{ d.host }}</span>
+        <a
+          class="dt-host mono"
+          role="button"
+          tabindex="0"
+          :title="$t('tools.outboundHostTip', { sample: d.sample })"
+          @click="openDetail(d.host)"
+          @keydown.enter="openDetail(d.host)"
+        >{{ d.host }}</a>
         <span class="dt-count">{{ d.count }}</span>
-        <a class="dt-stats" title="查看该域名的出站明细" @click="openDetail(d.host)">
-          <BarChartOutlined />
-        </a>
       </span>
     </div>
 
-    <div v-else class="empty muted">暂无出站记录。应用对外发起请求或内置浏览器打开页面后就会显示在这里。</div>
+    <div v-else class="empty muted">{{ $t('tools.outboundEmpty') }}</div>
 
     <a-modal
       v-model:open="detailOpen"
@@ -152,7 +173,7 @@ onUnmounted(() => {
       <a-spin :spinning="detailLoading">
         <div class="detail-body">
           <div class="detail-meta muted">
-            共 {{ events.length }} 条记录（最近在前）
+            {{ $t('tools.outboundDetailCount', { count: events.length }) }}
           </div>
           <div class="detail-list">
             <div v-for="(ev, i) in events" :key="i" class="detail-row">
@@ -161,20 +182,20 @@ onUnmounted(() => {
                 class="ev-url mono"
                 role="button"
                 tabindex="0"
-                :title="`${ev.url}\n（点击复制）`"
-                @click="copyText(ev.url, '地址已复制')"
+                :title="$t('tools.outboundUrlTip', { url: ev.url })"
+                @click="copyText(ev.url, $t('tools.outboundUrlCopied'))"
               >{{ ev.url }}</a>
             </div>
-            <div v-if="!detailLoading && !events.length" class="empty muted">没有明细记录。</div>
+            <div v-if="!detailLoading && !events.length" class="empty muted">{{ $t('tools.outboundNoDetail') }}</div>
           </div>
         </div>
       </a-spin>
 
       <template #footer>
-        <a-button @click="detailOpen = false">关闭</a-button>
+        <a-button @click="detailOpen = false">{{ $t('common.close') }}</a-button>
         <a-button type="primary" :disabled="!events.length" @click="downloadDetail">
           <template #icon><DownloadOutlined /></template>
-          下载明细
+          {{ $t('tools.outboundDownload') }}
         </a-button>
       </template>
     </a-modal>
@@ -187,7 +208,7 @@ onUnmounted(() => {
 
 .summary { margin-top: 14px; font-size: 12px; }
 
-/* 一个域名一个标签：圆角 chip，内含主机名、次数徽标、统计图标 */
+/* 一个域名一个标签：圆角 chip，内含主机名与次数徽标；点主机名打开该域名的出站明细 */
 .domain-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .domain-tag {
   display: inline-flex;
@@ -200,7 +221,21 @@ onUnmounted(() => {
   background: var(--kal-block-bg);
   font-size: 12.5px;
 }
-.dt-host { max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* a 标签默认是链接色，这里先跟随正文，悬停 / 键盘聚焦时再变主题色 */
+.dt-host {
+  max-width: 420px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: inherit;
+  cursor: pointer;
+  transition: color 0.15s;
+}
+.dt-host:hover,
+.dt-host:focus-visible {
+  color: var(--kal-primary);
+  outline: none;
+}
 .dt-count {
   flex: 0 0 auto;
   min-width: 18px;
@@ -215,15 +250,6 @@ onUnmounted(() => {
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
-.dt-stats {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  color: var(--kal-muted);
-  cursor: pointer;
-  transition: color 0.15s;
-}
-.dt-stats:hover { color: var(--kal-primary); }
 
 .empty { margin-top: 16px; font-size: 12px; }
 

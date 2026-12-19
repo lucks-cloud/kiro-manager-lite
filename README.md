@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.0.52-6c5ce7" alt="version">
+  <img src="https://img.shields.io/badge/version-1.0.53-6c5ce7" alt="version">
   <img src="https://img.shields.io/badge/updated-2026--11--09-2f9e44" alt="updated">
   <img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="license">
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey" alt="platform">
@@ -22,6 +22,15 @@
 </p>
 
 ---
+
+<p align="center">
+  <strong>简体中文</strong> ·
+  <a href="docs/en/README.md">English</a> ·
+  <a href="docs/zh-TW/README.md">繁體中文</a> ·
+  <a href="docs/ja/README.md">日本語</a> ·
+  <a href="docs/ko/README.md">한국어</a> ·
+  <a href="docs/vi/README.md">Tiếng Việt</a>
+</p>
 
 ## ✨ 功能特性
 
@@ -90,13 +99,13 @@
 - 自动探测当前 Kiro 版本是否真正支持自定义网关端点，并监视配置被 IDE 回写后的自动恢复
 - 按真实请求统计请求数、成功率、RPM 和服务端权威积分消耗，辅助请求与对话请求分开计数
 - 网关调用历史按分钟聚合并持久化，可查看请求数 / 成功率 / 积分曲线、明细和汇总数据
-- 可选「网关错误自动续接」，按状态码、次数和固定间隔重试可恢复错误，不掩盖额度耗尽问题
+- 可选「网关错误自动续接」（API Key 接管卡片上设置按钮右侧的图标），按状态码、次数和固定间隔重试可恢复错误，不掩盖额度耗尽问题；网关运行中修改也立即生效
 
 ### 🔁 本地反代
 
 把账号池转成标准的大模型接口，Claude Code、Codex、Cursor、VS Code 等客户端直接当作自己的模型服务来用。
 
-12 个客户端的接入效果见 **[一键接入实测截图](docs/proxy/proxy-clients.md)**。
+12 个客户端的接入效果见 **[一键接入实测截图](docs/zh-CN/proxy-clients.md)**。
 
 **接口与协议**
 
@@ -126,7 +135,8 @@
 **一键接入客户端**
 
 - 命令行：Claude Code、Codex CLI、DeepSeek Harness Web，给出启动命令并可直接打开终端运行
-- 桌面应用：Claude 桌面版（3P）、Codex 桌面版、DeepSeek Harness 桌面版、Cursor（CCursor）、VS Code（Copilot 自定义端点）、WorkBuddy、Qoder CN、ZCode、Kimi Code
+- 桌面应用：Claude 桌面版（3P）、Codex 桌面版、DeepSeek Harness 桌面版、Cursor（Cursor++）、VS Code（Copilot 自定义端点）、WorkBuddy、Qoder CN、ZCode、Kimi Code
+- **Cursor** — 首次接入会离线安装内置的 Cursor++ 并修改 Cursor 程序文件，无需 npx。写入配置时会关闭 Cursor 的 HTTP/2。请完全退出并重新打开 Cursor，然后在模型选择器中选择已接入的模型。还原会移除本应用写入的供应商并恢复 HTTP/2 设置，保留 Cursor++ 和其他供应商。
 - 写入前检测是否安装并完整备份。共用的配置文件只改我们那一部分，还原也只摘掉这部分，你自己的设置原样保留
 - 模型、上下文上限与推理档位按账号实时写入；检测到系统代理拦截回环地址时提前提示
 
@@ -152,9 +162,8 @@
 ### 🧰 常用工具
 
 - **自动同意 AI 操作**：配置 Kiro 的命令、文件和网络操作权限，开启前明确展示安全风险，关闭时原样恢复
-- **网关错误自动续接**：集中配置重试状态码、次数与间隔
 - **机器码重置与恢复**：一次性重置 Kiro IDE 分散在 `storage.json`、`machineid`、`state.vscdb` 与共享 `deviceid` 四处的设备标识（只改一处 IDE 会从别处读回）；首次重置前自动备份原始值，可一键恢复，每项都能复制或定位文件；写入前自动关闭正在运行的 IDE
-- **网络检测**：查看当前出口 IP 的国家、地区、运营商与时区，一键测试 GitHub、Google、YouTube、Kiro、Amazon 的连通性与延迟；走设置里的代理，看到的就是 Kiro 请求实际经过的出口
+- **网络检测** 查看本机或网络代理的出口 IP，测试常用网站的连通性和延迟。云端链路可在设置页单独测试。
 - **Kiro UA 请求头版本号**：按官方真实组合切换 UA 里上报的 Kiro IDE 与 AWS SDK 版本，级联选择保证两者成对（对照表由 `scripts/kiro-sdk-versions.sh` 逐个解析官方安装包生成）；修改与恢复默认都需二次确认，反代、测活、用量、令牌刷新与网关统一生效
 - **出站域名统计**：记录本应用对外访问过的所有域名，按完整主机名去重，可查看每个域名的出站明细并导出 Excel
 - 工具状态、目标配置路径和不兼容原因均在页面内可视化展示
@@ -167,16 +176,24 @@
 
 ### ⚙️ 个性化设置
 
+- **界面语言**：简体中文、English、繁體中文、日本語、한국어、Tiếng Việt，可选「跟随系统」，切换后立即生效（托盘与 macOS 菜单栏一起切换）；新装默认跟随系统，从旧版本升级的保持简体中文
 - 主题风格（自动 / 浅色 / 深色）、主题色（7 种预设，默认紫罗兰）、布局风格（左右布局 / 上下布局，上下布局把导航放到窗口顶部）、控件尺寸（默认 / 大尺寸，两个列表页的工具栏那一排跟着一起变）、积分精度与删除前确认
 - **隐私打码**：一键遮住邮箱、昵称、API Key、User ID、备注与分组标签，截图或录屏前很有用。
-  列表工具栏「隐私打码」旁的设置图标可分别为账号与 API Key 勾选打码内容（账号的邮箱、API Key 的 Key 始终打码）；
+  列表工具栏「隐私打码」旁的设置图标可分别为账号与 API Key 自由勾选打码内容（邮箱、API Key 也可以取消）；
   邮箱的遮罩串由 md5 前缀生成，同一账号每次结果一致，打码状态下仍能横向比对是不是同一个号
 - **内置浏览器**：指定应用内打开的网页使用哪个地区，50 个常用地区可搜索选择，也可自定义 BCP 47 标签。
   只影响应用内的网页，不改界面语言、也不影响账号所属的 AWS 区域
 - Token / 用量自动刷新间隔、主动续期、批量与导入并发数、刷新频率限制，以及账号 / API Key 刷新任务管理入口
+- 账号的「用完不再刷新」分「密钥」（默认关闭）与「积分余量」（默认开启）两个开关，API Key 的「用完不再刷新」默认开启；
+  积分已用完的跳过对应刷新，到额度重置时间自动恢复
 - **数据管理**：账号、Kiro API Key、账号与 API Key 的用量记录、反代 API Key 导出为明文 `.json`（带导出时间与版本），导入时只替换文件里带的部分；
   「初始化」清掉全部数据并还原改过的外部配置，和初次安装一样；备份计划默认开启，每 30 分钟静默备份一次、保留最新 3 份，周期与份数可改
-- REST / CBOR 用量接口、HTTP 代理、网关端口，以及数据、备份和日志目录快捷打开
+- 账号刷新可切换 REST / CBOR 用量接口；API Key 刷新可切换管理接口（默认）/ REST / CBOR，REST、CBOR 被拒时自动回退管理接口
+- **网络代理**：支持 http / https / socks5 / socks5h，可带账号密码，保存即生效；卡片内说明哪些请求走代理、哪些直连
+- **云端登录、导入、模型与对话**默认开启，使用第一个官方地址。有两种传输形态：[中继](cloud-services/relay/README.md)与[直连](cloud-services/direct/README.md)，传输均经 HTTPS 与端到端加密。「官方」地址中既有中继也有直连，地址下拉框会标出各自的模式。
+- 新增自定义地址时会请求该地址的 `/v1/mode` 判定它是中继还是直连，并据此选择传输方案。
+- 在「网络代理」下方选择地址并保存。自建 HTTPS 地址可从「自定义 → 添加」接入，保存前会测试连接。打开「启用云端功能」，核对地址和风险，点击「我已知晓」。升级前的开启状态、更换或删除当前地址均需要重新确认。启用后仅在线登录、添加或导入账号与 API Key、获取模型和对话通过云端转发。日常令牌刷新、积分和用量查询仍使用本机网络设置。
+- 网关端口，以及数据、备份和日志目录快捷打开
 
 ### 🖥️ 桌面端体验
 
@@ -192,14 +209,14 @@
 
 <p align="center">
   <a href="https://github.com/lucks-cloud/kiro-manager-lite/releases/latest">
-    <img src="https://img.shields.io/badge/⬇%20下载最新版-v1.0.52-6c5ce7?style=for-the-badge" alt="下载最新版">
+    <img src="https://img.shields.io/badge/⬇%20下载最新版-v1.0.53-6c5ce7?style=for-the-badge" alt="下载最新版">
   </a>
   <a href="https://github.com/lucks-cloud/kiro-manager-lite/releases">
     <img src="https://img.shields.io/badge/全部版本-Releases-24292f?style=for-the-badge&logo=github" alt="全部版本">
   </a>
 </p>
 
-**最新版本：v1.0.52**（2026-12-02） · 变更详情见 [CHANGELOG.md](CHANGELOG.md)
+**最新版本：v1.0.53**（2026-12-17） · 变更详情见 [CHANGELOG.md](CHANGELOG.md)
 
 ### 选择对应的安装包
 
@@ -207,10 +224,10 @@
 
 | 平台 | 文件 | 适用设备 | 快捷下载 |
 | --- | --- | --- | --- |
-| macOS (Apple Silicon) | `*-mac-arm64.pkg`（推荐）或 `*-mac-arm64.dmg` | Apple M 系列芯片 | [.pkg 安装包（推荐）](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.52/kiro-account-lite-1.0.52-mac-arm64.pkg) · [.dmg 镜像](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.52/kiro-account-lite-1.0.52-mac-arm64.dmg) |
-| macOS (Intel) | `*-mac-x64.pkg`（推荐）或 `*-mac-x64.dmg` | Intel 芯片 | [.pkg 安装包（推荐）](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.52/kiro-account-lite-1.0.52-mac-x64.pkg) · [.dmg 镜像](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.52/kiro-account-lite-1.0.52-mac-x64.dmg) |
-| Windows | `*-win-x64-setup.exe` | 64 位 Windows | [.exe 安装包](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.52/kiro-account-lite-1.0.52-win-x64-setup.exe) |
-| Linux | `*-linux-x86_64.AppImage` | 64 位 x86 Linux | [.AppImage](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.52/kiro-account-lite-1.0.52-linux-x86_64.AppImage) |
+| macOS (Apple Silicon) | `*-mac-arm64.pkg`（推荐）或 `*-mac-arm64.dmg` | Apple M 系列芯片 | [.pkg 安装包（推荐）](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.53/kiro-account-lite-1.0.53-mac-arm64.pkg) · [.dmg 镜像](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.53/kiro-account-lite-1.0.53-mac-arm64.dmg) |
+| macOS (Intel) | `*-mac-x64.pkg`（推荐）或 `*-mac-x64.dmg` | Intel 芯片 | [.pkg 安装包（推荐）](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.53/kiro-account-lite-1.0.53-mac-x64.pkg) · [.dmg 镜像](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.53/kiro-account-lite-1.0.53-mac-x64.dmg) |
+| Windows | `*-win-x64-setup.exe` | 64 位 Windows | [.exe 安装包](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.53/kiro-account-lite-1.0.53-win-x64-setup.exe) |
+| Linux | `*-linux-x86_64.AppImage` | 64 位 x86 Linux | [.AppImage](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.53/kiro-account-lite-1.0.53-linux-x86_64.AppImage) |
 
 不确定 Mac 是哪种芯片：**苹果菜单 → 关于本机**，看「芯片」一栏。
 
@@ -251,61 +268,65 @@ Windows 与 Linux 暂不提供 arm64 包：原生依赖 `cbor-extract` 没有对
 
 ### 主页
 
-![主页](docs/screenshots/home.png)
+![主页](docs/zh-CN/screenshots/home.png)
 
 ### 账户管理
 
-![账户管理](docs/screenshots/account.png)
+![账户管理](docs/zh-CN/screenshots/account.png)
 
 ### 添加账号
 
-![添加账号](docs/screenshots/account-add.png)
+![添加账号](docs/zh-CN/screenshots/account-add.png)
 
 ### 在线登录
 
-![在线登录](docs/screenshots/account-add-online-login.png)
+![在线登录](docs/zh-CN/screenshots/account-add-online-login.png)
 
 ### 切换账号
 
-![切换账号](docs/screenshots/account-change.png)
+![切换账号](docs/zh-CN/screenshots/account-change.png)
 
 ### 账号 API Key 管理
 
-![账号 API Key 管理](docs/screenshots/account-apikey-manager.png)
+![账号 API Key 管理](docs/zh-CN/screenshots/account-apikey-manager.png)
 
 ### 账号测活
 
-![账号测活](docs/screenshots/account-online-test.png)
+![账号测活](docs/zh-CN/screenshots/account-online-test.png)
 
 ### API Key 管理
 
-![API Key 管理](docs/screenshots/apikey.png)
+![API Key 管理](docs/zh-CN/screenshots/apikey.png)
 
 ### API Key 网关
 
-![API Key 网关](docs/screenshots/apikey-gateway.png)
+![API Key 网关](docs/zh-CN/screenshots/apikey-gateway.png)
 
 ### 本地反代
 
-![本地反代](docs/screenshots/proxy.png)
+![本地反代](docs/zh-CN/screenshots/proxy.png)
 
-各客户端一键接入后的实测截图见 [一键接入实测](docs/proxy/proxy-clients.md)。
+各客户端一键接入后的实测截图见 [一键接入实测](docs/zh-CN/proxy-clients.md)。
+
+### API 反代
+
+![API 反代](docs/zh-CN/screenshots/relay.png)
 
 ### 常用工具
 
-![常用工具](docs/screenshots/tool.png)
+![常用工具](docs/zh-CN/screenshots/tool.png)
 
 ### 系统日志
 
-![系统日志](docs/screenshots/system-log.png)
+![系统日志](docs/zh-CN/screenshots/system-log.png)
 
 ### 设置
 
-![设置](docs/screenshots/setting.png)
+![设置](docs/zh-CN/screenshots/setting.png)
 
 ### 关于
 
-![关于](docs/screenshots/about.png)
+![关于](docs/zh-CN/screenshots/about.png)
 
 ---
 
@@ -333,8 +354,11 @@ npm install
 # 启动开发环境
 npm run dev
 
-# 类型检查
+# 类型检查（含各语言文案的 key 是否齐全）
 npm run typecheck
+
+# 检查代码里是否还有写死的中文（多语言）
+npm run i18n:check
 
 # 类型检查 + 构建产物
 npm run build
@@ -359,9 +383,10 @@ npm run build:mac
 │   ├── pkg-scripts/postinstall  pkg 装完后清除隔离属性，避免提示「已损坏」
 │   └── 安装指南.txt          打进 macOS DMG 的安装说明
 ├── docs/
-│   ├── image/               README 用的 logo 与交流群二维码
-│   ├── proxy/proxy-clients.md  一键接入客户端的实测截图
-│   └── screenshots/         README 截图
+│   ├── i18n.md              多语言：写法规则、术语表与新增语言的步骤
+│   ├── image/               各语言共用的 logo 与交流群二维码
+│   ├── zh-CN/               简体中文的 proxy-clients.md（一键接入实测）与 screenshots/（界面截图，proxy/ 下是反代客户端截图）
+│   └── en/ zh-TW/ ja/ ko/ vi/  其他语言：各自的 README.md、proxy-clients.md 与 screenshots/，结构同 zh-CN
 ├── resources/
 │   ├── icons/               macOS / Windows 应用图标
 │   └── tray/                托盘菜单图标
@@ -370,6 +395,7 @@ npm run build:mac
 │   ├── clean.mjs            打包前清理 dist 与 out
 │   ├── dev-register-kiro-scheme.sh  开发模式下给 Electron.app 声明 kiro:// 协议
 │   ├── dmg-background.swift 生成 DMG 窗口背景图
+│   ├── i18n-check.mjs       找出代码里还写死的中文（npm run i18n:check）
 │   ├── pad-mac-icon.py      把满幅图标缩放居中，符合 macOS 图标留边规范
 │   └── kiro-sdk-versions.sh 下载官方 Kiro dmg，提取 IDE ↔ AWS SDK 版本对照表
 ├── src/                     源码，见下
@@ -377,7 +403,8 @@ npm run build:mac
 ├── electron.vite.config.ts  主进程 / preload / 渲染进程三端构建配置
 ├── tsconfig*.json           node 端与 web 端两套类型检查配置
 ├── CHANGELOG.md             更新日志
-└── INSTALL.md               安装说明与常见问题
+├── INSTALL.md               安装说明与常见问题
+└── README.md                项目说明（简体中文），其他语言在 docs/<语言>/README.md
 ```
 
 ```
@@ -395,7 +422,9 @@ src/
     itemGroups.ts        账号与 API Key 共用的多分组、回收站字段读写
     backupSchedule.ts    备份计划的周期定义与下次执行时间
     kiroVersion.ts       Kiro UA 请求头版本号：默认值、IDE ↔ SDK 对照表、版本号规范化
-    privacyFields.ts     隐私打码的可选字段、默认范围与锁定项
+    privacyFields.ts     隐私打码的可选字段与默认范围
+    i18n/                多语言核心：语言清单、语言解析与翻译函数，主进程与渲染进程共用
+    locales/             shared 模块的六种语言文案
     data/
       kiro-sdk-versions.json  scripts/kiro-sdk-versions.sh 生成的版本对照表
   main/
@@ -404,6 +433,8 @@ src/
     appMenu.ts           macOS 中文菜单栏
     appProtocol.ts       自定义协议注册与唤起
     appearance.ts        主题风格同步给 Chromium
+    i18n.ts              主进程翻译函数，语言跟随设置，切换后通知托盘与菜单栏重建
+    locales/             主进程六种语言文案（菜单、托盘、对话框、错误信息）
     ── 账号
     accountService.ts    校验 / 刷新 / 状态检查 / 切号
     onlineLogin.ts       在线登录：设备码、社交登录、Enterprise SSO
@@ -467,6 +498,8 @@ src/
   renderer/src/
     App.vue / main.ts    根组件与启动入口（加载账号与 API Key、启动自动刷新）
     router/              路由
+    i18n/                渲染进程翻译函数、模板里的 $t 与句中嵌组件用的 <I18nT>
+    locales/             界面六种语言文案，简体中文随主包加载，其他语言按需加载
     stores/              Pinia：accounts / keys / proxy / settings / update / refreshLog
     utils/rateGate.ts    批量刷新的频率限制（每刷新 N 个等待 M 秒）
     views/               Home / Accounts / Keys / Proxy / Tools / Logs / Settings / About
@@ -487,7 +520,7 @@ src/
 
 ## 🔒 安全说明
 
-- 账号凭证保存在本机 electron-store 加密文件里，不会上传到任何第三方服务
+- 本机账号凭据在本地加密保存。使用本机身份时，云端转发可见来源 IP、目标服务、地区和操作类型，凭据及对话由桌面端与 Kiro 或 AWS 端到端加密传输。
 - 渲染进程开启 contextIsolation、关闭 nodeIntegration，所有系统调用走 preload 白名单
 - 导出内容包含可直接登录的凭证，请勿放到公开位置；导出时可关闭「包含凭证」
 - Google / GitHub 在线登录期间会临时把 `kiro://` 协议注册到本应用（Kiro 授权服务只接受这个固定回调地址），登录结束或应用退出时立即注销，不会长期抢占 Kiro IDE 的协议
@@ -502,7 +535,7 @@ src/
 
 ## 🔖 更新日志
 
-各版本变更记录见 [CHANGELOG.md](CHANGELOG.md)，当前版本 v1.0.52，最后更新于 2026-12-02。
+各版本变更记录见 [CHANGELOG.md](CHANGELOG.md)，当前版本 v1.0.53，最后更新于 2026-12-17。
 
 ---
 

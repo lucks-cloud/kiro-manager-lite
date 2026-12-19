@@ -2,6 +2,7 @@
 import { reactive, watch } from 'vue'
 import { message } from 'ant-design-vue'
 import RegionSelect from '@/components/common/RegionSelect.vue'
+import { t } from '@/i18n'
 import { useAccountsStore } from '@/stores/accounts'
 import { DEFAULT_REGION } from '@shared/regions'
 import type { Account } from '@shared/types'
@@ -39,7 +40,7 @@ watch(
 function submit(): void {
   const account = props.account
   if (!account) return
-  if (!form.refreshToken.trim()) return void message.warning('Refresh Token 不能为空')
+  if (!form.refreshToken.trim()) return void message.warning(t('accountForms.editRefreshTokenRequired'))
 
   accountsStore.updateAccount(account.id, {
     nickname: form.nickname.trim() || undefined,
@@ -53,7 +54,7 @@ function submit(): void {
       region: form.region.trim() || DEFAULT_REGION
     }
   })
-  message.success('已保存')
+  message.success(t('accountForms.editSaved'))
   emit('close')
 }
 </script>
@@ -61,30 +62,30 @@ function submit(): void {
 <template>
   <a-modal
     :open="!!props.account"
-    title="编辑账号"
+    :title="$t('accountForms.editTitle')"
     width="580px"
-    ok-text="保存"
-    cancel-text="取消"
+    :ok-text="$t('common.save')"
+    :cancel-text="$t('common.cancel')"
     @ok="submit"
     @cancel="emit('close')"
   >
     <a-form layout="vertical">
-      <a-form-item label="邮箱">
+      <a-form-item :label="$t('common.email')">
         <a-input :value="props.account?.email" disabled />
       </a-form-item>
       <a-row :gutter="12">
         <a-col :span="12">
-          <a-form-item label="昵称">
+          <a-form-item :label="$t('accountForms.nickname')">
             <a-input v-model:value="form.nickname" allow-clear />
           </a-form-item>
         </a-col>
         <a-col :span="12">
-          <a-form-item label="注册密码">
+          <a-form-item :label="$t('accountForms.registerPassword')">
             <a-input v-model:value="form.password" allow-clear />
           </a-form-item>
         </a-col>
       </a-row>
-      <a-form-item label="备注">
+      <a-form-item :label="$t('common.note')">
         <a-textarea v-model:value="form.note" :rows="2" allow-clear />
       </a-form-item>
       <a-form-item label="Refresh Token">
@@ -102,7 +103,7 @@ function submit(): void {
           </a-form-item>
         </a-col>
       </a-row>
-      <a-form-item label="区域">
+      <a-form-item :label="$t('accountForms.region')">
         <RegionSelect v-model:value="form.region" />
       </a-form-item>
     </a-form>

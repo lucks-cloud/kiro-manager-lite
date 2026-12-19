@@ -15,7 +15,7 @@ export const LEGACY_DEFAULT_KIRO_IDE_VERSION = '0.12.333'
 export const LEGACY_DEFAULT_AWS_SDK_VERSION = '1.0.39'
 
 /** 一个 Kiro IDE 版本及其打包的 AWS SDK 版本 */
-export interface KiroVersionPair {
+interface KiroVersionPair {
   ide: string
   /** 第一个是推荐值（版本最高的那份）；同一 IDE 打包了多份时都列出 */
   sdks: string[]
@@ -48,13 +48,18 @@ export function compareVersion(a: string, b: string): number {
  * 读取 kiro-agent 扩展里打包的 @aws/codewhisperer-streaming-client 版本生成。
  * 新版本发布后重跑脚本即可，这里不必手改。提取失败（status 不是 ok）的条目会被跳过。
  */
-export const KIRO_VERSION_PAIRS: KiroVersionPair[] = (scanned.versions as ScannedEntry[])
-  .filter((e) => e.status === 'ok' && e.packages?.[STREAMING_CLIENT]?.length)
-  .map((e) => ({
-    ide: e.ide,
-    sdks: [...(e.packages?.[STREAMING_CLIENT] ?? [])].sort((a, b) => compareVersion(b, a))
-  }))
-  .sort((a, b) => compareVersion(b.ide, a.ide))
+function versionPairs(): KiroVersionPair[] {
+  return (scanned.versions as ScannedEntry[])
+    .filter((e) => e.status === 'ok' && e.packages?.[STREAMING_CLIENT]?.length)
+    .map((e) => ({
+      ide: e.ide,
+      sdks: [...(e.packages?.[STREAMING_CLIENT] ?? [])].sort((a, b) => compareVersion(b, a))
+    }))
+    .sort((a, b) => compareVersion(b.ide, a.ide))
+}
+
+// 版本下拉框才需要完整对照表。只用默认值和校验函数的进程可剔除扫描数据及排序。
+export const KIRO_VERSION_PAIRS = /* @__PURE__ */ versionPairs()
 
 /** 某个组合是否出现在对照表里 */
 export function isKnownPair(ide: string, sdk: string): boolean {

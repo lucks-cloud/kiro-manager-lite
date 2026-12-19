@@ -13,6 +13,7 @@ import { useUpdateStore } from '@/stores/update'
 import { formatBytes, formatDate } from '@/utils/format'
 import { handleMarkdownClick, renderMarkdown } from '@/utils/markdown'
 import { copyText } from '@/utils/ui'
+import { t } from '@/i18n'
 
 const updateStore = useUpdateStore()
 const update = computed(() => updateStore.result)
@@ -25,7 +26,7 @@ const update = computed(() => updateStore.result)
  * 没找到这个标题（旧版本的说明）时原样显示。
  */
 function stripDownloadSection(notes: string): string {
-  const match = /^#{1,6}\s*(?:📦\s*)?下载\s*$/m.exec(notes)
+  const match = /^#{1,6}\s*(?:📦\s*)?下载\s*$/m.exec(notes) // i18n-ignore：匹配 Release 说明里固定的中文「下载」标题
   if (!match) return notes
   // 截断后可能残留分隔线与空行
   return notes.slice(0, match.index).replace(/(\s*\n)?\s*-{3,}\s*$/, '').trimEnd()
@@ -64,8 +65,8 @@ const etaText = computed(() => {
   const p = progress.value
   if (!p || !p.speed || !p.total) return ''
   const seconds = Math.max(0, Math.round((p.total - p.received) / p.speed))
-  if (seconds < 60) return `约 ${seconds} 秒`
-  return `约 ${Math.ceil(seconds / 60)} 分钟`
+  if (seconds < 60) return t('components.updateEtaSeconds', { n: seconds })
+  return t('components.updateEtaMinutes', { n: Math.ceil(seconds / 60) })
 })
 
 /** GitHub 给的值与本地算出的值是否一致（都是小写十六进制） */
@@ -83,17 +84,17 @@ const progressStatus = computed(() => {
 const phaseTitle = computed(() => {
   switch (phase.value) {
     case 'downloading':
-      return '正在下载更新'
+      return t('components.updatePhaseDownloading')
     case 'verifying':
-      return '正在校验安装包'
+      return t('components.updatePhaseVerifying')
     case 'ready':
-      return '下载完成'
+      return t('components.updatePhaseReady')
     case 'installing':
-      return '正在启动安装程序'
+      return t('components.updatePhaseInstalling')
     case 'error':
-      return '更新失败'
+      return t('components.updateFailed')
     default:
-      return '准备更新'
+      return t('components.updatePhasePreparing')
   }
 })
 
@@ -101,12 +102,12 @@ const phaseTitle = computed(() => {
 const installHint = computed(() => {
   const ua = navigator.userAgent
   if (/Mac/i.test(ua)) {
-    return '点击「安装并重启」后本应用会先退出，再打开系统安装器；按向导装完关闭安装器，应用会自动重新打开。'
+    return t('components.updateInstallHintMac')
   }
   if (/Windows/i.test(ua)) {
-    return '点击「安装并重启」后本应用会先退出，再打开安装向导；装完在最后一页勾选运行即可。'
+    return t('components.updateInstallHintWindows')
   }
-  return '点击「安装并重启」后本应用会先退出，用新版本替换当前的 AppImage 并自动重新启动。'
+  return t('components.updateInstallHintLinux')
 })
 
 async function onStart(): Promise<void> {
@@ -122,7 +123,7 @@ async function onInstall(): Promise<void> {
 <template>
   <a-modal
     :open="updateStore.modalOpen"
-    title="发现新版本"
+    :title="$t('components.updateTitle')"
     :width="720"
     centered
     :mask-closable="!updateStore.busy"
@@ -132,32 +133,32 @@ async function onInstall(): Promise<void> {
   >
     <div class="check-result">
       <RocketFilled class="check-icon" />
-      <div class="check-title">有新版本可以更新</div>
+      <div class="check-title">{{ $t('components.updateAvailable') }}</div>
       <div class="version-flow">
         <span class="version-chip">v{{ update?.current }}</span>
         <span class="muted">→</span>
         <span class="version-chip new">v{{ update?.latest }}</span>
       </div>
       <div v-if="update?.publishedAt" class="muted release-time">
-        发布于 {{ formatDate(update.publishedAt) }}
+        {{ $t('components.updatePublishedAt', { date: formatDate(update.publishedAt) }) }}
       </div>
     </div>
     <div v-if="notesHtml" class="release-notes">
-      <div class="release-notes-title muted">更新说明</div>
+      <div class="release-notes-title muted">{{ $t('components.updateNotes') }}</div>
       <div class="release-notes-body markdown" v-html="notesHtml" @click="handleMarkdownClick" />
     </div>
     <template #footer>
       <div class="modal-footer">
-        <a-tooltip title="在 GitHub 查看发布页并手动下载">
-          <a-button aria-label="在 GitHub 查看发布页" @click="openGithub">
+        <a-tooltip :title="$t('components.updateGithubTip')">
+          <a-button :aria-label="$t('components.updateGithubAria')" @click="openGithub">
             <template #icon><GithubOutlined /></template>
           </a-button>
         </a-tooltip>
         <div class="footer-right">
-          <a-button :disabled="updateStore.busy" @click="updateStore.closeModal">稍后再说</a-button>
+          <a-button :disabled="updateStore.busy" @click="updateStore.closeModal">{{ $t('components.updateLater') }}</a-button>
           <a-button type="primary" :loading="updateStore.busy" @click="onStart">
             <template #icon><CloudDownloadOutlined /></template>
-            开始更新
+            {{ $t('components.updateStart') }}
           </a-button>
         </div>
       </div>
@@ -188,19 +189,19 @@ async function onInstall(): Promise<void> {
 
         <div class="panel-stats">
           <div class="stat">
-            <span class="muted">总大小</span>
-            <span class="mono">{{ progress.total ? formatBytes(progress.total) : '获取中…' }}</span>
+            <span class="muted">{{ $t('components.updateTotalSize') }}</span>
+            <span class="mono">{{ progress.total ? formatBytes(progress.total) : $t('components.updateSizeLoading') }}</span>
           </div>
           <div class="stat">
-            <span class="muted">已下载</span>
+            <span class="muted">{{ $t('components.updateReceived') }}</span>
             <span class="mono">{{ formatBytes(progress.received) }}</span>
           </div>
           <div class="stat">
-            <span class="muted">速度</span>
+            <span class="muted">{{ $t('components.updateSpeed') }}</span>
             <span class="mono">{{ phase === 'downloading' && progress.speed ? `${formatBytes(progress.speed)}/s` : '-' }}</span>
           </div>
           <div class="stat">
-            <span class="muted">剩余</span>
+            <span class="muted">{{ $t('components.updateRemaining') }}</span>
             <span class="mono">{{ phase === 'downloading' ? etaText || '-' : '-' }}</span>
           </div>
         </div>
@@ -208,52 +209,56 @@ async function onInstall(): Promise<void> {
         <!-- 下载完成（含校验失败）后对照两边的 sha256；点值可复制 -->
         <div v-if="progress.actualSha256 && progress.expectedSha256" class="hash-block">
           <div class="hash-head">
-            <span>SHA-256 校验</span>
+            <span>{{ $t('components.updateHashCheck') }}</span>
             <a-tag :color="hashMatched ? 'success' : 'error'" class="hash-tag">
               <CheckCircleFilled v-if="hashMatched" />
               <CloseCircleFilled v-else />
-              {{ hashMatched ? '一致' : '不一致' }}
+              {{ hashMatched ? $t('components.updateHashMatched') : $t('components.updateHashMismatch') }}
             </a-tag>
           </div>
           <div class="hash-row">
             <span class="muted hash-label">GitHub</span>
-            <a class="hash-value mono" title="点击复制" @click="copyText(progress.expectedSha256, 'GitHub 的 SHA-256 已复制')">
+            <a
+              class="hash-value mono"
+              :title="$t('components.clickToCopy')"
+              @click="copyText(progress.expectedSha256, $t('components.updateGithubHashCopied'))"
+            >
               {{ progress.expectedSha256 }}
             </a>
           </div>
           <div class="hash-row">
-            <span class="muted hash-label">本地文件</span>
+            <span class="muted hash-label">{{ $t('components.updateLocalFile') }}</span>
             <a
               class="hash-value mono"
               :class="{ mismatch: !hashMatched }"
-              title="点击复制"
-              @click="copyText(progress.actualSha256, '本地文件的 SHA-256 已复制')"
+              :title="$t('components.clickToCopy')"
+              @click="copyText(progress.actualSha256, $t('components.updateLocalHashCopied'))"
             >
               {{ progress.actualSha256 }}
             </a>
           </div>
         </div>
 
-        <a-alert v-if="phase === 'error'" type="error" :message="progress.error || '更新失败'" class="panel-alert" />
+        <a-alert v-if="phase === 'error'" type="error" :message="progress.error || $t('components.updateFailed')" class="panel-alert" />
         <div v-else-if="phase === 'ready'" class="muted panel-hint">{{ installHint }}</div>
-        <div v-else-if="phase === 'installing'" class="muted panel-hint">本应用正在退出，请稍候…</div>
-        <div v-else-if="phase === 'verifying'" class="muted panel-hint">正在核对安装包的 sha256，确保文件完整、未被篡改。</div>
+        <div v-else-if="phase === 'installing'" class="muted panel-hint">{{ $t('components.updateQuitting') }}</div>
+        <div v-else-if="phase === 'verifying'" class="muted panel-hint">{{ $t('components.updateVerifyingHint') }}</div>
 
         <div class="panel-actions">
           <template v-if="phase === 'error'">
             <a-button @click="openGithub">
               <template #icon><GithubOutlined /></template>
-              手动下载
+              {{ $t('components.updateManualDownload') }}
             </a-button>
-            <a-button @click="updateStore.dismissOverlay">关闭</a-button>
-            <a-button type="primary" @click="onStart">重试</a-button>
+            <a-button @click="updateStore.dismissOverlay">{{ $t('common.close') }}</a-button>
+            <a-button type="primary" @click="onStart">{{ $t('common.retry') }}</a-button>
           </template>
           <template v-else-if="phase === 'ready'">
-            <a-button @click="updateStore.cancelUpdate">取消更新</a-button>
-            <a-button type="primary" @click="onInstall">安装并重启</a-button>
+            <a-button @click="updateStore.cancelUpdate">{{ $t('components.updateCancel') }}</a-button>
+            <a-button type="primary" @click="onInstall">{{ $t('components.updateInstall') }}</a-button>
           </template>
           <a-button v-else-if="phase !== 'installing'" danger @click="updateStore.cancelUpdate">
-            取消更新
+            {{ $t('components.updateCancel') }}
           </a-button>
         </div>
       </div>

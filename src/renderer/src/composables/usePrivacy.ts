@@ -6,8 +6,6 @@ import { useSettingsStore } from '@/stores/settings'
 import {
   DEFAULT_ACCOUNT_PRIVACY_FIELDS,
   DEFAULT_KEY_PRIVACY_FIELDS,
-  LOCKED_ACCOUNT_PRIVACY_FIELDS,
-  LOCKED_KEY_PRIVACY_FIELDS,
   type AccountPrivacyField,
   type KeyPrivacyField
 } from '@shared/privacyFields'
@@ -18,18 +16,15 @@ export function usePrivacy(): {
 } {
   const settingsStore = useSettingsStore()
 
-  // 锁定字段即使存档里没有（如手改过配置）也照样遮住
   function maskAccount(field: AccountPrivacyField): boolean {
     const s = settingsStore.settings
     if (!s.privacyMode) return false
-    if (LOCKED_ACCOUNT_PRIVACY_FIELDS.includes(field)) return true
     return (s.accountPrivacyFields ?? DEFAULT_ACCOUNT_PRIVACY_FIELDS).includes(field)
   }
 
   function maskKey(field: KeyPrivacyField): boolean {
     const s = settingsStore.settings
     if (!s.privacyMode) return false
-    if (LOCKED_KEY_PRIVACY_FIELDS.includes(field)) return true
     return (s.keyPrivacyFields ?? DEFAULT_KEY_PRIVACY_FIELDS).includes(field)
   }
 

@@ -1,5 +1,6 @@
 // 账户业务逻辑：凭证校验、状态/积分刷新、Token 刷新、切号
 import {
+  getPortalUsageIfEnabled,
   getUsageAndLimits,
   getUserInfo,
   isAuthScopeError,
@@ -7,9 +8,12 @@ import {
   listAvailableProfiles,
   parseUsageResponse,
   refreshTokenByMethod,
+  restGetUsageLimits,
   type TokenRefreshResult,
   type UsageResponse
 } from './kiroApi'
+import { withCloudImport } from './cloud'
+import { mayRetryProfile, profileCandidates, type AccountIdentity } from './kiroProfileArn'
 import { errorMessage, isCredentialRejected } from '../shared/errors'
 import {
   profileArnCandidates,
@@ -20,6 +24,7 @@ import {
 import { assertKiroCliDb, writeKiroCliAuth } from './kiroCliAuth'
 import { scheduleIdeUsageRefresh } from './kiroProfile'
 import { sleep } from './utils'
+import { t } from './i18n'
 import { DEFAULT_REGION } from '../shared/regions'
 import type {
   Account,
@@ -101,92 +106,39 @@ interface RefreshCredentials {
  * @param oidcError IdC 账号缺少 clientId / clientSecret 时的错误文案
  */
 function assertRefreshCredentials(cred: RefreshCredentials, oidcError: string): void {
-  if (!cred.refreshToken) throw new Error('缺少 Refresh Token')
+  if (!cred.refreshToken) throw new Error(t('service.refreshTokenMissing'))
   if (cred.authMethod !== 'social' && (!cred.clientId || !cred.clientSecret)) {
     throw new Error(oidcError)
   }
 }
 
-/** 用量接口所需的身份字段 */
-interface UsageIdentity {
-  profileArn?: string
-  authMethod?: AuthMethod | string
-  provider?: string
-  region?: string
-}
-
-/**
- * 用量接口的 profileArn 候选，按成功率排序。
- *
- * 背景：profileArn 是必填，不带会被拒（用量 403、模型列表 400 Invalid profileArn），所以「不带」不作为候选。
- * 但「补一个」不能瞎补——**Enterprise 必须用它自己 profile 的真实 ARN**，
- * kiroAuth 里那个硬编码兜底 ARN 属于另一个组织，送出去会被判 403 "Invalid token"。
- * 所以 Enterprise 先问一次 ListAvailableProfiles，拿到真实 ARN 再谈兜底。
- *
- * 其余登录方式没有 profile 概念，用固定 ARN 即可：
- * 社交 → 后端认的那个共享 social ARN；Builder ID → Kiro IDE 的硬编码占位符。
- */
-async function usageArnCandidates(
-  accessToken: string,
-  input: UsageIdentity
-): Promise<string[]> {
-  const out: string[] = []
-  const push = (arn?: string): void => {
-    if (arn && !out.includes(arn)) out.push(arn)
-  }
-
-  // 账号已存的 ARN 最可信：它要么来自上游，要么是切号时实测过的
-  if (input.profileArn) push(input.profileArn)
-
-  if (input.provider === 'Enterprise') {
-    const [real] = await listAvailableProfiles(accessToken, input.region).catch(() => [])
-    if (real) push(real)
-  }
-
-  push(
-    resolveProfileArn({
-      authMethod: input.authMethod,
-      provider: input.provider,
-      region: input.region
-    })
-  )
-  return out
-}
-
-/** ARN 不被接受的判据：授权维度的错误，或上游明确点名 profileArn */
-function isArnRejection(msg: string): boolean {
-  return isAuthScopeError(msg) || /profilearn/i.test(msg)
-}
-
-/**
- * 查询用量，profileArn 逐个候选试，并把真正生效的那个回传。
- *
- * 调用方应把返回的 profileArn 写进账号：下次就能一次命中，
- * Enterprise 也不用每轮都再问一遍 ListAvailableProfiles。
- */
+/** 先查已启用的门户。只有 REST 用量接口需要 profileArn，成功后把实测值交给账号保存。 */
 async function queryUsage(
   accessToken: string,
   idp: string,
-  input: UsageIdentity
+  input: Omit<AccountIdentity, 'idp'>
 ): Promise<{ usage: UsageResponse; profileArn?: string }> {
-  const candidates = await usageArnCandidates(accessToken, input)
-  let lastError: unknown
+  const portal = await withRetry('查询用量', () => getPortalUsageIfEnabled(accessToken, idp)) // i18n-ignore：日志
+  if (portal) {
+    // 门户成功不代表它验证过企业 ARN，沿用已有值，不生成兜底值。
+    const profileArn = idp === 'Enterprise' ? input.profileArn : resolveProfileArn({ ...input, provider: idp })
+    return { usage: portal, profileArn }
+  }
 
-  for (const candidate of candidates) {
+  let lastError: unknown
+  for await (const profileArn of profileCandidates(accessToken, { ...input, idp }, 'usage')) {
     try {
-      // 批量刷新时并发较高，网络抖动很常见，带上有限重试减少「刷新失败」
-      const usage = await withRetry('查询用量', () =>
-        getUsageAndLimits(accessToken, idp, candidate, input.region)
+      const usage = await withRetry('查询用量', () => // i18n-ignore：日志
+        restGetUsageLimits(accessToken, profileArn, input.region)
       )
-      return { usage, profileArn: candidate }
+      return { usage, profileArn }
     } catch (error) {
+      // 401 交给 checkAccountStatus 续期。网络异常、限流和封禁都无需重新查资料。
+      if (!mayRetryProfile(error) || isBannedError(errorMessage(error))) throw error
       lastError = error
-      const msg = errorMessage(error)
-      // 封禁与网络类错误换 ARN 也是同样结果，不浪费请求
-      if (isBannedError(msg) || !isArnRejection(msg)) throw error
     }
   }
-  throw lastError
+  throw lastError ?? new Error(t('kiro.chatAllArnRejected'))
 }
 
 /** 对易受网络波动影响的调用做有限重试，间隔递增 */
@@ -248,17 +200,23 @@ async function refreshWithRetry(
 
 // ============ 校验凭证（添加账号用）============
 
-export async function verifyCredentials(input: VerifyCredentialsInput): Promise<AccountSnapshot> {
+export function verifyCredentials(input: VerifyCredentialsInput): Promise<AccountSnapshot> {
+  return withCloudImport(() => verifyImport(input))
+}
+
+async function verifyImport(input: VerifyCredentialsInput): Promise<AccountSnapshot> {
   const { refreshToken, clientId = '', clientSecret = '', region = DEFAULT_REGION } = input
   const provider = input.provider || 'BuilderId'
   const authMethod = inferAuthMethod(provider, input.authMethod)
   const cred = { refreshToken, clientId, clientSecret, region, authMethod }
 
-  assertRefreshCredentials(cred, 'IdC 账号需要同时提供 Client ID 与 Client Secret')
+  assertRefreshCredentials(cred, t('service.idcClientRequired'))
 
   const refreshed = await refreshWithCredentials(cred)
   if (!refreshed.success || !refreshed.accessToken) {
-    throw new Error(`Token 刷新失败：${refreshed.error || '未知错误'}`)
+    throw new Error(
+      t('service.tokenRefreshFailedWithReason', { error: refreshed.error || t('service.unknownError') })
+    )
   }
 
   const idp = resolveIdp(provider, authMethod)
@@ -270,7 +228,6 @@ export async function verifyCredentials(input: VerifyCredentialsInput): Promise<
   const { usage, profileArn } = await queryUsage(refreshed.accessToken, idp, {
     profileArn: input.profileArn,
     authMethod,
-    provider,
     region
   })
   const parsed = parseUsageResponse(usage)
@@ -299,14 +256,13 @@ export async function checkAccountStatus(account: Account): Promise<AccountSnaps
     account.credentials
   const idp = resolveIdp(provider, authMethod, account.idp)
 
-  if (!accessToken && !refreshToken) throw new Error('账号缺少凭证')
+  if (!accessToken && !refreshToken) throw new Error(t('service.accountNoCredentials'))
 
   const query = async (token: string): Promise<AccountSnapshot> => {
     // profileArn 逐个候选试：必填但不能瞎补，Enterprise 补错会被判 Invalid token
     const usage = await queryUsage(token, idp, {
       profileArn: account.profileArn || account.credentials.profileArn,
       authMethod,
-      provider: provider || account.idp,
       region
     })
     const parsed = parseUsageResponse(usage.usage)
@@ -350,7 +306,9 @@ export async function checkAccountStatus(account: Account): Promise<AccountSnaps
       authMethod
     })
     if (!refreshed.success || !refreshed.accessToken) {
-      throw new Error(`Token 过期且刷新失败：${refreshed.error || '未知错误'}`)
+      throw new Error(
+        t('service.tokenExpiredRefreshFailed', { error: refreshed.error || t('service.unknownError') })
+      )
     }
 
     const snapshot = await query(refreshed.accessToken)
@@ -394,9 +352,7 @@ export async function syncCredentialsToIde(
     if (!matchByRefresh && !matchBySwitch) {
       return {
         syncedToIde: false,
-        syncSkipReason: disk
-          ? '该账号不是 Kiro IDE 当前激活账号，已跳过磁盘同步'
-          : '本地未找到 kiro-auth-token.json（IDE 未登录），已跳过磁盘同步'
+        syncSkipReason: disk ? t('service.syncSkipNotActive') : t('service.syncSkipNoToken')
       }
     }
 
@@ -426,7 +382,7 @@ export async function syncCredentialsToIde(
     lastSwitchedAccountId = account.id
     return { syncedToIde: true }
   } catch (e) {
-    return { syncedToIde: false, syncSkipReason: `磁盘同步失败：${errorMessage(e)}` }
+    return { syncedToIde: false, syncSkipReason: t('service.syncFailed', { error: errorMessage(e) }) }
   }
 }
 
@@ -459,13 +415,17 @@ async function performRefreshAccountToken(account: Account): Promise<RefreshToke
   const { refreshToken, clientId, clientSecret, region, authMethod } = account.credentials
 
   const cred = { refreshToken, clientId, clientSecret, region, authMethod }
-  assertRefreshCredentials(cred, '缺少 OIDC 刷新凭证（clientId / clientSecret）')
+  assertRefreshCredentials(cred, t('service.oidcCredentialsMissing'))
 
   // 网络类失败重试几次；invalid_grant 之类的凭证问题不重试，避免白等
   let usedRefreshToken = refreshToken
   let result: TokenRefreshResult & { accessToken: string }
   try {
-    result = await refreshWithRetry('刷新 Token', cred, 'Token 刷新失败')
+    result = await refreshWithRetry(
+      '刷新 Token', // i18n-ignore：label 只用于重试日志
+      cred,
+      t('service.tokenRefreshFailed')
+    )
   } catch (error) {
     const message = errorMessage(error)
     const fallback = isCredentialRejected(message)
@@ -477,9 +437,9 @@ async function performRefreshAccountToken(account: Account): Promise<RefreshToke
     console.warn('[AccountService] 内存中的 refreshToken 已作废，改用 Kiro IDE 磁盘上的最新凭证重试')
     usedRefreshToken = fallback
     result = await refreshWithRetry(
-      '用磁盘凭证刷新 Token',
+      '用磁盘凭证刷新 Token', // i18n-ignore：label 只用于重试日志
       { ...cred, refreshToken: fallback },
-      'Token 刷新失败'
+      t('service.tokenRefreshFailed')
     )
   }
 
@@ -556,16 +516,16 @@ export async function switchAccount(input: SwitchAccountInput): Promise<SwitchAc
      * 重试用的还是旧 token 就会拿到 invalid_grant，这类错误不重试。
      */
     const refreshed = await refreshWithRetry(
-      '切号前刷新 Token',
+      '切号前刷新 Token', // i18n-ignore：label 只用于重试日志
       { refreshToken, clientId, clientSecret, region, authMethod },
-      '未知错误'
+      t('service.unknownError')
     )
       .then((r) => ({ ok: true as const, value: r }))
       .catch((e) => ({ ok: false as const, error: errorMessage(e) }))
 
     if (!refreshed.ok) {
       throw new Error(
-        `刷新 Token 失败，已中止切换以避免 Kiro IDE 被强制登出。原因：${refreshed.error || '未知错误'}`
+        t('service.switchRefreshFailed', { error: refreshed.error || t('service.unknownError') })
       )
     }
     accessToken = refreshed.value.accessToken
@@ -579,7 +539,7 @@ export async function switchAccount(input: SwitchAccountInput): Promise<SwitchAc
     const [firstArn] = await listAvailableProfiles(accessToken, region).catch(() => [])
     if (firstArn) {
       knownArn = firstArn
-      notes.push(`已获取企业账号的真实 profileArn：${firstArn}`)
+      notes.push(t('service.enterpriseArnFound', { arn: firstArn }))
     }
   }
 
@@ -600,7 +560,7 @@ export async function switchAccount(input: SwitchAccountInput): Promise<SwitchAc
        * 把 BuilderId 占位符剥成 undefined 会让第一个候选必然 403，
        * 于是每次切号都报「profileArn 校验未通过」。
        */
-      await withRetry('校验 profileArn', () =>
+      await withRetry('校验 profileArn', () => // i18n-ignore：withRetry 的 label 只用于重试日志
         getUsageAndLimits(accessToken, idp, candidate, region)
       )
       chosen = { arn: candidate }
@@ -608,11 +568,11 @@ export async function switchAccount(input: SwitchAccountInput): Promise<SwitchAc
       break
     } catch (error) {
       const msg = errorMessage(error)
-      verifyError = msg || '用量接口没有返回可识别的结果'
+      verifyError = msg || t('service.usageNoResult')
       if (isBannedError(msg)) throw bannedError(msg)
       // 只有授权维度的错误才值得换 ARN 再试，网络问题换了也一样
       if (!isAuthScopeError(msg)) break
-      notes.push(`profileArn ${candidate ?? '(不写)'} 校验失败，换下一个候选`)
+      notes.push(t('service.arnCandidateFailed', { arn: candidate ?? t('service.arnOmitted') }))
     }
   }
 
@@ -622,7 +582,7 @@ export async function switchAccount(input: SwitchAccountInput): Promise<SwitchAc
     ? chosen?.arn
     : resolveProfileArn({ profileArn: knownArn, authMethod, provider, region })
   if (!verified) {
-    notes.push(`未能实测通过，按默认规则写入 profileArn：${arnToWrite ?? '(不写)'}`)
+    notes.push(t('service.arnDefaultWritten', { arn: arnToWrite ?? t('service.arnOmitted') }))
   }
 
   const { tokenPath, clientRegPath, prunedRegistrations } = await writeKiroAuthToken({
@@ -639,7 +599,7 @@ export async function switchAccount(input: SwitchAccountInput): Promise<SwitchAc
     pruneStaleRegistrations: true
   })
   if (prunedRegistrations) {
-    notes.push(`清理了 ${prunedRegistrations} 个陈旧的客户端注册文件`)
+    notes.push(t('service.staleRegistrationsPruned', { count: prunedRegistrations }))
   }
 
   lastSwitchedAccountId = input.accountId
@@ -653,7 +613,7 @@ export async function switchAccount(input: SwitchAccountInput): Promise<SwitchAc
     clientRegPath,
     profileArn: arnToWrite,
     verified,
-    verifyError: verified ? undefined : verifyError || '用量接口没有返回可识别的结果',
+    verifyError: verified ? undefined : verifyError || t('service.usageNoResult'),
     notes
   }
 }
@@ -682,7 +642,7 @@ export async function loginAccountToCli(input: KiroCliLoginInput): Promise<KiroC
   } = input
   const authMethod = inferAuthMethod(provider, input.authMethod)
   if (authMethod !== 'social' && (!clientId || !clientSecret)) {
-    throw new Error('IdC / BuilderId 账号需要 clientId 与 clientSecret 才能写入 kiro-cli')
+    throw new Error(t('service.cliClientRequired'))
   }
 
   let accessToken = input.accessToken
@@ -691,17 +651,15 @@ export async function loginAccountToCli(input: KiroCliLoginInput): Promise<KiroC
 
   if (refreshToken) {
     const refreshed = await refreshWithRetry(
-      '写入 kiro-cli 前刷新 Token',
+      '写入 kiro-cli 前刷新 Token', // i18n-ignore：label 只用于重试日志
       { refreshToken, clientId, clientSecret, region, authMethod },
-      '未知错误'
+      t('service.unknownError')
     )
       .then((r) => ({ ok: true as const, value: r }))
       .catch((e) => ({ ok: false as const, error: errorMessage(e) }))
 
     if (!refreshed.ok) {
-      throw new Error(
-        `刷新 Token 失败，已中止写入以避免 kiro-cli 存入作废凭证。原因：${refreshed.error}`
-      )
+      throw new Error(t('service.cliRefreshFailed', { error: refreshed.error }))
     }
     accessToken = refreshed.value.accessToken
     finalRefreshToken = refreshed.value.refreshToken || refreshToken

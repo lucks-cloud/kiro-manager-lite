@@ -1,0 +1,14 @@
+*
+!server.mjs
+!admin.mjs
+!admin-ui.mjs
+!storage.mjs
+!outbound.mjs
+!package.json
+!package-lock.json
+!vite.config.mjs
+!web/
+!web/**/*.jsx
+!web/**/*.js
+!web/**/*.css
+!Dockerfile

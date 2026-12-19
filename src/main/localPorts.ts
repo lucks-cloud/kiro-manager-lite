@@ -5,6 +5,7 @@
 // 只处理 127.0.0.1 上的监听进程，且绝不动本应用自身的进程。
 import { execFile } from 'child_process'
 import { log } from './logger'
+import { t } from './i18n'
 import { sleep } from './utils'
 import type { KeyGatewayReleaseResult } from '../shared/types'
 
@@ -73,7 +74,7 @@ async function terminate(pid: number, force: boolean): Promise<void> {
 async function releasePort(port: number): Promise<KeyGatewayReleaseResult> {
   const pids = await listListeningPids(port)
   if (!pids.length) {
-    return { port, pids: [], stopped: true, message: `端口 ${port} 没有其它进程占用` }
+    return { port, pids: [], stopped: true, message: t('proxy.portNotOccupied', { port }) }
   }
 
   for (const pid of pids) await terminate(pid, false)
@@ -91,14 +92,15 @@ async function releasePort(port: number): Promise<KeyGatewayReleaseResult> {
   }
 
   const stopped = remaining.length === 0
-  const pidText = pids.join('、')
+  const separator = t('proxy.listSeparator')
+  const pidText = pids.join(separator)
   return {
     port,
     pids,
     stopped,
     message: stopped
-      ? `端口 ${port} 已释放（原进程 PID ${pidText}）`
-      : `端口 ${port} 仍被 PID ${remaining.join('、')} 占用，可能需要手动关闭该程序`
+      ? t('proxy.portReleased', { port, pids: pidText })
+      : t('proxy.portStillOccupied', { port, pids: remaining.join(separator) })
   }
 }
 

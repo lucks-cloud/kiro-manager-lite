@@ -1,0 +1,130 @@
+// 简体中文（源语言） · shared：src/shared 下各模块的展示文案（导出字段、重试状态码、备份周期、隐私字段、门户地区、区域等）
+export default {
+  // ============ exportFields：账号导出的字段名 ============
+  exportFieldEmail: '邮箱',
+  exportFieldPassword: '密码',
+  exportFieldRefreshTokenNote: '有 ID / Secret 的账号自动跟在后面',
+  exportFieldProvider: '登录方式',
+  exportFieldNickname: '昵称',
+  exportFieldRegion: '区域',
+  exportFieldSubscription: '订阅',
+  exportFieldUsedCredits: '已用积分',
+  exportFieldTotalCredits: '总积分',
+  exportFieldStatus: '状态',
+
+  // ============ privacyFields：隐私打码的字段 ============
+  privacyEmail: '邮箱',
+  privacyNickname: '昵称',
+  privacyNote: '备注',
+  privacyGroup: '分组标签',
+
+  // ============ regions：区域 ============
+  /** region 是不在列表里的区域代码 */
+  regionCustom: '{region}（自定义）',
+
+  // ============ retryPolicy：网关自动重试的状态码 ============
+  retry429Label: '请求过于频繁',
+  retry429Desc: 'Kiro 风控限流，就是「Too many requests」那个提示。等一会通常能恢复',
+  retry500Label: '服务端内部错误',
+  retry500Desc: 'Kiro 后端处理失败，属于偶发故障，重试通常能过',
+  retry502Label: '网关错误',
+  retry502Desc: 'Kiro 上游网关异常，一般是瞬时的',
+  retry503Label: '服务暂时不可用',
+  retry503Desc: '后端高负载或临时容量不足，与账号额度无关',
+  retry504Label: '网关超时',
+  retry504Desc: '上游处理超时，重试有机会成功',
+  retry408Label: '请求超时',
+  retry408Desc: '服务端未在预期时间内收到完整请求，重试通常有效',
+  retry402Label: '额度已用尽',
+  retry402Desc: '本周期请求次数用完。重试无效，要等额度重置；勾选后仅对非额度类原因生效',
+  retry403Label: '无权限 / 凭证失效',
+  retry403Desc: 'Key 失效、被封禁或无该模型权限。需要换 Key 或重新登录，重试基本无效',
+  retry409Label: '资源冲突',
+  retry409Desc: '并发冲突或状态不匹配，少数情况下重试有效',
+
+  // ============ backupSchedule：备份周期 ============
+  backupCycleDay: '每天',
+  backupCycleNDays: 'N天',
+  backupCycleHour: '每小时',
+  backupCycleNHours: 'N小时',
+  backupCycleNMinutes: 'N分钟',
+  backupCycleWeek: '每周',
+  backupCycleMonth: '每月',
+  backupWeekdaySun: '周日',
+  backupWeekdayMon: '周一',
+  backupWeekdayTue: '周二',
+  backupWeekdayWed: '周三',
+  backupWeekdayThu: '周四',
+  backupWeekdayFri: '周五',
+  backupWeekdaySat: '周六',
+  /** time 是 HH:mm */
+  backupCycleDescDay: '每天 {time} 执行一次',
+  /** n 是天数，time 是 HH:mm */
+  backupCycleDescNDays: '每隔 {n} 天的 {time} 执行一次',
+  /** minute 是每小时的第几分钟 */
+  backupCycleDescHour: '每小时的第 {minute} 分钟执行一次',
+  /** n 是小时数（分钟为 0 时用这条） */
+  backupCycleDescNHours: '每隔 {n} 小时执行一次',
+  /** n 是小时数，minute 是额外的分钟数（不为 0 时用这条） */
+  backupCycleDescNHoursMinutes: '每隔 {n} 小时 {minute} 分钟执行一次',
+  /** n 是分钟数 */
+  backupCycleDescNMinutes: '每隔 {n} 分钟执行一次',
+  /** weekday 是 backupWeekdaySun … backupWeekdaySat 之一，time 是 HH:mm */
+  backupCycleDescWeek: '每{weekday} {time} 执行一次',
+  /** day 是每月几号（1-28），time 是 HH:mm */
+  backupCycleDescMonth: '每月 {day} 号 {time} 执行一次',
+  /** day 是每月几号（29-31，有的月份没有这一天），time 是 HH:mm */
+  backupCycleDescMonthLastDay: '每月 {day} 号 {time} 执行一次（当月没有这一天时取最后一天）',
+
+  // ============ portalLocale：内置浏览器的地区预设，括号里是语言标签 ============
+  portalLocaleZhCN: '中国大陆（zh-CN）',
+  portalLocaleZhHK: '中国香港特别行政区（zh-HK）',
+  portalLocaleZhTW: '中国台湾地区（zh-TW）',
+  portalLocaleZhMO: '中国澳门特别行政区（zh-MO）',
+  portalLocaleZhSG: '新加坡（zh-SG）',
+  portalLocaleEnUS: '美国（en-US）',
+  portalLocaleEnGB: '英国（en-GB）',
+  portalLocaleEnAU: '澳大利亚（en-AU）',
+  portalLocaleEnCA: '加拿大（en-CA）',
+  portalLocaleEnNZ: '新西兰（en-NZ）',
+  portalLocaleEnIN: '印度（en-IN）',
+  portalLocaleEnIE: '爱尔兰（en-IE）',
+  portalLocaleDeDE: '德国（de-DE）',
+  portalLocaleDeCH: '瑞士（de-CH）',
+  portalLocaleFrFR: '法国（fr-FR）',
+  portalLocaleFrCA: '加拿大（法语）（fr-CA）',
+  portalLocaleItIT: '意大利（it-IT）',
+  portalLocaleEsES: '西班牙（es-ES）',
+  portalLocaleEsMX: '墨西哥（es-MX）',
+  portalLocaleRuRU: '俄罗斯（ru-RU）',
+  portalLocaleJaJP: '日本（ja-JP）',
+  portalLocaleKoKR: '韩国（ko-KR）',
+  portalLocalePtBR: '巴西（pt-BR）',
+  portalLocalePtPT: '葡萄牙（pt-PT）',
+  portalLocaleNlNL: '荷兰（nl-NL）',
+  portalLocaleSvSE: '瑞典（sv-SE）',
+  portalLocaleNbNO: '挪威（nb-NO）',
+  portalLocaleDaDK: '丹麦（da-DK）',
+  portalLocaleFiFI: '芬兰（fi-FI）',
+  portalLocalePlPL: '波兰（pl-PL）',
+  portalLocaleCsCZ: '捷克（cs-CZ）',
+  portalLocaleHuHU: '匈牙利（hu-HU）',
+  portalLocaleRoRO: '罗马尼亚（ro-RO）',
+  portalLocaleElGR: '希腊（el-GR）',
+  portalLocaleTrTR: '土耳其（tr-TR）',
+  portalLocaleViVN: '越南（vi-VN）',
+  portalLocaleThTH: '泰国（th-TH）',
+  portalLocaleIdID: '印度尼西亚（id-ID）',
+  portalLocaleMsMY: '马来西亚（ms-MY）',
+  portalLocaleArSA: '沙特阿拉伯（ar-SA）',
+  portalLocaleArAE: '阿联酋（ar-AE）',
+  portalLocaleBgBG: '保加利亚（bg-BG）',
+  portalLocaleHrHR: '克罗地亚（hr-HR）',
+  portalLocaleSkSK: '斯洛伐克（sk-SK）',
+  portalLocaleLtLT: '立陶宛（lt-LT）',
+  portalLocaleLvLV: '拉脱维亚（lv-LV）',
+  portalLocaleEtEE: '爱沙尼亚（et-EE）',
+  portalLocaleFilPH: '菲律宾（fil-PH）',
+  portalLocaleUkUA: '乌克兰（uk-UA）',
+  portalLocaleAfZA: '南非（af-ZA）'
+}

@@ -22,7 +22,10 @@ import {
   displayNote as maskedNote,
   displayUserId
 } from '@/utils/display'
-import { formatCreditsPair, formatDate, formatDateTime, usageColor } from '@/utils/format'
+import { formatCreditsPair, formatDate, formatDateTime, usageColor, usagePercentText } from '@/utils/format'
+import { keyUsageRatio } from '@/utils/keyEntry'
+import { locale, t } from '@/i18n'
+import type { LanguageCode } from '@shared/i18n'
 import { regionLabel } from '@shared/regions'
 import type { KeyEntry } from '@shared/types'
 
@@ -35,10 +38,23 @@ const showSecret = ref(false)
 const busy = ref('')
 
 /**
- * 抽屉宽度：完整 API Key 与 User ID 都是 40+ 字符的长串，560 太窄会挤成多行。
- * 窄窗口下退回视口的 92%，避免抽屉宽过窗口本身。
+ * 抽屉宽度按界面语言取：底部一行（切换到该 Key + 四个操作按钮）在「大尺寸」控件下实测所需宽度
+ * 约为 简中 639 / 繁中 703 / 韩 739 / 英 761 / 越 894 / 日 899，各自留出余量，
+ * 但不小于原来的 680（完整 API Key 与 User ID 都是 40+ 字符的长串，再窄会挤成多行）。
+ * Record 的键要求每种已支持语言都登记，新增语言漏了这里会报类型错误。
  */
-const drawerWidth = computed(() => Math.min(680, Math.round(window.innerWidth * 0.92)))
+const DRAWER_WIDTH: Record<LanguageCode, number> = {
+  'zh-CN': 680,
+  'zh-TW': 720,
+  ko: 760,
+  en: 780,
+  ja: 920,
+  vi: 910
+}
+/** 窄窗口下退回视口的 92%，避免抽屉宽过窗口本身 */
+const drawerWidth = computed(() =>
+  Math.min(DRAWER_WIDTH[locale.value], Math.round(window.innerWidth * 0.92))
+)
 /** label 列固定宽度：否则「User ID」这种两字词会被压成两行，和右侧值错位 */
 const labelStyle = { width: '92px', whiteSpace: 'nowrap' } as const
 
@@ -49,12 +65,13 @@ const entry = computed(() =>
 )
 const precision = computed(() => settingsStore.settings.usagePrecision)
 
-/** 已用占比（0-1），用于进度条与配色 */
-const percentUsed = computed(() => {
-  const e = entry.value
-  if (!e || !e.totalCredits) return 0
-  return Math.min(1, (e.usedCredits || 0) / e.totalCredits)
-})
+/** 已用占比（0-1），用于进度条与配色；与 Key 卡片同一口径 */
+const percentUsed = computed(() => (entry.value ? keyUsageRatio(entry.value) : 0))
+
+/** 进度条长度（0-100） */
+const usagePercent = computed(() => percentUsed.value * 100)
+/** 进度条旁的百分比文案，与 Key 卡片共用同一函数：0 / 100 取整，其间两位小数 */
+const usagePercentLabel = computed(() => usagePercentText(percentUsed.value))
 
 /** 下次重置剩余天数；无重置时间则不显示 */
 const resetDays = computed(() => {
@@ -74,7 +91,7 @@ const noteMasked = computed(() =>
 )
 const noteText = computed(() => noteMasked.value || '-')
 /** 标题也用打码后的备注，否则遮了正文却从标题露出去 */
-const drawerTitle = computed(() => noteMasked.value || 'API Key 详情')
+const drawerTitle = computed(() => noteMasked.value || t('keysUi.detailTitle'))
 const maskedKey = computed(() => {
   const key = entry.value?.key || ''
   if (!key) return '-'
@@ -119,7 +136,7 @@ async function submitRegion(): Promise<void> {
   const target = entry.value
   if (!target) return
   const next = regionValue.value.trim()
-  if (!next) return void message.warning('请选择或填写区域')
+  if (!next) return void message.warning(t('keysUi.detailRegionRequired'))
   if (next === target.region) {
     regionOpen.value = false
     return
@@ -129,7 +146,7 @@ async function submitRegion(): Promise<void> {
     const error = await keysStore.setRegion(target.id, next)
     if (error) return void message.error(error)
     regionOpen.value = false
-    message.success(`区域已改为 ${next}，已重新同步额度`)
+    message.success(t('keysUi.detailRegionChanged', { region: next }))
   } finally {
     savingRegion.value = false
   }
@@ -142,7 +159,7 @@ async function sync(): Promise<void> {
   try {
     const error = await keysStore.sync(target.id)
     if (error) return void message.error(error)
-    message.success('订阅与额度已更新')
+    message.success(t('keysUi.detailSynced'))
   } finally {
     busy.value = ''
   }
@@ -150,26 +167,26 @@ async function sync(): Promise<void> {
 
 function copyKey(): void {
   const target = entry.value
-  if (target) copyText(target.key, '完整 API Key 已复制')
+  if (target) copyText(target.key, t('keysUi.detailKeyCopied'))
 }
 
 /** 复制的始终是完整原值，与界面是否打码无关 */
 function copyUserId(): void {
   const value = entry.value?.userId
-  if (value) copyText(value, 'User ID 已复制')
+  if (value) copyText(value, t('common.copiedLabel', { label: 'User ID' }))
 }
 
 function copyEmail(): void {
   const value = entry.value?.email
-  if (value) copyText(value, '邮箱已复制')
+  if (value) copyText(value, t('keysUi.detailEmailCopied'))
 }
 
 async function exportKey(): Promise<void> {
   const target = entry.value
   if (!target) return
   const result = await window.api.exportToFile(target.key + '\n', `kiro-api-key-${target.id}.txt`)
-  if (!result.success) message.error(result.error || '导出失败')
-  else if (result.data?.saved) message.success('已导出')
+  if (!result.success) message.error(result.error || t('keysUi.exportFailed'))
+  else if (result.data?.saved) message.success(t('keysUi.detailExported'))
 }
 
 function subscriptionColor(tier?: string): string {
@@ -202,7 +219,7 @@ function subscriptionColor(tier?: string): string {
             <CheckCircleFilled v-if="isCurrent" />
             <SwapOutlined v-else />
           </template>
-          {{ isCurrent ? '当前使用' : '切换到该 Key' }}
+          {{ isCurrent ? $t('keysUi.currentInUse') : $t('keysUi.switchToKey') }}
         </a-button>
 
         <div class="footer-actions">
@@ -211,14 +228,14 @@ function subscriptionColor(tier?: string): string {
             :disabled="!!busy && busy !== 'sync'"
             @click="sync"
           >
-            <template #icon><SyncOutlined /></template>刷新用量
+            <template #icon><SyncOutlined /></template>{{ $t('keysUi.detailRefreshUsage') }}
           </a-button>
           <a-button @click="emit('test', entry)">
-            <template #icon><SendOutlined /></template>在线测活
+            <template #icon><SendOutlined /></template>{{ $t('keysUi.detailTest') }}
           </a-button>
-          <a-button @click="emit('edit', entry)">修改备注</a-button>
+          <a-button @click="emit('edit', entry)">{{ $t('keysUi.editNote') }}</a-button>
           <a-button @click="exportKey">
-            <template #icon><UploadOutlined /></template>导出
+            <template #icon><UploadOutlined /></template>{{ $t('common.export') }}
           </a-button>
         </div>
       </div>
@@ -235,7 +252,7 @@ function subscriptionColor(tier?: string): string {
       />
 
       <a-alert
-        message="API Key 可直接调用 Kiro 官方服务，请勿分享给他人。"
+        :message="$t('keysUi.detailWarning')"
         type="warning"
         show-icon
         style="margin-bottom: 16px"
@@ -253,7 +270,7 @@ function subscriptionColor(tier?: string): string {
             <EyeInvisibleOutlined v-if="showSecret" />
             <EyeOutlined v-else />
           </template>
-          {{ showSecret ? '隐藏' : '显示' }}
+          {{ showSecret ? $t('common.hide') : $t('common.show') }}
         </a-button>
       </div>
       <a-descriptions
@@ -263,18 +280,18 @@ function subscriptionColor(tier?: string): string {
         :label-style="labelStyle"
         style="margin-bottom: 18px"
       >
-        <a-descriptions-item label="完整凭证">
+        <a-descriptions-item :label="$t('keysUi.detailFullCredential')">
           <div class="cell-row">
             <span class="mono cell-key" :title="showSecret || !maskKey('apiKey') ? entry.key : undefined">
               {{ maskedKey }}
             </span>
             <a-button type="link" size="small" class="cell-action" @click="copyKey">
               <template #icon><CopyOutlined /></template>
-              复制
+              {{ $t('common.copy') }}
             </a-button>
           </div>
         </a-descriptions-item>
-        <a-descriptions-item label="邮箱">
+        <a-descriptions-item :label="$t('common.email')">
           <div v-if="entry.email" class="cell-row">
             <span
               class="cell-key"
@@ -282,7 +299,7 @@ function subscriptionColor(tier?: string): string {
             >{{ emailText }}</span>
             <a-button type="link" size="small" class="cell-action" @click="copyEmail">
               <template #icon><CopyOutlined /></template>
-              复制
+              {{ $t('common.copy') }}
             </a-button>
           </div>
           <span v-else class="muted">-</span>
@@ -295,14 +312,14 @@ function subscriptionColor(tier?: string): string {
             >{{ userIdText }}</span>
             <a-button type="link" size="small" class="cell-action" @click="copyUserId">
               <template #icon><CopyOutlined /></template>
-              复制
+              {{ $t('common.copy') }}
             </a-button>
           </div>
           <span v-else class="muted">-</span>
         </a-descriptions-item>
       </a-descriptions>
 
-      <div class="section-title">基本信息</div>
+      <div class="section-title">{{ $t('keysUi.detailBasicInfo') }}</div>
       <a-descriptions
         :column="1"
         size="small"
@@ -310,27 +327,33 @@ function subscriptionColor(tier?: string): string {
         :label-style="labelStyle"
         style="margin-bottom: 18px"
       >
-        <a-descriptions-item label="状态">
+        <a-descriptions-item :label="$t('common.status')">
           <a-tag :color="issue ? 'red' : entry.lastCheckedAt ? 'green' : 'default'">
-            {{ issue ? '异常' : entry.lastCheckedAt ? '正常' : '未检查' }}
+            {{
+              issue
+                ? $t('keysUi.detailStatusError')
+                : entry.lastCheckedAt
+                  ? $t('keysUi.detailStatusNormal')
+                  : $t('keysUi.detailStatusUnchecked')
+            }}
           </a-tag>
-          <a-tag v-if="entry.id === keysStore.data.activeKeyId" color="green">当前使用</a-tag>
+          <a-tag v-if="entry.id === keysStore.data.activeKeyId" color="green">{{ $t('keysUi.currentInUse') }}</a-tag>
         </a-descriptions-item>
-        <a-descriptions-item label="备注">{{ noteText }}</a-descriptions-item>
-        <a-descriptions-item label="区域">
+        <a-descriptions-item :label="$t('common.note')">{{ noteText }}</a-descriptions-item>
+        <a-descriptions-item :label="$t('keysUi.region')">
           <div class="cell-row">
             <span>{{ regionLabel(entry.region) }}</span>
             <a-button type="link" size="small" class="cell-action" @click="openRegion">
               <template #icon><GlobalOutlined /></template>
-              修改
+              {{ $t('keysUi.detailEdit') }}
             </a-button>
           </div>
         </a-descriptions-item>
-        <a-descriptions-item label="添加时间">{{ formatDateTime(entry.createdAt) }}</a-descriptions-item>
-        <a-descriptions-item label="最后同步">{{ formatDateTime(entry.lastCheckedAt) }}</a-descriptions-item>
+        <a-descriptions-item :label="$t('keysUi.detailCreatedAt')">{{ formatDateTime(entry.createdAt) }}</a-descriptions-item>
+        <a-descriptions-item :label="$t('keysUi.detailLastSynced')">{{ formatDateTime(entry.lastCheckedAt) }}</a-descriptions-item>
       </a-descriptions>
 
-      <div class="section-title">订阅</div>
+      <div class="section-title">{{ $t('keysUi.detailSubscription') }}</div>
       <a-descriptions
         :column="1"
         size="small"
@@ -338,22 +361,31 @@ function subscriptionColor(tier?: string): string {
         :label-style="labelStyle"
         style="margin-bottom: 18px"
       >
-        <a-descriptions-item label="套餐">
-          <a-tag :color="subscriptionColor(entry.tier)">{{ entry.subscription || '未知' }}</a-tag>
+        <a-descriptions-item :label="$t('keysUi.detailPlan')">
+          <a-tag :color="subscriptionColor(entry.tier)">{{ entry.subscription || $t('common.unknown') }}</a-tag>
         </a-descriptions-item>
-        <a-descriptions-item label="下次重置">
+        <a-descriptions-item :label="$t('keysUi.detailNextReset')">
           {{ entry.nextResetAt ? formatDate(entry.nextResetAt) : '-' }}
-          <span v-if="resetDays !== undefined" class="muted">（{{ resetDays }} 天后）</span>
+          <span v-if="resetDays !== undefined" class="muted">{{ $t('keysUi.detailResetInDays', { days: resetDays }) }}</span>
         </a-descriptions-item>
       </a-descriptions>
 
-      <div class="section-title">积分与用量</div>
-      <a-progress
-        :percent="Math.min(100, Math.round(percentUsed * 1000) / 10)"
-        :stroke-color="usageColor(percentUsed)"
-      />
+      <div class="section-title">{{ $t('keysUi.detailCreditsUsage') }}</div>
+      <!--
+        百分比自己画：a-progress 自带的文字区只预留 2em，「58.8%」这类宽一点的值会溢出到表格右边缘之外。
+        改成 flex 一行，进度条占满剩余宽度，百分比右边缘与下方表格对齐（与账号详情抽屉同一做法）。
+      -->
+      <div class="usage-bar">
+        <a-progress
+          class="usage-progress"
+          :percent="usagePercent"
+          :stroke-color="usageColor(percentUsed)"
+          :show-info="false"
+        />
+        <span class="usage-percent">{{ usagePercentLabel }}%</span>
+      </div>
       <p class="muted" style="margin: 4px 0 12px">
-        总计 {{ formatCreditsPair(entry.usedCredits, entry.totalCredits, precision) }} Credits
+        {{ $t('keysUi.detailTotalCredits', { credits: formatCreditsPair(entry.usedCredits, entry.totalCredits, precision) }) }}
       </p>
 
       <a-descriptions
@@ -365,14 +397,14 @@ function subscriptionColor(tier?: string): string {
       >
         <a-descriptions-item
           v-if="entry.baseTotalCredits !== undefined"
-          label="基础额度"
+          :label="$t('keysUi.detailBaseQuota')"
         >
           {{ formatCreditsPair(entry.baseUsedCredits, entry.baseTotalCredits, precision) }}
         </a-descriptions-item>
         <!-- 旧数据没有基础 / 奖励拆分时，退回只显示总额度 -->
         <a-descriptions-item
           v-else-if="!entry.bonuses?.length"
-          label="额度"
+          :label="$t('keysUi.detailQuota')"
         >
           {{ formatCreditsPair(entry.usedCredits, entry.totalCredits, precision) }}
         </a-descriptions-item>
@@ -380,12 +412,12 @@ function subscriptionColor(tier?: string): string {
         <a-descriptions-item
           v-for="bonus in entry.bonuses || []"
           :key="bonus.code || bonus.name"
-          :label="bonus.name || '奖励额度'"
+          :label="bonus.name || $t('keysUi.detailBonusQuota')"
         >
           <div>
             {{ formatCreditsPair(bonus.current, bonus.limit, precision) }}
             <span v-if="bonus.expiresAt" class="muted">
-              （{{ formatDate(bonus.expiresAt) }} 到期）
+              {{ $t('keysUi.detailBonusExpires', { date: formatDate(bonus.expiresAt) }) }}
             </span>
           </div>
           <div
@@ -401,20 +433,20 @@ function subscriptionColor(tier?: string): string {
       <a-modal
         v-if="regionOpen"
         v-model:open="regionOpen"
-        title="修改所属区域"
+        :title="$t('keysUi.detailRegionTitle')"
         centered
         :confirm-loading="savingRegion"
         @ok="submitRegion"
       >
         <a-form layout="vertical">
-          <a-form-item label="区域" required>
+          <a-form-item :label="$t('keysUi.region')" required>
             <RegionSelect v-model:value="regionValue" />
           </a-form-item>
         </a-form>
         <a-alert
           type="warning"
           show-icon
-          message="换区后该 Key 已缓存的订阅、额度与积分历史会被清空，需要重新同步。"
+          :message="$t('keysUi.detailRegionWarning')"
         />
       </a-modal>
     </template>
@@ -436,6 +468,12 @@ function subscriptionColor(tier?: string): string {
 .cell-action { flex: 0 0 auto; padding: 0; height: auto; line-height: 1.7; }
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
 .muted { color: var(--kal-muted); }
+/* 用量进度条 + 百分比：一行排开，整体宽度等于表格宽度 */
+.usage-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+/* 清掉 a-progress 自带的右 / 下外边距，否则会把整行撑得比表格宽 */
+.usage-progress { flex: 1 1 auto; min-width: 0; margin: 0; }
+/* 等宽数字：不同 Key 的百分比位数变化时，进度条长度不跟着抖 */
+.usage-percent { flex: 0 0 auto; font-variant-numeric: tabular-nums; line-height: 1; }
 /* 上游错误是整段 JSON，里面的长 URL 没有可断行的空格，需要按字符断开才不会溢出容器 */
 .issue-alert :deep(.ant-alert-message) { word-break: break-word; overflow-wrap: anywhere; }
 .drawer-footer {

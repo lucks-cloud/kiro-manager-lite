@@ -18,17 +18,21 @@ const buildTime = dayjs().format('YYYY-MM-DD HH:mm:ss')
  * 所以它放在 devDependencies：连同 conf / ajv 等依赖整体打进主进程产物，
  * 安装包里也就不必再带一份它们的 node_modules（约 5MB）。
  */
+/*
+ * Vite 8 起打包器换成 Rolldown：build.rollupOptions 更名为 build.rolldownOptions（旧名仍兼容但已弃用），
+ * 这里统一用新名字。
+ */
 export default defineConfig({
   main: {
     build: {
-      rollupOptions: {
+      rolldownOptions: {
         input: { index: resolve(__dirname, 'src/main/index.ts') }
       }
     }
   },
   preload: {
     build: {
-      rollupOptions: {
+      rolldownOptions: {
         input: {
           index: resolve(__dirname, 'src/preload/index.ts'),
           // 内置浏览器顶部工具条的 preload，与主窗口的 preload 完全隔离
@@ -51,7 +55,11 @@ export default defineConfig({
       // importStyle: false —— 4.x 走 CSS-in-JS，样式在运行时生成，无需按组件引入样式文件。
       Components({
         dts: false,
-        resolvers: [AntDesignVueResolver({ importStyle: false })]
+        resolvers: [
+          // 普通输入框单独引入，其余变体按各自的标签加载。
+          (name: string) => (name === 'AInput' ? 'ant-design-vue/es/input/Input' : undefined),
+          AntDesignVueResolver({ importStyle: false })
+        ]
       }),
       // 压缩首页 html，并把打包时间注入进去
       createHtmlPlugin({
@@ -64,7 +72,7 @@ export default defineConfig({
     base: './',
     build: {
       emptyOutDir: true, // 是否清空目录
-      rollupOptions: {
+      rolldownOptions: {
         treeshake: true, // 开启 Tree Shaking，消除未使用的代码，减小最终的包大小
         onwarn(warning, warn) {
           // 自动过滤空 chunk 警告
@@ -75,18 +83,7 @@ export default defineConfig({
           // 文件名添加时间戳
           entryFileNames: `assets/[name]-[hash]-${buildStamp}.js`,
           chunkFileNames: `assets/[name]-[hash]-${buildStamp}.js`,
-          assetFileNames: `assets/[name]-[hash]-${buildStamp}.[ext]`,
-          // 自动拆分 node_modules 中的依赖包，产物里按 vendor- 前缀一眼能认出第三方代码
-          manualChunks(id) {
-            if (id.includes('node_modules')) {
-              const match = id.match(/node_modules\/(.+?)(\/|$)/)
-              if (match) {
-                const packageName = match[1].replace('@', '').replace('/', '-')
-                return `vendor-${packageName}`
-              }
-            }
-            return undefined
-          }
+          assetFileNames: `assets/[name]-[hash]-${buildStamp}.[ext]`
         },
         // 构建后自动过滤空 chunk
         plugins: [
@@ -102,7 +99,8 @@ export default defineConfig({
           }
         ]
       },
-      minify: 'terser', // 默认为 esbuild，无法去除生产环境 console、debugger
+      // Vite 8 默认用 Oxc 压缩，它的 dropConsole 只能整体删掉所有 console；要按方法挑着删仍需 terser
+      minify: 'terser',
       terserOptions: {
         compress: {
           /*
@@ -113,13 +111,7 @@ export default defineConfig({
           drop_console: ['log', 'debug', 'trace'],
           drop_debugger: true
         }
-      },
-      /*
-       * 组件已按需引入（见上方 Components 插件），vendor-ant-design-vue 仍有约 950KB，
-       * 而 manualChunks 按包拆分，单个包就是最小粒度，没法再往下拆。
-       * 阈值留出余量，避免每次构建都刷一条无从下手的警告。
-       */
-      chunkSizeWarningLimit: 1400
+      }
     }
   }
 })

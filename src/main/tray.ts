@@ -3,6 +3,7 @@ import { Tray, Menu, app, clipboard, nativeImage } from 'electron'
 import type { MenuItemConstructorOptions, NativeImage } from 'electron'
 import { join } from 'path'
 import type { TrayAction, TraySnapshot } from '../shared/types'
+import { onLanguageChange, t } from './i18n'
 
 let tray: Tray | null = null
 let snapshot: TraySnapshot = { total: 0, switchable: 0 }
@@ -52,7 +53,7 @@ function buildMenu(): Menu {
     disabled(`Kiro Manager Lite v${app.getVersion()}`, 'app'),
     { type: 'separator' },
     disabled(
-      snapshot.email ? `已登录：${snapshot.email}` : '当前未登录 Kiro IDE',
+      snapshot.email ? t('app.traySignedIn', { email: snapshot.email }) : t('app.traySignedOut'),
       snapshot.email ? 'online' : 'offline'
     ),
     { type: 'separator' }
@@ -60,44 +61,51 @@ function buildMenu(): Menu {
 
   if (snapshot.email) {
     items.push(
-      disabled('当前账户', 'account'),
+      disabled(t('app.trayCurrentAccount'), 'account'),
       disabled(`   ${snapshot.email}`),
       disabled(
-        `   身份: ${snapshot.idp ?? '未知'} | ${snapshot.subscription ?? '未知'} | ${snapshot.status ?? '未知'}`,
+        `   ${t('app.trayIdentity', {
+          idp: snapshot.idp ?? t('app.trayUnknown'),
+          subscription: snapshot.subscription ?? t('app.trayUnknown'),
+          status: snapshot.status ?? t('app.trayUnknown')
+        })}`,
         snapshot.healthy ? 'ok' : 'warning'
       )
     )
     if (snapshot.usageLimit) {
       items.push(
-        disabled(`   用量: ${snapshot.usageCurrent ?? 0} / ${snapshot.usageLimit} Credits`, 'usage')
+        disabled(
+          `   ${t('app.trayUsage', { current: snapshot.usageCurrent ?? 0, limit: snapshot.usageLimit })}`,
+          'usage'
+        )
       )
     }
     if (snapshot.daysRemaining !== undefined) {
-      items.push(disabled(`   订阅: 剩 ${snapshot.daysRemaining} 天`, 'usage'))
+      items.push(disabled(`   ${t('app.trayDaysLeft', { days: snapshot.daysRemaining })}`, 'usage'))
     }
     if (snapshot.tokenLife) {
       items.push(disabled(`   Token: ${snapshot.tokenLife}`, 'refresh'))
     }
   } else {
-    items.push(disabled(`共 ${snapshot.total} 个账号，去主窗口切换一个使用`, 'account'))
+    items.push(disabled(t('app.trayNoActiveAccount', { total: snapshot.total }), 'account'))
   }
 
   items.push(
     { type: 'separator' },
     {
-      label: '刷新账户信息',
+      label: t('app.trayRefresh'),
       icon: icon('refresh'),
       enabled: !!snapshot.email,
       click: () => callbacks?.onAction('refresh')
     },
     {
-      label: `切换到下一个账户 (${snapshot.switchable} 个可用)`,
+      label: t('app.traySwitchNext', { count: snapshot.switchable }),
       icon: icon('switch'),
       enabled: snapshot.switchable > 0,
       click: () => callbacks?.onAction('switch-next')
     },
     {
-      label: '复制当前邮箱',
+      label: t('app.trayCopyEmail'),
       icon: icon('copy'),
       enabled: !!snapshot.email,
       click: () => {
@@ -106,8 +114,8 @@ function buildMenu(): Menu {
       }
     },
     { type: 'separator' },
-    { label: '显示主窗口', icon: icon('window'), click: () => callbacks?.onShowWindow() },
-    { label: '退出程序', icon: icon('quit'), click: () => callbacks?.onQuit() }
+    { label: t('app.trayShowWindow'), icon: icon('window'), click: () => callbacks?.onShowWindow() },
+    { label: t('app.trayQuit'), icon: icon('quit'), click: () => callbacks?.onQuit() }
   )
 
   return Menu.buildFromTemplate(items)
@@ -116,9 +124,12 @@ function buildMenu(): Menu {
 function refreshMenu(): void {
   tray?.setContextMenu(buildMenu())
   tray?.setToolTip(
-    snapshot.email ? `Kiro Manager Lite · ${snapshot.email}` : 'Kiro Manager Lite · 未登录'
+    snapshot.email ? `Kiro Manager Lite · ${snapshot.email}` : t('app.trayTooltipSignedOut')
   )
 }
+
+// 托盘菜单与提示是建好后常驻的原生界面，切换语言后按新语言重建；托盘没开时 refreshMenu 什么都不做
+onLanguageChange(() => refreshMenu())
 
 /** 渲染进程推送账号摘要后刷新菜单 */
 export function setTraySnapshot(data: TraySnapshot): void {

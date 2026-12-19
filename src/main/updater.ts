@@ -5,6 +5,7 @@ import { httpRequest } from './net'
 import { sleep } from './utils'
 import { errorMessage } from '../shared/errors'
 import type { UpdateAsset, UpdateCheckResult } from '../shared/types'
+import { t } from './i18n'
 
 const REPO = 'lucks-cloud/kiro-manager-lite'
 const LATEST_API = `https://api.github.com/repos/${REPO}/releases/latest`
@@ -68,7 +69,7 @@ let lastApiResult: UpdateCheckResult | null = null
 
 /** 去掉 tag 常见前缀，`v1.0.3` / `V1.0.3` / `release-1.0.3` 都归一成 `1.0.3` */
 function normalizeVersion(raw: string): string {
-  return (raw || '').trim().replace(/^(v|version|release)[-_\s]*/i, '')
+  return (raw || '').trim().replace(/^(version|release|v)[-_\s]*/i, '')
 }
 
 /**
@@ -149,12 +150,12 @@ function friendlyNetworkError(error: unknown): Error {
   const code = nestedErrorCode(error)
   const raw = errorMessage(error)
   if (/abort|timeout|timed out|UND_ERR_CONNECT_TIMEOUT/i.test(`${raw} ${code}`)) {
-    return new Error('连接 GitHub 超时，请检查网络或代理设置后重试')
+    return new Error(t('app.updateConnectTimeout'))
   }
   if (isRetryableTransport(error)) {
-    return new Error(`无法连接 GitHub，请检查网络或代理设置${code ? `（${code}）` : ''}`)
+    return new Error(code ? t('app.updateConnectFailedCode', { code }) : t('app.updateConnectFailed'))
   }
-  return new Error(raw || '检查更新失败，请稍后重试')
+  return new Error(raw || t('app.updateCheckFailed'))
 }
 
 async function checkViaApi(current: string): Promise<UpdateCheckResult> {
@@ -170,20 +171,20 @@ async function checkViaApi(current: string): Promise<UpdateCheckResult> {
 
   if (!res.ok) {
     if (res.status === 404) {
-      throw new UpdateSourceError('仓库还没有发布任何版本', false, false)
+      throw new UpdateSourceError(t('app.updateNoRelease'), false, false)
     }
     if (res.status === 403) {
-      throw new UpdateSourceError('GitHub 接口访问频率受限', false)
+      throw new UpdateSourceError(t('app.updateRateLimited'), false)
     }
     throw new UpdateSourceError(
-      `GitHub 接口返回 ${res.status}`,
+      t('app.updateApiStatus', { status: res.status }),
       RETRYABLE_STATUS.has(res.status)
     )
   }
 
   const release = await res.json<GithubRelease>()
   const latest = normalizeVersion(release.tag_name || '')
-  if (!latest) throw new UpdateSourceError('未能解析 GitHub API 返回的版本号', false)
+  if (!latest) throw new UpdateSourceError(t('app.updateApiNoVersion'), false)
   const result = { ...resultOf(current, latest, release), asset: pickAsset(release, latest) }
   lastApiResult = result
   return result
@@ -205,11 +206,11 @@ export async function resolveUpdateAsset(version: string): Promise<UpdateAsset> 
     }
   }
   if (result.latest !== version) {
-    throw new Error(`最新版本已变为 v${result.latest}，请重新检查更新`)
+    throw new Error(t('app.updateVersionChanged', { version: result.latest }))
   }
-  if (!result.hasUpdate) throw new Error('当前已是最新版本')
+  if (!result.hasUpdate) throw new Error(t('app.updateAlreadyLatest'))
   if (!result.asset) {
-    throw new Error('这个版本没有当前系统可用的安装包，请前往 GitHub 手动下载')
+    throw new Error(t('app.updateNoAsset'))
   }
   return result.asset
 }
@@ -228,8 +229,8 @@ async function checkViaReleasePage(current: string): Promise<UpdateCheckResult> 
     timeoutMs: 12_000
   })
   if (!res.ok) {
-    if (res.status === 404) throw new Error('仓库还没有发布任何版本')
-    throw new Error(`GitHub Releases 页面返回 ${res.status}`)
+    if (res.status === 404) throw new Error(t('app.updateNoRelease'))
+    throw new Error(t('app.updatePageStatus', { status: res.status }))
   }
 
   let tag = ''
@@ -240,7 +241,7 @@ async function checkViaReleasePage(current: string): Promise<UpdateCheckResult> 
     // URL 异常统一落到下面的可读错误。
   }
   const latest = normalizeVersion(tag)
-  if (!latest) throw new Error('未能从 GitHub Releases 页面识别最新版本')
+  if (!latest) throw new Error(t('app.updatePageNoVersion'))
   return resultOf(current, latest, { tag_name: tag })
 }
 
@@ -258,7 +259,7 @@ async function runCheck(): Promise<UpdateCheckResult> {
         ? error.retryable
         : isRetryableTransport(error)
       console.warn(
-        `[Updater] GitHub API 第 ${attempt}/${API_ATTEMPTS} 次失败：` +
+        `[Updater] GitHub API 第 ${attempt}/${API_ATTEMPTS} 次失败：` + // i18n-ignore：console.warn 日志的续行，日志不翻译
           `${errorMessage(error)}${nestedErrorCode(error) ? ` (${nestedErrorCode(error)})` : ''}`
       )
       if (!retryable || attempt === API_ATTEMPTS) break
@@ -271,7 +272,7 @@ async function runCheck(): Promise<UpdateCheckResult> {
     return await checkViaReleasePage(current)
   } catch (fallbackError) {
     console.warn(
-      `[Updater] Releases 页面兜底失败：${errorMessage(fallbackError)}` +
+      `[Updater] Releases 页面兜底失败：${errorMessage(fallbackError)}` + // i18n-ignore：console.warn 日志的续行，日志不翻译
         `${nestedErrorCode(fallbackError) ? ` (${nestedErrorCode(fallbackError)})` : ''}`
     )
     // 两条链路都失败时优先呈现最终网络原因；若页面返回了明确业务错误则原样保留。

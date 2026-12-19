@@ -18,6 +18,7 @@ import {
   ShoppingCartOutlined,
   SyncOutlined
 } from '@ant-design/icons-vue'
+import { t } from '@/i18n'
 import { freshAccount as ensureFreshAccount } from '@/utils/freshAccount'
 import { copyText } from '@/utils/ui'
 import { toPlain } from '@/utils/ipc'
@@ -55,7 +56,7 @@ async function load(): Promise<void> {
   try {
     const res = await window.api.getSubscriptionEntry(toPlain(await freshAccount()))
     if (!res.success || !res.data) {
-      error.value = res.error || '查询订阅信息失败'
+      error.value = res.error || t('accountForms.subQueryFailed')
       return
     }
 
@@ -63,20 +64,20 @@ async function load(): Promise<void> {
     if (entry.manageUrl) {
       const opened = await window.api.openInAppBrowser(
         entry.manageUrl,
-        `订阅管理 - ${props.account.email}`
+        t('accountForms.subManageWindowTitle', { email: props.account.email })
       )
       if (!opened.success) {
-        error.value = opened.error || '打开账单页失败'
+        error.value = opened.error || t('accountForms.subOpenBillingFailed')
         return
       }
-      message.success('已在内置浏览器打开 Stripe 账单管理')
+      message.success(t('accountForms.subBillingOpened'))
       emit('close')
       return
     }
 
     plans.value = entry.plans
     disclaimer.value = entry.disclaimer
-    if (!entry.plans.length) error.value = '接口没有返回可开通的订阅档位'
+    if (!entry.plans.length) error.value = t('accountForms.noPlansReturned')
   } catch (e) {
     // 续期失败也走同一个失败态，用户点重试即可重来
     error.value = errorMessage(e)
@@ -88,13 +89,14 @@ async function load(): Promise<void> {
 onMounted(load)
 
 function priceText(plan: SubscriptionPlan): string {
-  if (plan.amount <= 0) return '免费'
+  if (plan.amount <= 0) return t('accountForms.free')
   // 接口给的是 USD / per month 这种拆开的字段，这里拼成一句
   return `${plan.currency === 'USD' ? '$' : ''}${plan.amount}${plan.currency === 'USD' ? '' : ` ${plan.currency}`}`
 }
 
 /** 生成结算链接；失败统一提示，成功后交给调用方决定打开还是复制 */
 async function checkoutUrl(plan: SubscriptionPlan, action: string): Promise<string> {
+  if (busy.value) return ''
   busy.value = `${plan.subscriptionType}:${action}`
   try {
     const res = await window.api.createSubscriptionCheckout(
@@ -102,7 +104,7 @@ async function checkoutUrl(plan: SubscriptionPlan, action: string): Promise<stri
       plan.subscriptionType
     )
     if (!res.success || !res.data?.url) {
-      message.error(res.error || '生成支付链接失败')
+      message.error(res.error || t('accountForms.subCheckoutFailed'))
       return ''
     }
     return res.data.url
@@ -117,15 +119,18 @@ async function checkoutUrl(plan: SubscriptionPlan, action: string): Promise<stri
 async function openCheckout(plan: SubscriptionPlan): Promise<void> {
   const url = await checkoutUrl(plan, 'open')
   if (!url) return
-  const res = await window.api.openInAppBrowser(url, `开通 ${plan.title} - ${props.account.email}`)
-  if (!res.success) return void message.error(res.error || '打开支付页失败')
-  message.success('已在内置浏览器打开支付页')
+  const res = await window.api.openInAppBrowser(
+    url,
+    t('accountForms.subCheckoutWindowTitle', { plan: plan.title, email: props.account.email })
+  )
+  if (!res.success) return void message.error(res.error || t('accountForms.subOpenCheckoutFailed'))
+  message.success(t('accountForms.subCheckoutOpened'))
 }
 
 async function copyCheckout(plan: SubscriptionPlan): Promise<void> {
   const url = await checkoutUrl(plan, 'copy')
   if (!url) return
-  copyText(url, '支付链接已复制到剪贴板')
+  copyText(url, t('accountForms.subCheckoutCopied'))
 }
 </script>
 
@@ -134,7 +139,7 @@ async function copyCheckout(plan: SubscriptionPlan): Promise<void> {
     <template #title>
       <span class="modal-title">
         <CreditCardOutlined />
-        订阅管理
+        {{ $t('accountForms.subTitle') }}
       </span>
     </template>
 
@@ -143,19 +148,19 @@ async function copyCheckout(plan: SubscriptionPlan): Promise<void> {
       <div v-if="loading" class="stage">
         <a-spin size="large" />
         <span class="stage-text muted">
-          {{ refreshingToken ? '正在为该账号续期 Token…' : '正在查询该账号的订阅状态…' }}
+          {{ refreshingToken ? $t('accountForms.renewingToken') : $t('accountForms.subLoading') }}
         </span>
       </div>
 
       <!-- 失败态与测活弹窗同一套：图标 + 标题 + 原始报错 + 关闭 / 重试 -->
       <div v-else-if="error" class="stage">
-        <a-result status="error" title="订阅信息查询失败" :sub-title="error">
+        <a-result status="error" :title="$t('accountForms.subQueryFailedTitle')" :sub-title="error">
           <template #extra>
             <a-space>
-              <a-button @click="emit('close')">关闭</a-button>
+              <a-button @click="emit('close')">{{ $t('common.close') }}</a-button>
               <a-button type="primary" @click="load">
                 <template #icon><SyncOutlined /></template>
-                重试
+                {{ $t('common.retry') }}
               </a-button>
             </a-space>
           </template>
@@ -164,8 +169,7 @@ async function copyCheckout(plan: SubscriptionPlan): Promise<void> {
 
       <template v-else>
         <p class="tip muted">
-          账号 {{ props.account.email }} 当前没有可管理的订阅，可直接开通下列档位。
-          支付由 Stripe 承载，链接每次点击时现生成。
+          {{ $t('accountForms.subNoSubscriptionTip', { email: props.account.email }) }}
         </p>
 
         <div class="plan-grid">
@@ -178,7 +182,7 @@ async function copyCheckout(plan: SubscriptionPlan): Promise<void> {
             <div class="plan-head">
               <span class="plan-title">{{ plan.title }}</span>
               <a-tag v-if="plan.subscriptionType === currentType" color="green" :bordered="false">
-                当前套餐
+                {{ $t('accountForms.subCurrentPlan') }}
               </a-tag>
             </div>
 
@@ -200,17 +204,17 @@ async function copyCheckout(plan: SubscriptionPlan): Promise<void> {
               <a-button
                 type="primary"
                 block
-                :disabled="plan.amount <= 0"
+                :disabled="plan.amount <= 0 || !!busy"
                 :loading="busy === `${plan.subscriptionType}:open`"
                 @click="openCheckout(plan)"
               >
                 <template #icon><ShoppingCartOutlined /></template>
-                {{ plan.amount <= 0 ? '无需支付' : '开通并支付' }}
+                {{ plan.amount <= 0 ? $t('accountForms.subNoPayment') : $t('accountForms.subCheckout') }}
               </a-button>
               <a-button
-                :disabled="plan.amount <= 0"
+                :disabled="plan.amount <= 0 || !!busy"
                 :loading="busy === `${plan.subscriptionType}:copy`"
-                title="只生成支付链接并复制，不打开浏览器"
+                :title="$t('accountForms.subCopyOnlyTip')"
                 @click="copyCheckout(plan)"
               >
                 <template #icon><CopyOutlined /></template>

@@ -10,12 +10,12 @@ import { message } from 'ant-design-vue'
 import { ReloadOutlined } from '@ant-design/icons-vue'
 import { CHART_HEIGHT, timeTicks, useChartFrame, valueTicks } from '@/composables/useChartFrame'
 import { useKeysStore } from '@/stores/keys'
-import { useSettingsStore } from '@/stores/settings'
 import { usePrivacy } from '@/composables/usePrivacy'
 import { confirmDanger } from '@/utils/ui'
 import { smoothLinePath } from '@/utils/chart'
 import { displayNote } from '@/utils/display'
 import { formatDateTime } from '@/utils/format'
+import { t } from '@/i18n'
 import type { GatewayCallPoint, KeyEntry } from '@shared/types'
 
 const props = defineProps<{
@@ -25,7 +25,6 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ close: [] }>()
 const keysStore = useKeysStore()
-const settingsStore = useSettingsStore()
 const { maskKey } = usePrivacy()
 
 const points = ref<GatewayCallPoint[]>([])
@@ -34,11 +33,11 @@ const loading = ref(false)
 const view = ref<'requests' | 'successRate' | 'credits'>('requests')
 
 const title = computed(() => {
-  if (!props.keyEntry) return '网关调用历史'
+  if (!props.keyEntry) return t('keysUi.historyTitle')
   // 备注同样受隐私打码约束，否则这里会把卡片上遮住的备注原样显示出来
   const label =
     displayNote(props.keyEntry.note, maskKey('note')) || maskedKey.value
-  return `网关调用历史 · ${label}`
+  return t('keysUi.historyTitleWithLabel', { label })
 })
 const maskedKey = computed(() => {
   const key = props.keyEntry?.key || ''
@@ -113,7 +112,7 @@ const viewMeta = computed(() => {
       value: (p: GatewayCallPoint) => p.credits,
       format: (v: number) => v.toFixed(2),
       color: '#722ed1',
-      label: '积分消耗'
+      label: t('keysUi.creditsConsumed')
     }
   }
   if (view.value === 'successRate') {
@@ -126,14 +125,14 @@ const viewMeta = computed(() => {
       },
       format: (v: number) => `${v.toFixed(2)}%`,
       color: '#52c41a',
-      label: '成功率'
+      label: t('keysUi.successRate')
     }
   }
   return {
     value: (p: GatewayCallPoint) => p.requests,
     format: (v: number) => String(Math.round(v)),
     color: '#1677ff',
-    label: '请求数'
+    label: t('keysUi.requestCount')
   }
 })
 
@@ -202,26 +201,26 @@ const rows = computed(() =>
     .reverse()
 )
 
-const columns = [
-  { title: '时间（按分钟）', key: 'at', dataIndex: 'at', width: 170 },
-  { title: '请求', key: 'requests', dataIndex: 'requests', width: 80, align: 'right' as const },
-  { title: '成功', key: 'succeeded', dataIndex: 'succeeded', width: 80, align: 'right' as const },
-  { title: '失败', key: 'failed', dataIndex: 'failed', width: 80, align: 'right' as const },
-  { title: '成功率', key: 'rate', dataIndex: 'rate', width: 100, align: 'right' as const },
-  { title: '积分', key: 'credits', dataIndex: 'credits', width: 100, align: 'right' as const }
-]
+const columns = computed(() => [
+  { title: t('keysUi.historyColTime'), key: 'at', dataIndex: 'at', width: 170 },
+  { title: t('keysUi.requests'), key: 'requests', dataIndex: 'requests', width: 80, align: 'right' as const },
+  { title: t('keysUi.historySucceeded'), key: 'succeeded', dataIndex: 'succeeded', width: 80, align: 'right' as const },
+  { title: t('keysUi.historyFailed'), key: 'failed', dataIndex: 'failed', width: 80, align: 'right' as const },
+  { title: t('keysUi.successRate'), key: 'rate', dataIndex: 'rate', width: 100, align: 'right' as const },
+  { title: t('keysUi.credits'), key: 'credits', dataIndex: 'credits', width: 100, align: 'right' as const }
+])
 
 function reset(): void {
   const entry = props.keyEntry
   if (!entry) return
   confirmDanger({
-    title: '清空该 Key 的网关统计',
-    content: '会同时清掉累计的请求数、成功率与积分消耗，以及全部历史曲线。此操作不可撤销。',
-    okText: '清空',
+    title: t('keysUi.historyResetTitle'),
+    content: t('keysUi.historyResetContent'),
+    okText: t('common.clear'),
     onOk: async () => {
       await keysStore.resetStats(entry.id)
       points.value = []
-      message.success('已清空该 Key 的网关统计')
+      message.success(t('keysUi.historyResetDone'))
     }
   })
 }
@@ -234,7 +233,6 @@ function reset(): void {
     :width="920"
     centered
     :footer="null"
-    class="gw-history-modal"
     :body-style="{
       height: 'clamp(520px, calc(100dvh - 104px), 760px)',
       minHeight: '520px',
@@ -250,11 +248,11 @@ function reset(): void {
     <div class="gw-body">
       <div class="summary">
         <div class="sum-cell">
-          <span class="muted">对话请求</span>
+          <span class="muted">{{ $t('keysUi.historyChatRequests') }}</span>
           <strong>{{ summary.requests }}</strong>
         </div>
         <div class="sum-cell">
-          <span class="muted">成功 / 失败</span>
+          <span class="muted">{{ $t('keysUi.historySucceededFailed') }}</span>
           <strong>
             <span style="color: #52c41a">{{ summary.succeeded }}</span>
             /
@@ -262,31 +260,31 @@ function reset(): void {
           </strong>
         </div>
         <div class="sum-cell">
-          <span class="muted">成功率</span>
+          <span class="muted">{{ $t('keysUi.successRate') }}</span>
           <strong>{{ summary.requests ? summary.rate.toFixed(2) + '%' : '-' }}</strong>
         </div>
         <div class="sum-cell">
-          <span class="muted">累计积分</span>
+          <span class="muted">{{ $t('keysUi.historyTotalCredits') }}</span>
           <strong>{{ summary.credits.toFixed(2) }}</strong>
         </div>
         <div class="sum-cell">
-          <span class="muted">活跃分钟内均值</span>
-          <strong>{{ avgRpm ? avgRpm.toFixed(1) : '-' }}<small> 次/分</small></strong>
+          <span class="muted">{{ $t('keysUi.historyAvgActive') }}</span>
+          <strong>{{ avgRpm ? avgRpm.toFixed(1) : '-' }}<small> {{ $t('keysUi.historyPerMinute') }}</small></strong>
         </div>
       </div>
 
       <div class="toolbar">
         <a-radio-group v-model:value="view" size="small" button-style="solid">
-          <a-radio-button value="requests">请求数</a-radio-button>
-          <a-radio-button value="successRate">成功率</a-radio-button>
-          <a-radio-button value="credits">积分消耗</a-radio-button>
+          <a-radio-button value="requests">{{ $t('keysUi.requestCount') }}</a-radio-button>
+          <a-radio-button value="successRate">{{ $t('keysUi.successRate') }}</a-radio-button>
+          <a-radio-button value="credits">{{ $t('keysUi.creditsConsumed') }}</a-radio-button>
         </a-radio-group>
         <span class="spacer" />
         <a-button size="small" :loading="loading" @click="load">
           <template #icon><ReloadOutlined /></template>
-          刷新
+          {{ $t('common.refresh') }}
         </a-button>
-        <a-button size="small" danger :disabled="!points.length" @click="reset">清空</a-button>
+        <a-button size="small" danger :disabled="!points.length" @click="reset">{{ $t('common.clear') }}</a-button>
       </div>
 
       <div ref="chartBox" class="chart-box">
@@ -353,13 +351,13 @@ function reset(): void {
         </svg>
 
         <div v-else class="chart-empty muted">
-          {{ loading ? '正在读取…' : '该 Key 还没有经网关产生过调用' }}
+          {{ loading ? $t('keysUi.historyLoading') : $t('keysUi.historyEmpty') }}
         </div>
 
         <div v-if="hoverPoint" class="chart-tip" :style="tooltipStyle">
           <div class="tip-time">{{ formatDateTime(hoverPoint.point.at) }}</div>
-          <div>请求 {{ hoverPoint.point.requests }} · 成功 {{ hoverPoint.point.succeeded }}</div>
-          <div>积分 {{ hoverPoint.point.credits.toFixed(2) }}</div>
+          <div>{{ $t('keysUi.historyTipRequests', { requests: hoverPoint.point.requests, succeeded: hoverPoint.point.succeeded }) }}</div>
+          <div>{{ $t('keysUi.historyTipCredits', { credits: hoverPoint.point.credits.toFixed(2) }) }}</div>
         </div>
       </div>
 

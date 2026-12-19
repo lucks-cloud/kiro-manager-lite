@@ -13,6 +13,7 @@ import GroupGrid from '@/components/common/GroupGrid.vue'
 import GroupEmpty from '@/components/common/GroupEmpty.vue'
 import { confirmDanger } from '@/utils/ui'
 import type { GroupApi } from '@/utils/groupApi'
+import { t } from '@/i18n'
 
 /** 移出确认要抬到本弹窗（1000）之上 */
 const SUB_POPUP_Z_INDEX = 1100
@@ -29,7 +30,9 @@ const props = defineProps<{
 /** 保存 / 移出后的提示只停留 1.5 秒，默认 3 秒太久 */
 const TOAST_SECONDS = 1.5
 
-const title = computed(() => `设置分组（${props.ids.length}个${props.titleEntity ?? props.entity}）`)
+const title = computed(() =>
+  t('components.groupPickerTitle', { count: props.ids.length, entity: props.titleEntity ?? props.entity })
+)
 
 const emit = defineEmits<{
   close: []
@@ -61,31 +64,40 @@ watch(groups, (list) => {
 const canSubmit = computed(() => single.value || picked.value.length > 0)
 
 async function submit(): Promise<void> {
-  if (!props.ids.length) return void message.info(`没有选中的${props.entity}`)
+  if (!props.ids.length) return void message.info(t('components.noSelection', { entity: props.entity }))
   if (!canSubmit.value) return void emit('close')
   const res = await props.api.assign(props.ids, picked.value)
   if (res.error) return void message.error(res.error)
   if (!picked.value.length) {
-    message.success(`已将 ${res.changed} 个${props.entity}移出分组`, TOAST_SECONDS)
+    message.success(t('components.groupUnassigned', { count: res.changed, entity: props.entity }), TOAST_SECONDS)
   } else {
-    const names = groups.value.filter((g) => picked.value.includes(g.id)).map((g) => `「${g.name}」`)
-    message.success(`已将 ${res.changed} 个${props.entity}设置为 ${names.join('、')}`, TOAST_SECONDS)
+    const names = groups.value
+      .filter((g) => picked.value.includes(g.id))
+      .map((g) => t('components.quoted', { name: g.name }))
+    message.success(
+      t('components.groupAssigned', {
+        count: res.changed,
+        entity: props.entity,
+        names: names.join(t('components.listSeparator'))
+      }),
+      TOAST_SECONDS
+    )
   }
   emit('close')
 }
 
 /** 移出分组：把所选条目变回未分组，二次确认 */
 function confirmUnassign(): void {
-  if (!props.ids.length) return void message.info(`没有选中的${props.entity}`)
+  if (!props.ids.length) return void message.info(t('components.noSelection', { entity: props.entity }))
   confirmDanger({
-    title: '移出分组',
-    content: `确认将所选 ${props.ids.length} 个${props.entity}移出分组？${props.entity}本身与分组都不会被删除。`,
-    okText: '移出分组',
+    title: t('components.groupUnassign'),
+    content: t('components.groupUnassignConfirm', { count: props.ids.length, entity: props.entity }),
+    okText: t('components.groupUnassign'),
     zIndex: SUB_POPUP_Z_INDEX,
     onOk: async () => {
       const res = await props.api.assign(props.ids, [])
       if (res.error) return void message.error(res.error)
-      message.success(`已将 ${res.changed} 个${props.entity}移出分组`, TOAST_SECONDS)
+      message.success(t('components.groupUnassigned', { count: res.changed, entity: props.entity }), TOAST_SECONDS)
       emit('close')
     }
   })
@@ -105,21 +117,21 @@ function confirmUnassign(): void {
       <div class="picker-footer">
         <a-button @click="emit('manage')">
           <template #icon><SettingOutlined /></template>
-          管理分组
+          {{ $t('components.groupManage') }}
         </a-button>
         <a-button danger :disabled="!props.ids.length" @click="confirmUnassign">
-          移出分组（{{ props.ids.length }}）
+          {{ $t('components.groupUnassignCount', { count: props.ids.length }) }}
         </a-button>
         <span class="footer-spacer" />
-        <a-button @click="emit('close')">取消</a-button>
+        <a-button @click="emit('close')">{{ $t('common.cancel') }}</a-button>
         <a-button type="primary" :disabled="!canSubmit" @click="submit">
-          保存{{ picked.length ? `（${picked.length}）` : '' }}
+          {{ picked.length ? $t('components.groupSaveCount', { count: picked.length }) : $t('common.save') }}
         </a-button>
       </div>
     </template>
 
     <p class="muted tip">
-      可多选。保存后，所选 {{ props.ids.length }} 个{{ props.entity }}的分组会替换为选中的这些分组。
+      {{ $t('components.groupPickerTip', { count: props.ids.length, entity: props.entity }) }}
     </p>
 
     <GroupGrid
@@ -127,11 +139,10 @@ function confirmUnassign(): void {
       :groups="groups"
       :selected="picked"
       :counts="props.api.counts"
-      :columns="3"
-      :rows="10"
+      fixed-height
       @select="toggle"
     />
-    <GroupEmpty v-else text="还没有分组，点左下角「管理分组」新建" height="432px" />
+    <GroupEmpty v-else :text="$t('components.groupEmptyPicker')" height="432px" />
   </a-modal>
 </template>
 

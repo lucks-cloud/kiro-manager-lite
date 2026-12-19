@@ -12,7 +12,7 @@ export interface RateGate {
   leave(): void
 }
 
-export interface RateGateOptions {
+interface RateGateOptions {
   every: number
   waitMs: number
   /** 返回 true 时尽快退出等待 */

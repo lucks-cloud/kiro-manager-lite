@@ -8,7 +8,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 
 /** 主进程推给工具条的状态，用于刷新标题与前进后退按钮的可用性 */
-export interface PortalBarState {
+interface PortalBarState {
   url: string
   title: string
   canGoBack: boolean
@@ -19,7 +19,7 @@ export interface PortalBarState {
 }
 
 /** 工具条能触发的动作，主进程按名字分发 */
-export type PortalBarAction = 'back' | 'forward' | 'reload' | 'stop' | 'menu' | 'navigate'
+type PortalBarAction = 'back' | 'forward' | 'reload' | 'stop' | 'menu' | 'navigate'
 
 contextBridge.exposeInMainWorld('portalBar', {
   /** payload：navigate 传地址栏里输入的内容；menu 传「更多」按钮下沿的位置（JSON：{ x, y }） */

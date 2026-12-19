@@ -6,6 +6,8 @@
 //  - accountUsageHistory：账号的积分变化记录
 //  - apiKeyUsageHistory：API Key 的调用统计与分钟曲线
 //  - proxyApiKeys：本地反代的 API Key（默认 Key + 自定义 Key）
+//  - relayProviders：API反代的供应商（含各自的 API Key）与当前选中的那个。
+//    哪个客户端接着哪个供应商、请求日志不带：那是本机客户端配置的状态，换台机器就对不上了
 //
 // 兼容性约定（以后增减字段照这个来）：
 //  - 顶层 format 固定，用来认文件；schemaVersion 只在「旧版读不懂新格式」时才加一，新增字段、新增分区都不用加。
@@ -14,7 +16,7 @@
 //  - 升级格式时在 migrate 里把旧版本转换成当前结构，导入代码只面对最新结构。
 //
 // 文件是明文，里面有账号凭证与 API Key，界面上会提醒妥善保管。
-import { app, session } from 'electron'
+import { app } from 'electron'
 import Store from 'electron-store'
 import { existsSync, rmSync } from 'fs'
 import * as path from 'path'
@@ -24,18 +26,28 @@ import {
   getKeyData,
   getProxyApiKeys,
   getProxyConfig,
+  getRelayState,
   PRE_UPGRADE_STORE_COPY,
   resetStoreData,
   saveProxyConfig,
   setAccountData,
   setKeyData,
-  setProxyApiKeys
+  setProxyApiKeys,
+  setRelayCurrentId,
+  setRelayProviders
 } from './store'
 import { flushUsageHistory } from './usageHistory'
 import { clearRefreshTaskLogs } from './refreshTaskLog'
 import { flushGatewayHistory } from './gatewayHistory'
 import { flushProxyData } from './proxyServer'
-import type { AccountStoreData, DataBackupSummary, KeyGatewayData, ProxyApiKey } from '../shared/types'
+import { t } from './i18n'
+import type {
+  AccountStoreData,
+  DataBackupSummary,
+  KeyGatewayData,
+  ProxyApiKey,
+  RelayProvider
+} from '../shared/types'
 
 const FORMAT = 'kiro-manager-lite-data'
 /** 当前写出的结构版本；读到更大的版本仍按已知字段导入，并在摘要里提示 */
@@ -44,8 +56,14 @@ const SCHEMA_VERSION = 1
 /** 辅助库的 electron-store 名字；和各模块里 new Store({ name }) 保持一致 */
 const USAGE_HISTORY_STORE = 'kiro-usage-history'
 const GATEWAY_HISTORY_STORE = 'kiro-gateway-history'
-/** 初始化时一并清掉的辅助库（含反代请求日志，它不导出） */
-const AUX_STORES = [USAGE_HISTORY_STORE, GATEWAY_HISTORY_STORE, 'kiro-proxy-logs', 'kiro-proxy-usage'] as const
+/** 初始化时一并清掉的辅助库（含反代请求日志与 API反代的请求日志，它们不导出） */
+const AUX_STORES = [
+  USAGE_HISTORY_STORE,
+  GATEWAY_HISTORY_STORE,
+  'kiro-proxy-logs',
+  'kiro-proxy-usage',
+  'kiro-relay-logs'
+] as const
 
 type Json = Record<string, unknown>
 
@@ -59,9 +77,13 @@ interface DataSections {
     defaultKey?: { key: string; name?: string; creditLimit?: number } | null
     keys?: ProxyApiKey[]
   }
+  relayProviders?: {
+    providers?: RelayProvider[]
+    currentId?: string | null
+  }
 }
 
-export interface DataFile {
+interface DataFile {
   format: typeof FORMAT
   schemaVersion: number
   /** 导出时的应用版本 */
@@ -77,7 +99,7 @@ export interface DataFile {
 }
 
 /** 导入前给用户看的摘要；文件路径由调用方补上 */
-export type BackupSummary = Omit<DataBackupSummary, 'file'>
+type BackupSummary = Omit<DataBackupSummary, 'file'>
 
 /**
  * 辅助库按名字新开一个实例读写：各模块自己的实例是私有的，
@@ -101,9 +123,9 @@ function localIso(at: number): string {
 }
 
 /** 生成导出内容（格式化的 JSON 文本）。先把各模块内存里没落盘的数据刷下去，导出的才是最新的 */
-export function buildBackup(): string {
-  flushUsageHistory()
+export async function buildBackup(): Promise<string> {
   flushGatewayHistory()
+  await flushUsageHistory()
   flushProxyData()
   const at = Date.now()
   const keyData = getKeyData()
@@ -130,7 +152,8 @@ export function buildBackup(): string {
           ? { key: defaultKey, name: proxyConfig.defaultKeyName, creditLimit: proxyConfig.defaultKeyCreditLimit }
           : null,
         keys: getProxyApiKeys()
-      }
+      },
+      relayProviders: getRelayState()
     }
   }
   return `${JSON.stringify(file, null, 2)}\n`
@@ -151,10 +174,10 @@ export function parseBackup(text: string): DataFile {
     // 去掉 BOM：用 Windows 记事本另存过的文件开头会带一个
     parsed = JSON.parse(text.replace(/^\uFEFF/, ''))
   } catch {
-    throw new Error('无法读取该文件：不是有效的 JSON，或文件已损坏')
+    throw new Error(t('service.backupUnreadable'))
   }
   if (!isObject(parsed) || parsed.format !== FORMAT || !isObject(parsed.sections)) {
-    throw new Error('该文件不是 Kiro Manager Lite 导出的数据文件')
+    throw new Error(t('service.backupNotOurs'))
   }
   const version = typeof parsed.schemaVersion === 'number' ? parsed.schemaVersion : 1
   return migrate({ ...(parsed as DataFile), schemaVersion: version })
@@ -227,6 +250,13 @@ export function applyBackup(file: DataFile): void {
       })
     }
   }
+
+  if (isObject(s.relayProviders) && Array.isArray(s.relayProviders.providers)) {
+    // 形状不对的条目由 getRelayProviders 读的时候滤掉；选中的不在列表里时 getRelayState 按没选处理
+    setRelayProviders(s.relayProviders.providers)
+    const currentId = s.relayProviders.currentId
+    setRelayCurrentId(typeof currentId === 'string' && currentId ? currentId : null)
+  }
 }
 
 /**
@@ -234,11 +264,11 @@ export function applyBackup(file: DataFile): void {
  * 系统日志由调用方先用 clearLogs 清掉；还原外部配置（机器码、Kiro IDE 端点、权限、桌面 agent）也由调用方先做，
  * 这里只管本应用自己的数据。
  */
-export function wipeLocalData(): void {
+export async function wipeLocalData(): Promise<void> {
   resetStoreData()
   for (const name of AUX_STORES) auxStore(name).clear()
   // 任务日志在内存里有缓存，走模块自己的清空，退出时的落盘才不会把旧日志写回去
-  clearRefreshTaskLogs()
+  await clearRefreshTaskLogs()
   const userData = app.getPath('userData')
   for (const dir of [getBackupDir(), path.join(userData, 'login-browser')]) {
     if (existsSync(dir)) rmSync(dir, { recursive: true, force: true })
@@ -247,9 +277,4 @@ export function wipeLocalData(): void {
   // 里面也是账号凭证，清除全部数据时必须一起删掉
   const legacyCopy = path.join(userData, `${PRE_UPGRADE_STORE_COPY}.json`)
   if (existsSync(legacyCopy)) rmSync(legacyCopy, { force: true })
-}
-
-/** 渲染层自己的小状态（定时任务上次执行时间、更新检查缓存等）也一并清掉 */
-export async function clearRendererStorage(): Promise<void> {
-  await session.defaultSession.clearStorageData({ storages: ['localstorage'] })
 }

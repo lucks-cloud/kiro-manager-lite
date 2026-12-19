@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { AWS_REGION_GROUPS, DEFAULT_REGION, isKnownRegion } from '@shared/regions'
+import { t } from '@/i18n'
 
 const props = withDefaults(
   defineProps<{
@@ -17,7 +18,7 @@ const CUSTOM = '__custom__'
 /** 预设分组 + 末尾一个「自定义」占位 */
 const selectOptions = computed(() => [
   ...AWS_REGION_GROUPS.map((group) => ({ label: group.label, options: group.options })),
-  { label: '自定义', options: [{ value: CUSTOM, label: '-- 自定义 --' }] }
+  { label: t('components.regionCustom'), options: [{ value: CUSTOM, label: t('components.regionCustomOption') }] }
 ])
 
 /** 值不在预设内时，下拉停在「自定义」，实际值由右侧输入框展示 */
@@ -44,7 +45,7 @@ function onInput(value: unknown): void {
     <a-input
       :value="props.value"
       :disabled="props.disabled"
-      placeholder="自定义区域，如 cn-north-1"
+      :placeholder="$t('components.regionCustomPlaceholder')"
       class="region-custom"
       @update:value="onInput"
     />

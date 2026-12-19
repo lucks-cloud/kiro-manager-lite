@@ -5,13 +5,16 @@
  * 发送前的校验与重置、结果摘要、取消请求。
  * 组件自己管：怎么拉模型（账号要先续 Token，Key 要防串台）、怎么发请求、发完怎么落结论。
  */
-import { computed, onUnmounted, ref, type Ref } from 'vue'
+import { computed, onUnmounted, ref, shallowReactive, watch, type Ref } from 'vue'
 import { message } from 'ant-design-vue'
 import { withDefaultEffort, type CascaderModel } from '@/utils/models'
+import { uiVisible, visibleSubscription } from '@/utils/visibleInterval'
 import { buildModelRequestFields, type ModelEffort } from '@shared/modelSchema'
 import type { ChatRawTrace, ChatTestChunk, ChatTestResult } from '@shared/types'
+import { t } from '@/i18n'
 
-const DEFAULT_MESSAGE = '你的具体模型名称，以及当前具体时间，打印出来！'
+/** 默认提示词：按当前界面语言取，打开弹窗、换测试对象时填进输入框 */
+const defaultMessage = (): string => t('app.chatTestDefaultPrompt')
 
 interface ChatTestOptions<M> {
   /** 模型的 id 字段：账号拉回来的是 modelId，Key 拉回来的是 id */
@@ -31,10 +34,11 @@ export function useChatTest<M extends { effort?: ModelEffort }>(options: ChatTes
   const models = ref([]) as Ref<M[]>
   const modelsLoading = ref(false)
   const modelsError = ref('')
-  const input = ref(DEFAULT_MESSAGE)
+  const input = ref(defaultMessage())
 
   const running = ref(false)
-  const output = ref('')
+  // 传给面板的是稳定对象。只有正文读取 value，父弹窗不用跟着每次出字重绘。
+  const output = shallowReactive({ value: '' })
   const result = ref<ChatTestResult | null>(null)
   /** 官方原始返回：成功、失败、中止都有，和 result 分开存 */
   const rawTrace = ref<ChatRawTrace | null>(null)
@@ -72,15 +76,49 @@ export function useChatTest<M extends { effort?: ModelEffort }>(options: ChatTes
     return !!id && id === cancelledId
   }
 
-  // 主进程按 requestId 推流式片段，这里只认自己那一路
+  // 每帧只发布一次。窗口隐藏时仍按原顺序收字，恢复、结束或中止无需等下一帧。
+  let outputId = ''
+  let pending = ''
+  let frame: number | undefined
+  function stopFrame(): void {
+    if (frame !== undefined) cancelAnimationFrame(frame)
+    frame = undefined
+  }
+  function publish(): void {
+    stopFrame()
+    if (!pending) return
+    output.value += pending
+    pending = ''
+  }
+  function resetOutput(id = ''): void {
+    stopFrame()
+    pending = ''
+    outputId = id
+    output.value = ''
+  }
+  const offVisibility = visibleSubscription(() => stopFrame, publish)
+  watch(running, active => {
+    if (!active) publish()
+  }, { flush: 'sync' })
+
   const offChunk = options.onChunk(({ requestId: id, delta }) => {
-    if (id === requestId.value) output.value += delta
+    if (!outputId || id !== outputId || !delta) return
+    pending += delta
+    if (frame !== undefined || !uiVisible()) return
+    const scheduled = requestAnimationFrame(() => {
+      if (frame !== scheduled) return
+      frame = undefined
+      publish()
+    })
+    frame = scheduled
   })
   // 弹窗被卸载（关闭、离开页面）时还在跑，就把请求一并取消，不让它在后台继续跑完
   onUnmounted(() => {
     // 点关闭时 close() 已经取消过一次，这里不重复发
     if (running.value && !isCancelled(requestId.value)) cancel()
     offChunk()
+    offVisibility()
+    resetOutput()
   })
 
   /** 写入拉回来的模型列表，并校正当前选择 */
@@ -100,11 +138,11 @@ export function useChatTest<M extends { effort?: ModelEffort }>(options: ChatTes
 
   /** 换了测试对象：清掉上一轮的输出、结果与选择，输入框回到默认提示词 */
   function resetForTarget(): void {
-    output.value = ''
+    resetOutput()
     result.value = null
     rawTrace.value = null
     error.value = ''
-    input.value = DEFAULT_MESSAGE
+    input.value = defaultMessage()
     selection.value = []
   }
 
@@ -113,22 +151,23 @@ export function useChatTest<M extends { effort?: ModelEffort }>(options: ChatTes
    * 否则进入运行态、清空上一轮结果，生成本次的 requestId（前缀-时间戳），返回要发送的文本。
    */
   function beginRun(requestPrefix: string): string | null {
+    if (running.value) return null
     const text = input.value.trim()
     if (!text) {
-      message.warning('请输入要发送的内容')
+      message.warning(t('app.chatTestInputRequired'))
       return null
     }
     if (!modelId.value) {
-      message.warning('请选择模型')
+      message.warning(t('app.chatTestModelRequired'))
       return null
     }
 
     running.value = true
-    output.value = ''
     result.value = null
     rawTrace.value = null
     error.value = ''
     requestId.value = `${requestPrefix}-${Date.now()}`
+    resetOutput(requestId.value)
     return text
   }
 
@@ -136,17 +175,19 @@ export function useChatTest<M extends { effort?: ModelEffort }>(options: ChatTes
     const r = result.value
     if (!r) return ''
     const parts = [
-      `${options.okLabel}：${r.endpoint}`,
-      `首字 ${r.firstByteMs} ms`,
-      `总耗时 ${r.totalMs} ms`,
-      `共 ${r.text.length} 字`
+      t('app.labelValue', { label: options.okLabel, value: r.endpoint }),
+      t('app.chatTestFirstByte', { ms: r.firstByteMs }),
+      t('app.chatTestTotalTime', { ms: r.totalMs }),
+      t('app.chatTestChars', { count: r.text.length })
     ]
-    if (r.thinkingChars) parts.push(`思考 ${r.thinkingChars} 字`)
+    if (r.thinkingChars) parts.push(t('app.chatTestThinkingChars', { count: r.thinkingChars }))
     return parts.join(' · ')
   })
 
   function cancel(): void {
     if (!requestId.value) return
+    publish()
+    outputId = ''
     cancelledId = requestId.value
     options.cancelRequest(requestId.value)
   }

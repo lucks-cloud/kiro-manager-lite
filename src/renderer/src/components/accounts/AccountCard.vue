@@ -1,5 +1,106 @@
+<script lang="ts">
+type ActionKey =
+  | 'switch'
+  | 'cli-login'
+  | 'login-all'
+  | 'logout'
+  | 'logout-cli'
+  | 'refresh-key'
+  | 'refresh-usage'
+  | 'copy-token'
+  | 'test'
+  | 'create-api-key'
+  | 'portal'
+  | 'edit'
+  | 'remove'
+
+interface MenuEntry {
+  key: ActionKey
+  label: string
+  icon: CardIcon
+  /** 危险项（退出登录）以红色呈现 */
+  danger?: boolean
+}
+
+interface CardAction {
+  /** v-for 用的稳定标识；菜单型按钮自身不对应某个动作 */
+  id: string
+  title: string
+  icon: CardIcon
+  /** 普通按钮点击后派发的动作 */
+  action?: ActionKey
+  /** 菜单型按钮的子项，与 action 互斥 */
+  menu?: MenuEntry[]
+  danger?: boolean
+  color?: string
+}
+
+/**
+ * 登录 / 退出下拉：IDE 与 Kiro CLI 各一项，按该端当前是否使用此账号分别呈现「登录」或「退出」。
+ * 两端都还不是此账号时再给一个「全部登录」一键写入两端。
+ */
+function loginMenu(ide: boolean, cli: boolean): MenuEntry[] {
+  const entries: MenuEntry[] = [
+    ide
+      ? { key: 'logout', label: t('accounts.cardLogoutIde'), icon: LogoutOutlined, danger: true }
+      : { key: 'switch', label: t('accounts.cardLoginIde'), icon: LoginOutlined },
+    cli
+      ? { key: 'logout-cli', label: t('accounts.cardLogoutCli'), icon: CodeOutlined, danger: true }
+      : // 不按 kiro-cli 的安装情况置灰：点击后先在弹窗里做安装检测，没装时给出安装指引
+        { key: 'cli-login', label: t('accounts.cardLoginCli'), icon: CodeOutlined }
+  ]
+  // 只有两端都未登录时才提供「全部登录」；任一端已登录就不再出现
+  if (!ide && !cli) {
+    entries.push({ key: 'login-all', label: t('accounts.cardLoginAll'), icon: ThunderboltOutlined })
+  }
+  return entries
+}
+
+/**
+ * 首个按钮始终是「登录 / 退出」下拉：使用中（任一端）标绿、图标用退出态，
+ * 完全未登录时用登录图标。各端的登录 / 退出在下拉里按端切换。
+ */
+function actionsFor(ide: boolean, cli: boolean) {
+  const inUse = ide || cli
+  return computed<CardAction[]>(() => [
+    {
+      id: 'login',
+      title: t('accounts.cardLoginMenu'),
+      icon: inUse ? LogoutOutlined : LoginOutlined,
+      color: inUse ? '#52c41a' : undefined,
+      menu: loginMenu(ide, cli)
+    },
+    {
+      id: 'refresh',
+      title: t('common.refresh'),
+      icon: SyncOutlined,
+      menu: [
+        { key: 'refresh-key', label: t('accounts.cardRefreshKey'), icon: KeyOutlined },
+        { key: 'refresh-usage', label: t('accounts.cardRefreshUsage'), icon: SyncOutlined }
+      ]
+    },
+    { id: 'copy-token', action: 'copy-token', title: t('accounts.cardCopyToken'), icon: CopyOutlined },
+    { id: 'test', action: 'test', title: t('accounts.cardTest'), icon: ThunderboltOutlined },
+    { id: 'create-api-key', action: 'create-api-key', title: t('accounts.cardApiKey'), icon: KeyOutlined },
+    { id: 'portal', action: 'portal', title: t('accounts.cardPortal'), icon: GlobalOutlined },
+    { id: 'edit', action: 'edit', title: t('common.edit'), icon: EditOutlined },
+    { id: 'remove', action: 'remove', title: t('common.delete'), icon: DeleteOutlined, danger: true }
+  ])
+}
+
+// 只按 IDE 与 CLI 的使用状态区分菜单。文案跟随语言变化，不保留账号或卡片实例。
+const inactive = actionsFor(false, false)
+const ideOnly = actionsFor(true, false)
+const cliOnly = actionsFor(false, true)
+const both = actionsFor(true, true)
+const manageTip = computed(() => t('accounts.cardManageSubscription'))
+</script>
+
 <script setup lang="ts">
-import { computed, type Component } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { LoadingOutlined } from '@ant-design/icons-vue'
+import { usageBarStyle } from '@/components/common/usageBar'
+import CardError from '@/components/common/CardError.vue'
 import {
   CalendarOutlined,
   ClockCircleOutlined,
@@ -13,10 +114,12 @@ import {
   LoginOutlined,
   LogoutOutlined,
   SyncOutlined,
-  ThunderboltOutlined
-} from '@ant-design/icons-vue'
+  ThunderboltOutlined,
+  vCardIcon,
+  type CardIcon
+} from '@/components/common/cardIcons'
 import { useAccountsStore } from '@/stores/accounts'
-import { useSettingsStore } from '@/stores/settings'
+import { useCardDisplay, useTagClass } from '@/composables/useCardStyles'
 import {
   IDP_META,
   STATUS_META,
@@ -27,12 +130,12 @@ import {
   formatDateTime,
   subscriptionLabel,
   tokenLife,
-  usageColor
+  usageColor,
+  usagePercentText
 } from '@/utils/format'
 import { displayEmail, displayName, displayNote } from '@/utils/display'
-import { maskGroupName, usePrivacy } from '@/composables/usePrivacy'
-import { groupsOfItem } from '@/utils/groups'
-import { now } from '@/utils/now'
+import { now, useExpiryClock } from '@/utils/now'
+import { locale, t } from '@/i18n'
 import type { Account, AccountDisplayMode } from '@shared/types'
 
 const props = withDefaults(
@@ -53,6 +156,35 @@ const props = withDefaults(
 )
 
 const busy = computed(() => !!props.busyAction)
+// 原生按钮始终保留焦点和标题。悬停满 Dropdown 默认的 150ms 才挂载
+// 弹层与定位监听。移出触发区、移入菜单的延迟仍由 Dropdown 处理。
+const openMenu = ref('')
+let menuTimer: ReturnType<typeof setTimeout> | undefined
+function cancelHover(): void {
+  clearTimeout(menuTimer)
+  menuTimer = undefined
+}
+function queueMenu(item: CardAction): void {
+  cancelHover()
+  if (busy.value && !isLoading(item)) return
+  menuTimer = setTimeout(() => {
+    menuTimer = undefined
+    if (!busy.value || isLoading(item)) openMenu.value = item.id
+  }, 150)
+}
+function closeMenu(): void {
+  cancelHover()
+  openMenu.value = ''
+}
+// 滚动复用时同时作废尚未弹出的菜单，防止旧操作落到新账号。
+watch(() => props.account.id, closeMenu)
+// 同一按钮加载期间仍可使用。刷新结束不能打断用户正在进行的悬停。
+watch(() => props.busyAction, action => {
+  if (action && openMenu.value && !actions.value.some(item => item.id === openMenu.value && isLoading(item))) {
+    closeMenu()
+  }
+})
+onBeforeUnmount(cancelHover)
 
 /*
  * 所有事件都把本卡片的账号（或 id）作为参数带出去。
@@ -91,78 +223,72 @@ const emit = defineEmits<{
 }>()
 
 const accountsStore = useAccountsStore()
-const settingsStore = useSettingsStore()
+const { tagClass, tagTheme } = useTagClass()
+const { accountMask: mask, precision, groupTags } = useCardDisplay()
 
-const precision = computed(() => settingsStore.settings.usagePrecision)
-
-/** 隐私打码按字段生效：只遮用户在工具栏勾选的那几项 */
-const { maskAccount } = usePrivacy()
-const maskEmailOn = computed(() => maskAccount('email'))
-const maskNoteOn = computed(() => maskAccount('note'))
-
-const email = computed(() => displayEmail(props.account.email, maskEmailOn.value))
-const nickname = computed(() => displayName(props.account, maskAccount('nickname')))
-
-/** 备注在隐私模式下整段遮住；留空时显示占位符，保证同排卡片高度一致 */
-const note = computed(() => displayNote(props.account.note, maskNoteOn.value))
-
-/** 所属分组（可多个，按分组顺序）；已被删除的分组不显示 */
-const groupNames = computed(() =>
-  groupsOfItem(props.account, accountsStore.groups).map((group) =>
-    maskAccount('group') ? maskGroupName() : group.name
-  )
-)
-
-/** 使用率百分比原始值，用量条与文案各自再做取整 */
-const rawPercent = computed(() => (props.account.usage.percentUsed || 0) * 100)
-
-const percent = computed(() => Math.min(100, Math.round(rawPercent.value)))
-
-/** 百分比文案：0 和 100 取整，其间保留两位小数 */
-const percentText = computed(() => {
-  const value = Math.min(100, Math.max(0, rawPercent.value))
-  if (value <= 0) return '0'
-  if (value >= 100) return '100'
-  return value.toFixed(2)
+// 同一张卡片的身份文字一起更新。选中、悬停和时钟变化不重新打码。
+const identity = computed(() => {
+  const account = props.account
+  const fields = mask.value
+  return {
+    email: displayEmail(account.email, fields.email),
+    nickname: displayName(account, fields.nickname),
+    note: displayNote(account.note, fields.note)
+  }
 })
 
+/** 所属分组（按分组顺序）；已被删除的分组不显示 */
+const tags = groupTags(accountsStore, () => props.account, mask, 'accounts.cardGroupTitle')
+
+// 账号用量条先取整到百分比，再按可见竖条数取整。列表模式保留 28 根。
+const meter = computed(() => {
+  const usage = props.account.usage
+  const ratio = usage.percentUsed || 0
+  const percent = Math.min(100, Math.round(ratio * 100))
+  const segments = props.mode === 'list' ? 28 : 40
+  return {
+    percent,
+    text: usagePercentText(ratio),
+    color: usageColor(ratio),
+    segments,
+    filled: Math.round((percent / 100) * segments),
+    credits: formatCreditsPair(usage.current, usage.limit, precision.value)
+  }
+})
+
+// 行复用只替换账号对象时，时间戳没变就沿用当前卡片的日期和提示。
+const checkedAt = computed(() => props.account.lastCheckedAt)
+
 /** 用量与积分的更新时间：当天显示时分秒，跨天补上年月日 */
-const usageUpdatedAt = computed(() => formatCheckedAt(props.account.lastCheckedAt, now.value))
+const usageUpdatedAt = computed(() => formatCheckedAt(checkedAt.value, now.value))
 
 /** 悬停提示里的完整更新时间，用量块、标题行与底部那行共用 */
-const updatedTitle = computed(() => `用量与积分更新于 ${formatDateTime(props.account.lastCheckedAt)}`)
-
-/**
- * 分段用量条：固定竖条数量，按使用率点亮相应根数。
- * 列表模式那一列比卡片窄，同样根数会显得过密，减到 28 根。
- */
-const barCount = computed(() => (props.mode === 'list' ? 28 : 40))
-const filledBars = computed(() => Math.round((percent.value / 100) * barCount.value))
-const barColor = computed(() => usageColor(props.account.usage.percentUsed || 0))
-
-const status = computed(() => STATUS_META[props.account.status])
-const idp = computed(() => IDP_META[props.account.idp])
-const subscription = computed(() => subscriptionMeta(props.account.subscription.type))
-/** 订阅展示名：优先接口给的标题 */
-const subscriptionText = computed(() => subscriptionLabel(props.account.subscription))
-
-const daysRemaining = computed(() => props.account.subscription.daysRemaining)
-
-/** 订阅到期时间：优先订阅字段，回退到用量重置日期 */
-const expiryDate = computed(() =>
-  formatDate(props.account.subscription.expiresAt ?? props.account.usage.nextResetDate)
+const updatedTitle = computed(() =>
+  t('accounts.cardUpdatedTitle', { time: formatDateTime(checkedAt.value) })
 )
 
+const usageTitle = computed(() => t('accounts.cardUsageTitle', { updated: updatedTitle.value }))
+
+const badges = computed(() => {
+  const account = props.account
+  return {
+    status: STATUS_META[account.status],
+    idp: IDP_META[account.idp],
+    subscription: subscriptionMeta(account.subscription.type),
+    subscriptionText: subscriptionLabel(account.subscription)
+  }
+})
+
 /** 额度明细行：基础 / 试用 / 奖励，各自带到期时间 */
-const quotaRows = computed(() => {
-  const usage = props.account.usage
+const quota = computed(() => {
+  const { usage, subscription } = props.account
   const p = precision.value
   const rows: { key: string; color: string; label: string; value: string; expiry?: string }[] = []
   if (usage.baseLimit) {
     rows.push({
       key: 'base',
       color: '#1677ff',
-      label: '基础',
+      label: t('accounts.cardQuotaBase'),
       value: formatCreditsPair(usage.baseCurrent, usage.baseLimit, p),
       expiry: usage.nextResetDate ? formatDate(usage.nextResetDate) : undefined
     })
@@ -171,7 +297,7 @@ const quotaRows = computed(() => {
     rows.push({
       key: 'trial',
       color: '#722ed1',
-      label: '试用',
+      label: t('accounts.cardQuotaTrial'),
       value: formatCreditsPair(usage.freeTrialCurrent, usage.freeTrialLimit, p),
       expiry: usage.freeTrialExpiry ? formatDate(usage.freeTrialExpiry) : undefined
     })
@@ -180,122 +306,46 @@ const quotaRows = computed(() => {
     rows.push({
       key: `bonus-${i}-${bonus.code}`,
       color: '#13c2c2',
-      label: bonus.name || '奖励',
+      label: bonus.name || t('accounts.cardQuotaBonus'),
       value: formatCreditsPair(bonus.current, bonus.limit, p),
       expiry: bonus.expiresAt ? formatDate(bonus.expiresAt) : undefined
     })
   })
-  return rows
+  return {
+    rows,
+    daysRemaining: subscription.daysRemaining,
+    expiry: formatDate(subscription.expiresAt ?? usage.nextResetDate)
+  }
 })
 
-/** Access Token 剩余有效期，不足 10 分钟时标黄提醒 */
+/** Access Token 剩余有效期，不足 10 分钟时标黄提醒；text 是整句（含「Token」前缀） */
+const expiresAt = computed(() => props.account.credentials.expiresAt)
+const expiryClock = useExpiryClock(() => expiresAt.value)
 const tokenState = computed(() => {
-  const life = tokenLife(props.account.credentials.expiresAt, 'round')
+  const life = tokenLife(expiresAt.value, 'round', expiryClock.value)
   switch (life.state) {
     case 'unknown':
-      return { text: '未知', warn: true }
+      return { text: t('accounts.cardTokenUnknown'), warn: true }
     case 'expired':
-      return { text: '已过期', warn: true }
+      return { text: t('accounts.cardTokenExpired'), warn: true }
     case 'minutes':
-      return { text: `${life.minutes} 分钟`, warn: life.minutes < 10 }
+      return { text: t('accounts.cardTokenMinutes', { count: life.minutes }), warn: life.minutes < 10 }
     default:
-      return { text: `${life.hours} 小时`, warn: false }
+      return { text: t('accounts.cardTokenHours', { count: life.hours }), warn: false }
   }
 })
 
-type ActionKey =
-  | 'switch'
-  | 'cli-login'
-  | 'login-all'
-  | 'logout'
-  | 'logout-cli'
-  | 'refresh-key'
-  | 'refresh-usage'
-  | 'copy-token'
-  | 'test'
-  | 'create-api-key'
-  | 'portal'
-  | 'edit'
-  | 'remove'
-
-interface MenuEntry {
-  key: ActionKey
-  label: string
-  icon: Component
-  /** 危险项（退出登录）以红色呈现 */
-  danger?: boolean
-}
-
-interface CardAction {
-  /** v-for 用的稳定标识；菜单型按钮自身不对应某个动作 */
-  id: string
-  title: string
-  icon: Component
-  /** 普通按钮点击后派发的动作 */
-  action?: ActionKey
-  /** 菜单型按钮的子项，与 action 互斥 */
-  menu?: MenuEntry[]
-  danger?: boolean
-  color?: string
-}
-
-/** IDE / CLI 任一端正在使用此账号 */
-const inUse = computed(() => props.account.isActive || !!props.account.isActiveCli)
-
-/**
- * 登录 / 退出下拉：IDE 与 Kiro CLI 各一项，按该端当前是否使用此账号分别呈现「登录」或「退出」。
- * 两端都还不是此账号时再给一个「全部登录」一键写入两端。
- */
-const loginMenu = computed<MenuEntry[]>(() => {
-  const entries: MenuEntry[] = [
-    props.account.isActive
-      ? { key: 'logout', label: '退出 Kiro IDE', icon: LogoutOutlined, danger: true }
-      : { key: 'switch', label: '登录 Kiro IDE', icon: LoginOutlined },
-    props.account.isActiveCli
-      ? { key: 'logout-cli', label: '退出 Kiro CLI（含 KiroCrew）', icon: CodeOutlined, danger: true }
-      : // 不按 kiro-cli 的安装情况置灰：点击后先在弹窗里做安装检测，没装时给出安装指引
-        { key: 'cli-login', label: '登录 Kiro CLI（含 KiroCrew）', icon: CodeOutlined }
-  ]
-  // 只有两端都未登录时才提供「全部登录」；任一端已登录就不再出现
-  if (!inUse.value) {
-    entries.push({ key: 'login-all', label: '全部登录', icon: ThunderboltOutlined })
-  }
-  return entries
+const actions = computed(() => {
+  const { isActive, isActiveCli } = props.account
+  if (isActive) return (isActiveCli ? both : ideOnly).value
+  return (isActiveCli ? cliOnly : inactive).value
 })
-
-/**
- * 首个按钮始终是「登录 / 退出」下拉：使用中（任一端）标绿、图标用退出态，
- * 完全未登录时用登录图标。各端的登录 / 退出在下拉里按端切换。
- */
-const actions = computed<CardAction[]>(() => [
-  {
-    id: 'login',
-    title: '登录 / 退出登录',
-    icon: inUse.value ? LogoutOutlined : LoginOutlined,
-    color: inUse.value ? '#52c41a' : undefined,
-    menu: loginMenu.value
-  },
-  {
-    id: 'refresh',
-    title: '刷新',
-    icon: SyncOutlined,
-    menu: [
-      { key: 'refresh-key', label: '刷新密钥', icon: KeyOutlined },
-      { key: 'refresh-usage', label: '刷新用量与积分', icon: SyncOutlined }
-    ]
-  },
-  { id: 'copy-token', action: 'copy-token', title: '复制凭证 JSON', icon: CopyOutlined },
-  { id: 'test', action: 'test', title: '测活（发一次真实对话）', icon: ThunderboltOutlined },
-  { id: 'create-api-key', action: 'create-api-key', title: 'API Key 管理', icon: KeyOutlined },
-  { id: 'portal', action: 'portal', title: '前往Kiro.dev官网', icon: GlobalOutlined },
-  { id: 'edit', action: 'edit', title: '编辑', icon: EditOutlined },
-  { id: 'remove', action: 'remove', title: '删除', icon: DeleteOutlined, danger: true }
-])
 
 /** 菜单型按钮的加载态取自其任一子动作 */
 function isLoading(item: CardAction): boolean {
-  const keys = item.menu ? item.menu.map((entry) => entry.key) : item.action ? [item.action] : []
-  return keys.some((key) => props.busyAction === key)
+  return !!props.busyAction && (item.menu
+    ? item.menu.some(entry => props.busyAction === entry.key)
+    : props.busyAction === item.action)
 }
 
 /**
@@ -309,8 +359,8 @@ function trigger(key: ActionKey | 'detail' | 'subscription' | 'usage'): void {
   emitAction(key, props.account)
 }
 
-function onCheckChange(e: { target: { checked: boolean } }): void {
-  emit('toggle-select', props.account.id, e.target.checked)
+function onCheckChange(e: Event): void {
+  emit('toggle-select', props.account.id, (e.target as HTMLInputElement).checked)
 }
 
 function onContextMenu(e: MouseEvent): void {
@@ -346,87 +396,97 @@ function onCardClick(): void {
   >
     <div class="card-head">
       <!-- 复选框自己会派发 change，再冒泡给整卡就会连着切两次，这里拦下 -->
-      <a-checkbox
-        :checked="props.selected"
-        @click.stop
-        @change="onCheckChange"
-      />
+      <label class="card-selection" @click.stop>
+          <input
+            type="checkbox" :checked="props.selected"
+            :aria-label="$t('common.select') + ' ' + identity.email" @change="onCheckChange"
+          />
+        </label>
       <div class="identity" @click.stop="trigger('detail')">
-        <span class="email" :title="maskEmailOn ? undefined : props.account.email">{{ email }}</span>
-        <span class="nickname">{{ nickname }}</span>
-        <span
-          class="note"
-          :title="props.account.note && !maskNoteOn ? props.account.note : undefined"
-        >备注：{{ note || '-' }}</span>
+        <span class="email" :title="mask.email ? undefined : props.account.email">{{ identity.email }}</span>
+        <span class="nickname">{{ identity.nickname }}</span>
       </div>
       <!-- 「使用中」按端区分：Kiro IDE 绿色、Kiro CLI 蓝色，各一个标签摆右上角 -->
       <!-- 带描边：和右边的状态标签一致，无边框的实底块摆在角上显得发虚 -->
-      <a-tag v-if="props.account.isActive" color="green" class="head-tag">IDE 使用中</a-tag>
-      <a-tag v-if="props.account.isActiveCli" color="blue" class="head-tag">CLI 使用中</a-tag>
-      <a-tag :color="status.color" class="status-tag">{{ status.text }}</a-tag>
+      <span
+        v-memo="[locale, tagTheme, badges.status, props.account.isActive, props.account.isActiveCli]"
+        class="head-tags"
+      >
+        <span v-if="props.account.isActive" :class="tagClass('green')" class="head-tag">{{
+          $t('accounts.cardIdeInUse')
+        }}</span>
+        <span v-if="props.account.isActiveCli" :class="tagClass('blue')" class="head-tag">{{
+          $t('accounts.cardCliInUse')
+        }}</span>
+        <span :class="tagClass(badges.status.color)" class="status-tag">{{ badges.status.text }}</span>
+      </span>
+      <!--
+        备注单独占一行：左边和邮箱 / 昵称对齐（让出复选框那一列），右边一直铺到卡片边缘，
+        不放进邮箱那一栏，就不会被右上角的标签挤窄。点击和邮箱 / 昵称一样打开详情。
+      -->
+      <span
+        class="note"
+        :title="props.account.note && !mask.note ? props.account.note : undefined"
+        @click.stop="trigger('detail')"
+      >{{ $t('accounts.cardNote', { note: identity.note || '-' }) }}</span>
     </div>
 
-    <!--
-      data-vg-grow：分组多了折到第二行时，虚拟滚动量出多出来的高度，只让这张卡所在的那一行加高
-      （与报错行同一个口径），不会把所有卡片一起撑高。
-    -->
-    <div class="tag-row" data-vg-grow>
-      <!--
-        订阅标签可点：已订阅进 Stripe 账单管理，未订阅弹出可开通档位。
-        点击事件挂在外层 span 而不是 a-tag 上：a-tag 一旦带 onClick 就会自动套上
-        Wave（antd 的点击涟漪），在卡片里表现为一个扩散到用量条上的浅色方框。
-      -->
-      <a-tooltip title="管理订阅状态">
-        <span class="subscription-tag" @click.stop="trigger('subscription')">
-          <a-tag :color="subscription.color" :bordered="false">
-            {{ subscriptionText }}
-            <!-- 订阅名后面的信息图标：提示这个标签是可点的入口，纯展示的标签没有它 -->
-            <InfoCircleOutlined class="subscription-hint" />
-          </a-tag>
+    <div
+      v-memo="[tagTheme, badges.subscription, badges.subscriptionText, badges.idp, manageTip, tags]"
+      class="tag-row"
+    >
+      <!-- 订阅操作独立于整卡勾选。 -->
+      <span
+        class="subscription-tag"
+        :title="manageTip"
+        @click.stop="trigger('subscription')"
+      >
+        <span :class="tagClass(badges.subscription.color, true)">
+          {{ badges.subscriptionText }}
+          <span v-once v-card-icon="InfoCircleOutlined" class="subscription-hint" />
         </span>
-      </a-tooltip>
-      <a-tag :color="idp.color" :bordered="false">{{ idp.text }}</a-tag>
+      </span>
+      <span :class="tagClass(badges.idp.color, true)">{{ badges.idp.text }}</span>
       <!-- 分组标签：没分组就不显示，避免每张卡都多一个空标签；多个分组各占一个标签 -->
-      <a-tag
-        v-for="(groupName, i) in groupNames"
+      <span
+        v-for="(group, i) in tags"
         :key="i"
         class="group-tag"
-        color="purple"
-        :bordered="false"
-        :title="maskAccount('group') ? undefined : `分组：${groupName}`"
+        :class="tagClass('purple', true)"
+        :title="group.title"
       >
-        {{ groupName }}
-      </a-tag>
+        {{ group.name }}
+      </span>
     </div>
 
     <!-- 更新时间在列表模式里没地方摆，挂到整块的 title 上，鼠标停一下就能看到 -->
     <div
       class="usage-block"
-      :title="`点击查看积分变化 · ${updatedTitle}`"
+      :title="usageTitle"
       @click.stop="trigger('usage')"
     >
       <div class="usage-head">
-        <span class="usage-title">
-          <span class="usage-label muted">使用量</span>
+        <span v-if="props.mode === 'card'" v-memo="[locale, updatedTitle, usageUpdatedAt]" class="usage-title">
+          <span class="muted">{{ $t('accounts.cardUsageLabel') }}</span>
           <span class="usage-updated muted" :title="updatedTitle">
             {{ usageUpdatedAt }}
           </span>
         </span>
-        <strong class="usage-percent" :style="{ color: barColor }">
-          {{ percentText }}<small>%</small>
+        <strong class="usage-percent" :style="{ color: meter.color }">
+          {{ meter.text }}<small>%</small>
         </strong>
       </div>
-      <div class="usage-bars" :style="{ '--bar-on': barColor }">
-        <span
-          v-for="i in barCount"
-          :key="i"
-          class="bar"
-          :class="{ on: i <= filledBars }"
-        />
-      </div>
+      <div
+        class="usage-bars segmented-usage"
+        :style="usageBarStyle(meter.color, meter.segments, meter.filled)"
+        role="progressbar"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        :aria-valuenow="meter.percent"
+      />
       <div class="usage-foot">
         <span class="usage-number">
-          {{ formatCreditsPair(props.account.usage.current, props.account.usage.limit, precision) }}
+          {{ meter.credits }}
         </span>
         <!--
           紧凑与列表模式不显示标题那行，更新时间放在这里接在总额右侧；
@@ -434,97 +494,108 @@ function onCardClick(): void {
         -->
         <span
           v-if="props.mode === 'card'"
-          class="usage-reset muted"
+          v-memo="[locale, props.account.usage.nextResetDate]"
+          class="muted"
         >
-          <CalendarOutlined />
-          {{ formatDate(props.account.usage.nextResetDate) }} 重置
+          <span v-once v-card-icon="CalendarOutlined" />
+          {{ $t('accounts.cardResetOn', { date: formatDate(props.account.usage.nextResetDate) }) }}
         </span>
         <span
           v-else
           class="muted"
           :title="updatedTitle"
         >
-          <ClockCircleOutlined />
+          <span v-once v-card-icon="ClockCircleOutlined" />
           {{ usageUpdatedAt }}
         </span>
       </div>
     </div>
 
-    <div class="quota-block">
-      <div v-for="row in quotaRows" :key="row.key" class="quota-row">
+    <div v-if="props.mode === 'card'" class="quota-block">
+      <div v-for="row in quota.rows" :key="row.key" class="quota-row">
         <span class="dot" :style="{ background: row.color }" />
         <span class="quota-label muted">{{ row.label }}</span>
         <span class="quota-value">{{ row.value }}</span>
-        <span v-if="row.expiry" class="quota-expiry muted">至 {{ row.expiry }}</span>
+        <span v-if="row.expiry" class="quota-expiry muted">{{
+          $t('accounts.cardQuotaUntil', { date: row.expiry })
+        }}</span>
       </div>
       <div class="quota-row">
         <span class="dot" style="background: #fa8c16" />
-        <span class="quota-label muted">订阅</span>
+        <span class="quota-label muted">{{ $t('accounts.cardQuotaSubscription') }}</span>
         <span class="quota-value">
-          {{ daysRemaining !== undefined ? `剩 ${daysRemaining} 天` : '周期未知' }}
+          {{
+            quota.daysRemaining !== undefined
+              ? $t('accounts.cardDaysLeft', { days: quota.daysRemaining })
+              : $t('accounts.cardPeriodUnknown')
+          }}
         </span>
-        <span class="quota-expiry muted">到期 {{ expiryDate }}</span>
+        <span class="quota-expiry muted">{{ $t('accounts.cardExpiresOn', { date: quota.expiry }) }}</span>
       </div>
     </div>
 
-    <a-tooltip v-if="props.account.lastError" placement="topLeft">
-      <template #title>
-        <span class="error-tip">{{ props.account.lastError }}</span>
-      </template>
-      <div class="error-line">{{ props.account.lastError }}</div>
-    </a-tooltip>
+    <CardError v-if="props.account.lastError" :key="props.account.id" :text="props.account.lastError" />
 
     <div class="card-foot">
-      <div class="meta">
+      <div v-memo="[tokenState]" class="meta">
         <span :class="tokenState.warn ? 'warn' : 'muted'">
-          <ClockCircleOutlined />
-          Token {{ tokenState.text }}
+          <span v-once v-card-icon="ClockCircleOutlined" />
+          {{ tokenState.text }}
         </span>
       </div>
       <!-- 动作区整块拦下点击：按钮各有各的动作，不该顺带改勾选 -->
-      <div class="action-row" @click.stop>
+      <!-- 复用卡片时，事件每次从 props 取当前账号。只在操作状态或语言变化时更新按钮。 -->
+      <div v-memo="[locale, openMenu, props.busyAction, props.account.isActive, props.account.isActiveCli]" class="action-row" @click.stop>
         <template v-for="item in actions" :key="item.id">
-          <a-dropdown v-if="item.menu" :disabled="busy && !isLoading(item)">
-            <a-button
-              type="text"
-              size="small"
-              class="action-btn"
-              :title="item.title"
-              :danger="item.danger"
-              :style="item.color ? { color: item.color } : undefined"
-              :loading="isLoading(item)"
-              :disabled="busy && !isLoading(item)"
+          <button
+            v-if="item.menu"
+            type="button"
+            class="action-btn card-action-icon menu-button"
+            :title="item.title"
+            :aria-label="item.title"
+            aria-haspopup="menu"
+            :aria-expanded="openMenu === item.id"
+            :style="item.color ? { color: item.color } : undefined"
+            :disabled="busy && !isLoading(item)"
+            @mouseenter="queueMenu(item)"
+            @mouseleave="cancelHover"
+          >
+            <LoadingOutlined v-if="isLoading(item)" />
+            <span v-else v-card-icon="item.icon" />
+            <a-dropdown
+              v-if="openMenu === item.id"
+              open
+              @open-change="!$event && openMenu === item.id && (openMenu = '')"
             >
-              <template #icon><component :is="item.icon" /></template>
-            </a-button>
-            <template #overlay>
-              <a-menu>
-                <a-menu-item
-                  v-for="entry in item.menu"
-                  :key="entry.key"
-                  :danger="entry.danger"
-                  @click="trigger(entry.key)"
-                >
-                  <component :is="entry.icon" />
-                  {{ entry.label }}
-                </a-menu-item>
-              </a-menu>
-            </template>
-          </a-dropdown>
-          <a-tooltip v-else :title="item.title">
-            <a-button
-              type="text"
-              size="small"
-              class="action-btn"
-              :danger="item.danger"
-              :style="item.color ? { color: item.color } : undefined"
-              :loading="isLoading(item)"
-              :disabled="busy && !isLoading(item)"
-              @click="item.action && trigger(item.action)"
-            >
-              <template #icon><component :is="item.icon" /></template>
-            </a-button>
-          </a-tooltip>
+              <span class="menu-anchor" aria-hidden="true" />
+              <template #overlay>
+                <a-menu>
+                  <a-menu-item
+                    v-for="entry in item.menu"
+                    :key="entry.key"
+                    :danger="entry.danger"
+                    @click="closeMenu(); trigger(entry.key)"
+                  >
+                    <span v-card-icon="entry.icon" />
+                    {{ entry.label }}
+                  </a-menu-item>
+                </a-menu>
+              </template>
+            </a-dropdown>
+          </button>
+          <button
+            v-else
+            type="button"
+            class="action-btn card-action-icon"
+            :class="{ danger: item.danger }"
+            :aria-label="item.title"
+            :title="item.title"
+            :disabled="busy"
+            @click="item.action && trigger(item.action)"
+          >
+            <LoadingOutlined v-if="isLoading(item)" />
+            <span v-else v-card-icon="item.icon" />
+          </button>
         </template>
       </div>
     </div>
@@ -547,13 +618,7 @@ function onCardClick(): void {
   transition:
     border-color 0.16s ease,
     background-color 0.16s ease,
-    box-shadow 0.16s ease,
-    transform 0.16s ease;
-}
-
-.account-card:hover {
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
-  transform: translateY(-1px);
+    box-shadow 0.16s ease;
 }
 
 .account-card.is-selected {
@@ -585,17 +650,32 @@ function onCardClick(): void {
   border-color: var(--kal-primary);
 }
 
+/*
+ * 三列网格：勾选框 | 邮箱 + 昵称 | 使用中 / 状态标签。
+ * 备注在第二排，从第二列跨到最后一列：左边和邮箱对齐，右边铺到卡片边缘。
+ * 用网格而不是给备注写死左外边距：复选框的尺寸随主题的控件尺寸变化，列宽自己会跟着变。
+ * 两排之间不留行距，看起来和三行文字连在一起一样紧凑。
+ */
 .card-head {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
+  /* 列间距，标签之间也用它，列表模式改小 */
+  --head-gap: 10px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: var(--head-gap);
+  row-gap: 0;
 }
 
 .identity {
-  flex: 1 1 auto;
   min-width: 0;
   cursor: pointer;
   line-height: 1.35;
+}
+
+.head-tags {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--head-gap);
 }
 
 .email,
@@ -623,11 +703,16 @@ function onCardClick(): void {
 
 /* 与昵称同为次要信息，但带「备注：」前缀区分，避免两行灰字看不出差别 */
 .note {
+  grid-row: 2;
+  grid-column: 2 / -1;
+  min-width: 0;
   font-size: 12px;
+  line-height: 1.35;
   color: var(--kal-muted);
+  cursor: pointer;
 }
 
-/* 右上角这两个标签：去掉 a-tag 自带的右外边距，间距交给 .card-head 的 gap */
+/* 右上角这几个标签：去掉 a-tag 自带的右外边距，间距交给 .head-tags 的 gap */
 .status-tag,
 .head-tag {
   margin: 0;
@@ -735,27 +820,7 @@ function onCardClick(): void {
 }
 
 /* 分段用量条 */
-.usage-bars {
-  display: flex;
-  align-items: stretch;
-  gap: 2px;
-  height: 14px;
-  margin: 8px 0 10px;
-}
-
-.bar {
-  flex: 1 1 0;
-  border-radius: 2px;
-  background: var(--kal-bar-off);
-  transition:
-    background 0.2s ease,
-    opacity 0.2s ease;
-}
-
-.bar.on {
-  background: var(--bar-on);
-}
-
+.usage-bars { height: 14px; margin: 8px 0 10px; }
 .usage-number {
   font-weight: 600;
   display: inline-flex;
@@ -833,12 +898,6 @@ function onCardClick(): void {
   cursor: help;
 }
 
-/* 卡片里一行截断，Tooltip 里要能完整换行展示（接口原始返回可能很长） */
-.error-tip {
-  white-space: pre-wrap;
-  word-break: break-all;
-}
-
 .card-foot {
   display: flex;
   align-items: center;
@@ -881,16 +940,14 @@ function onCardClick(): void {
   padding: 0;
 }
 
+.menu-button { position: relative; }
+.menu-anchor { position: absolute; inset: 0; }
+
 .action-btn :deep(.anticon) {
   font-size: 13px;
 }
 
 /* ============ 紧凑卡片 ============ */
-/* 去掉额度明细那一块 */
-.account-card.mode-compact .quota-block {
-  display: none;
-}
-
 /*
  * 紧凑模式整体收紧竖向间距：12px → 8px。
  *
@@ -934,11 +991,6 @@ function onCardClick(): void {
   display: contents;
 }
 
-.account-card.mode-compact .usage-title,
-.account-card.mode-list .usage-title {
-  display: none;
-}
-
 .account-card.mode-compact .usage-bars,
 .account-card.mode-list .usage-bars {
   order: 1;
@@ -971,7 +1023,7 @@ function onCardClick(): void {
  * flex 表达不了。容器查询按卡片实际可用宽度分档，每档给一套网格摆位，
  * 于是各档之间只是重排，不会出现挤压变形或横向溢出。
  *
- * 查询的容器是虚拟滚动的单元格（见 AccountsView 里的 container-type），
+ * 查询的容器是 VirtualGrid 的单列画布，
  * 不用媒体查询是因为侧栏能折叠 —— 窗口宽度并不等于列表可用宽度。
  *
  * 各块宽度都用与内容无关的定值，只有标签那列是 1fr：
@@ -1001,12 +1053,12 @@ function onCardClick(): void {
  * 于是紧跟其后的功能区被推到了第三行，第一行那格就空成一块底色。
  * 写死落位后只有报错行是自动摆放，落在最后一行，谁都不受它影响。
  */
-/* 第一块：勾选框 + 邮箱 / 昵称 / 备注 + 使用中 / 状态标签 */
+/* 第一块：勾选框 + 邮箱 / 昵称 + 使用中 / 状态标签，备注在下面单独一行 */
 .account-card.mode-list .card-head {
+  --head-gap: 8px;
   grid-area: 1 / 1 / 2 / 2;
   min-width: 0;
   align-items: center;
-  gap: 8px;
 }
 
 /*
@@ -1096,12 +1148,6 @@ function onCardClick(): void {
   }
 }
 
-/* 长条不做上浮：几十行同时排着，逐行抬起会显得很闹 */
-.account-card.mode-list:hover {
-  transform: none;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
-}
-
 /* 用量段：宽度由所在列决定，内部排布与紧凑模式共用 */
 .account-card.mode-list .usage-block {
   min-width: 0;
@@ -1118,10 +1164,6 @@ function onCardClick(): void {
  */
 .account-card.mode-list .usage-bars {
   height: 10px;
-}
-
-.account-card.mode-list .quota-block {
-  display: none;
 }
 
 /*

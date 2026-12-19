@@ -7,8 +7,10 @@
  * 账户管理与 API Key 管理共用这一份，字段选项由调用方给。
  */
 import { computed } from 'vue'
-import { SearchOutlined } from '@ant-design/icons-vue'
+import { theme } from 'ant-design-vue'
+import { DownOutlined, SearchOutlined } from '@ant-design/icons-vue'
 import { useSettingsStore } from '@/stores/settings'
+import { t } from '@/i18n'
 
 export interface SearchScopeOption {
   value: string
@@ -27,22 +29,43 @@ const props = defineProps<{
 const emit = defineEmits<{ 'update:value': [string]; 'update:scope': [string] }>()
 
 const settingsStore = useSettingsStore()
+const { token } = theme.useToken()
+const scopeStyle = computed(() => {
+  const large = settingsStore.compactSize === 'large'
+  const colors = token.value
+  const radius = large ? colors.borderRadiusLG : colors.borderRadius
+  return {
+    '--scope-border': colors.colorBorder,
+    '--scope-hover': colors.colorPrimaryHover,
+    '--scope-focus': colors.controlOutline,
+    '--scope-arrow': colors.colorTextQuaternary,
+    '--scope-bg': colors.colorBgContainer,
+    color: colors.colorText,
+    fontSize: (large ? colors.fontSizeLG : colors.fontSize) + 'px',
+    borderRadius: radius + 'px 0 0 ' + radius + 'px'
+  }
+})
+const scope = computed({
+  get: () => props.scope,
+  set: (value: string) => emit('update:scope', value)
+})
 
 const placeholder = computed(
-  () => props.options.find((item) => item.value === props.scope)?.placeholder ?? '搜索'
+  () => props.options.find((item) => item.value === props.scope)?.placeholder ?? t('common.search')
 )
 </script>
 
 <template>
-  <!-- size 显式给：a-space-compact 会覆盖组内控件尺寸，见 settings 的 compactSize -->
-  <a-space-compact :size="settingsStore.compactSize" class="search-group">
-    <a-select
-      :value="props.scope"
-      :options="props.options"
-      class="scope-select"
-      @update:value="(v: string) => emit('update:scope', v)"
-    />
+  <div class="search-group">
+    <!-- 四个固定选项，不需要加载可搜索的虚拟选项列表。 -->
+    <span class="scope-control" :style="scopeStyle">
+      <select v-model="scope" class="scope-select" :aria-label="placeholder">
+        <option v-for="item in props.options" :key="item.value" :value="item.value">{{ item.label }}</option>
+      </select>
+      <DownOutlined class="scope-arrow" aria-hidden="true" />
+    </span>
     <a-input
+      :size="settingsStore.compactSize"
       :value="props.value"
       allow-clear
       :placeholder="placeholder"
@@ -51,7 +74,7 @@ const placeholder = computed(
     >
       <template #prefix><SearchOutlined /></template>
     </a-input>
-  </a-space-compact>
+  </div>
 </template>
 
 <style scoped>
@@ -64,13 +87,50 @@ const placeholder = computed(
   min-width: 0;
 }
 
-.scope-select {
-  flex: 0 0 auto;
-  width: 112px;
+.scope-control {
+  flex: 0 0 112px;
+  min-width: 0;
+  position: relative;
 }
 
-.search-input {
+.scope-select {
+  appearance: none;
+  width: 100%;
+  height: 100%;
+  padding: 0 29px 0 11px;
+  border: 1px solid var(--scope-border);
+  border-radius: inherit;
+  background: var(--scope-bg);
+  color: inherit;
+  font: inherit;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.scope-select:hover,
+.scope-select:focus {
+  border-color: var(--scope-hover);
+}
+.scope-select:focus {
+  outline: 2px solid transparent;
+  box-shadow: 0 0 0 2px var(--scope-focus);
+}
+.scope-control:focus-within,
+.scope-control:hover { z-index: 1; }
+.scope-arrow {
+  position: absolute;
+  right: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  font-size: 12px;
+  color: var(--scope-arrow);
+}
+
+.search-group .search-input {
   flex: 1 1 auto;
   min-width: 0;
+  margin-left: -1px;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
 }
 </style>

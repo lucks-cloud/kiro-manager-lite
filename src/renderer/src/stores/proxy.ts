@@ -5,6 +5,11 @@
 import { acceptHMRUpdate, defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import { message } from 'ant-design-vue'
+import { t } from '@/i18n'
+import { useAccountsStore } from './accounts'
+import { useKeysStore } from './keys'
+import { visibleSubscription } from '@/utils/visibleInterval'
+import { liveLog } from '@/utils/liveLog'
 import { toPlain } from '@/utils/ipc'
 import {
   DEFAULT_PROXY_CONFIG,
@@ -31,15 +36,32 @@ export const useProxyStore = defineStore('proxy', () => {
     failed: 0,
     credits: 0,
     inputTokens: 0,
-    outputTokens: 0
+    outputTokens: 0,
+    cacheReadTokens: 0,
+    cacheCreationTokens: 0
   })
   // 流式期间每 150ms 整组替换一次，从不就地修改，用 shallowRef 省掉逐条建代理
   const logs = shallowRef<ProxyLogEntry[]>([])
+  const feed = liveLog<ProxyLogEntry>(LOG_LIMIT, rows => { logs.value = rows })
+  let loadVersion = 0
   // 只整体替换，用浅层响应式
   const usage = shallowRef<ProxyAccountUsage[]>([])
-  const clients = ref<ProxyClientState[]>([])
+  // Do not load the entire account history until its section is reached.
+  // A later reset, refresh or navigation always wins over an in-flight read.
+  let usageRequested = false
+  let usageVersion = 0
+  async function loadUsage(): Promise<void> {
+    usageRequested = true
+    const version = ++usageVersion
+    const res = await window.api.getProxyUsage()
+    if (version === usageVersion && res.success && res.data) usage.value = res.data
+  }
+
+  const extraKeyCount = ref(0)
+  const clients = shallowRef<ProxyClientState[]>([])
   /** 从账号拉回的模型列表；null 表示还没拉过 */
   const models = ref<ProxyModelCache | null>(null)
+  const modelsChangedOnEntry = ref(false)
   const modelsLoading = ref(false)
   const loading = ref(false)
   const busy = ref('')
@@ -57,20 +79,64 @@ export const useProxyStore = defineStore('proxy', () => {
     return total ? (status.value.succeeded / total) * 100 : 0
   })
 
-  async function load(): Promise<void> {
-    loading.value = true
+  // A foreground refresh only replaces live fields. A stale read must not
+  // override an edit, a new notification or the initial configuration load.
+  let activityVersion = 0
+  async function refreshActivity(): Promise<void> {
+    const current = ++activityVersion
+    const initial = status.value
+    const snapshot = feed.begin()
     try {
-      const res = await window.api.getProxyState()
-      if (res.success && res.data) {
-        config.value = res.data.config
-        status.value = res.data.status
-        logs.value = res.data.logs
-        usage.value = res.data.usage
-        models.value = res.data.models
-      }
-      await loadClients()
+      const usageRead = usageRequested ? ++usageVersion : undefined
+      const res = await window.api.getProxyState({ activity: true, includeUsage: usageRequested })
+      if (current !== activityVersion || !res.success || !res.data) return
+      if (initial === status.value) status.value = res.data.status
+      if (usageRead === usageVersion) usage.value = res.data.usage
+      feed.finish(snapshot, res.data.logs)
     } finally {
-      loading.value = false
+      feed.finish(snapshot)
+    }
+  }
+
+  function ensureSource(source: ProxyConfig['accountSource']): Promise<void> {
+    return source === 'apiKey' ? useKeysStore().ensureRows() : useAccountsStore().ensureRows()
+  }
+
+  async function load({ scanClients = true, entering = false } = {}): Promise<void> {
+    loading.value = true
+    const version = ++loadVersion
+    const activity = ++activityVersion
+    const initial = status.value
+    const before = config.value
+    const snapshot = feed.begin()
+    try {
+      const usageRead = usageRequested ? ++usageVersion : undefined
+      const res = await window.api.getProxyState(usageRequested)
+      if (version !== loadVersion) return
+      if (res.success && res.data) {
+        const source = res.data.config.accountSource
+        // 配置和对应明细一起生效，避免暂时的空表触发选择清理。
+        await Promise.all([
+          ensureSource(source),
+          entering && source === 'apiKey' && !res.data.models && useAccountsStore().ensureSummary()
+        ])
+        if (version !== loadVersion || (!entering && config.value !== before)) return
+        if (entering) modelsChangedOnEntry.value = models.value?.fetchedAt !== res.data.models?.fetchedAt
+        config.value = res.data.config
+        if (activity === activityVersion) {
+          if (initial === status.value) status.value = res.data.status
+          feed.finish(snapshot, res.data.logs)
+          if (usageRead === usageVersion) usage.value = res.data.usage
+        }
+        extraKeyCount.value = res.data.extraKeyCount ?? 0
+        models.value = res.data.models
+      } else if (entering) {
+        throw Error(res.error || t('proxyUi.requestFailed'))
+      }
+      if (scanClients) await ensureClients()
+    } finally {
+      feed.finish(snapshot)
+      if (version === loadVersion) loading.value = false
     }
   }
 
@@ -84,61 +150,83 @@ export const useProxyStore = defineStore('proxy', () => {
     try {
       const res = await window.api.refreshProxyModels()
       if (!res.success || !res.data) {
-        if (!silent) message.error(res.error || '拉取模型失败')
+        if (!silent) message.error(res.error || t('proxyUi.fetchModelsFailed'))
         return false
       }
       models.value = res.data
-      if (!silent) message.success(`已拉取 ${res.data.models.length} 个模型`)
+      if (!silent) message.success(t('proxyUi.fetchModelsDone', { count: res.data.models.length }))
       return true
     } finally {
       modelsLoading.value = false
     }
   }
 
-  /** fresh：跳过主进程的安装检测缓存，用户点「重新检测」时用 */
-  async function loadClients(fresh = false): Promise<void> {
-    const res = await window.api.getProxyClientStates(fresh)
-    if (res.success && res.data) clients.value = res.data
+  // 两张代理页面共用同一份客户端状态。切换页面时复用进行中的检测，
+  // 手动检测和写入后的查询则替代前一次，旧请求不能覆盖新状态。
+  let clientScan: Promise<void> | undefined
+  function replaceClients(next: ProxyClientState[]): void {
+    clientScan = undefined
+    clients.value = next
+  }
+  function loadClients(fresh = false): Promise<void> {
+    const request = window.api.getProxyClientStates(fresh).then(res => {
+      if (clientScan === request && res.success && res.data) replaceClients(res.data)
+    }).finally(() => {
+      if (clientScan === request) clientScan = undefined
+    })
+    clientScan = request
+    return request
+  }
+  function ensureClients(): Promise<void> {
+    return clientScan ?? loadClients()
   }
 
   /** 订阅主进程推送；返回取消订阅的函数，页面卸载时调用 */
   function subscribe(): () => void {
     unsubscribe.forEach((fn) => fn())
     unsubscribe = [
-      window.api.onProxyStatus((next) => {
-        status.value = next
-      }),
-      window.api.onProxyLog((entry) => {
-        // null 表示主进程那边清空了日志
-        if (!entry) {
-          logs.value = []
-          return
+      visibleSubscription(() => {
+        const offStatus = window.api.onProxyStatus((next) => { status.value = next })
+        const offLog = window.api.onProxyLog((entry) => {
+          if (entry) feed.push(entry)
+          else feed.clear()
+        })
+        return () => {
+          offStatus()
+          offLog()
+          activityVersion++
+          feed.cancel()
         }
-        const index = logs.value.findIndex((item) => item.id === entry.id)
-        if (index >= 0) {
-          // 就地换掉这一条，避免整表重建导致列表闪烁
-          const next = logs.value.slice()
-          next[index] = entry
-          logs.value = next
-          return
-        }
-        logs.value = [entry, ...logs.value].slice(0, LOG_LIMIT)
-      })
+      }, () => void refreshActivity())
     ]
     return () => {
       unsubscribe.forEach((fn) => fn())
       unsubscribe = []
+      feed.cancel()
+      loadVersion++
+      usageVersion++
+      usageRequested = false
+      usage.value = []
+      loading.value = false
     }
   }
 
   async function save(patch: Partial<ProxyConfig>): Promise<boolean> {
     const res = await window.api.saveProxyConfig(toPlain(patch))
     if (!res.success || !res.data) {
-      message.error(res.error || '保存失败')
+      message.error(res.error || t('proxyUi.saveFailed'))
       return false
     }
-    config.value = res.data.config
+    const before = config.value
+    const next = res.data.config
+    config.value = next
     status.value = res.data.status
+    // Keep in sync with clientInfo() in main/ipc.ts. Display and retry
+    // preferences do not change the contents written to external clients.
+    if (next.port !== before.port || next.apiKey !== before.apiKey ||
+        next.defaultModel !== before.defaultModel || next.defaultEffort !== before.defaultEffort) {
+      await loadClients()
+    }
     return true
   }
 
@@ -146,9 +234,10 @@ export const useProxyStore = defineStore('proxy', () => {
     busy.value = 'start'
     try {
       const res = await window.api.startProxy()
-      if (!res.success || !res.data) return void message.error(res.error || '启动失败')
+      if (!res.success || !res.data) return void message.error(res.error || t('proxyUi.startFailed'))
       status.value = res.data
-      message.success(`本地反代已启动：${baseUrl.value}`)
+      await loadClients()
+      message.success(t('proxyUi.proxyStarted', { url: baseUrl.value }))
     } finally {
       busy.value = ''
     }
@@ -158,53 +247,81 @@ export const useProxyStore = defineStore('proxy', () => {
     busy.value = 'stop'
     try {
       const res = await window.api.stopProxy()
-      if (!res.success || !res.data) return void message.error(res.error || '停止失败')
+      if (!res.success || !res.data) return void message.error(res.error || t('proxyUi.stopFailed'))
       status.value = res.data
-      message.success('本地反代已停止')
+      await loadClients()
+      message.success(t('proxyUi.proxyStopped'))
     } finally {
       busy.value = ''
     }
   }
 
   async function clearLogs(): Promise<void> {
+    const previous = logs.value
     const res = await window.api.clearProxyLogs()
-    if (!res.success) return void message.error(res.error || '清空失败')
-    logs.value = []
+    if (!res.success) return void message.error(res.error || t('proxyUi.clearFailed'))
+    if (previous === logs.value) feed.clear()
   }
 
   async function resetStats(): Promise<void> {
     const res = await window.api.resetProxyStats()
-    if (!res.success || !res.data) return void message.error(res.error || '重置失败')
+    if (!res.success || !res.data) return void message.error(res.error || t('proxyUi.resetFailed'))
     status.value = res.data
+    usageVersion++
     usage.value = []
-    message.success('统计已清零')
+    message.success(t('proxyUi.statsReset'))
   }
 
-  /** 写入 / 还原两种动作各自的接口与失败兜底文案；busy 的前缀就是动作名 */
+  /**
+   * 写入 / 还原各自的接口与失败兜底文案。
+   *
+   * busy 前缀：写入本地反代和写入 API反代供应商都记成 apply，
+   * 两个页面 共用同一份客户端列表，同一个客户端不管从哪边写，按钮的加载态都一致；
+   * 还原两边是同一个接口（共用一个写入位置与备份），只有一种。
+   */
   const CLIENT_ACTIONS = {
-    apply: { run: (target: ProxyClientTarget) => window.api.applyProxyClient(target), fallback: '写入失败' },
-    restore: { run: (target: ProxyClientTarget) => window.api.restoreProxyClient(target), fallback: '还原失败' }
+    apply: {
+      busy: 'apply',
+      run: (target: ProxyClientTarget) => window.api.applyProxyClient(target),
+      get fallback() {
+        return t('proxyUi.applyClientFailed')
+      }
+    },
+    applyRelay: {
+      busy: 'apply',
+      run: (target: ProxyClientTarget) => window.api.applyRelayClient(target),
+      get fallback() {
+        return t('proxyUi.applyClientFailed')
+      }
+    },
+    restore: {
+      busy: 'restore',
+      run: (target: ProxyClientTarget) => window.api.restoreProxyClient(target),
+      get fallback() {
+        return t('proxyUi.restoreClientFailed')
+      }
+    }
   } as const
 
   /**
    * 写入 / 还原客户端配置。
    *
    * 错误不在这里弹 toast：调用方会把成功和失败都摊在同一个弹窗里显示
-   * （写入可能要装 CCursor，过程较长，结果必须留在屏幕上而不是飘一下就没了）。
+   * （写入可能要装 Cursor++，过程较长，结果必须留在屏幕上而不是飘一下就没了）。
    */
   async function runClientAction(
     action: keyof typeof CLIENT_ACTIONS,
     target: ProxyClientTarget
   ): Promise<{ state?: ProxyClientState; error?: string }> {
-    busy.value = `${action}:${target}`
+    busy.value = `${CLIENT_ACTIONS[action].busy}:${target}`
     try {
       const res = await CLIENT_ACTIONS[action].run(target)
       if (!res.success || !res.data) {
-        // 失败也可能已经改了一部分（比如 Cursor 配置摘掉了、补丁没卸成），重新取一次状态，卡片别停在旧的
+        // 失败也可能已经改了一部分（比如只还原了部分配置），重新取一次状态，卡片别停在旧的
         await loadClients()
         return { error: res.error || CLIENT_ACTIONS[action].fallback }
       }
-      clients.value = res.data
+      replaceClients(res.data)
       return { state: res.data.find((item) => item.target === target) }
     } catch (error) {
       return { error: error instanceof Error ? error.message : String(error) }
@@ -217,6 +334,11 @@ export const useProxyStore = defineStore('proxy', () => {
     return runClientAction('apply', target)
   }
 
+  /** 把 API反代的当前供应商写进客户端；结果同样回到这份客户端列表，两个页面 看到的状态一致 */
+  function applyRelayClient(target: ProxyClientTarget): Promise<{ state?: ProxyClientState; error?: string }> {
+    return runClientAction('applyRelay', target)
+  }
+
   function restoreClient(target: ProxyClientTarget): Promise<{ state?: ProxyClientState; error?: string }> {
     return runClientAction('restore', target)
   }
@@ -226,8 +348,10 @@ export const useProxyStore = defineStore('proxy', () => {
     status,
     logs,
     usage,
+    extraKeyCount,
     clients,
     models,
+    modelsChangedOnEntry,
     modelsLoading,
     loading,
     busy,
@@ -236,7 +360,11 @@ export const useProxyStore = defineStore('proxy', () => {
     openAiBaseUrl,
     successRate,
     load,
+    ensureSource,
+    loadUsage,
     loadClients,
+    ensureClients,
+    replaceClients,
     refreshModels,
     subscribe,
     save,
@@ -245,6 +373,7 @@ export const useProxyStore = defineStore('proxy', () => {
     clearLogs,
     resetStats,
     applyClient,
+    applyRelayClient,
     restoreClient
   }
 })

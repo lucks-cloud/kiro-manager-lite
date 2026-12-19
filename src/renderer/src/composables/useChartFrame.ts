@@ -10,7 +10,7 @@ import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 export const CHART_HEIGHT = 220
 
 /** 绘图区四周留给坐标轴标签的边距 */
-export interface ChartPad {
+interface ChartPad {
   top: number
   right: number
   bottom: number
@@ -20,13 +20,10 @@ export interface ChartPad {
 /**
  * points 取当前已换算成画布坐标的点，按需读取（图表数据依赖这里给出的宽度，
  * 调用时它还没算出来）。
- * 图表容器由模板里的 ref="chartBox" 绑定（boxRef 可改名）。
+ * 图表容器由模板里的 ref="chartBox" 绑定。
  */
-export function useChartFrame<P extends { x: number; y: number }>(
-  points: () => P[],
-  boxRef = 'chartBox'
-) {
-  const chartBox = useTemplateRef<HTMLElement>(boxRef)
+export function useChartFrame<P extends { x: number; y: number }>(points: () => P[]) {
+  const chartBox = useTemplateRef<HTMLElement>('chartBox')
   const chartWidth = ref(760)
 
   // 容器宽度随窗口变化，用 ResizeObserver 跟着重算，避免曲线被拉伸

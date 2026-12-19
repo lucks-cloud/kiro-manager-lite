@@ -14,6 +14,7 @@ import {
   type ApiKeyExportFormat
 } from '@/utils/transfer'
 import { copyText } from '@/utils/ui'
+import { t } from '@/i18n'
 
 /**
  * selectedIds 为列表当前勾选的 Key。
@@ -36,27 +37,38 @@ const selected = computed(() => allKeys.value.filter((entry) => selectedSet.valu
 
 const targets = computed(() => (selected.value.length ? selected.value : allKeys.value))
 
-const scopeText = computed(
-  () => `${selected.value.length ? '已选' : '全部'} ${targets.value.length} 个`
+const scopeText = computed(() =>
+  t(selected.value.length ? 'keysUi.exportScopeSelected' : 'keysUi.exportScopeAll', {
+    count: targets.value.length
+  })
 )
 
 /** 按钮上的数量：多个时显示「（x个）」，单个导出不显示 */
-const countSuffix = computed(() => (targets.value.length > 1 ? `（${targets.value.length}个）` : ''))
+const copyButtonText = computed(() =>
+  targets.value.length > 1
+    ? t('keysUi.exportCopyCount', { count: targets.value.length })
+    : t('keysUi.exportCopy')
+)
+const exportButtonText = computed(() =>
+  targets.value.length > 1
+    ? t('keysUi.exportSaveCount', { count: targets.value.length })
+    : t('common.export')
+)
 
 const formats = computed<
   { value: ApiKeyExportFormat; label: string; icon: Component; desc: string }[]
 >(() => [
   {
     value: 'keyRegion',
-    label: 'APIKey-地区',
+    label: t('keysUi.exportFormatKeyRegion'),
     icon: GlobalOutlined,
-    desc: '每行 apikey----地区，可回导并还原区域'
+    desc: t('keysUi.exportFormatKeyRegionDesc')
   },
   {
     value: 'key',
     label: 'APIKey',
     icon: KeyOutlined,
-    desc: '每行一个完整 Key，便于直接粘贴使用'
+    desc: t('keysUi.exportFormatKeyDesc')
   }
 ])
 
@@ -76,17 +88,17 @@ function close(): void {
 }
 
 function copy(): void {
-  if (!targets.value.length) return void message.warning('没有可导出的 API Key')
-  copyText(content(), `已复制 ${targets.value.length} 个 API Key 到剪贴板`)
+  if (!targets.value.length) return void message.warning(t('keysUi.exportEmpty'))
+  copyText(content(), t('keysUi.exportCopied', { count: targets.value.length }))
   close()
 }
 
 async function saveFile(): Promise<void> {
-  if (!targets.value.length) return void message.warning('没有可导出的 API Key')
+  if (!targets.value.length) return void message.warning(t('keysUi.exportEmpty'))
   const res = await window.api.exportToFile(content(), apiKeyExportFilename())
-  if (!res.success) return void message.error(res.error || '导出失败')
+  if (!res.success) return void message.error(res.error || t('keysUi.exportFailed'))
   if (!res.data?.saved) return
-  message.success(`已导出 ${targets.value.length} 个 API Key`)
+  message.success(t('keysUi.exportDone', { count: targets.value.length }))
   close()
 }
 </script>
@@ -96,7 +108,7 @@ async function saveFile(): Promise<void> {
     <template #title>
       <span class="kal-export-title">
         <UploadOutlined />
-        导出 API Key
+        {{ $t('keysUi.exportTitle') }}
         <a-tag style="margin: 0">{{ scopeText }}</a-tag>
       </span>
     </template>
@@ -118,18 +130,18 @@ async function saveFile(): Promise<void> {
     </div>
 
     <div class="kal-export-credential muted" style="font-size: 12px">
-      两种格式都包含可直接使用的完整 API Key，导出后请妥善保管，不要上传到公开位置。
+      {{ $t('keysUi.exportCredentialWarning') }}
     </div>
 
     <a-space style="width: 100%; justify-content: flex-end; margin-top: 16px">
-      <a-button @click="close">取消</a-button>
+      <a-button @click="close">{{ $t('common.cancel') }}</a-button>
       <a-button @click="copy">
         <template #icon><CopyOutlined /></template>
-        复制到剪贴板{{ countSuffix }}
+        {{ copyButtonText }}
       </a-button>
       <a-button type="primary" @click="saveFile">
         <template #icon><UploadOutlined /></template>
-        导出{{ countSuffix }}
+        {{ exportButtonText }}
       </a-button>
     </a-space>
   </a-modal>

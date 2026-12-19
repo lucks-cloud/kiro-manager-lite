@@ -5,8 +5,10 @@
 //
 // reason 取值来自 kiro-agent 内部枚举（解包 extension.js 得到），
 // 用于在 402 / 429 里区分「等一会能恢复」和「本周期额度已用尽」。
+import { t } from './i18n'
+import sourceText from './locales/zh-CN/shared'
 
-export interface RetryStatusOption {
+interface RetryStatusOption {
   status: number
   /** 简短标题，如「请求过于频繁」 */
   label: string
@@ -16,63 +18,83 @@ export interface RetryStatusOption {
   recommended: boolean
 }
 
-/** 界面上可勾选的状态码，顺序即展示顺序 */
+/**
+ * 界面上可勾选的状态码，顺序即展示顺序。
+ * label / desc 写成 getter：每次读取都取当前语言的文案。
+ */
 export const RETRYABLE_STATUS_OPTIONS: RetryStatusOption[] = [
   {
     status: 429,
-    label: '请求过于频繁',
-    desc: 'Kiro 风控限流，就是「Too many requests」那个提示。等一会通常能恢复',
+    get label() { return t('shared.retry429Label') },
+    get desc() { return t('shared.retry429Desc') },
     recommended: true
   },
   {
     status: 500,
-    label: '服务端内部错误',
-    desc: 'Kiro 后端处理失败，属于偶发故障，重试通常能过',
+    get label() { return t('shared.retry500Label') },
+    get desc() { return t('shared.retry500Desc') },
     recommended: true
   },
   {
     status: 502,
-    label: '网关错误',
-    desc: 'Kiro 上游网关异常，一般是瞬时的',
+    get label() { return t('shared.retry502Label') },
+    get desc() { return t('shared.retry502Desc') },
     recommended: true
   },
   {
     status: 503,
-    label: '服务暂时不可用',
-    desc: '后端高负载或临时容量不足，与账号额度无关',
+    get label() { return t('shared.retry503Label') },
+    get desc() { return t('shared.retry503Desc') },
     recommended: true
   },
   {
     status: 504,
-    label: '网关超时',
-    desc: '上游处理超时，重试有机会成功',
+    get label() { return t('shared.retry504Label') },
+    get desc() { return t('shared.retry504Desc') },
     recommended: true
   },
   {
     status: 408,
-    label: '请求超时',
-    desc: '服务端未在预期时间内收到完整请求，重试通常有效',
+    get label() { return t('shared.retry408Label') },
+    get desc() { return t('shared.retry408Desc') },
     recommended: true
   },
   {
     status: 402,
-    label: '额度已用尽',
-    desc: '本周期请求次数用完。重试无效，要等额度重置；勾选后仅对非额度类原因生效',
+    get label() { return t('shared.retry402Label') },
+    get desc() { return t('shared.retry402Desc') },
     recommended: false
   },
   {
     status: 403,
-    label: '无权限 / 凭证失效',
-    desc: 'Key 失效、被封禁或无该模型权限。需要换 Key 或重新登录，重试基本无效',
+    get label() { return t('shared.retry403Label') },
+    get desc() { return t('shared.retry403Desc') },
     recommended: false
   },
   {
     status: 409,
-    label: '资源冲突',
-    desc: '并发冲突或状态不匹配，少数情况下重试有效',
+    get label() { return t('shared.retry409Label') },
+    get desc() { return t('shared.retry409Desc') },
     recommended: false
   }
 ]
+
+/**
+ * retryStatusLabel 用的标题，固定取源语言（简体中文）的文案。
+ * 它目前只用在主进程网关日志里，日志不翻译（docs/i18n.md），这样日志内容与迁移前一致；
+ * 界面上显示状态码标题请读 RETRYABLE_STATUS_OPTIONS 的 label。
+ */
+const LOG_LABELS: Record<number, string> = {
+  429: sourceText.retry429Label,
+  500: sourceText.retry500Label,
+  502: sourceText.retry502Label,
+  503: sourceText.retry503Label,
+  504: sourceText.retry504Label,
+  408: sourceText.retry408Label,
+  402: sourceText.retry402Label,
+  403: sourceText.retry403Label,
+  409: sourceText.retry409Label
+}
 
 /** 本周期额度已用尽，重试只是白等 */
 export const QUOTA_EXHAUSTED_REASONS = new Set([
@@ -99,5 +121,5 @@ export function normalizeRetryStatuses(list: unknown): number[] {
 
 export function retryStatusLabel(status: number): string {
   const hit = RETRYABLE_STATUS_OPTIONS.find((o) => o.status === status)
-  return hit ? `${status} ${hit.label}` : String(status)
+  return hit ? `${status} ${LOG_LABELS[status] ?? hit.label}` : String(status)
 }

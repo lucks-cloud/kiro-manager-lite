@@ -65,7 +65,7 @@ function apexOf(host: string): string {
 
 /** 是否本机回环地址（本地网关自测等不算对外出站） */
 function isLoopback(host: string): boolean {
-  return host === 'localhost' || host === '127.0.0.1' || host === '::1' || host.endsWith('.localhost')
+  return host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]' || host.endsWith('.localhost')
 }
 
 /**
@@ -84,6 +84,7 @@ export function recordOutbound(urlOrHost: string): void {
       sample = `${u.protocol}//${u.host}${u.pathname}`
     } else {
       // 裸主机名（可能带 :443 端口）
+      if (/[?#@/]/.test(urlOrHost) || urlOrHost.trim() === '::1') return
       host = urlOrHost.replace(/:\d+$/, '').trim()
       sample = urlOrHost.trim()
     }
@@ -96,7 +97,8 @@ export function recordOutbound(urlOrHost: string): void {
   const now = Date.now()
 
   // 明细事件：每次出站都记一条（含完整地址与时间），供明细弹窗查看
-  pushEvent({ at: now, host, url: sample })
+  const event = { at: now, host, url: sample }
+  pushEvent(event)
 
   const existing = domains.get(host)
   if (existing) {

@@ -117,7 +117,7 @@ function onKey(e: KeyboardEvent): void {
     :style="{ borderColor: data.borderColor }"
     role="button"
     tabindex="0"
-    :title="`查看${title}详情`"
+    :title="$t('app.homeCardViewDetail', { name: title })"
     @click="emit('open')"
     @keydown="onKey"
   >
@@ -125,7 +125,7 @@ function onKey(e: KeyboardEvent): void {
       <div class="identity">
         <span class="primary">{{ data.primary }}</span>
         <span v-if="data.secondary" class="secondary">{{ data.secondary }}</span>
-        <span class="note">备注：{{ data.note || '-' }}</span>
+        <span class="note">{{ $t('app.homeCardNote', { note: data.note || '-' }) }}</span>
       </div>
       <a-tag
         v-for="(t, i) in data.headTags"

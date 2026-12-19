@@ -1,4 +1,5 @@
 import type { AccountStatus, IdpType, KeyStatus, SubscriptionType } from '@shared/types'
+import { t } from '@/i18n'
 
 /** 数字左侧补零到固定位数，时间格式化共用 */
 function pad(n: number, width = 2): string {
@@ -16,6 +17,7 @@ function fullDateTimeText(date: Date): string {
 }
 
 /** 打码结果缓存：账号多、重渲染频繁，避免反复算 md5 */
+const MASK_CACHE_LIMIT = 2048
 const maskedEmailCache = new Map<string, string>()
 
 /**
@@ -41,6 +43,15 @@ export function maskEmail(email: string): string {
   }
 
   const masked = `${head}@***.com`
+  // Evict in batches so a long scroll cannot retain every address ever
+  // displayed, and a new entry need not walk a growing Map of deleted keys.
+  if (maskedEmailCache.size >= MASK_CACHE_LIMIT) {
+    let remaining = MASK_CACHE_LIMIT / 4
+    for (const old of maskedEmailCache.keys()) {
+      maskedEmailCache.delete(old)
+      if (!--remaining) break
+    }
+  }
   maskedEmailCache.set(email, masked)
   return masked
 }
@@ -103,7 +114,7 @@ export function formatCreditsPair(
  * nowMs 显式传入，便于配合响应式时钟在跨天后自动切换格式。
  */
 export function formatCheckedAt(ts?: number, nowMs: number = Date.now()): string {
-  if (!ts) return '从未'
+  if (!ts) return t('app.never')
   const date = new Date(ts)
   if (Number.isNaN(date.getTime())) return '-'
 
@@ -137,12 +148,18 @@ export function formatFullDateTime(ts?: number | string): string {
   return fullDateTimeText(date)
 }
 
+// 在滚动时复用同一个日期格式器，避免逐个账号构造 Intl 对象。
+const localDateTime = new Intl.DateTimeFormat('zh-CN', {
+  year: 'numeric', month: 'numeric', day: 'numeric',
+  hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+})
+
 /** 本地时区的完整日期时间，用于悬浮提示里给出精确时间 */
 export function formatDateTime(ts?: number | string): string {
   if (!ts) return '-'
   const date = new Date(ts)
   if (Number.isNaN(date.getTime())) return '-'
-  return date.toLocaleString('zh-CN', { hour12: false })
+  return localDateTime.format(date)
 }
 
 /** 日志行用的时间戳：MM-DD HH:mm:ss.SSS，毫秒能看出同一批请求的先后 */
@@ -166,11 +183,11 @@ export function formatBytes(bytes: number): string {
 }
 
 export const STATUS_META: Record<AccountStatus, { text: string; color: string }> = {
-  active: { text: '正常', color: 'green' },
-  expired: { text: '已过期', color: 'orange' },
-  error: { text: '异常', color: 'red' },
-  banned: { text: '已封禁', color: 'volcano' },
-  unknown: { text: '未检查', color: 'default' }
+  active: { get text() { return t('app.statusNormal') }, color: 'green' },
+  expired: { get text() { return t('app.statusExpired') }, color: 'orange' },
+  error: { get text() { return t('app.statusError') }, color: 'red' },
+  banned: { get text() { return t('app.statusBanned') }, color: 'volcano' },
+  unknown: { get text() { return t('app.statusUnchecked') }, color: 'default' }
 }
 
 export const SUBSCRIPTION_META: Record<SubscriptionType, { text: string; color: string }> = {
@@ -206,9 +223,9 @@ export function subscriptionLabel(subscription: {
 
 /** API Key 的检查状态：卡片标签与筛选 chip 共用 */
 export const KEY_STATUS_META: Record<KeyStatus, { text: string; color: string }> = {
-  normal: { text: '正常', color: 'green' },
-  error: { text: '异常', color: 'red' },
-  unchecked: { text: '未检查', color: 'default' }
+  normal: { get text() { return t('app.statusNormal') }, color: 'green' },
+  error: { get text() { return t('app.statusError') }, color: 'red' },
+  unchecked: { get text() { return t('app.statusUnchecked') }, color: 'default' }
 }
 
 export const IDP_META: Record<IdpType, { text: string; color: string }> = {
@@ -222,6 +239,17 @@ export function usageColor(percent: number): string {
   if (percent >= 0.9) return '#ff4d4f'
   if (percent >= 0.7) return '#faad14'
   return '#52c41a'
+}
+
+/**
+ * 用量占比文案（不含 % 号），卡片与详情抽屉共用，保证同一账号 / Key 两处显示一致。
+ * ratio 为 0-1 的已用占比；0 和 100 取整，其间保留两位小数。
+ */
+export function usagePercentText(ratio: number): string {
+  const value = Math.min(100, Math.max(0, (ratio || 0) * 100))
+  if (value <= 0) return '0'
+  if (value >= 100) return '100'
+  return value.toFixed(2)
 }
 
 /** Access Token 剩余时间的归一结果，文案与配色由各展示处自行决定 */
@@ -238,10 +266,11 @@ interface TokenLife {
  * 计算 Access Token 剩余时间。
  * @param expiresAt 过期时间戳（ms）
  * @param rounding 不足 1 小时时分钟数的取整方式
+ * @param at 显示时钟的当前时间戳（ms）
  */
-export function tokenLife(expiresAt?: number, rounding: 'floor' | 'round' = 'floor'): TokenLife {
+export function tokenLife(expiresAt?: number, rounding: 'floor' | 'round' = 'floor', at = Date.now()): TokenLife {
   if (!expiresAt) return { state: 'unknown', minutes: 0, hours: 0 }
-  const remaining = expiresAt - Date.now()
+  const remaining = expiresAt - at
   if (remaining <= 0) return { state: 'expired', minutes: 0, hours: 0 }
 
   const minutes =

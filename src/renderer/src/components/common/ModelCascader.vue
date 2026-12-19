@@ -18,6 +18,7 @@ import { computed } from 'vue'
 // 而调用方（两个测活弹窗）在初始化选中项时也要用到同一份逻辑
 import { modelLabel, withDefaultEffort, type CascaderModel } from '@/utils/models'
 import { scrollCascaderToActive } from '@/utils/cascaderScroll'
+import { t } from '@/i18n'
 
 const props = withDefaults(
   defineProps<{
@@ -27,7 +28,7 @@ const props = withDefaults(
     disabled?: boolean
     placeholder?: string
   }>(),
-  { disabled: false, placeholder: '选择模型' }
+  { disabled: false }
 )
 
 const emit = defineEmits<{ change: [path: string[]] }>()
@@ -57,7 +58,7 @@ const options = computed<Option[]>(() =>
         { value: HEADER_VALUE, label: model.name || model.id, title: '', disabled: true },
         ...model.effort.options.map((level) => ({
           value: level,
-          label: level === model.effort?.default ? `${level}（默认）` : level,
+          label: level === model.effort?.default ? t('components.modelEffortDefaultLevel', { level }) : level,
           title: ''
         }))
       ]
@@ -98,7 +99,7 @@ function filter(search: string, path: Option[]): boolean {
     :value="props.value"
     :options="options"
     :disabled="props.disabled"
-    :placeholder="props.placeholder"
+    :placeholder="props.placeholder ?? $t('components.modelSelectPlaceholder')"
     :show-search="{ filter }"
     :allow-clear="false"
     expand-trigger="hover"

@@ -3,7 +3,7 @@
  */
 import { useAccountsStore } from '@/stores/accounts'
 import { renewCredentials } from '@/utils/credentials'
-import type { CreateApiKeyResult } from '@shared/types'
+import type { Account, CreateApiKeyResult } from '@shared/types'
 
 /**
  * 名称留空时按时间戳生成一个 8 位随机名（字母数字）。
@@ -15,14 +15,21 @@ export function randomKeyName(): string {
   return s.slice(-8)
 }
 
-/** 请求过程中可能刷新过凭证，不同步回本地会让下一次请求拿着已作废的旧值 */
-export function applyRefreshedCredentials(
-  accountId: string,
-  refreshed?: CreateApiKeyResult['refreshed']
+// 只写回已验证的企业 ARN 和续期结果。生成出的完整 Key 不放入账号资料。
+export function applyControlResult(
+  source: Account,
+  { refreshed, profileArn }: Pick<CreateApiKeyResult, 'refreshed' | 'profileArn'>
 ): void {
-  if (!refreshed) return
   const store = useAccountsStore()
-  const latest = store.get(accountId)
-  if (!latest) return
-  store.updateAccount(accountId, { credentials: renewCredentials(latest.credentials, refreshed) })
+  const latest = store.get(source.id)
+  if (!latest || latest.idp !== source.idp || latest.credentials.region !== source.credentials.region ||
+      latest.credentials.accessToken !== source.credentials.accessToken) return
+  const previous = source.profileArn || source.credentials.profileArn
+  const changed = latest.idp === 'Enterprise' && profileArn && previous !== profileArn &&
+    (latest.profileArn || latest.credentials.profileArn) === previous
+  if (!refreshed && !changed) return
+  const credentials = refreshed ? renewCredentials(latest.credentials, refreshed) : latest.credentials
+  store.updateAccount(source.id, changed
+    ? { profileArn, credentials: { ...credentials, profileArn } }
+    : { credentials })
 }

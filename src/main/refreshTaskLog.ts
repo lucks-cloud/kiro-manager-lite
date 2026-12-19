@@ -64,25 +64,32 @@ function scheduleFlush(): void {
   flushTimer.unref?.()
 }
 
-export function getRefreshTaskLogs(): RefreshTaskLog[] {
-  return logs()
+export function getRefreshTaskLogs(mode?: 'summary' | 'detail', id?: string): RefreshTaskLog[] {
+  const list = logs()
+  if (mode === 'summary') return list.map(log => ({ ...log, items: [] }))
+  if (mode === 'detail') {
+    const entry = typeof id === 'string' && list.find(log => log.id === id)
+    return entry ? [entry] : []
+  }
+  return list
 }
 
 /**
  * 界面重新加载（强制刷新、热更新）时调用：主进程没重启，内存里仍是「进行中」的残留，
  * 而跑它的那个页面已经没了，同样标成「已中止」。keepIds 是新页面自己刚开的任务，不动。
  */
-export function abortStaleRefreshTaskLogs(keepIds: string[]): RefreshTaskLog[] {
+export function abortStaleRefreshTaskLogs(keepIds: string[], mode?: 'cleanup'): RefreshTaskLog[] {
+  const list = logs()
   const keep = new Set(keepIds)
   let changed = false
-  for (const log of logs()) {
+  for (const log of list) {
     if (log.status === 'running' && !keep.has(log.id)) {
       markAborted(log)
       changed = true
     }
   }
   if (changed) scheduleFlush()
-  return logs()
+  return mode === 'cleanup' ? [] : list
 }
 
 /** 账号刷新与 API Key 刷新各保留最近 REFRESH_TASK_LOG_LIMIT 条（列表最新在前） */
@@ -96,14 +103,29 @@ function trimPerScope(list: RefreshTaskLog[]): RefreshTaskLog[] {
 }
 
 /** 按 id 替换或插到最前，超出上限丢弃同类里最早的 */
-export function upsertRefreshTaskLog(entry: RefreshTaskLog): void {
-  if (!entry || typeof entry.id !== 'string') return
+export function upsertRefreshTaskLog(entry: RefreshTaskLog, offset?: number): number {
+  if (!entry || typeof entry.id !== 'string' || (offset !== undefined && !Array.isArray(entry.items))) {
+    throw Error('Invalid refresh log')
+  }
   const list = logs()
   const index = list.findIndex((log) => log.id === entry.id)
+  if (offset !== undefined) {
+    const before = list[index]
+    if (!Number.isSafeInteger(offset) || offset <= 0 || !before || before.status !== 'running' ||
+        before.startedAt !== entry.startedAt || before.kind !== entry.kind ||
+        before.trigger !== entry.trigger || before.total !== entry.total ||
+        before.items?.length !== offset || !Number.isSafeInteger(entry.success) ||
+        !Number.isSafeInteger(entry.failed) || entry.success < before.success ||
+        entry.failed < before.failed || entry.success + entry.failed !== offset + entry.items.length) {
+      throw Error('Refresh log changed')
+    }
+    entry = { ...entry, items: before.items.concat(entry.items) }
+  }
   if (index >= 0) list[index] = entry
   else list.unshift(entry)
   cache = trimPerScope(list)
   scheduleFlush()
+  return entry.items?.length ?? 0
 }
 
 /** 清空日志；传 scope 时只清这一类（任务管理弹窗各管各的），不传清全部（初始化） */

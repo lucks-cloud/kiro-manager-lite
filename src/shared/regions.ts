@@ -1,13 +1,14 @@
 // ============================================
 // AWS 区域列表（主进程 / 渲染进程共享）
 // ============================================
+import { t } from './i18n'
 
-export interface RegionOption {
+interface RegionOption {
   value: string
   label: string
 }
 
-export interface RegionGroup {
+interface RegionGroup {
   label: string
   options: RegionOption[]
 }
@@ -70,5 +71,5 @@ export function isKnownRegion(value?: string): boolean {
 /** 带地名的展示文案，未知区域原样返回 */
 export function regionLabel(value?: string): string {
   if (!value) return '-'
-  return AWS_REGIONS.find((item) => item.value === value)?.label ?? `${value}（自定义）`
+  return AWS_REGIONS.find((item) => item.value === value)?.label ?? t('shared.regionCustom', { region: value })
 }

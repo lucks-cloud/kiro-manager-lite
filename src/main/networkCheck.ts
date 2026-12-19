@@ -1,22 +1,15 @@
+import { SITE_URLS, IP_SOURCES } from './networkTargets'
 // 常用工具：出口 IP 查询与网站连通性测试
 //
 // 两者都走 net.ts 的统一请求层，自动套用设置里的代理，
 // 看到的就是 Kiro 请求实际经过的出口，而不是系统直连时的结果。
 import { httpRequest, httpStream } from './net'
+import { t } from './i18n'
 import { errorMessage } from '../shared/errors'
 import type { IpInfo, SiteTestId, SiteTestResult } from '../shared/types'
 
 const IP_TIMEOUT_MS = 6000
 const SITE_TIMEOUT_MS = 10_000
-
-/** 测试目标只在主进程定义，渲染层传标识，避免被当成任意地址探测工具 */
-const SITE_URLS: Record<SiteTestId, string> = {
-  github: 'https://github.com',
-  google: 'https://www.google.com',
-  youtube: 'https://www.youtube.com',
-  kiro: 'https://kiro.dev',
-  amazon: 'https://www.amazon.com'
-}
 
 const str = (value: unknown): string | undefined =>
   typeof value === 'string' && value.trim() ? value.trim() : undefined
@@ -24,8 +17,7 @@ const str = (value: unknown): string | undefined =>
 /** 各家 IP 服务的字段命名不同，逐个适配成统一结构 */
 const IP_PROVIDERS: { source: string; url: string; parse: (d: Record<string, unknown>) => IpInfo | undefined }[] = [
   {
-    source: 'ipinfo.io',
-    url: 'https://ipinfo.io/json',
+    ...IP_SOURCES[0],
     parse: (d) => {
       const ip = str(d.ip)
       if (!ip) return undefined
@@ -41,8 +33,7 @@ const IP_PROVIDERS: { source: string; url: string; parse: (d: Record<string, unk
     }
   },
   {
-    source: 'ipapi.co',
-    url: 'https://ipapi.co/json/',
+    ...IP_SOURCES[1],
     parse: (d) => {
       const ip = str(d.ip)
       if (!ip || d.error) return undefined
@@ -61,8 +52,7 @@ const IP_PROVIDERS: { source: string; url: string; parse: (d: Record<string, unk
     }
   },
   {
-    source: 'ip.sb',
-    url: 'https://api.ip.sb/geoip',
+    ...IP_SOURCES[2],
     parse: (d) => {
       const ip = str(d.ip)
       if (!ip) return undefined
@@ -97,12 +87,12 @@ export async function getIpInfo(): Promise<IpInfo> {
       }
       const info = provider.parse(await res.json<Record<string, unknown>>())
       if (info) return info
-      errors.push(`${provider.source} 返回内容无法识别`)
+      errors.push(t('service.ipResponseUnrecognized', { source: provider.source }))
     } catch (error) {
       errors.push(`${provider.source} ${errorMessage(error)}`)
     }
   }
-  throw new Error(`查询 IP 失败：${errors.join('；')}`)
+  throw new Error(t('service.ipQueryFailed', { errors: errors.join(t('service.errorSeparator')) }))
 }
 
 /**
@@ -111,7 +101,7 @@ export async function getIpInfo(): Promise<IpInfo> {
  */
 export async function testSite(id: SiteTestId): Promise<SiteTestResult> {
   const url = SITE_URLS[id]
-  if (!url) throw new Error('未知的测试目标')
+  if (!url) throw new Error(t('service.unknownSiteTarget'))
 
   const started = Date.now()
   try {
@@ -130,12 +120,14 @@ export async function testSite(id: SiteTestId): Promise<SiteTestResult> {
     return { id, url, ok: true, status: res.status, latencyMs }
   } catch (error) {
     const message = errorMessage(error)
+    // net.ts 的连接超时报错随界面语言翻译，按当前语言的那句文案比对；abort 兜住其它中止方式
+    const timedOut = /abort/i.test(message) || message.includes(t('app.connectTimeout'))
     return {
       id,
       url,
       ok: false,
       latencyMs: Date.now() - started,
-      error: /abort|超时/i.test(message) ? `连接超时（${SITE_TIMEOUT_MS / 1000}s）` : message
+      error: timedOut ? t('service.siteTimeout', { seconds: SITE_TIMEOUT_MS / 1000 }) : message
     }
   }
 }

@@ -1,36 +1,19 @@
 <script setup lang="ts" generic="T">
-/**
- * 单列虚拟列表，支持两种行高模式。
- *
- * 定高（默认）：行高由 rowHeight 给出，可见区间用除法 O(1) 算出，
- * 专门服务「几万行、每行等高」的场景。
- *
- * 动态（dynamicHeight）：行高由内容决定，适合日志这类长消息需要换行的场景。
- * 做法是先用 rowHeight 当估算值，渲染后用 ResizeObserver 实测可见行的真实高度，
- * 按 itemKey 缓存下来并重算前缀和。只有可见的那几十行需要测量，
- * 列表整体替换（日志刷新）时缓存仍然命中，不会反复抖动。
- *
- * 提供 scrollToBottom：日志默认看最新的，追加后需要贴底。
- */
+// 按日志 ID 缓存换行后的实测高度。未测量的行使用 rowHeight 估算。
+import { RowOffsets } from '@/utils/rowOffsets'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
-const props = withDefaults(
-  defineProps<{
-    items: T[]
-    /** 定高模式下的行高；动态模式下作为首次渲染前的估算值（px） */
-    rowHeight?: number
-    /** 行高是否由内容决定 */
-    dynamicHeight?: boolean
-    /** 视口上下各额外渲染的行数 */
-    bufferRows?: number
-    itemKey?: (item: T, index: number) => string | number
-  }>(),
-  { rowHeight: 22, dynamicHeight: false, bufferRows: 8, itemKey: undefined }
-)
+const props = defineProps<{
+  items: T[]
+  rowHeight: number
+  itemKey: (item: T, index: number) => string | number
+}>()
+
+const BUFFER_ROWS = 8
 
 const emit = defineEmits<{
   /** 滚动位置变化：父组件据此判断要不要跟随新内容、要不要显示回底按钮 */
-  'scroll-state': [state: { distanceToBottom: number; atBottom: boolean }]
+  'scroll-state': [state: { distanceToBottom: number }]
 }>()
 
 const viewport = ref<HTMLElement | null>(null)
@@ -42,92 +25,50 @@ const measured = new Map<string, number>()
 const version = ref(0)
 
 function keyOf(item: T, index: number): string {
-  return String(props.itemKey ? props.itemKey(item, index) : index)
+  return String(props.itemKey(item, index))
 }
 
 function heightAt(item: T, index: number): number {
   return measured.get(keyOf(item, index)) ?? props.rowHeight
 }
 
-/**
- * 动态模式的行偏移前缀和：prefix[i] 是第 i 行的顶部位置，最后一项是总高度。
- * 定高模式不走这里，避免上万行每次都做 O(n) 累加。
- */
-const prefix = computed<number[]>(() => {
-  if (!props.dynamicHeight) return []
-  void version.value
+// 重建只发生在数据集或预估值变化时。测量修正只更新树上的祖先。
+const offsets = computed(() => {
   const list = props.items
-  const result = new Array<number>(list.length + 1)
-  result[0] = 0
-  for (let i = 0; i < list.length; i++) result[i + 1] = result[i] + heightAt(list[i], i)
-  return result
+  return new RowOffsets(list.length, i => heightAt(list[i], i))
 })
 
-const totalHeight = computed(() =>
-  props.dynamicHeight
-    ? (prefix.value[props.items.length] ?? 0)
-    : props.items.length * props.rowHeight
-)
-
-/** 二分找出第一个底部越过 scrollTop 的行 */
+function offsetAt(index: number): number {
+  void version.value
+  return offsets.value.offset(index)
+}
+const totalHeight = computed(() => offsetAt(props.items.length))
 function rowAt(offset: number): number {
-  const p = prefix.value
-  let low = 0
-  let high = props.items.length
-  while (low < high) {
-    const mid = (low + high) >> 1
-    if (p[mid + 1] <= offset) low = mid + 1
-    else high = mid
-  }
-  return low
+  void version.value
+  return offsets.value.rowAt(offset)
 }
 
-const startIndex = computed(() => {
-  if (!props.dynamicHeight) {
-    return Math.max(0, Math.floor(scrollTop.value / props.rowHeight) - props.bufferRows)
-  }
-  return Math.max(0, rowAt(scrollTop.value) - props.bufferRows)
-})
+const startIndex = computed(() => Math.max(0, rowAt(scrollTop.value) - BUFFER_ROWS))
 
 const endIndex = computed(() => {
   const count = props.items.length
-  if (!props.dynamicHeight) {
-    const visible = Math.ceil(viewportHeight.value / props.rowHeight) + props.bufferRows * 2 + 1
-    return Math.min(count, startIndex.value + visible)
-  }
-  // 从起始行往下累加，直到填满视口再多铺一段缓冲
   const bottom = scrollTop.value + viewportHeight.value
-  const p = prefix.value
-  let index = rowAt(scrollTop.value)
-  while (index < count && p[index] < bottom) index++
-  return Math.min(count, index + props.bufferRows)
+  const last = rowAt(bottom)
+  return Math.min(count, last + Number(offsetAt(last) < bottom) + BUFFER_ROWS)
 })
 
 const visibleItems = computed(() => props.items.slice(startIndex.value, endIndex.value))
 
 const offsetStyle = computed(() => {
-  const top = props.dynamicHeight
-    ? (prefix.value[startIndex.value] ?? 0)
-    : startIndex.value * props.rowHeight
+  const top = offsetAt(startIndex.value)
   return { transform: `translateY(${top}px)` }
 })
 
-/**
- * 距底部还有多少像素。
- *
- * 不能写成依赖 viewport 的 computed：那样读的是 DOM 属性，滚动时不会触发重算。
- * 这里显式在滚动与内容变化后更新，父组件据此决定是否跟随新内容。
- */
-const distanceToBottom = ref(0)
-
+// 滚动和内容变化都可能改变剩余距离，由日志页决定是否跟随新内容。
 function measureDistance(): void {
   const el = viewport.value
   if (!el) return
-  distanceToBottom.value = Math.max(0, el.scrollHeight - el.scrollTop - el.clientHeight)
-  emit('scroll-state', {
-    distanceToBottom: distanceToBottom.value,
-    atBottom: distanceToBottom.value < props.rowHeight * 2
-  })
+  emit('scroll-state', { distanceToBottom: Math.max(0, el.scrollHeight - el.scrollTop - el.clientHeight) })
 }
 
 let ticking = false
@@ -154,13 +95,7 @@ function scrollToBottom(smooth = false): void {
   else measureDistance()
 }
 
-function scrollToTop(): void {
-  viewport.value?.scrollTo({ top: 0 })
-  scrollTop.value = 0
-  measureDistance()
-}
-
-defineExpose({ scrollToBottom, scrollToTop, distanceToBottom })
+defineExpose({ scrollToBottom })
 
 // ============ 尺寸观察 ============
 
@@ -182,7 +117,7 @@ function sweepRows(): void {
 
 /** 收集当前渲染出来的行，交给 ResizeObserver 实测高度 */
 function observeRow(el: unknown): void {
-  if (!props.dynamicHeight || !rowObserver) return
+  if (!rowObserver) return
   if (el instanceof HTMLElement) {
     // 同一行每次重渲染都会回调一次，已在观察中的不必重复 observe
     if (observedRows.has(el)) return
@@ -204,20 +139,26 @@ onMounted(() => {
   viewportObserver.observe(el)
   viewportHeight.value = el.clientHeight
 
-  if (!props.dynamicHeight) return
   rowObserver = new ResizeObserver((entries) => {
     let changed = false
     for (const entry of entries) {
-      const key = (entry.target as HTMLElement).dataset.vlKey
-      if (!key) continue
+      const el = entry.target as HTMLElement
+      const key = el.dataset.vlKey
+      const index = Number(el.dataset.index)
+      if (!key || !el.isConnected || index >= props.items.length || keyOf(props.items[index], index) !== key) continue
       const height = Math.ceil(entry.contentRect.height)
       if (height > 0 && Math.abs((measured.get(key) ?? -1) - height) > 0.5) {
+        const delta = height - heightAt(props.items[index], index)
+        offsets.value.add(index, delta)
         measured.set(key, height)
+        if (!delta) continue
         changed = true
       }
     }
     if (changed) version.value++
   })
+  // Function refs run before onMounted and may already have missed the first rows.
+  el.querySelectorAll('.vl-row').forEach(observeRow)
 })
 
 /*
@@ -231,7 +172,7 @@ onMounted(() => {
 watch(
   () => props.items,
   (list) => {
-    if (!props.dynamicHeight || measured.size <= list.length) return
+    if (measured.size <= list.length) return
     const alive = new Set<string>()
     for (let i = 0; i < list.length; i++) alive.add(keyOf(list[i], i))
     for (const key of measured.keys()) {
@@ -257,16 +198,16 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div ref="viewport" class="vl-viewport" :class="{ 'vl-wrap': dynamicHeight }" @scroll.passive="onScroll">
+  <div ref="viewport" class="vl-viewport" @scroll.passive="onScroll">
     <div class="vl-canvas" :style="{ height: `${totalHeight}px` }">
       <div class="vl-window" :style="offsetStyle">
         <div
           v-for="(item, i) in visibleItems"
           :key="keyOf(item, startIndex + i)"
           :ref="observeRow"
+          :data-index="startIndex + i"
           :data-vl-key="keyOf(item, startIndex + i)"
           class="vl-row"
-          :style="dynamicHeight ? undefined : { height: `${rowHeight}px` }"
         >
           <slot :item="item" :index="startIndex + i" />
         </div>
@@ -280,11 +221,6 @@ onBeforeUnmount(() => {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  overflow-x: auto;
-}
-
-/* 动态行高即内容换行，不需要横向滚动 */
-.vl-viewport.vl-wrap {
   overflow-x: hidden;
 }
 
@@ -303,12 +239,6 @@ onBeforeUnmount(() => {
 
 .vl-row {
   display: flex;
-  align-items: center;
-  white-space: nowrap;
-}
-
-/* 换行模式：顶部对齐，行高交给内容决定 */
-.vl-wrap .vl-row {
   align-items: flex-start;
   white-space: normal;
 }

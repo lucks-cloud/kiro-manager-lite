@@ -9,6 +9,7 @@ import * as os from 'os'
 import * as crypto from 'crypto'
 import { KIRO_OIDC_SCOPES, KIRO_START_URL, serviceRegion } from './kiroEndpoints'
 import { pushUnique } from './utils'
+import { t } from './i18n'
 import { DEFAULT_REGION } from '../shared/regions'
 import type { AuthMethod, IdpType, LocalKiroCredentials } from '../shared/types'
 
@@ -21,7 +22,8 @@ const KIRO_AUTH_TOKEN_PATH = path.join(KIRO_SSO_CACHE_DIR, KIRO_AUTH_TOKEN_FILE)
  * 其余一律返回 undefined，避免借此在文件管理器里定位任意路径。
  */
 export function ssoCacheFile(target: string): string | undefined {
-  const file = path.resolve(String(target ?? ''))
+  if (typeof target !== 'string' || !path.isAbsolute(target) || target.includes('\0')) return undefined
+  const file = path.resolve(target)
   return path.dirname(file) === KIRO_SSO_CACHE_DIR && file.endsWith('.json') ? file : undefined
 }
 
@@ -283,7 +285,7 @@ async function findClientRegistration(clientIdHash?: string): Promise<ClientRegi
 export async function readLocalKiroCredentials(): Promise<LocalKiroCredentials | { error: string }> {
   const token = await readKiroAuthToken()
   if (!token) {
-    return { error: '找不到 kiro-auth-token.json 或缺少 refreshToken，请先在 Kiro IDE 中登录' }
+    return { error: t('kiro.localTokenMissing') }
   }
 
   const isSocial = token.authMethod === 'social'
@@ -293,7 +295,7 @@ export async function readLocalKiroCredentials(): Promise<LocalKiroCredentials |
   if (!isSocial) {
     const reg = await findClientRegistration(token.clientIdHash)
     if (!reg?.clientId || !reg.clientSecret) {
-      return { error: '找不到客户端注册文件，请确认已在 Kiro IDE 中完成登录' }
+      return { error: t('kiro.localRegistrationMissing') }
     }
     clientId = reg.clientId
     clientSecret = reg.clientSecret

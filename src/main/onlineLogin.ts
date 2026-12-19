@@ -8,6 +8,7 @@ import { errorMessage } from '../shared/errors'
 import { KIRO_AUTH_BASE, KIRO_OIDC_SCOPES, KIRO_START_URL, oidcEndpoint } from './kiroEndpoints'
 import { httpRequest, type HttpResponse } from './net'
 import { DEFAULT_REGION } from '../shared/regions'
+import { currentLanguage, t } from './i18n'
 import type {
   BrowserOpenInfo,
   BuilderIdStartInfo,
@@ -64,6 +65,7 @@ export function unregisterProtocol(): void {
 /** OIDC / auth service 的接口一律是 JSON POST，统一在这里拼请求 */
 function postJson(url: string, body: Record<string, unknown>): Promise<HttpResponse> {
   return httpRequest(url, {
+    cloud: 'login',
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body)
@@ -161,7 +163,9 @@ export function shutdownLoginServers(): void {
 }
 
 export function cancelLogin(): void {
-  if (session?.kind === 'enterprise') lingerServer(session.server)
+  if (session?.kind === 'enterprise') {
+    lingerServer(session.server)
+  }
   if (session?.kind === 'social') unregisterProtocol()
   session = null
 }
@@ -189,7 +193,7 @@ async function registerOidcClient(
   if (!res.ok) {
     const text = await res.text()
     if (text.includes('UnauthorizedException') || text.includes('access denied')) {
-      throw new Error('授权失败：该组织可能未开通 Amazon Q Developer 权限，请联系 IAM Identity Center 管理员')
+      throw new Error(t('app.loginOrgNotEnabled'))
     }
     // AWS 只回一句 invalid_request / Invalid request.，原文对用户毫无指导意义。
     // 这个错误在企业版登录里几乎只有一个成因：所选区域没有该 Start URL 对应的 IdC 实例。
@@ -197,15 +201,11 @@ async function registerOidcClient(
     // 而登录填的区域正是用来拼 oidc.<region>.amazonaws.com 的，填错就必然 400。
     if (/invalid_request/i.test(text)) {
       if (issuerUrl !== KIRO_START_URL) {
-        throw new Error(
-          `在 ${region} 没有找到该 Start URL 对应的 IAM Identity Center 实例。` +
-            'IdC 实例只存在于创建时选定的那一个区域，请改用目录所在区域后重试' +
-            '（该区域与之后使用哪个区域的 Kiro 服务无关）。'
-        )
+        throw new Error(t('app.loginIdcNotFound', { region }))
       }
-      throw new Error(`注册 OIDC 客户端失败：${region} 拒绝了该请求，请确认所选区域是否正确。`)
+      throw new Error(t('app.loginRegisterRejected', { region }))
     }
-    throw new Error(`注册 OIDC 客户端失败：${text.slice(0, 200)}`)
+    throw new Error(t('app.loginRegisterFailed', { detail: text.slice(0, 200) }))
   }
   return res.json<{ clientId: string; clientSecret: string }>()
 }
@@ -228,7 +228,7 @@ export async function startBuilderIdLogin(
     clientSecret,
     startUrl: KIRO_START_URL
   })
-  if (!res.ok) throw new Error(`设备授权失败：${(await res.text()).slice(0, 200)}`)
+  if (!res.ok) throw new Error(t('app.loginDeviceAuthFailed', { detail: (await res.text()).slice(0, 200) }))
 
   const data = await res.json<{
     deviceCode: string
@@ -265,10 +265,10 @@ export async function startBuilderIdLogin(
 }
 
 export async function pollBuilderIdLogin(): Promise<LoginPollResult> {
-  if (session?.kind !== 'builderId') throw new Error('没有进行中的 Builder ID 登录')
+  if (session?.kind !== 'builderId') throw new Error(t('app.loginNoBuilderIdSession'))
   if (expired()) {
     cancelLogin()
-    throw new Error('授权已超时，请重新开始')
+    throw new Error(t('app.loginTimedOut'))
   }
 
   const { clientId, clientSecret, deviceCode, region } = session
@@ -303,12 +303,12 @@ export async function pollBuilderIdLogin(): Promise<LoginPollResult> {
     // 放慢轮询由渲染进程按 slowDown 标记处理
     if (error === 'slow_down') return { completed: false, slowDown: true }
     cancelLogin()
-    if (error === 'expired_token') throw new Error('设备码已过期，请重新开始')
-    if (error === 'access_denied') throw new Error('用户拒绝了授权')
-    throw new Error(`授权失败：${error}`)
+    if (error === 'expired_token') throw new Error(t('app.loginDeviceCodeExpired'))
+    if (error === 'access_denied') throw new Error(t('app.loginAccessDenied'))
+    throw new Error(t('app.loginAuthFailedDetail', { error }))
   }
 
-  throw new Error(`未预期的响应状态：${res.status}`)
+  throw new Error(t('app.loginUnexpectedStatus', { status: res.status }))
 }
 
 // ============ Google / GitHub：社交登录 ============
@@ -345,11 +345,7 @@ export async function startSocialLogin(
    */
   if (!registerProtocol()) {
     cancelLogin()
-    throw new Error(
-      '无法接管 kiro:// 回调协议，社交登录的回调会被其它应用接走。' +
-        '这通常发生在开发模式下（Electron 未声明该协议）；' +
-        '请使用正式安装的版本，或改用 Builder ID / 企业版登录。'
-    )
+    throw new Error(t('app.loginProtocolUnavailable'))
   }
   const url = loginUrl.toString()
   const opened = await openUrl(url, privateMode)
@@ -360,10 +356,10 @@ export async function completeSocialLogin(
   code: string,
   state: string
 ): Promise<OnlineLoginCredentials> {
-  if (session?.kind !== 'social') throw new Error('没有进行中的社交登录')
+  if (session?.kind !== 'social') throw new Error(t('app.loginNoSocialSession'))
   if (state !== session.state) {
     cancelLogin()
-    throw new Error('state 参数不匹配，已中止登录')
+    throw new Error(t('app.loginStateMismatch'))
   }
 
   const { codeVerifier, provider } = session
@@ -376,7 +372,7 @@ export async function completeSocialLogin(
   if (!res.ok) {
     const text = await res.text()
     cancelLogin()
-    throw new Error(`Token 交换失败：${text.slice(0, 200)}`)
+    throw new Error(t('app.loginTokenExchangeFailed', { detail: text.slice(0, 200) }))
   }
 
   const data = await res.json<{
@@ -406,7 +402,7 @@ async function pickPort(): Promise<number> {
     probe.listen(0, '127.0.0.1', () => {
       const addr = probe.address()
       if (addr && typeof addr === 'object') probe.close(() => resolve(addr.port))
-      else probe.close(() => reject(new Error('无法分配本地回调端口')))
+      else probe.close(() => reject(new Error(t('app.loginNoCallbackPort'))))
     })
     probe.on('error', reject)
   })
@@ -418,7 +414,7 @@ function callbackPage(title: string, detail: string, ok = true): string {
     ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="72" height="72"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>`
     : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="72" height="72"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>`
   return `<!doctype html>
-<html lang="zh-CN">
+<html lang="${currentLanguage()}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -459,8 +455,8 @@ function callbackPage(title: string, detail: string, ok = true): string {
     <div class="icon">${icon}</div>
     <h1>${title}</h1>
     <p>${detail}</p>
-    <button id="back" type="button">打开 Kiro Manager Lite</button>
-    <div class="hint" id="hint">已唤起 Kiro Manager Lite，可以关闭此标签页了。</div>
+    <button id="back" type="button">${t('app.callbackOpenApp')}</button>
+    <div class="hint" id="hint">${t('app.callbackAppOpened')}</div>
     <div class="brand">Kiro Manager Lite</div>
   </div>
 </body>
@@ -489,7 +485,7 @@ export async function startEnterpriseLogin(
   region = DEFAULT_REGION,
   privateMode?: boolean
 ): Promise<BrowserOpenInfo & { authorizeUrl: string; expiresIn: number }> {
-  if (!/^https:\/\//i.test(startUrl)) throw new Error('SSO Start URL 必须以 https:// 开头')
+  if (!/^https:\/\//i.test(startUrl)) throw new Error(t('app.loginStartUrlInvalid'))
   cancelLogin()
 
   const port = await pickPort()
@@ -518,7 +514,7 @@ export async function startEnterpriseLogin(
     }
 
     const current = session
-    if (current?.kind !== 'enterprise') {
+    if (current?.kind !== 'enterprise' || current.server !== server) {
       res.writeHead(410)
       return res.end('Gone')
     }
@@ -535,20 +531,20 @@ export async function startEnterpriseLogin(
 
     const error = url.searchParams.get('error')
     if (error) {
-      current.result = { success: false, error: `授权失败：${error}` }
-      return finish('授权失败', '可以关闭此页面，回到应用查看详情。', false)
+      current.result = { success: false, error: t('app.loginAuthFailedDetail', { error }) }
+      return finish(t('app.loginAuthFailed'), t('app.callbackFailedHint'), false)
     }
     if (url.searchParams.get('state') !== state) {
-      current.result = { success: false, error: 'state 参数不匹配，已中止登录' }
-      return finish('授权失败', 'state 校验未通过，请回到应用重试。', false)
+      current.result = { success: false, error: t('app.loginStateMismatch') }
+      return finish(t('app.loginAuthFailed'), t('app.callbackStateHint'), false)
     }
     const code = url.searchParams.get('code')
     if (!code) {
-      current.result = { success: false, error: '回调中没有授权码' }
-      return finish('授权失败', '未收到授权码，请回到应用重试。', false)
+      current.result = { success: false, error: t('app.loginNoAuthCode') }
+      return finish(t('app.loginAuthFailed'), t('app.callbackNoCodeHint'), false)
     }
 
-    finish('授权成功', '正在获取令牌，可以关闭此页面并返回 Kiro Manager Lite。')
+    finish(t('app.callbackSuccessTitle'), t('app.callbackSuccessHint'))
 
     try {
       const tokenRes = await postJson(`${oidcEndpoint(region)}/token`, {
@@ -562,7 +558,7 @@ export async function startEnterpriseLogin(
       if (!tokenRes.ok) {
         current.result = {
           success: false,
-          error: `获取 Token 失败：${(await tokenRes.text()).slice(0, 200)}`
+          error: t('app.loginTokenFailedDetail', { detail: (await tokenRes.text()).slice(0, 200) })
         }
         return
       }
@@ -588,7 +584,7 @@ export async function startEnterpriseLogin(
     } catch (e) {
       current.result = {
         success: false,
-        error: errorMessage(e, '获取 Token 失败')
+        error: errorMessage(e, t('app.loginTokenFailed'))
       }
     }
   })
@@ -625,15 +621,15 @@ export async function startEnterpriseLogin(
 }
 
 export async function pollEnterpriseLogin(): Promise<LoginPollResult> {
-  if (session?.kind !== 'enterprise') throw new Error('没有进行中的 Enterprise SSO 登录')
+  if (session?.kind !== 'enterprise') throw new Error(t('app.loginNoEnterpriseSession'))
   if (expired()) {
     cancelLogin()
-    throw new Error('授权已超时，请重新开始')
+    throw new Error(t('app.loginTimedOut'))
   }
   const result = session.result
   if (!result) return { completed: false }
 
   cancelLogin()
-  if (!result.success || !result.credentials) throw new Error(result.error || '授权失败')
+  if (!result.success || !result.credentials) throw new Error(result.error || t('app.loginAuthFailed'))
   return { completed: true, credentials: result.credentials }
 }

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, h, ref, toRef, watch } from 'vue'
+import { useClock } from '@/utils/now'
+import { computed, defineAsyncComponent, h, ref, toRef, watch } from 'vue'
 import { message } from 'ant-design-vue'
 import {
   AppstoreOutlined,
@@ -9,7 +10,6 @@ import {
   DownOutlined,
   UploadOutlined,
   EditOutlined,
-  FileSearchOutlined,
   FilterOutlined,
   InboxOutlined,
   KeyOutlined,
@@ -21,10 +21,15 @@ import {
   BranchesOutlined,
   DownloadOutlined
 } from '@ant-design/icons-vue'
+import { provideCardStyles } from '@/composables/useCardStyles'
 import AccountCard from '@/components/accounts/AccountCard.vue'
 import CardContextMenu, { type ContextMenuItem } from '@/components/common/CardContextMenu.vue'
+import ListAction from '@/components/common/ListAction.vue'
+import { provideListToolbar } from '@/components/common/listToolbar'
+import ListPanelButton from '@/components/common/ListPanelButton.vue'
+import BatchQueryButton from '@/components/common/BatchQueryButton.vue'
+import ToolbarMenuButton from '@/components/common/ToolbarMenuButton.vue'
 import TrashToggle from '@/components/common/TrashToggle.vue'
-import BatchQueryModal from '@/components/common/BatchQueryModal.vue'
 import BatchQueryTag from '@/components/common/BatchQueryTag.vue'
 import SearchScopeInput, {
   type SearchScopeOption
@@ -33,32 +38,11 @@ import PrivacyToggleButton from '@/components/common/PrivacyToggleButton.vue'
 import { useRecentUsage } from '@/composables/useRecentUsage'
 import { useCardContextMenu } from '@/composables/useCardContextMenu'
 import { useListSelection } from '@/composables/useListSelection'
-import AccountFilterPanel from '@/components/accounts/AccountFilterPanel.vue'
 import VirtualGrid from '@/components/common/VirtualGrid.vue'
-import AddAccountModal from '@/components/accounts/AddAccountModal.vue'
-import ImportAccountsFileModal from '@/components/accounts/ImportAccountsFileModal.vue'
-import ImportAccountsTextModal from '@/components/accounts/ImportAccountsTextModal.vue'
-import ExportAccountsModal from '@/components/accounts/ExportAccountsModal.vue'
-import EditAccountModal from '@/components/accounts/EditAccountModal.vue'
-import BatchNoteModal from '@/components/common/BatchNoteModal.vue'
-import GroupPickerModal from '@/components/common/GroupPickerModal.vue'
-import GroupPanel from '@/components/common/GroupPanel.vue'
-import GroupManageModal from '@/components/common/GroupManageModal.vue'
-import BatchCreateApiKeyModal from '@/components/accounts/BatchCreateApiKeyModal.vue'
-import BatchSubscriptionModal from '@/components/accounts/BatchSubscriptionModal.vue'
-import BatchModelsModal from '@/components/accounts/BatchModelsModal.vue'
-import ModelListModal from '@/components/common/ModelListModal.vue'
 import { freshAccount } from '@/utils/freshAccount'
 import SortMenu from '@/components/common/SortMenu.vue'
-import { SORT_FIELDS, compareBy, persistentSortKey, type SortField } from '@/utils/listSort'
+import { RECENT_SORT_FIELDS, SORT_FIELDS, sortList, persistentSortKey, type SortField } from '@/utils/listSort'
 import DisplayModeSelect from '@/components/common/DisplayModeSelect.vue'
-import AccountDetailDrawer from '@/components/accounts/AccountDetailDrawer.vue'
-import AccountTestModal from '@/components/accounts/AccountTestModal.vue'
-import CreateApiKeyModal from '@/components/accounts/CreateApiKeyModal.vue'
-import UsageHistoryModal from '@/components/accounts/UsageHistoryModal.vue'
-import SubscriptionModal from '@/components/accounts/SubscriptionModal.vue'
-import SwitchResultModal from '@/components/accounts/SwitchResultModal.vue'
-import KiroToolsCheckModal from '@/components/accounts/KiroToolsCheckModal.vue'
 import { useAccountsStore, type AccountLoginAction } from '@/stores/accounts'
 import { useSettingsStore } from '@/stores/settings'
 import { displayEmail as maskedEmail } from '@/utils/display'
@@ -69,13 +53,14 @@ import { toPlain } from '@/utils/ipc'
 import { buildExportContent } from '@/utils/transfer'
 import type { CliLoginOutcome } from '@/utils/kiroToolsCheck'
 import {
-  bodyPopupContainer,
   confirmDanger,
   confirmDelete,
-  copyText,
-  notifyResult
+  copyText
 } from '@/utils/ui'
-import { shouldSkipAccountUsageRefresh } from '@shared/refreshPolicy'
+import { notifyResult } from '@/utils/notify'
+import { t, type MessageKey } from '@/i18n'
+import { accountRefreshPlan } from '@shared/refreshPolicy'
+import { errorMessage } from '@shared/errors'
 import { isTrashed } from '@shared/itemGroups'
 import type {
   Account,
@@ -85,7 +70,32 @@ import type {
   SwitchAccountResult
 } from '@shared/types'
 
+const GroupPanel = defineAsyncComponent(() => import('@/components/common/GroupPanel.vue'))
+const AccountFilterPanel = defineAsyncComponent(() => import('@/components/accounts/AccountFilterPanel.vue'))
+const BatchQueryModal = defineAsyncComponent(() => import('@/components/common/BatchQueryModal.vue'))
+const AddAccountModal = defineAsyncComponent(() => import('@/components/accounts/AddAccountModal.vue'))
+const ImportAccountsFileModal = defineAsyncComponent(() => import('@/components/accounts/ImportAccountsFileModal.vue'))
+const ImportAccountsTextModal = defineAsyncComponent(() => import('@/components/accounts/ImportAccountsTextModal.vue'))
+const ExportAccountsModal = defineAsyncComponent(() => import('@/components/accounts/ExportAccountsModal.vue'))
+const EditAccountModal = defineAsyncComponent(() => import('@/components/accounts/EditAccountModal.vue'))
+const BatchNoteModal = defineAsyncComponent(() => import('@/components/common/BatchNoteModal.vue'))
+const GroupPickerModal = defineAsyncComponent(() => import('@/components/common/GroupPickerModal.vue'))
+const GroupManageModal = defineAsyncComponent(() => import('@/components/common/GroupManageModal.vue'))
+const BatchCreateApiKeyModal = defineAsyncComponent(() => import('@/components/accounts/BatchCreateApiKeyModal.vue'))
+const BatchSubscriptionModal = defineAsyncComponent(() => import('@/components/accounts/BatchSubscriptionModal.vue'))
+const BatchModelsModal = defineAsyncComponent(() => import('@/components/accounts/BatchModelsModal.vue'))
+const ModelListModal = defineAsyncComponent(() => import('@/components/common/ModelListModal.vue'))
+const AccountDetailDrawer = defineAsyncComponent(() => import('@/components/accounts/AccountDetailDrawer.vue'))
+const AccountTestModal = defineAsyncComponent(() => import('@/components/accounts/AccountTestModal.vue'))
+const CreateApiKeyModal = defineAsyncComponent(() => import('@/components/accounts/CreateApiKeyModal.vue'))
+const UsageHistoryModal = defineAsyncComponent(() => import('@/components/accounts/UsageHistoryModal.vue'))
+const SubscriptionModal = defineAsyncComponent(() => import('@/components/accounts/SubscriptionModal.vue'))
+const SwitchResultModal = defineAsyncComponent(() => import('@/components/accounts/SwitchResultModal.vue'))
+const KiroToolsCheckModal = defineAsyncComponent(() => import('@/components/accounts/KiroToolsCheckModal.vue'))
+
 const accountsStore = useAccountsStore()
+provideCardStyles()
+const listTheme = provideListToolbar()
 const settingsStore = useSettingsStore()
 
 /**
@@ -156,20 +166,20 @@ const refreshing = computed(() => keyRefreshing.value || usageRefreshing.value)
 
 /** 菜单按钮上直接反映正在跑的任务，不必展开菜单才知道进度 */
 const refreshButtonText = computed(() => {
-  if (fullRefreshing.value) return '正在刷新密钥与积分...'
-  if (keyRefreshing.value && usageRefreshing.value) return '正在刷新密钥、用量/积分...'
-  if (keyRefreshing.value) return '正在刷新密钥...'
+  if (fullRefreshing.value) return t('accounts.refreshingFull')
+  if (keyRefreshing.value && usageRefreshing.value) return t('accounts.refreshingKeyAndUsage')
+  if (keyRefreshing.value) return t('accounts.refreshingKey')
   if (usageRefreshing.value) {
     const count = accountsStore.selectedIds.length
-    const scope = count ? `${count}个账户` : ''
-    return `正在刷新${scope}用量/积分...`
+    return count ? t('accounts.refreshingUsageCount', { count }) : t('accounts.refreshingUsage')
   }
-  return `刷新密钥/用量/积分${batchScopeSuffix.value}`
+  return t('accounts.refreshAll', { suffix: batchScopeSuffix.value })
 })
 
 const stats = computed(() => accountsStore.stats)
 
 const filterOpen = ref(false)
+useClock(() => filterOpen.value || accountsStore.filter.tokenStates.length ? 'countdown' : 'calendar')
 const groupOpen = ref(false)
 const groupManageOpen = ref(false)
 
@@ -227,12 +237,12 @@ function toggleGroupFilter(id: string): void {
 }
 
 /** 搜索范围：默认智能搜索（邮箱 + 昵称 + 备注），也可以只搜某一个字段 */
-const SEARCH_SCOPES: SearchScopeOption[] = [
-  { value: 'all', label: '智能搜索', placeholder: '搜索邮箱 / 昵称 / 备注' },
-  { value: 'email', label: '邮箱', placeholder: '只搜邮箱' },
-  { value: 'nickname', label: '昵称', placeholder: '只搜昵称' },
-  { value: 'note', label: '备注', placeholder: '只搜备注' }
-]
+const searchScopes = computed<SearchScopeOption[]>(() => [
+  { value: 'all', label: t('accounts.searchSmart'), placeholder: t('accounts.searchAllPlaceholder') },
+  { value: 'email', label: t('common.email'), placeholder: t('accounts.searchEmailPlaceholder') },
+  { value: 'nickname', label: t('accounts.nickname'), placeholder: t('accounts.searchNicknamePlaceholder') },
+  { value: 'note', label: t('common.note'), placeholder: t('accounts.searchNotePlaceholder') }
+])
 
 // ============ 批量查询 ============
 const batchQueryOpen = ref(false)
@@ -270,7 +280,11 @@ function closeGroupPicker(): void {
 /** 批量备注：覆盖式改写所选账号的备注，留空即清空 */
 function applyBatchNote(note: string): void {
   const changed = accountsStore.setNoteForAccounts(noteIds.value, note)
-  message.success(note.trim() ? `已为 ${changed} 个账号设置备注` : `已清空 ${changed} 个账号的备注`)
+  message.success(
+    note.trim()
+      ? t('accounts.noteSet', { count: changed })
+      : t('accounts.noteCleared', { count: changed })
+  )
   closeNote()
 }
 
@@ -290,36 +304,20 @@ const ERROR_ROW_EXTRA: Record<AccountDisplayMode, number> = { card: 40, compact:
  * 而不是一见到报错就把所有行一起抬高。
  */
 function gridItemExtra(item: GridItem): number {
-  if (item.kind !== 'account' || !item.account.lastError) return 0
+  if (!item?.lastError) return 0
   return ERROR_ROW_EXTRA[displayMode.value]
 }
 
-/**
- * 每种形态的单元格预估高度与最小列宽。
- *
- * 列宽给 list 一个不可能满足的值，列数就恒为 1 —— 虚拟滚动那边
- * 「宽度算列数」的逻辑不用为列表模式开分支。
- */
-const gridLayout = computed(() => {
-  switch (displayMode.value) {
-    case 'compact':
-      // 用量块压成两行后比卡片模式矮不少，首帧的预估值跟着调低
-      return { minColumnWidth: 320, estimatedHeight: 235 }
-    case 'list':
-      // 用量块两行排布，一条约 70px，预估值按此取
-      return { minColumnWidth: 100000, estimatedHeight: 76 }
-    default:
-      return { minColumnWidth: 320, estimatedHeight: 330 }
-  }
-})
+// 行高只用于估算屏外空间，已挂载的行会根据内容重新测量。
+const estimatedHeight = { card: 344, compact: 219, list: 74 } satisfies Record<AccountDisplayMode, number>
 
 /*
- * 近半小时 / 近 1 小时积分用量：只在选了这两种排序时向主进程批量取。
+ * 最近积分用量：选择近期用量排序时向主进程批量取。
  * 账号数据整组替换即表示有刷新结果写回（用量可能变了），据此重取。
  */
 const recentUsage = useRecentUsage({
   sortKey,
-  subjectIds: () => accountsStore.filtered.map((a) => a.id),
+  subjectIds: () => accountsStore.accounts.map((a) => a.id),
   version: () => accountsStore.accounts
 })
 
@@ -327,7 +325,7 @@ const recentUsage = useRecentUsage({
 function accountSortValue(account: Account, field: SortField): number | string | undefined {
   if (field === 'email') return account.email
   // 没有积分变化记录的账号算缺值，排到最后；有记录但这段时间没消耗的是 0
-  if (field === 'recent30' || field === 'recent60') return recentUsage.valueOf(account.id, field)
+  if (RECENT_SORT_FIELDS.includes(field)) return recentUsage.valueOf(account.id, field)
   // 没拉到过额度（limit 为 0）的账号三项积分都算缺值，排到最后
   const synced = account.usage.limit > 0
   if (field === 'usage') return synced ? account.usage.percentUsed : undefined
@@ -335,27 +333,29 @@ function accountSortValue(account: Account, field: SortField): number | string |
   if (field === 'remainingCredits') return synced ? account.usage.limit - account.usage.current : undefined
   if (field === 'reset') return account.subscription.daysRemaining ?? undefined
   if (field === 'token') return account.credentials.expiresAt || undefined
-  return account.createdAt || 0
+  return undefined
 }
 
-const sorted = computed(() => {
-  const compare = compareBy(sortKey.value, accountSortValue, (a: Account) => a.createdAt || 0)
-  // IDE / Kiro CLI 当前账号都置顶（两端是不同账号时各占一行）；IDE 排在 CLI 之前
-  const pinRank = (a: Account): number => Number(!!a.isActive) * 2 + Number(!!a.isActiveCli)
-  return [...accountsStore.filtered].sort((a, b) => pinRank(b) - pinRank(a) || compare(a, b))
-})
+// IDE / Kiro CLI 当前账号都置顶（两端是不同账号时各占一行）；IDE 排在 CLI 之前
+const sorted = computed(() => sortList(
+  accountsStore.filtered,
+  sortKey.value,
+  accountSortValue,
+  a => a.createdAt || 0,
+  a => Number(!!a.isActive) * 2 + Number(!!a.isActiveCli)
+))
 
 /** 网格数据：账号卡片 + 末尾一张「添加账号」卡 */
-type GridItem = { kind: 'account'; account: Account } | { kind: 'add' }
+type GridItem = Account | null
 
-const gridItems = computed<GridItem[]>(() => [
-  ...sorted.value.map((account) => ({ kind: 'account' as const, account })),
-  // 回收站里不提供「添加账号」卡
-  ...(accountsStore.trashView ? [] : [{ kind: 'add' as const }])
-])
+// Keep account references intact during background updates. The final
+// add tile is the only synthetic item, and is omitted in the trash.
+const gridItems = computed<GridItem[]>(() =>
+  accountsStore.trashView ? sorted.value : [...sorted.value, null]
+)
 
 function gridItemKey(item: GridItem): string {
-  return item.kind === 'add' ? '__add__' : item.account.id
+  return item?.id ?? '__add__'
 }
 
 const gridRef = ref<{ scrollToTop: () => void } | null>(null)
@@ -424,8 +424,8 @@ async function refreshKey(account: Account): Promise<void> {
   await withBusy(account.id, 'refresh-key', async () => {
     const res = await accountsStore.refreshToken(account.id)
     notifyResult(res, {
-      success: res.syncedToIde ? '密钥已刷新并同步到 Kiro IDE' : '密钥已刷新',
-      failPrefix: '刷新密钥失败'
+      success: res.syncedToIde ? t('accounts.keyRefreshedSynced') : t('accounts.keyRefreshed'),
+      failPrefix: t('accounts.keyRefreshFailed')
     })
   })
 }
@@ -433,15 +433,25 @@ async function refreshKey(account: Account): Promise<void> {
 async function refreshUsage(account: Account): Promise<void> {
   await withBusy(account.id, 'refresh-usage', async () => {
     const res = await accountsStore.checkStatus(account.id)
-    notifyResult(res, { success: '用量与积分已更新', failPrefix: '刷新用量失败' })
+    notifyResult(res, {
+      success: t('accounts.usageRefreshed'),
+      failPrefix: t('accounts.usageRefreshFailedPrefix')
+    })
   })
 }
 
-/** 用该账号凭证在私密窗口打开官网后台，与详情抽屉走同一个通道 */
+/**
+ * 用该账号凭证在私密窗口打开官网后台，与详情抽屉走同一个通道。
+ * 官网靠注入的 AccessToken cookie 认身份，token 过期打开就是未登录，所以先按需续期一次。
+ */
 async function openPortal(account: Account): Promise<void> {
   await withBusy(account.id, 'portal', async () => {
-    const res = await window.api.openAccountPortal(toPlain(account))
-    if (!res.success) message.error(res.error || '打开官网失败')
+    try {
+      const res = await window.api.openAccountPortal(toPlain(await freshAccount(account)))
+      if (!res.success) message.error(res.error || t('accounts.openPortalFailed'))
+    } catch (cause) {
+      message.error(errorMessage(cause))
+    }
   })
 }
 
@@ -462,14 +472,14 @@ const subscriptionTarget = ref<Account | null>(null)
 function copyToken(account: Account): void {
   const { accessToken, refreshToken, clientId, clientSecret } = account.credentials
   if (!accessToken && !refreshToken && !clientId && !clientSecret) {
-    return void message.warning('该账号没有可复制的凭证')
+    return void message.warning(t('accounts.noCredentialsToCopy'))
   }
   const content = buildExportContent('oidc', [account], {
     includeCredentials: true,
     appVersion: settingsStore.appInfo?.version ?? '1.0.0',
     groups: accountsStore.groups
   })
-  copyText(content, '凭证 JSON 已复制到剪贴板')
+  copyText(content, t('accounts.credentialsCopied'))
 }
 
 const switchResult = ref<SwitchAccountResult | null>(null)
@@ -479,7 +489,7 @@ const switchModalOpen = ref(false)
 async function switchTo(account: Account): Promise<void> {
   await withBusy(account.id, 'switch', async () => {
     const res = await accountsStore.switchTo(account.id)
-    if (!res.ok || !res.result) return void message.error(`切换失败：${res.error}`)
+    if (!res.ok || !res.result) return void message.error(t('accounts.switchFailed', { error: res.error }))
     switchResult.value = res.result
     switchLabel.value = accountLabel(account)
     switchModalOpen.value = true
@@ -490,7 +500,7 @@ async function switchTo(account: Account): Promise<void> {
 function accountLabel(account: Account): string {
   const email = displayEmail(account.email)
   if (!account.nickname || maskAccount('nickname')) return email
-  return `${account.nickname}（${email}）`
+  return t('accounts.accountLabelWithNickname', { nickname: account.nickname, email })
 }
 
 /**
@@ -508,12 +518,21 @@ function loginAll(account: Account): void {
   cliLogin.value = { account, mode: 'all' }
 }
 
+/**
+ * 弹窗标题下那句话，账号名加粗。整句写在一条文案里（各语言语序不同），
+ * 按文案里的 {account} 拆成前后两段交给弹窗。
+ */
+function leadOf(key: MessageKey, account: string): NonNullable<CliLoginOutcome['lead']> {
+  const [before, after = ''] = t(key).split('{account}')
+  return { before, strong: account, after }
+}
+
 /** 交给弹窗执行的登录动作：按模式登录，并把结果整理成弹窗要显示的样子 */
 async function runCliLogin(): Promise<CliLoginOutcome> {
   const target = cliLogin.value
-  if (!target) return { status: 'error', title: '没有要登录的账号', paths: [] }
+  if (!target) return { status: 'error', title: t('accounts.noAccountToLogin'), paths: [] }
   const { account, mode } = target
-  let outcome: CliLoginOutcome = { status: 'error', title: '登录 Kiro CLI 失败', paths: [] }
+  let outcome: CliLoginOutcome = { status: 'error', title: t('accounts.cliLoginFailed'), paths: [] }
   await withBusy(account.id, mode === 'cli' ? 'cli-login' : 'login-all', async () => {
     outcome = mode === 'cli' ? await doLoginToCli(account) : await doLoginAll(account)
   })
@@ -525,9 +544,9 @@ async function doLoginToCli(account: Account): Promise<CliLoginOutcome> {
   if (!res.ok || !res.result) {
     return {
       status: 'error',
-      title: '登录 Kiro CLI 失败',
-      lead: { before: '账号 ', strong: accountLabel(account), after: ' 未写入 kiro-cli，原凭证没有改动。' },
-      alert: { type: 'error', message: String(res.error ?? '未知错误') },
+      title: t('accounts.cliLoginFailed'),
+      lead: leadOf('accounts.cliLoginFailedLead', accountLabel(account)),
+      alert: { type: 'error', message: String(res.error ?? t('accounts.unknownError')) },
       paths: []
     }
   }
@@ -541,9 +560,9 @@ async function doLoginAll(account: Account): Promise<CliLoginOutcome> {
   if (!ide.ok || !ide.result) {
     return {
       status: 'error',
-      title: '登录 Kiro IDE 失败',
-      lead: { before: '账号 ', strong: label, after: ' 未写入 Kiro IDE，Kiro CLI 也未改动。' },
-      alert: { type: 'error', message: String(ide.error ?? '未知错误') },
+      title: t('accounts.ideLoginFailed'),
+      lead: leadOf('accounts.ideLoginFailedLead', label),
+      alert: { type: 'error', message: String(ide.error ?? t('accounts.unknownError')) },
       paths: []
     }
   }
@@ -552,9 +571,12 @@ async function doLoginAll(account: Account): Promise<CliLoginOutcome> {
   if (!cli.ok || !cli.result) {
     return {
       status: 'warning',
-      title: 'Kiro IDE 已登录，Kiro CLI 失败',
-      lead: { before: '账号 ', strong: label, after: ' 已写入 Kiro IDE，写入 kiro-cli 时失败。' },
-      alert: { type: 'error', message: `Kiro CLI 失败原因：${cli.error ?? '未知错误'}` },
+      title: t('accounts.ideOkCliFailed'),
+      lead: leadOf('accounts.ideOkCliFailedLead', label),
+      alert: {
+        type: 'error',
+        message: t('accounts.cliFailedReason', { error: cli.error ?? t('accounts.unknownError') })
+      },
       paths: []
     }
   }
@@ -563,24 +585,32 @@ async function doLoginAll(account: Account): Promise<CliLoginOutcome> {
 
 /** 把 CLI 写入结果整理成弹窗内容：whoami 校验通过为成功，未通过为警告 */
 function cliOutcome(account: Account, r: KiroCliLoginResult, withIde: boolean): CliLoginOutcome {
-  const paths = [{ label: '凭证库', path: r.dbPath }]
-  if (r.backupPath) paths.push({ label: '原凭证备份', path: r.backupPath })
+  const paths = [{ label: t('accounts.cliCredentialStore'), path: r.dbPath }]
+  if (r.backupPath) paths.push({ label: t('accounts.cliCredentialBackup'), path: r.backupPath })
 
-  const target = withIde ? 'Kiro IDE 与 kiro-cli' : 'kiro-cli'
-  const recognized = r.accountType ? `，识别为 ${r.accountType}` : ''
   return {
     status: r.verified ? 'success' : 'warning',
-    title: r.verified ? '登录成功' : '已写入，但校验未通过',
-    lead: { before: '账号 ', strong: accountLabel(account), after: ` 的凭证已写入 ${target}。` },
+    title: r.verified ? t('accounts.loginSucceeded') : t('accounts.writtenButUnverified'),
+    lead: leadOf(
+      withIde ? 'accounts.cliWrittenLeadBoth' : 'accounts.cliWrittenLead',
+      accountLabel(account)
+    ),
     alert: r.verified
-      ? { type: 'success', message: `已用 kiro-cli whoami 实测，凭证可用${recognized}` }
+      ? {
+          type: 'success',
+          message: r.accountType
+            ? t('accounts.cliVerifiedWithType', { type: r.accountType })
+            : t('accounts.cliVerified')
+        }
       : {
           type: 'warning',
-          message: `校验未通过：${r.verifyError || 'whoami 没有返回可识别的结果'}`,
-          description: '凭证已经写入，可在终端运行 kiro-cli whoami 自行确认；不行就刷新该账号后重试。'
+          message: t('accounts.cliVerifyFailed', {
+            error: r.verifyError || t('accounts.cliWhoamiNoResult')
+          }),
+          description: t('accounts.cliVerifyFailedHint')
         },
     paths,
-    tip: '已在运行的 kiro-cli / KiroCrew 会在下次读取凭证时生效。'
+    tip: t('accounts.cliEffectiveTip')
   }
 }
 
@@ -601,7 +631,9 @@ function moveToTrash(ids: string[], trashed: boolean): void {
   if (result.error) return void message.error(result.error)
   clearDeletedAccountUi(ids)
   message.success(
-    trashed ? `已将 ${result.changed} 个账号放入回收站` : `已将 ${result.changed} 个账号移出回收站`
+    trashed
+      ? t('accounts.movedToTrash', { count: result.changed })
+      : t('accounts.restoredFromTrash', { count: result.changed })
   )
 }
 
@@ -613,9 +645,11 @@ function confirmRemove(ids: string[], title: string, content: string | ReturnTyp
   const doRemove = async (): Promise<void> => {
     const result = await accountsStore.removeAccounts(ids)
     if (result.error) return void message.error(result.error)
-    if (!result.removed) return void message.warning('账号已不存在')
+    if (!result.removed) return void message.warning(t('accounts.accountGone'))
     clearDeletedAccountUi(ids)
-    message.success(ids.length === 1 ? '已删除' : `已删除 ${result.removed} 个账号`)
+    message.success(
+      ids.length === 1 ? t('accounts.deleted') : t('accounts.deletedCount', { count: result.removed })
+    )
   }
   confirmDelete({
     title,
@@ -632,29 +666,33 @@ function removeOne(account: Account): void {
     void accountsStore.removeAccounts([account.id]).then((result) => {
       if (result.error) return void message.error(result.error)
       clearDeletedAccountUi([account.id])
-      message.success('已删除')
+      message.success(t('accounts.deleted'))
     })
     return
   }
+  const name = displayEmail(account.email)
   confirmRemove(
     [account.id],
-    inTrash ? '彻底删除账号' : '删除账号',
+    inTrash ? t('accounts.deletePermanentTitle') : t('accounts.deleteTitle'),
     h('span', {}, [
       inTrash
-        ? `确认彻底删除 ${displayEmail(account.email)}？删除后无法恢复。`
-        : `确认删除 ${displayEmail(account.email)}？该操作不可撤销；也可以先放入回收站。`
+        ? t('accounts.deletePermanentContent', { name })
+        : t('accounts.deleteContent', { name })
     ])
   )
 }
 
 function removeSelected(): void {
   const ids = [...accountsStore.selectedIds]
-  if (ids.length === 0) return void message.info('请先选择账号')
+  if (ids.length === 0) return void message.info(t('accounts.selectAccountFirst'))
   const inTrash = accountsStore.trashView
+  const count = ids.length
   confirmRemove(
     ids,
-    inTrash ? `彻底删除 ${ids.length} 个账号` : `删除 ${ids.length} 个账号`,
-    inTrash ? '删除后无法恢复，建议先导出备份。' : '删除后无法恢复，建议先导出备份；也可以先放入回收站。'
+    inTrash
+      ? t('accounts.deleteManyPermanentTitle', { count })
+      : t('accounts.deleteManyTitle', { count }),
+    inTrash ? t('accounts.deleteManyPermanentContent') : t('accounts.deleteManyContent')
   )
 }
 
@@ -668,16 +706,16 @@ function toggleTrashView(): void {
 
 // ============ 右键菜单 ============
 
-const normalMenu: ContextMenuItem[] = [
-  { key: 'note', label: '设置备注', icon: EditOutlined },
-  { key: 'group', label: '设置分组', icon: AppstoreOutlined },
-  { key: 'apikey', label: '生成 API Key', icon: KeyOutlined },
-  { key: 'subscription', label: '获取订阅链接', icon: CrownOutlined },
-  { key: 'models', label: '查询可用模型', icon: BranchesOutlined },
-  { key: 'export', label: '导出', icon: UploadOutlined, divided: true },
-  { key: 'trash', label: '放入回收站', icon: RestOutlined, divided: true },
-  { key: 'remove', label: '删除该账号', icon: DeleteOutlined, danger: true }
-]
+const normalMenu = computed<ContextMenuItem[]>(() => [
+  { key: 'note', label: t('accounts.menuSetNote'), icon: EditOutlined },
+  { key: 'group', label: t('accounts.menuSetGroup'), icon: AppstoreOutlined },
+  { key: 'apikey', label: t('accounts.menuCreateApiKey'), icon: KeyOutlined },
+  { key: 'subscription', label: t('accounts.menuSubscription'), icon: CrownOutlined },
+  { key: 'models', label: t('accounts.menuListModels'), icon: BranchesOutlined },
+  { key: 'export', label: t('common.export'), icon: UploadOutlined, divided: true },
+  { key: 'trash', label: t('accounts.menuTrash'), icon: RestOutlined, divided: true },
+  { key: 'remove', label: t('accounts.menuRemove'), icon: DeleteOutlined, danger: true }
+])
 
 /** 「查询可用模型」弹窗对应的账号 */
 const modelsTarget = ref<Account | null>(null)
@@ -686,22 +724,22 @@ const modelsTarget = ref<Account | null>(null)
 async function loadAccountModels(): Promise<KiroModelInfo[]> {
   const target = modelsTarget.value
   if (!target) return []
-  const account = await freshAccount(target)
-  const res = await window.api.listKiroModels({
-    accessToken: account.credentials.accessToken ?? '',
-    profileArn: account.profileArn || account.credentials.profileArn,
-    region: account.credentials.region,
-    idp: account.idp,
-    authMethod: account.credentials.authMethod
-  })
-  if (!res.success) throw new Error(res.error || '查询可用模型失败')
+  const account = await freshAccount(target, undefined, { upstream: true })
+  const res = await accountsStore.listModels(account)
+  if (!res.success) throw new Error(res.error || t('accounts.listModelsFailed'))
   return res.data ?? []
 }
 
-const trashMenu: ContextMenuItem[] = [
-  { key: 'restore', label: '移出回收站', icon: RollbackOutlined },
-  { key: 'remove', label: '彻底删除', icon: DeleteOutlined, danger: true, divided: true }
-]
+const trashMenu = computed<ContextMenuItem[]>(() => [
+  { key: 'restore', label: t('accounts.menuRestore'), icon: RollbackOutlined },
+  {
+    key: 'remove',
+    label: t('accounts.menuRemovePermanent'),
+    icon: DeleteOutlined,
+    danger: true,
+    divided: true
+  }
+])
 
 /** 整页只有一个右键菜单实例；作用目标与高亮规则见 useCardContextMenu */
 const contextMenu = useCardContextMenu<Account>({ selectedIds: toRef(accountsStore, 'selectedIds') })
@@ -710,7 +748,7 @@ const contextIds = contextMenu.highlight
 
 /**
  * 卡片上「打开某个弹窗」类事件的稳定处理器。
- * 模板里写 `@detail="detailTarget = item.account"` 会在每次渲染生成新的箭头函数，
+ * 模板里写 `@detail="detailTarget = item"` 会在每次渲染生成新的箭头函数，
  * 虚拟滚动里每张可见卡片都因此被判定 props 变化而整卡重新 patch；
  * 用这里固定的函数引用，只有数据真正变了的卡片才会更新。
  */
@@ -725,12 +763,17 @@ const cardHandlers = {
 
 /** 作用于多项时，菜单文案带上数量 */
 const contextMenuItems = computed<ContextMenuItem[]>(() => {
-  const base = accountsStore.trashView ? trashMenu : normalMenu
+  const base = accountsStore.trashView ? trashMenu.value : normalMenu.value
   const count = menuTargetIds.value.length
   if (count <= 1) return base
   return base.map((item) => ({
     ...item,
-    label: item.key === 'remove' ? `${accountsStore.trashView ? '彻底删除' : '删除'}所选账号（${count}个）` : `${item.label}（${count}个）`
+    label:
+      item.key === 'remove'
+        ? accountsStore.trashView
+          ? t('accounts.menuRemoveSelectedPermanent', { count })
+          : t('accounts.menuRemoveSelected', { count })
+        : t('accounts.menuWithCount', { label: item.label, count })
   }))
 })
 
@@ -756,6 +799,16 @@ function onContextMenu(key: string): void {
   else if (key === 'remove') multi ? removeSelected() : removeOne(account)
 }
 
+/** 批量刷新结束提示的标题：按刷新种类与是否被终止取文案 key，显示时再翻译 */
+const BATCH_RESULT_TITLES: Record<
+  'refresh' | 'check' | 'both',
+  Record<'done' | 'aborted', MessageKey>
+> = {
+  refresh: { done: 'accounts.batchKeyDone', aborted: 'accounts.batchKeyAborted' },
+  check: { done: 'accounts.batchUsageDone', aborted: 'accounts.batchUsageAborted' },
+  both: { done: 'accounts.batchFullDone', aborted: 'accounts.batchFullAborted' }
+}
+
 /**
  * refresh：只刷新密钥；check：只刷新用量与积分；
  * both：逐个账号先刷新密钥、紧接着刷新它的用量与积分，再处理下一个账号。
@@ -774,21 +827,47 @@ async function batch(kind: 'refresh' | 'check' | 'both'): Promise<void> {
   const isFullRun = selected.size === 0
 
   // 全量刷新时跳过确定性失败的账号（封禁、凭证失效），省下必然白跑的请求。
+  // 额度已用完、还没到重置时间的账号，按「用完不再刷新」的「密钥」「积分余量」两个开关去掉对应的步骤：
+  // 要做的步骤都被去掉就整个跳过；密钥与积分一起刷时只去掉一步的，只做剩下那一步。
   // 勾选场景不跳过：用户已经明确指定了目标，替他做决定反而困惑；
   // 卡片上的单个刷新按钮同样不受影响，异常账号始终留有手动重试的入口。
-  const runnable = isFullRun ? scope.filter((a) => !shouldSkipAccountUsageRefresh(a)) : scope
-  const skipped = scope.length - runnable.length
-  const ids = runnable.map((a) => a.id)
+  const { skipExhaustedAccountKey, skipExhaustedAccountUsage } = settingsStore.settings
+  const skip = { key: skipExhaustedAccountKey, usage: skipExhaustedAccountUsage }
+  const want = { key: kind !== 'check', usage: kind !== 'refresh' }
+  const now = Date.now()
+  let invalid = 0
+  let exhausted = 0
+  const only = new Map<string, 'key' | 'usage'>()
+  const ids: string[] = []
+  for (const account of scope) {
+    if (!isFullRun) {
+      ids.push(account.id)
+      continue
+    }
+    const plan = accountRefreshPlan(account, want, skip, now)
+    if (!plan.key && !plan.usage) {
+      if (plan.reason === 'invalid') invalid++
+      else exhausted++
+      continue
+    }
+    // 还有步骤要做却带着 exhausted：只会是密钥与积分一起刷、因额度用完去掉了其中一步
+    if (plan.reason === 'exhausted') only.set(account.id, plan.key ? 'key' : 'usage')
+    ids.push(account.id)
+  }
   if (ids.length === 0) {
+    const parts = [
+      invalid ? t('accounts.skipInvalidCount', { count: invalid }) : '',
+      exhausted ? t('accounts.skipExhaustedCount', { count: exhausted }) : ''
+    ].filter(Boolean)
     return void message.info(
-      skipped ? `${skipped} 个账号处于封禁或凭证失效状态，已全部跳过` : '没有可操作的账号'
+      parts.length
+        ? t('accounts.allSkipped', { reasons: parts.join(t('accounts.clauseSeparator')) })
+        : t('accounts.nothingToRun')
     )
   }
 
-  const label = { refresh: '密钥刷新', check: '用量刷新', both: '密钥与积分刷新' }[kind]
-
   // 节奏只受批量并发与频率限制约束（设置 → 账号刷新）
-  const res = await accountsStore.runBatch(ids, kind)
+  const res = await accountsStore.runBatch(ids, kind, undefined, 'manual', only)
 
   // 刚全量刷完，下一轮自动刷新从现在起重新计时，避免紧接着又刷一遍；被终止的不算刷完
   if (isFullRun && !res.aborted) {
@@ -796,15 +875,23 @@ async function batch(kind: 'refresh' | 'check' | 'both'): Promise<void> {
     if (kind !== 'refresh') accountsStore.scheduleUsageRefresh()
   }
 
-  const skippedText = skipped ? `，跳过 ${skipped}` : ''
-  const verb = res.aborted ? '已终止' : '完成'
+  // 密钥与积分一起刷时，额度用完、只做了一步的账号没被跳过，单独说明它们少刷了哪一步
+  const keyOnly = [...only.values()].filter((step) => step === 'key').length
+  const usageOnly = only.size - keyOnly
+  const skipped = invalid + exhausted
+  const skippedText =
+    (skipped ? t('accounts.batchSkippedSuffix', { count: skipped }) : '') +
+    (keyOnly ? t('accounts.batchKeyOnlySuffix', { count: keyOnly }) : '') +
+    (usageOnly ? t('accounts.batchUsageOnlySuffix', { count: usageOnly }) : '')
+  const title = t(BATCH_RESULT_TITLES[kind][res.aborted ? 'aborted' : 'done'])
+  const counts = { title, success: res.success, failed: res.failed, skipped: skippedText }
   if (res.failed) {
-    message.warning(`${label}${verb}：成功 ${res.success}，失败 ${res.failed}${skippedText}`)
+    message.warning(t('accounts.batchResultWithFailed', counts))
     console.warn(res.messages)
   } else if (res.aborted) {
-    message.info(`${label}${verb}：成功 ${res.success}${skippedText}`)
+    message.info(t('accounts.batchResult', counts))
   } else {
-    message.success(`${label}${verb}：成功 ${res.success}${skippedText}`)
+    message.success(t('accounts.batchResult', counts))
   }
 }
 
@@ -838,14 +925,14 @@ watch(
  */
 function logoutIde(account: Account): void {
   confirmDanger({
-    title: `退出 ${displayEmail(account.email)} 的登录`,
-    content: '会清空 ~/.aws/sso/cache 目录下的凭证文件，IDE 需要重新登录或重新切号。',
-    okText: '继续',
+    title: t('accounts.logoutIdeTitle', { email: displayEmail(account.email) }),
+    content: t('accounts.logoutIdeContent'),
+    okText: t('accounts.continue'),
     onOk: async () => {
       setBusy(account.id, 'logout')
       try {
         const res = await accountsStore.logoutIde()
-        notifyResult(res, { success: `已清理 ${res.deleted} 个凭证文件` })
+        notifyResult(res, { success: t('accounts.logoutIdeDone', { count: res.deleted }) })
       } finally {
         setBusy(account.id, undefined)
       }
@@ -860,14 +947,14 @@ function logoutIde(account: Account): void {
  */
 function logoutCli(account: Account): void {
   confirmDanger({
-    title: `退出 ${displayEmail(account.email)} 的 Kiro CLI 登录`,
-    content: '会清理本机 kiro-cli 的凭证（钥匙串与 data.sqlite3），Kiro CLI / KiroCrew 需要重新登录。',
-    okText: '继续',
+    title: t('accounts.logoutCliTitle', { email: displayEmail(account.email) }),
+    content: t('accounts.logoutCliContent'),
+    okText: t('accounts.continue'),
     onOk: async () => {
       setBusy(account.id, 'logout-cli')
       try {
         const res = await accountsStore.logoutCli()
-        notifyResult(res, { success: '已退出 Kiro CLI 登录' })
+        notifyResult(res, { success: t('accounts.logoutCliDone') })
       } finally {
         setBusy(account.id, undefined)
       }
@@ -881,19 +968,15 @@ function logoutCli(account: Account): void {
     <div class="accounts-header">
       <!-- 第一行：搜索 + 主操作 -->
       <div class="toolbar">
-        <a-tooltip title="批量查询">
-          <a-button
-            :type="accountsStore.filter.queries.length ? 'primary' : 'default'"
-            aria-label="批量查询"
-            @click="batchQueryOpen = true"
-          >
-            <template #icon><FileSearchOutlined /></template>
-          </a-button>
-        </a-tooltip>
+        <BatchQueryButton
+          :count="accountsStore.filter.queries.length"
+          :label="$t('accounts.batchQuery')"
+          @click="batchQueryOpen = true"
+        />
         <SearchScopeInput
           v-model:value="accountsStore.filter.search"
           v-model:scope="accountsStore.filter.searchScope"
-          :options="SEARCH_SCOPES"
+          :options="searchScopes"
         />
         <BatchQueryTag
           v-if="accountsStore.filter.queries.length"
@@ -906,131 +989,104 @@ function logoutCli(account: Account): void {
 
         <span class="toolbar-spacer" />
 
-        <a-button type="primary" @click="addOpen = true">
+        <ListAction type="primary" @click="addOpen = true">
           <template #icon><PlusOutlined /></template>
-          添加账号
-        </a-button>
-        <a-dropdown>
-          <a-button>
-            <template #icon><DownloadOutlined /></template>
-            导入
-            <DownOutlined />
-          </a-button>
+          {{ $t('accounts.addAccount') }}
+        </ListAction>
+        <ToolbarMenuButton>
+          <template #icon><DownloadOutlined /></template>
+          {{ $t('common.import') }}
           <template #overlay>
             <a-menu>
               <a-menu-item key="file" @click="importFileOpen = true">
                 <InboxOutlined />
-                从文件导入
+                {{ $t('accounts.importFromFile') }}
               </a-menu-item>
               <a-menu-item key="text" @click="importTextOpen = true">
                 <CodeOutlined />
-                输入 JSON 导入
+                {{ $t('accounts.importFromJson') }}
               </a-menu-item>
             </a-menu>
           </template>
-        </a-dropdown>
-        <a-button @click="openExport">
+        </ToolbarMenuButton>
+        <ListAction @click="openExport">
           <template #icon><UploadOutlined /></template>
-          导出
-        </a-button>
+          {{ $t('common.export') }}
+        </ListAction>
       </div>
 
       <!-- 第二行：统计 + 筛选 / 排序 / 批量 / 选择 -->
       <div class="meta-bar">
-        <span class="count-text">共 {{ sorted.length }} 个账号</span>
-        <a-tag v-if="stats.byStatus.active" color="green" :bordered="false">
-          正常 {{ stats.byStatus.active }}
-        </a-tag>
-        <a-tag v-if="stats.byStatus.error + stats.byStatus.banned" color="red" :bordered="false">
-          异常 {{ stats.byStatus.error + stats.byStatus.banned }}
-        </a-tag>
-        <a-tag v-if="stats.expiringSoon" color="orange" :bordered="false">
-          7 天内重置 {{ stats.expiringSoon }}
-        </a-tag>
+        <span class="count-text">{{ $t('accounts.totalCount', { count: sorted.length }) }}</span>
+        <span v-if="stats.byStatus.active" class="ant-tag ant-tag-green ant-tag-borderless" :class="listTheme">
+          {{ $t('accounts.normalCount', { count: stats.byStatus.active }) }}
+        </span>
+        <span v-if="stats.byStatus.error + stats.byStatus.banned" class="ant-tag ant-tag-red ant-tag-borderless" :class="listTheme">
+          {{ $t('accounts.errorCount', { count: stats.byStatus.error + stats.byStatus.banned }) }}
+        </span>
+        <span v-if="stats.expiringSoon" class="ant-tag ant-tag-orange ant-tag-borderless" :class="listTheme">
+          {{ $t('accounts.resetSoonCount', { count: stats.expiringSoon }) }}
+        </span>
         <a-tag v-if="activeFilterCount" color="purple" closable @close="clearFilter">
-          筛选中 {{ activeFilterCount }} 项
+          {{ $t('accounts.filteringCount', { count: activeFilterCount }) }}
         </a-tag>
 
         <span class="toolbar-spacer" />
 
-        <a-popover
+        <ListPanelButton
           v-model:open="filterOpen"
-          trigger="click"
-          placement="bottomRight"
-          :get-popup-container="bodyPopupContainer"
+          :size="toolbarSize"
+          :count="activeFilterCount"
+          :label="$t('accounts.filter')"
+          :title="$t('accounts.filterTitle')"
         >
-          <template #title>
-            <span>筛选条件</span>
-          </template>
-          <template #content>
-            <AccountFilterPanel v-if="filterOpen" />
-          </template>
-          <a-badge :count="activeFilterCount" :offset="[-4, 4]">
-            <a-button :size="toolbarSize" :type="activeFilterCount ? 'primary' : 'default'">
-              <template #icon><FilterOutlined /></template>
-              筛选
-            </a-button>
-          </a-badge>
-        </a-popover>
+          <template #icon><FilterOutlined /></template>
+          <AccountFilterPanel />
+        </ListPanelButton>
 
-        <a-popover
-          :open="groupOpen"
-          trigger="click"
-          placement="bottomRight"
-          :get-popup-container="bodyPopupContainer"
-          @open-change="(open: boolean) => (groupOpen = open)"
+        <ListPanelButton
+          v-model:open="groupOpen"
+          :size="toolbarSize"
+          :count="accountsStore.filter.groupIds.length"
+          :label="$t('accounts.group')"
         >
-          <template #content>
-            <GroupPanel
-              v-if="groupOpen"
-              :api="groupApi"
-              :selected="accountsStore.filter.groupIds"
-              :matched="accountsStore.filtered.length"
-              entity="账号"
-              @toggle="toggleGroupFilter"
-              @clear="accountsStore.filter.groupIds = []"
-              @manage="openGroupManage"
-            />
-          </template>
-          <a-badge :count="accountsStore.filter.groupIds.length" :offset="[-4, 4]">
-            <a-button
-              :size="toolbarSize"
-              :type="accountsStore.filter.groupIds.length ? 'primary' : 'default'"
-            >
-              <template #icon><AppstoreOutlined /></template>
-              分组
-            </a-button>
-          </a-badge>
-        </a-popover>
+          <template #icon><AppstoreOutlined /></template>
+          <GroupPanel
+            :api="groupApi"
+            :selected="accountsStore.filter.groupIds"
+            :matched="accountsStore.filtered.length"
+            :entity="$t('accounts.entity')"
+            @toggle="toggleGroupFilter"
+            @clear="accountsStore.filter.groupIds = []"
+            @manage="openGroupManage"
+          />
+        </ListPanelButton>
 
         <SortMenu v-model="sortKey" :fields="SORT_FIELDS" :size="toolbarSize" />
 
-        <a-divider type="vertical" style="margin: 0 2px" />
+        <div role="separator" class="ant-divider ant-divider-vertical" :class="listTheme" style="margin: 0 2px" />
 
         <!-- 三种刷新收进同一个菜单：密钥与用量各占一条通道，可以同时跑，正在跑的那项置灰 -->
-        <a-dropdown>
-          <a-button :size="toolbarSize">
-            <template #icon><SyncOutlined :spin="refreshing" /></template>
-            {{ refreshButtonText }}
-            <DownOutlined />
-          </a-button>
+        <ToolbarMenuButton :size="toolbarSize">
+          <template #icon><SyncOutlined :spin="refreshing" /></template>
+          {{ refreshButtonText }}
           <template #overlay>
             <a-menu>
               <a-menu-item key="refresh" :disabled="keyRefreshing" @click="batch('refresh')">
                 <KeyOutlined />
-                刷新密钥{{ batchScopeSuffix }}
+                {{ $t('accounts.refreshKeyMenu', { suffix: batchScopeSuffix }) }}
               </a-menu-item>
               <a-menu-item key="check" :disabled="usageRefreshing" @click="batch('check')">
                 <SyncOutlined />
-                刷新用量与积分{{ batchScopeSuffix }}
+                {{ $t('accounts.refreshUsageMenu', { suffix: batchScopeSuffix }) }}
               </a-menu-item>
               <a-menu-item key="both" :disabled="refreshing" @click="batch('both')">
                 <ThunderboltOutlined />
-                刷新密钥与用量积分{{ batchScopeSuffix }}
+                {{ $t('accounts.refreshBothMenu', { suffix: batchScopeSuffix }) }}
               </a-menu-item>
             </a-menu>
           </template>
-        </a-dropdown>
+        </ToolbarMenuButton>
         <PrivacyToggleButton :size="toolbarSize" />
 
         <!-- 展示形态：卡片 / 紧凑卡片 / 列表，选择会持久化 -->
@@ -1051,36 +1107,36 @@ function logoutCli(account: Account): void {
           @click="moveToTrash([...accountsStore.selectedIds], false)"
         >
           <template #icon><RollbackOutlined /></template>
-          移出回收站（{{ accountsStore.selectedIds.length }}个）
+          {{ $t('accounts.restoreCount', { count: accountsStore.selectedIds.length }) }}
         </a-button>
 
         <!-- 批量操作与删除都作用于全部勾选项（不受当前搜索影响） -->
         <a-dropdown v-if="!accountsStore.trashView && accountsStore.selectedIds.length">
           <a-button :size="toolbarSize">
-            批量操作（{{ accountsStore.selectedIds.length }}个）
+            {{ $t('accounts.batchActions', { count: accountsStore.selectedIds.length }) }}
             <DownOutlined />
           </a-button>
           <template #overlay>
             <a-menu>
               <a-menu-item key="note" @click="batchNoteOpen = true">
                 <EditOutlined />
-                批量设置备注
+                {{ $t('accounts.batchNote') }}
               </a-menu-item>
               <a-menu-item key="group" @click="batchGroupOpen = true">
                 <AppstoreOutlined />
-                批量设置分组
+                {{ $t('accounts.batchGroup') }}
               </a-menu-item>
               <a-menu-item key="apikey" @click="batchApiKeyOpen = true">
                 <KeyOutlined />
-                批量生成 API Key
+                {{ $t('accounts.batchApiKey') }}
               </a-menu-item>
               <a-menu-item key="subscription" @click="batchSubscriptionOpen = true">
                 <CrownOutlined />
-                批量生成订阅链接
+                {{ $t('accounts.batchSubscription') }}
               </a-menu-item>
               <a-menu-item key="models" @click="batchModelsOpen = true">
                 <BranchesOutlined />
-                批量获取模型
+                {{ $t('accounts.batchModels') }}
               </a-menu-item>
             </a-menu>
           </template>
@@ -1093,10 +1149,14 @@ function logoutCli(account: Account): void {
           @click="removeSelected"
         >
           <template #icon><DeleteOutlined /></template>
-          {{ accountsStore.trashView ? '彻底删除' : '删除' }}（{{ accountsStore.selectedIds.length }}个）
+          {{
+            accountsStore.trashView
+              ? $t('accounts.removePermanentCount', { count: accountsStore.selectedIds.length })
+              : $t('accounts.removeCount', { count: accountsStore.selectedIds.length })
+          }}
         </a-button>
 
-        <a-divider type="vertical" style="margin: 0 2px" />
+        <div role="separator" class="ant-divider ant-divider-vertical" :class="listTheme" style="margin: 0 2px" />
 
         <a-checkbox
           :checked="allVisibleSelected"
@@ -1104,12 +1164,14 @@ function logoutCli(account: Account): void {
           :disabled="sorted.length === 0"
           @change="(e: any) => toggleSelectVisible(e.target.checked)"
         >
-          全选
+          {{ $t('common.selectAll') }}
         </a-checkbox>
         <template v-if="accountsStore.selectedIds.length">
-          <span class="count-text">已选 {{ accountsStore.selectedIds.length }}</span>
+          <span class="count-text">{{
+            $t('accounts.selectedCount', { count: accountsStore.selectedIds.length })
+          }}</span>
           <a-button type="link" :size="toolbarSize" @click="accountsStore.selectedIds = []">
-            清空
+            {{ $t('common.clear') }}
           </a-button>
         </template>
       </div>
@@ -1121,42 +1183,44 @@ function logoutCli(account: Account): void {
 
     <!-- 没有任何账号时不铺网格，直接给引导 -->
     <div v-else-if="!accountsStore.accounts.length" class="grid-placeholder">
-      <a-empty description="还没有账号，先添加或导入吧">
-        <a-button type="primary" @click="addOpen = true">添加账号</a-button>
+      <a-empty :description="$t('accounts.emptyHint')">
+        <a-button type="primary" @click="addOpen = true">{{ $t('accounts.addAccount') }}</a-button>
       </a-empty>
     </div>
 
     <div v-else-if="accountsStore.trashView && !sorted.length" class="grid-placeholder">
       <a-empty
-        :description="accountsStore.trashedCount ? '回收站里没有符合条件的账号' : '回收站是空的'"
+        :description="
+          accountsStore.trashedCount ? $t('accounts.trashNoMatch') : $t('accounts.trashEmpty')
+        "
       >
-        <a-button @click="toggleTrashView">返回账号列表</a-button>
+        <a-button @click="toggleTrashView">{{ $t('accounts.backToList') }}</a-button>
       </a-empty>
     </div>
 
     <!-- 全量渲染交给虚拟滚动，上千个账号也只保留视口内的 DOM -->
-    <!--
-      key 绑定展示形态：切换形态时行高相差很大，而虚拟滚动量到的高度只允许变高，
-      重挂载一次让它重新测量，省掉一套「重置测量」的对外接口。
-    -->
+    <!-- 展示模式改变时同时清空旧模式的行高记录。 -->
     <VirtualGrid
       v-else
       ref="gridRef"
       :key="displayMode"
+      :class="{ 'vg-cards': displayMode === 'card' }"
       :items="gridItems"
       :item-key="gridItemKey"
       :item-extra="gridItemExtra"
-      :min-column-width="gridLayout.minColumnWidth"
+      :min-column-width="320"
+      :single-column="displayMode === 'list'"
       :gap="displayMode === 'list' ? 8 : 14"
-      :estimated-height="gridLayout.estimatedHeight"
+      :estimated-height="estimatedHeight[displayMode]"
+      :buffer-rows="displayMode === 'card' ? 0 : 1"
     >
       <template #default="{ item }">
         <AccountCard
-          v-if="item.kind === 'account'"
-          :account="item.account"
-          :selected="selectedIdSet.has(item.account.id)"
-          :context-active="contextIds.has(item.account.id)"
-          :busy-action="rowBusy[item.account.id]"
+          v-if="item"
+          :account="item"
+          :selected="selectedIdSet.has(item.id)"
+          :context-active="contextIds.has(item.id)"
+          :busy-action="rowBusy[item.id]"
           :mode="displayMode"
           @toggle-select="toggleSelect"
           @detail="cardHandlers.detail"
@@ -1184,8 +1248,8 @@ function logoutCli(account: Account): void {
           @click="addOpen = true"
         >
           <PlusOutlined class="add-card-icon" />
-          <span class="add-card-title">添加账号</span>
-          <span class="add-card-sub muted">在线登录或粘贴凭证</span>
+          <span class="add-card-title">{{ $t('accounts.addAccount') }}</span>
+          <span class="add-card-sub muted">{{ $t('accounts.addCardSub') }}</span>
         </button>
       </template>
     </VirtualGrid>
@@ -1194,7 +1258,7 @@ function logoutCli(account: Account): void {
       v-if="!accountsStore.trashView && !sorted.length && accountsStore.accounts.length"
       class="no-match muted"
     >
-      没有匹配筛选条件的账号
+      {{ $t('accounts.noMatch') }}
     </div>
 
     <!-- 所有重型弹层仅在用户实际打开时挂载，避免列表首帧执行其 setup 与监听逻辑。 -->
@@ -1207,6 +1271,7 @@ function logoutCli(account: Account): void {
       :selected-ids="exportSelectedIds"
     />
     <CardContextMenu
+      v-if="contextMenu.target.value"
       :open="contextMenu.state.open"
       :x="contextMenu.state.x"
       :y="contextMenu.state.y"
@@ -1217,9 +1282,9 @@ function logoutCli(account: Account): void {
     <EditAccountModal v-if="editTarget" :account="editTarget" @close="editTarget = null" />
     <BatchQueryModal
       v-if="batchQueryOpen"
-      fields="邮箱、昵称、备注"
+      :fields="$t('accounts.batchQueryFields')"
       :initial="accountsStore.filter.queries"
-      placeholder="a@gmail.com&#10;@outlook.com&#10;备注里的关键字"
+      :placeholder="$t('accounts.batchQueryPlaceholder')"
       @submit="applyBatchQuery"
       @close="batchQueryOpen = false"
     />
@@ -1227,7 +1292,7 @@ function logoutCli(account: Account): void {
       v-if="batchNoteOpen || noteTarget"
       :ids="noteIds"
       :initial="noteTarget?.note"
-      entity="账号"
+      :entity="$t('accounts.entity')"
       @submit="applyBatchNote"
       @close="closeNote"
     />
@@ -1256,15 +1321,15 @@ function logoutCli(account: Account): void {
       v-if="batchGroupOpen || groupTarget"
       :api="groupApi"
       :ids="groupPickIds"
-      entity="账号"
-      title-entity="账户"
+      :entity="$t('accounts.entity')"
+      :title-entity="$t('accounts.titleEntity')"
       @close="closeGroupPicker"
       @manage="groupManageOpen = true"
     />
     <GroupManageModal
       v-if="groupManageOpen"
       :api="groupApi"
-      entity="账号"
+      :entity="$t('accounts.entity')"
       @close="groupManageOpen = false"
     />
     <AccountDetailDrawer
@@ -1368,14 +1433,11 @@ function logoutCli(account: Account): void {
   /* 和账号卡片同一个底色，只用虚线边框区分 */
   background: var(--kal-card-bg);
   color: inherit;
-  transition:
-    border-color 0.16s ease,
-    box-shadow 0.16s ease;
+  transition: border-color 0.16s ease;
 }
 
 .add-card:hover {
   border-color: var(--kal-primary);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
 }
 
 /* 列表模式下它是一条通栏，图标与文字横排，高度与账号行看齐 */

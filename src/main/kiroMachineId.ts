@@ -26,6 +26,7 @@ import { kiroUserDataDir } from './kiroSettings'
 import { closeKiroIde, isKiroRunning, openKiroIde } from './kiroProcess'
 import { getMachineIdBackup, setMachineIdBackup } from './store'
 import { readTextIfExists, writeFileAtomic } from './utils'
+import { t } from './i18n'
 import { errorMessage } from '../shared/errors'
 import type {
   MachineIdActionResult,
@@ -99,7 +100,7 @@ function locations(): MachineIdLocation[] {
     { field: 'serviceMachineId', label: 'storage.serviceMachineId', path: stateDbPath() },
     {
       field: 'sharedDeviceId',
-      label: '共享 deviceid',
+      label: t('service.sharedDeviceIdLabel'),
       path: sharedDeviceIdFile() ?? `${WIN_DEVICE_ID_KEY}\\${WIN_DEVICE_ID_VALUE}`
     }
   ]
@@ -138,7 +139,7 @@ async function readStorageJson(): Promise<Record<string, unknown> | undefined> {
     return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : undefined
   } catch {
     // 解析失败时绝不回写，否则会把 IDE 的窗口状态等其它键一起抹掉
-    throw new Error('storage.json 不是合法的 JSON，已停止写入，请先检查该文件')
+    throw new Error(t('service.storageJsonInvalid'))
   }
 }
 
@@ -174,7 +175,7 @@ function openStateDb(readOnly: boolean): DatabaseSync | undefined {
   const file = stateDbPath()
   if (!existsSync(file)) return undefined
   const sqlite = loadSqlite()
-  if (!sqlite) throw new Error('当前运行环境不支持 SQLite，无法处理 state.vscdb')
+  if (!sqlite) throw new Error(t('service.sqliteUnsupported'))
   return new sqlite.DatabaseSync(file, { readOnly })
 }
 
@@ -236,7 +237,7 @@ async function writeSharedDeviceId(value: string | undefined): Promise<void> {
   const res = await run('reg', args)
   // 删除一个本就不存在的值会报错，这种情况视为成功
   if (!res.ok && value !== undefined) {
-    throw new Error(res.stderr.trim() || '写入注册表失败')
+    throw new Error(res.stderr.trim() || t('service.registryWriteFailed'))
   }
 }
 
@@ -302,15 +303,15 @@ async function writeSnapshot(ids: MachineIdSnapshot): Promise<string[]> {
   await writeStorageIds(ids)
 
   const steps: [string, () => Promise<void> | void][] = [
-    ['machineid 文件', () => writeOrRemove(machineIdFilePath(), ids.machineIdFile)],
+    [t('service.machineIdFileLabel'), () => writeOrRemove(machineIdFilePath(), ids.machineIdFile)],
     ['state.vscdb', () => writeServiceMachineId(ids.serviceMachineId)],
-    ['共享 deviceid', () => writeSharedDeviceId(ids.sharedDeviceId)]
+    [t('service.sharedDeviceIdLabel'), () => writeSharedDeviceId(ids.sharedDeviceId)]
   ]
   for (const [label, step] of steps) {
     try {
       await step()
     } catch (error) {
-      warnings.push(`${label}写入失败：${errorMessage(error)}`)
+      warnings.push(t('service.machineIdWriteFailed', { label, error: errorMessage(error) }))
     }
   }
   return warnings
@@ -323,7 +324,7 @@ async function withIdeClosed(
   const wasRunning = await isKiroRunning()
   if (wasRunning) {
     const closed = await closeKiroIde()
-    if (!closed.ok) throw new Error('未能关闭 Kiro IDE，请手动退出后再试')
+    if (!closed.ok) throw new Error(t('service.closeIdeFailed'))
   }
 
   const warnings = await write()
@@ -335,7 +336,7 @@ async function withIdeClosed(
 
 /** 生成一整套新机器码。没有备份时先把当前值存为原始备份 */
 export async function resetMachineId(): Promise<MachineIdActionResult> {
-  if (!existsSync(kiroUserDataDir())) throw new Error('没有找到 Kiro 数据目录，请先安装并启动一次 Kiro IDE')
+  if (!existsSync(kiroUserDataDir())) throw new Error(t('service.kiroDataDirMissing'))
 
   const result = await withIdeClosed(async () => {
     // 关掉 IDE 之后再读：IDE 退出时会把内存里的值刷回 storage.json，这时读到的才是最终值
@@ -349,7 +350,7 @@ export async function resetMachineId(): Promise<MachineIdActionResult> {
 /** 把备份的原始机器码写回。备份保留，可重复恢复 */
 export async function restoreMachineId(): Promise<MachineIdActionResult> {
   const backup = getMachineIdBackup()
-  if (!backup) throw new Error('还没有备份，无法恢复')
+  if (!backup) throw new Error(t('service.noMachineIdBackup'))
 
   const result = await withIdeClosed(() => writeSnapshot(backup.ids))
   return { ...result, status: await getMachineIdStatus() }

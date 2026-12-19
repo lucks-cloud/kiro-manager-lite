@@ -5,7 +5,7 @@
 // 必须同时带上 x-csrf-token 头和与之配对的 UserId cookie，少一个就是
 //   401 UnauthorizedException: Invalid CSRF token   （只给头、没带 UserId）
 //   400 BadRequestException:  CSRF token is required（头都没给）
-// 实测记录（marynelsone826=Free / prakashchanderpk780=Pro+）：
+// 门户返回的订阅管理与结算链接规则
 //   - token 从 https://app.kiro.dev/ 的 <meta name="csrf-token"> 取，
 //     UserId 从同一次响应的 Set-Cookie 取，两者是一对，分开用会被拒；
 //   - Bearer、origin/referer、amz-sdk-* 头一概不影响结果，因此不发；
@@ -18,8 +18,10 @@
 import { encode, decode } from 'cbor-x'
 import { KIRO_PORTAL_BASE, KIRO_PORTAL_ORIGIN } from './kiroEndpoints'
 import { httpRequest } from './net'
-import { inAppChromeUserAgent } from './kiroPortal'
+import { keyRequestId, sharePendingQueries } from './keyRequests'
+import { inAppChromeUserAgent } from './portalAgent'
 import { errorMessage } from '../shared/errors'
+import { t } from './i18n'
 import type { Account, SubscriptionEntry, SubscriptionPlan } from '../shared/types'
 
 /** 一次 CSRF 会话：token 与它配对的 cookie 串 */
@@ -28,15 +30,19 @@ interface PortalCsrfSession {
   cookie: string
 }
 
+type PortalAccount = Pick<Account, 'id' | 'idp'> & {
+  credentials: Pick<Account['credentials'], 'accessToken' | 'refreshToken' | 'region'>
+}
+
 /**
  * 取一次 CSRF 会话。
  *
  * 首页返回的 HTML 里带 <meta name="csrf-token">，同一次响应的 Set-Cookie 里带 UserId，
  * 服务端校验的正是这两者的配对关系，所以必须同一次请求一起取出来。
  */
-async function openCsrfSession(account: Account): Promise<PortalCsrfSession> {
+async function openCsrfSession(account: PortalAccount): Promise<PortalCsrfSession> {
   const { accessToken } = account.credentials
-  if (!accessToken) throw new Error('账号缺少 AccessToken，无法查询订阅')
+  if (!accessToken) throw new Error(t('kiro.subscriptionNoAccessToken'))
 
   const authCookie = [
     `Idp=${account.idp}`,
@@ -53,18 +59,18 @@ async function openCsrfSession(account: Account): Promise<PortalCsrfSession> {
       cookie: authCookie
     }
   })
-  if (!res.ok) throw new Error(`打开门户首页失败：HTTP ${res.status}`)
+  if (!res.ok) throw new Error(t('kiro.portalHomeFailed', { status: res.status }))
 
   const html = await res.text()
   const csrfToken = html.match(/<meta name="csrf-token" content="([^"]+)"/)?.[1] ?? ''
-  if (!csrfToken) throw new Error('门户首页没有返回 CSRF token，凭证可能已失效')
+  if (!csrfToken) throw new Error(t('kiro.portalNoCsrf'))
 
   // 只回传 UserId：其余 Set-Cookie 与校验无关，全塞进去只会让请求头变长
   const userId = res.headers
     .getSetCookie()
     .find((item) => item.startsWith('UserId='))
     ?.split(';')[0]
-  if (!userId) throw new Error('门户首页没有下发 UserId，凭证可能已失效')
+  if (!userId) throw new Error(t('kiro.portalNoUserId'))
 
   return { csrfToken, cookie: `${authCookie}; ${userId}` }
 }
@@ -150,56 +156,84 @@ async function tryManageUrl(session: PortalCsrfSession): Promise<string | undefi
   }
 }
 
-/**
- * 点订阅标签后的一次查询：先要账单管理链接，拿不到就退回可开通档位列表。
- * 两件事合成一次 IPC，界面只等一轮。
- */
-export async function getSubscriptionEntry(account: Account): Promise<SubscriptionEntry> {
+// 只共享同一账号、同一操作的并发查询。请求完成后不缓存门户会话或账单链接。
+const pendingEntries = sharePendingQueries<SubscriptionEntry>()
+const pendingPlans = sharePendingQueries<SubscriptionPlan[]>()
+const pendingCheckouts = sharePendingQueries<{ url: string }>()
+
+function subscriptionQueryId(account: Account, ...scope: (string | boolean)[]): string {
+  const { accessToken, region } = account.credentials
+  return keyRequestId(accessToken || '', region || '', account.id, account.idp, ...scope)
+}
+
+interface RawPlans {
+  subscriptionPlans?: RawPlan[]
+  disclaimer?: string[]
+}
+
+/** 查询入口时，在同一门户会话中确认管理链接和可用档位。 */
+async function readSubscriptionOffer(account: PortalAccount, plansOnly: boolean) {
   const session = await openCsrfSession(account)
+  if (!plansOnly) {
+    const manageUrl = await tryManageUrl(session)
+    if (manageUrl) return { manageUrl }
+  }
+  const available = await csrfOperation<RawPlans>('GetAvailableSubscriptionPlans', {}, session)
+  return { available }
+}
 
-  const manageUrl = await tryManageUrl(session)
-  if (manageUrl) return { manageUrl, plans: [], disclaimer: [] }
-
-  const res = await csrfOperation<{ subscriptionPlans?: RawPlan[]; disclaimer?: string[] }>(
-    'GetAvailableSubscriptionPlans',
-    {},
-    session
-  )
+function availablePlans(res: RawPlans): SubscriptionEntry {
   return { plans: parsePlans(res.subscriptionPlans), disclaimer: res.disclaimer ?? [] }
 }
 
-/** 只查可开通档位，不看这个账号是否已订阅：批量订阅用它给所有账号取一份档位列表 */
-export async function listSubscriptionPlans(account: Account): Promise<SubscriptionPlan[]> {
-  const session = await openCsrfSession(account)
-  const res = await csrfOperation<{ subscriptionPlans?: RawPlan[] }>(
-    'GetAvailableSubscriptionPlans',
-    {},
-    session
-  )
-  return parsePlans(res.subscriptionPlans)
+/** 未订阅账号显示档位，已订阅账号打开账单页。以门户实际状态为准。 */
+export function getSubscriptionEntry(account: Account): Promise<SubscriptionEntry> {
+  return pendingEntries(subscriptionQueryId(account), async () => {
+    const offer = await readSubscriptionOffer(account, false)
+    if (offer.available !== undefined) return availablePlans(offer.available)
+    return { manageUrl: offer.manageUrl, plans: [], disclaimer: [] }
+  })
 }
 
-/**
- * 为指定档位生成 Stripe 结算链接。
- *
- * 已订阅的账号调这个接口拿到的是它现有订阅的账单管理页，不是新档位的结算页。
- * rejectSubscribed 为真时先查一次账单管理链接，能查到就判为已有订阅、直接报错（批量订阅用）。
- */
+/** 只查可开通档位，不看这个账号是否已订阅。 */
+export function listSubscriptionPlans(account: Account): Promise<SubscriptionPlan[]> {
+  return pendingPlans(subscriptionQueryId(account), async () => {
+    const offer = await readSubscriptionOffer(account, true)
+    return availablePlans(offer.available!).plans
+  })
+}
+
+/** 指定档位后，门户会根据订阅状态直接返回结算页或账单管理页。 */
 export async function createSubscriptionCheckout(
   account: Account,
   subscriptionType: string,
   rejectSubscribed = false
 ): Promise<{ url: string }> {
-  if (!subscriptionType) throw new Error('缺少订阅类型')
+  if (!subscriptionType) throw new Error(t('kiro.subscriptionTypeMissing'))
+  const id = subscriptionQueryId(account, subscriptionType, rejectSubscribed)
+  return pendingCheckouts(id, () => requestSubscriptionLink(account, subscriptionType, rejectSubscribed))
+}
+
+/** 生成链接时继续在同一门户会话内检查已订阅状态。 */
+async function requestSubscriptionLink(
+  account: PortalAccount,
+  subscriptionType: string,
+  rejectSubscribed: boolean
+): Promise<{ url: string }> {
   const session = await openCsrfSession(account)
-  if (rejectSubscribed && (await tryManageUrl(session))) {
-    throw new Error('该账号已有订阅，不能再生成新的订阅链接')
-  }
   const res = await csrfOperation<{ encodedVerificationUrl?: string }>(
-    'GenerateSubscriptionManagementUrl',
-    { subscriptionType },
-    session
+    'GenerateSubscriptionManagementUrl', { subscriptionType }, session
   )
-  if (!res.encodedVerificationUrl) throw new Error('接口没有返回支付链接')
-  return { url: res.encodedVerificationUrl }
+  const url = res.encodedVerificationUrl
+  if (!url) throw new Error(t('kiro.subscriptionNoPaymentUrl'))
+  if (rejectSubscribed) {
+    const destination = URL.parse(url)
+    const origin = destination?.protocol === 'https:' ? destination.origin : undefined
+    // 批量生成不导出账单管理链接。门户返回中间跳转地址时仍向它确认订阅状态。
+    if (origin === 'https://billing.stripe.com' ||
+        (origin !== 'https://checkout.stripe.com' && await tryManageUrl(session))) {
+      throw new Error(t('kiro.subscriptionAlreadyActive'))
+    }
+  }
+  return { url }
 }

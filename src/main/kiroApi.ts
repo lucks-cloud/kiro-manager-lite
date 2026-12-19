@@ -14,6 +14,7 @@ import {
   qFallbackEndpoint
 } from './kiroEndpoints'
 import { httpRequest } from './net'
+import { importOperation } from './cloud'
 import { DEFAULT_REGION } from '../shared/regions'
 import { normalizeSubscriptionType } from '../shared/subscription'
 import type {
@@ -66,6 +67,7 @@ async function postTokenRefresh(
 ): Promise<TokenRefreshResult> {
   try {
     const res = await httpRequest(url, {
+      cloud: importOperation(),
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...extraHeaders },
       body: JSON.stringify(body)
@@ -130,9 +132,11 @@ async function cborRequest<T>(
   operation: string,
   body: Record<string, unknown>,
   accessToken: string,
-  idp = 'BuilderId'
+  idp = 'BuilderId',
+  extraHeaders: Record<string, string> = {}
 ): Promise<T> {
   const res = await httpRequest(`${KIRO_PORTAL_BASE}/${operation}`, {
+    cloud: importOperation(),
     method: 'POST',
     headers: {
       accept: 'application/cbor',
@@ -142,7 +146,8 @@ async function cborRequest<T>(
       ...AWS_SINGLE_ATTEMPT_HEADERS,
       'x-amz-user-agent': kiroAmzUserAgent(),
       authorization: `Bearer ${accessToken}`,
-      cookie: `Idp=${idp}; AccessToken=${accessToken}`
+      cookie: `Idp=${idp}; AccessToken=${accessToken}`,
+      ...extraHeaders
     },
     body: Buffer.from(encode(body))
   })
@@ -165,7 +170,7 @@ async function cborRequest<T>(
   return decode(buffer) as T
 }
 
-export interface UserInfoResponse {
+interface UserInfoResponse {
   email?: string
   userId?: string
   idp?: string
@@ -264,7 +269,7 @@ function rememberEndpoint(accessToken: string, usedFallback: boolean): void {
   }
 }
 
-async function restGetUsageLimits(
+export async function restGetUsageLimits(
   accessToken: string,
   profileArn?: string,
   region?: string
@@ -285,32 +290,28 @@ async function restGetUsageLimits(
   const primary = qEndpoint(region)
   const fallback = qFallbackEndpoint(region)
   const [first, second] = fallbackFirst.has(accessToken) ? [fallback, primary] : [primary, fallback]
-  let res = await httpRequest(`${first}${path}`, { headers })
-  if (res.status === 403) {
+  let res = await httpRequest(`${first}${path}`, { cloud: importOperation(), headers })
+  let failure = res.ok ? '' : (await res.text()).slice(0, 300)
+  // 已明确指出 ARN、账号或令牌错误时，换区域不会修复。普通 403 保留跨区回退。
+  if (res.status === 403 && !/profile.?arn|suspend|banned|token (?:has )?expired|expired token/i.test(failure)) {
     console.warn(`[KiroApi] REST getUsageLimits ${first} 403，改用 ${second}`)
-    res = await httpRequest(`${second}${path}`, { headers })
+    res = await httpRequest(`${second}${path}`, { cloud: importOperation(), headers })
     if (res.ok) rememberEndpoint(accessToken, second === fallback)
+    else failure = (await res.text()).slice(0, 300)
   } else if (res.ok) {
     rememberEndpoint(accessToken, first === fallback)
   }
   if (!res.ok) {
-    const body = (await res.text()).slice(0, 300)
-    console.warn(`[KiroApi] REST getUsageLimits → ${res.status}: ${body}`)
-    throw new Error(`HTTP ${res.status}: ${body}`)
+    console.warn(`[KiroApi] REST getUsageLimits → ${res.status}: ${failure}`)
+    throw Object.assign(new Error(`HTTP ${res.status}: ${failure}`), { status: res.status })
   }
   console.debug(`[KiroApi] REST getUsageLimits → ${res.status}`)
   return res.json<UsageResponse>()
 }
 
-export async function getUsageAndLimits(
-  accessToken: string,
-  idp = 'BuilderId',
-  profileArn?: string,
-  region?: string
-): Promise<UsageResponse> {
-  if (usageApiType === 'rest') {
-    return restGetUsageLimits(accessToken, profileArn, region)
-  }
+/** 门户请求不使用 profileArn。只有禁用门户或需要回退 REST 时才解析 ARN。 */
+export async function getPortalUsageIfEnabled(accessToken: string, idp: string): Promise<UsageResponse | undefined> {
+  if (usageApiType !== 'cbor') return undefined
   try {
     return await cborRequest<UsageResponse>(
       'GetUserUsageAndLimits',
@@ -320,21 +321,52 @@ export async function getUsageAndLimits(
     )
   } catch (error) {
     const msg = errorMessage(error)
-    // CBOR 门户仅支持 BuilderId，Enterprise/IdC 会 401/403，回退 REST
-    if (msg.includes('401') || msg.includes('403')) {
-      return restGetUsageLimits(accessToken, profileArn, region)
-    }
+    if (/^HTTP (401|403)\b/.test(msg) && !isBannedError(msg)) return undefined
     throw error
   }
 }
 
+export async function getUsageAndLimits(
+  accessToken: string,
+  idp = 'BuilderId',
+  profileArn?: string,
+  region?: string
+): Promise<UsageResponse> {
+  return (await getPortalUsageIfEnabled(accessToken, idp)) ?? restGetUsageLimits(accessToken, profileArn, region)
+}
+
 /**
- * 列出账号可用的 profile（仅 Enterprise / IdC 有意义）。
- * BuilderId 与社交账号没有 profile 概念，接口会返回 403，这里统一当作「没有」。
+ * 用 Kiro API Key（ksk_）调网页门户的 GetUserUsageAndLimits，与账号的 CBOR 用量接口是同一个。
+ * 实测 ksk_ 加上 tokentype: API_KEY 即可通过，返回的 usageBreakdownList 与管理面 Get-Usage-Limits 一致。
+ * 时间字段在 CBOR 里是 Date 对象，由调用方按需转换。
  */
-export async function listAvailableProfiles(accessToken: string, region?: string): Promise<string[]> {
+export function getApiKeyPortalUsage(apiKey: string): Promise<Record<string, unknown>> {
+  return cborRequest<Record<string, unknown>>(
+    'GetUserUsageAndLimits',
+    { isEmailRequired: true, origin: 'KIRO_IDE' },
+    apiKey,
+    'BuilderId',
+    { tokentype: 'API_KEY' }
+  )
+}
+
+export type ProfileOperation = 'usage' | 'models' | 'chat' | 'control'
+
+export function profileRoute(operation?: ProfileOperation) {
+  if (operation === 'control') return undefined
+  if (operation === 'models' || operation === 'chat') return operation
+  return importOperation()
+}
+
+/** 指定用途时保留查询失败原因，切号等可选查询仍允许返回空列表。 */
+export async function listAvailableProfiles(
+  accessToken: string,
+  region?: string,
+  operation?: ProfileOperation
+): Promise<string[]> {
   try {
     const res = await httpRequest(`${codeWhispererEndpoint(region)}/ListAvailableProfiles`, {
+      cloud: profileRoute(operation),
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -344,10 +376,14 @@ export async function listAvailableProfiles(accessToken: string, region?: string
       },
       body: JSON.stringify({})
     })
-    if (!res.ok) return []
+    if (!res.ok) {
+      if (operation) throw Object.assign(new Error('ListAvailableProfiles HTTP ' + res.status), { status: res.status })
+      return []
+    }
     const data = await res.json<{ profiles?: { arn?: string }[] }>()
     return (data.profiles ?? []).map((p) => p.arn).filter((arn): arn is string => !!arn)
-  } catch {
+  } catch (error) {
+    if (operation) throw error
     return []
   }
 }
@@ -371,7 +407,7 @@ export function isAuthScopeError(message: string): boolean {
 
 // ============ 响应解析 ============
 
-export interface ParsedUsage {
+interface ParsedUsage {
   email?: string
   userId?: string
   usage: AccountUsage

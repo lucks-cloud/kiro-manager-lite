@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * 分组网格：默认一排两个（columns 可调）。
+ * 分组网格，每排三个。
  *
  * 筛选面板、「批量设置分组」与「管理分组」三处共用：
  *  - editable：只有管理分组打开，此时可长按拖动排序、右键或右侧三点改名 / 删除；
@@ -19,13 +19,8 @@ const props = defineProps<{
   /** 各分组的账号数，可选；给了就在名字后面显示计数 */
   counts?: Record<string, number>
   multiple?: boolean
-  /** 每排几个，默认 2 */
-  columns?: number
-  /**
-   * 固定显示几排：列表高度固定为这么多排，分组少时也不缩，超出在内部上下滚动。
-   * 不传时最多约五排高、随内容收缩。
-   */
-  rows?: number
+  /** 两个弹窗固定显示十排，筛选面板随内容收缩。 */
+  fixedHeight?: boolean
   /** 可拖动排序、改名、删除 */
   editable?: boolean
   /** 删除气泡确认里的说明，按分组生成（如其下有多少条目） */
@@ -363,11 +358,7 @@ onBeforeUnmount(endDrag)
   <div
     ref="gridRef"
     class="group-grid"
-    :class="{ 'no-anim': noAnim, fixed: !!props.rows }"
-    :style="{
-      gridTemplateColumns: `repeat(${props.columns ?? 2}, minmax(0, 1fr))`,
-      ...(props.rows ? { '--rows': props.rows } : {})
-    }"
+    :class="{ 'no-anim': noAnim, fixed: props.fixedHeight }"
   >
     <!--
       整格支持右键唤出菜单，三点图标点击复用同一个浮层（把 menuOpenId 置为该分组），
@@ -404,10 +395,10 @@ onBeforeUnmount(endDrag)
           :open="confirmId === group.id"
           :trigger="[]"
           placement="bottomRight"
-          title="删除分组"
-          :description="props.removeText?.(group) ?? `确认删除分组「${group.name}」？`"
-          ok-text="确认删除"
-          cancel-text="取消"
+          :title="$t('components.groupDelete')"
+          :description="props.removeText?.(group) ?? $t('components.groupDeleteConfirm', { name: group.name })"
+          :ok-text="$t('components.confirmDelete')"
+          :cancel-text="$t('common.cancel')"
           :ok-button-props="{ danger: true }"
           :overlay-style="{ zIndex: POPUP_Z_INDEX, maxWidth: '320px' }"
           @confirm="(confirmId = ''), emit('remove', group)"
@@ -416,7 +407,7 @@ onBeforeUnmount(endDrag)
         >
           <span
             class="group-more"
-            title="更多"
+            :title="$t('common.more')"
             @click.stop="menuOpenId = menuOpenId === group.id ? '' : group.id"
             @mousedown.stop
           >
@@ -429,11 +420,11 @@ onBeforeUnmount(endDrag)
         <a-menu>
           <a-menu-item key="rename" @click="emit('rename', group)">
             <EditOutlined />
-            编辑分组名称
+            {{ $t('components.groupRename') }}
           </a-menu-item>
           <a-menu-item key="remove" danger @click="askRemove(group)">
             <DeleteOutlined />
-            删除分组
+            {{ $t('components.groupDelete') }}
           </a-menu-item>
         </a-menu>
       </template>
@@ -452,6 +443,7 @@ onBeforeUnmount(endDrag)
 .group-grid {
   position: relative;
   display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
   max-height: 232px;
   overflow-y: auto;
@@ -465,6 +457,7 @@ onBeforeUnmount(endDrag)
  * 超出这个高度由 overflow-y: auto 在内部滚动，弹窗不会跟着无限增高。
  */
 .group-grid.fixed {
+  --rows: 10;
   --row: 36px;
   grid-auto-rows: var(--row);
   align-content: start;

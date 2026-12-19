@@ -1,0 +1,284 @@
+// English · settings: views/SettingsView.vue
+import type { Namespace } from '../types'
+export default {
+  appearanceTitle: 'Interface & Display',
+  language: 'Language',
+  languageSystem: 'Follow system ({name})',
+  languageHint:
+    'Takes effect immediately. "Follow system" uses your OS preferred language, or English if it is not in the list',
+
+  // ============ Interface & Display ============
+  themeMode: 'Theme',
+  themeAuto: 'Auto',
+  themeLight: 'Light',
+  themeDark: 'Dark',
+  themeModeHint: 'Choose the interface theme. "Auto" switches between light and dark with the system',
+  primaryColor: 'Accent color',
+  colorViolet: 'Violet',
+  colorSkyBlue: 'Sky blue',
+  colorCyan: 'Cyan',
+  colorEmerald: 'Emerald',
+  colorAmber: 'Amber',
+  colorSakura: 'Rose',
+  colorVermilion: 'Vermilion',
+  primaryColorHint: 'The accent color used for buttons, links and selected items',
+  layoutMode: 'Layout',
+  layoutSide: 'Sidebar',
+  layoutTop: 'Top bar',
+  layoutModeHint:
+    'Sidebar puts navigation on the left; Top bar moves it to the top of the window for a wider content area',
+  componentSize: 'Control size',
+  sizeDefault: 'Default',
+  sizeLarge: 'Large',
+  privacyMode: 'Privacy mask',
+  privacyModeHint: 'Hide emails, nicknames, API Keys and other private info in lists and details',
+  usagePrecision: 'Credits (2 decimals)',
+
+  // ============ Next auto refresh ============
+  nextRefreshOff: 'Off, will not run automatically',
+  nextRefreshRunning: 'Running this round…',
+  countdownMinutes: 'in {minutes} min {seconds} sec',
+  countdownSeconds: 'in {seconds} sec',
+  nextRefreshAt: 'Next refresh {time} ({countdown})',
+
+  // ============ Shared by account and API Key refresh ============
+  taskManager: 'Tasks',
+  autoRefreshUsage: 'Auto refresh usage',
+  skipExhausted: 'Skip when used up',
+  usageApi: 'Usage API',
+  usageApiRest: 'REST (q.*.amazonaws.com)',
+  usageApiRestRecommended: 'REST (q.*.amazonaws.com, recommended)',
+  usageApiCbor: 'CBOR (app.kiro.dev portal)',
+  usageApiManagementRecommended: 'Management API (management.*.kiro.dev, recommended)',
+  usageRefreshInterval: 'Usage interval',
+  concurrency: 'Concurrency',
+  throttle: 'Rate limit',
+  throttleRule: 'After every {count}, wait {wait} before continuing',
+  throttleCountUnit: 'items',
+  throttleHint: 'Set the wait to 0 for no limit',
+  confirmBeforeDelete: 'Confirm deletion',
+
+  // ============ Account refresh ============
+  accountRefreshTitle: 'Account refresh',
+  autoRefreshKey: 'Auto refresh tokens',
+  autoRefreshKeyHint:
+    'Only refreshes accounts expiring within 30 minutes, avoiding needless Refresh Token rotation',
+  proactiveRenewal: 'IDE early renewal',
+  proactiveRenewalHint:
+    "When the IDE's active account token has ~15 minutes left, refresh it ahead of time so Kiro IDE never refreshes on its own",
+  autoRefreshUsageHint:
+    'Periodically fetch account credit usage and subscription info, using the usage interval and concurrency below',
+  skipExhaustedKey: 'Token',
+  skipExhaustedCredits: 'Remaining credits',
+  skipExhaustedHint:
+    "Accounts that have used up their credits stop refreshing the enabled items and resume when the quota resets; the IDE's current account still refreshes its token",
+  keyRefreshInterval: 'Token interval',
+  keyRefreshIntervalHint: 'How often to check for tokens about to expire',
+  usageRefreshIntervalHint: 'How often to fetch credit usage and subscription info',
+  concurrencyHint: 'Too much concurrency may trigger rate limiting',
+  accountTipScope:
+    'Auto token refresh only handles accounts expiring within 30 minutes; auto usage refresh covers all accounts that are not banned and whose credentials are still valid. Both start from the least recently checked accounts; the pace is set only by concurrency and the rate limit above.',
+  accountTipSkipExhausted:
+    'The "Token" and "Remaining credits" switches under "Skip when used up" apply to auto refresh and to full refreshes with no accounts selected, and only to accounts whose used credits have reached the total quota before the reset time; accounts with overage billing enabled never count as used up. With both on, such accounts are skipped entirely; when refreshing tokens and credits together with only one on, only the other item is refreshed. Refreshing selected accounts or a single card is not affected; refresh manually once after upgrading the subscription or adding quota.',
+  accountTipIdeAccount:
+    'The account currently signed in to the IDE ignores the "Token" switch and refreshes as usual, so the credentials stored here stay valid after the IDE rotates the Refresh Token itself. When only refreshing remaining credits and the token has expired, the usage query still renews it once; otherwise usage cannot be fetched.',
+  accountTipLanes:
+    'Token refresh and usage refresh run on separate lanes with their own timers and can run at the same time; the same account is never refreshed by both at once.',
+  accountTipManyAccounts:
+    'With many accounts, use a longer usage interval: the number of requests for a full usage fetch grows linearly with the number of accounts.',
+  accountTipStartup:
+    'If the interval has passed since the last refresh when the app starts, refreshing begins right away; progress and the rate-limit wait countdown show in the top progress bar and can be stopped at any time.',
+  accountTipOverlap:
+    'If the previous usage refresh (auto or manual) is still running when the next one is due, that round is skipped and postponed to the next interval, so rounds never overlap; if the previous token refresh is still running when the next one is due, it runs right after that one finishes.',
+  accountTipThrottle:
+    'The rate limit applies to manual and auto token and usage refreshes, independent of concurrency: once the set count is reached, it waits for in-flight requests to return and then pauses. Each task round counts separately.',
+  accountTipMissedRounds:
+    'Rounds missed while the window is minimized to the tray or the computer is asleep run automatically afterwards, with no need to reopen the window.',
+  accountTipProactiveRenewal:
+    "Early renewal keeps a timer only for the one account currently active in the IDE; after a successful renewal it writes back to disk and refreshes the interface. Once that account is no longer the IDE's current account, it stops automatically and leaves renewal to the IDE.",
+
+  // ============ API Key refresh ============
+  apiKeyRefreshTitle: 'API Key refresh',
+  apiKeyAutoRefreshUsageHint:
+    'Periodically sync subscription type and credit usage for all API Keys; on by default',
+  apiKeySkipExhaustedHint:
+    'API Keys that have used up their credits stop refreshing usage and resume when the quota resets',
+  apiKeyUsageRefreshIntervalHint: 'Syncs every 5 minutes by default',
+  apiKeyConcurrencyHint:
+    'Number of API Keys synced at once per batch; too much concurrency may trigger rate limiting',
+  apiKeyConfirmBeforeDeleteHint: 'Ask for confirmation before deleting an API Key',
+  apiKeyTipStartup:
+    'When first enabled, or if the interval has passed since the last sync, a round runs automatically after the app starts; progress and the wait countdown show in the top progress bar and can be stopped at any time.',
+  apiKeyTipOrder:
+    'Auto sync starts from the least recently checked Keys; Keys with invalid credentials are skipped.',
+  apiKeyTipUsageApi:
+    "All three usage APIs return the same quota: the Management API is what Kiro IDE uses with API Keys and is the default; REST can only query the Key's own region, and CBOR goes through the web portal. With REST or CBOR selected, if the API rejects the request (400 / 401 / 403), it automatically queries again with the Management API.",
+  apiKeyTipSkipExhausted:
+    '"Skip when used up" applies to auto sync and full refreshes with nothing selected: Keys whose used credits have reached the total quota before the reset time are skipped. Refreshing selected Keys or a single card is not affected; refresh manually once after upgrading the subscription or adding quota.',
+  apiKeyTipThrottle:
+    'The rate limit applies to both manual and auto sync, independent of concurrency: once the set count is reached, it waits for in-flight requests to return and then pauses. If the previous round is still running when the next one is due, that round is skipped and postponed to the next interval.',
+  apiKeyTipMissedRounds:
+    'Rounds missed while the window is minimized to the tray or the computer is asleep run automatically afterwards.',
+  apiKeyTipFailure:
+    'If a sync fails, the last successful subscription and quota are kept and only the error status is updated.',
+
+  // ============ Network proxy ============
+  proxyTitle: 'Network proxy',
+  proxyEnabled: 'Enable proxy',
+  proxyUrl: 'Proxy URL',
+  proxySaved: 'Proxy URL saved',
+  proxyTipFormat:
+    'Supports http / https / socks5 / socks5h, optionally with a username and password, e.g. socks5h://username:password@host:port; without a protocol it is treated as http, e.g. 127.0.0.1:7890.',
+  proxyTipProxied:
+    'Requests that use the proxy: account token refresh, credit usage and subscription queries, online sign-in, account and API Key health check chats, API Key usage sync, API Key requests, local proxy forwarding to upstream, web search, network check, and checking for and downloading app updates.',
+  proxyTipDirect: 'The API Key gateway connects directly when the cloud relay is off. The built-in browser uses the system proxy.',
+  proxyTipFallback:
+    'When the switch is off or the URL is empty, it falls back to the HTTPS_PROXY / HTTP_PROXY environment variables, or connects directly if neither is set.',
+  proxyTipSocks:
+    'socks5 and socks5h behave the same: target domains are resolved by the proxy and no DNS lookup happens locally. If the username or password contains special characters such as @ : /, URL-encode them first (e.g. @ becomes %40).',
+  proxyTipApply:
+    'Takes effect as soon as it is saved, no restart needed; see the actual exit IP in "Tools → Network check".',
+
+  cloudTitle: 'Cloud sign-in, import, models and chat',
+  cloudEnabled: 'Enable cloud relay',
+  cloudConfirmTitle: 'Before you enable the relay',
+  cloudAcknowledge: 'Confirm and enable',
+  cloudScope: 'Online sign-in, adding or importing accounts and API keys, model queries and chat will use the following relay.',
+  cloudReconfirm: 'Editing or deleting the current URL turns off the relay. Check the URL and mode when enabling it again.',
+  cloudToggleFailed: 'Could not change the relay settings. Check the current URL and try again.',
+  cloudUrl: 'Cloud URL',
+  cloudTest: 'Test connection',
+  cloudInvalid: 'Enter an HTTPS URL with an optional port. Omit credentials, paths and parameters.',
+  cloudSaved: 'Cloud URL saved',
+  cloudSaveFailed: 'Could not save cloud URL',
+  cloudConnected: 'Connected to Kiro through the relay in {ms} ms',
+  cloudFailed: 'Could not reach Kiro. Check your network or try a different relay.',
+  cloudOfficial: 'Official',
+  cloudRelay: 'Relay',
+  cloudDirect: 'Direct',
+  cloudRelayHint: 'This relay uses two layers of TLS. The app connects to the relay over HTTPS and then establishes an encrypted connection to Kiro or AWS, so the backend cannot decrypt your tokens, API keys or chat.',
+  cloudDirectHint: 'A direct backend decrypts your tokens, API keys and chat so requests can be traced precisely. Traffic is transmitted over HTTPS and end-to-end encryption.',
+  cloudCustom: 'Custom',
+  cloudAdd: 'Add cloud URL',
+  cloudEdit: 'Edit cloud URL',
+  cloudEditHint: 'The new URL replaces the original only after it passes the connection test.',
+  cloudDelete: 'Delete cloud URL',
+  cloudDeleteConfirm: 'Delete the custom URL {url}?',
+  cloudDeleteActive: 'This URL is in use. Deleting it will turn off the relay and restore the default URL {url}.',
+  cloudDeleted: 'Cloud URL deleted',
+  cloudDeleteFailed: 'Could not delete the cloud URL',
+  cloudDuplicate: 'This URL is already in the list. Select it there.',
+  cloudTesting: 'Testing connection',
+  cloudAddHint: 'After a successful connection test, the URL is added to the list. Select it and confirm to enable it.',
+  cloudHint: 'Select a URL and confirm to save it and enable the relay together. Click Add next to Custom to add your own relay.',
+  cloudPrivacy: 'Both modes use two layers of TLS. Only sign-in, adding or importing accounts and API keys, model queries and chat use the relay. Routine token refresh and usage checks use local network settings.',
+
+  // ============ Built-in browser ============
+  browserTitle: 'Built-in browser',
+  browserLocale: 'Browser region',
+  browserLocaleCustom: 'Custom…',
+  browserLocaleRestartHint: 'Restart the app after changing the region for it to take full effect',
+  customLocaleTag: 'Custom tag',
+  customLocalePlaceholder: 'e.g. zh-Hant-HK',
+  customLocaleCurrent: 'In effect: {locale}',
+  browserTipScope:
+    'Applies to every web page opened in the app (including "Kiro website" and the windows it opens). It sets Accept-Language and the page region, which affect the display language and price currency.',
+  browserTipSearch:
+    'The dropdown is searchable by region name or language tag; choose "Custom" to enter any BCP 47 tag.',
+  browserTipApply:
+    'Accept-Language takes effect as soon as it is saved; navigator.language inside pages is set by Chromium launch flags and needs an app restart.',
+  browserTipIndependent:
+    "Does not change this app's own interface language, nor the AWS region your accounts belong to.",
+
+  // ============ Batch import ============
+  importTitle: 'Batch import',
+  importConcurrency: 'Concurrency',
+  importConcurrencyHint: 'Number of accounts verified at once; too high may trigger API rate limiting',
+  importTipRange:
+    'The recommended range is 10-100. Too high may cause many "Verification failed" results; too low makes importing slower.',
+  importTipBatches:
+    'Thousands of entries are verified in batches at this concurrency instead of sending every request at once.',
+  importTipIndependent: 'Independent of the concurrency under "Account refresh"; neither affects the other.',
+
+  // ============ System tray ============
+  trayTitle: 'System tray',
+  trayEnabled: 'Enable tray',
+  trayEnabledHint: 'Show an icon in the system tray',
+  closeAction: 'Close button',
+  closeActionHint: 'What happens when you click the close button',
+  closeAsk: 'Ask every time',
+  closeMinimize: 'Minimize to tray',
+  closeQuit: 'Quit the app',
+  trayTipDoubleClick: 'Double-click the tray icon to show the main window',
+  trayTipRightClick: 'Right-click the tray icon to show the menu',
+  trayTipMenu: 'The tray menu shows the current account info and usage',
+
+  // ============ Data management ============
+  dataTitle: 'Data management',
+  dataDir: 'Data folder',
+  importExport: 'Import / Export',
+  exportData: 'Export data',
+  importData: 'Import data',
+  resetData: 'Reset',
+  backupScope:
+    'accounts, Kiro API Keys, usage history of accounts and API Keys, and local proxy API Keys',
+  dataTipExportScope:
+    'Exported content: {scope}. Settings, reverse proxy listener config and the like are not included.',
+  dataTipPlaintext:
+    'Exports to a plaintext .json file containing account credentials and all kinds of API Keys. Keep it safe and do not share it.',
+  dataTipImport:
+    'Import only accepts .json files exported by this app. It replaces the matching accounts, API Keys, usage history and reverse proxy API Keys on this machine and leaves other data unchanged; the app restarts automatically when done. Files in the backup folder can be imported directly too.',
+  dataTipReset:
+    'Reset first restores the external config this app changed (Machine ID, Kiro IDE endpoint, auto-approve AI actions, desktop agents it wrote), then clears all data, logs, history and the backup folder, just like a fresh install. The app restarts automatically when done.',
+  exportFailed: 'Export failed',
+  exported: 'Data exported',
+  readBackupFailed: 'Failed to read the backup',
+  importAccounts: '{count} account(s)',
+  importApiKeys: '{count} Kiro API Key(s)',
+  importProxyKeys: '{count} reverse proxy API Key(s)',
+  importUsageHistory: 'usage history',
+  listSeparator: ', ',
+  importExportedAt: 'Exported at: {time}',
+  importExportedAtVersion: 'Exported at: {time} (v{version})',
+  importIncludes: 'Includes: {items}',
+  importNothing: 'nothing importable',
+  importReplaceNote:
+    'Parts included in the file replace the matching data on this machine; parts not included, along with settings and other data, stay unchanged. The app restarts automatically when done.',
+  importNewerSchema:
+    'This file comes from a newer version of the app. Parts this version understands are imported as usual; the rest is ignored.',
+  importOk: 'Import and restart',
+  importFailed: 'Import failed',
+  resetContent:
+    'Deletes all accounts, API Keys, settings, local proxy config and reverse proxy API Keys, logs, history and every backup in the backup folder, just like a fresh install.',
+  resetIrreversible: 'This cannot be undone. The app restarts automatically when done.',
+  resetOk: 'Confirm reset',
+  resetFailed: 'Reset failed',
+
+  // ============ Scheduled backup ============
+  backupTitle: 'Scheduled backup',
+  backupEnabledHint:
+    'When on, backs up silently on the schedule below; the content is identical to "Export data"',
+  backupCycle: 'Schedule',
+  backupHourUnit: 'h',
+  backupMinuteUnit: 'min',
+  monthDay: 'Day {day}',
+  backupNextRun: '· Next run {time}',
+  backupKeep: 'Keep',
+  backupKeepPrefix: 'Latest',
+  backupKeepSuffix: 'copies',
+  backupKeepHint: 'Older backups beyond this number are deleted after the next backup',
+  backupDir: 'Backup folder',
+  backupStatus: 'Last backup: {last} · {count} kept',
+  backupLastError: '({error})',
+  backupNever: 'Never backed up',
+  backupLastFailed: '{time} (failed)',
+  backupNow: 'Back up now',
+  openBackupDir: 'Open backup folder',
+  backupFailed: 'Backup failed',
+  backupFailedReason: 'Backup failed: {error}',
+  backupDone: 'Backed up to the backup folder',
+  backupTipContent:
+    'Backup files are identical to "Export data" (plaintext .json) and also contain credentials. Keep them safe.',
+  backupTipMissed:
+    'A backup missed while the app was closed or the computer was asleep runs once at the next startup or wake-up, not once for every missed run.'
+} satisfies Namespace<'settings'>

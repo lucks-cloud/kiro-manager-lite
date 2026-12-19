@@ -5,16 +5,20 @@
 //  1. 系统提示不能塞进 currentMessage.content。Kiro 会把整段当成用户这一轮说的话，
 //     模型于是复述系统提示。要放进 history 的第一对（user=系统提示 +
 //     assistant="I will follow these instructions."），行为才和 IDE 一致。
-//  2. history 里不能出现结构化的 toolUses / toolResults 配对以外的残留：
-//     Kiro 对没有对应结果的 toolUse 直接 400。所以只保留「最后一轮 assistant 的
-//     toolUses + 当前消息的 toolResults」这一对，更早的工具轮次压成文本叙述。
+//  2. history 只追加、不改写：每条 assistant 保留结构化 toolUses，每条 user 保留结构化
+//     toolResults，客户端发来的同一条消息每次都转成完全相同的样子。上游的提示缓存按内容前缀匹配
+//     （命中部分约按一成计费），request N 的 history 加上它的当前消息和模型回复，
+//     必须正好是 request N+1 history 的前缀才能命中（见 buildStructuredTurns）。
+//     Kiro 对配不上对的 toolUse / toolResult 直接 400，所以逐条按「紧邻的上一条 assistant」校正配对，
+//     而不是把旧的工具轮次压成文本。只有「禁用工具调用」时才压成文本（见 buildFlattenedTurns）。
 //  3. 工具名只能是字母、数字、下划线、短横且不超过 64 字符，不合规的转换后在响应里还原成原名，
-//     否则客户端认不出自己的工具（见 shortenToolName）。
-//  4. 空内容也会 400，用占位符顶上。
+//     否则客户端认不出自己的工具（见 shortenToolName）。toolUseId 同理（见 kiroToolUseId）。
+//  4. user 消息空内容会 400，用占位符顶上。
 import { createHash, randomUUID } from 'crypto'
 import type { ServerResponse } from 'http'
 import { estimateTokens } from '../shared/proxyModels'
 import { log } from './logger'
+import { anthropicSessionHint, dropBillingHeader, openAiSessionHint } from './proxySession'
 import { localDate } from './utils'
 
 // ============ 中立消息结构 ============
@@ -44,7 +48,7 @@ export interface NormMessage {
   toolResults: NormToolResult[]
 }
 
-export interface NormTool {
+interface NormTool {
   name: string
   description: string
   schema: Record<string, unknown>
@@ -144,9 +148,15 @@ export interface NormalizedRequest {
    * { namespace, name }；custom 工具的参数是整段文本，要还原成 custom_tool_call。
    */
   toolOrigins?: Map<string, ToolOrigin>
+  /**
+   * 客户端在请求体里自带的会话标识（Claude Code 的 metadata.user_id 里的 session UUID、
+   * OpenAI 客户端的 prompt_cache_key）。只用于本地选号与派生 conversationId，不转发给上游，
+   * 见 proxySession.resolveSession。
+   */
+  sessionHint?: string
 }
 
-export interface ToolOrigin {
+interface ToolOrigin {
   name: string
   namespace?: string
   /** custom 工具：参数是一整段自由文本，Kiro 侧包成 {input: string} */
@@ -155,11 +165,24 @@ export interface ToolOrigin {
 
 /** 空内容占位：Kiro 对空字符串直接 400 */
 const EMPTY_TEXT = '.'
+/**
+ * 历史 assistant 消息没有正文（只有 toolUses）时的 content：空字符串。
+ * kiro.rs 实测（EMPTY_ASSISTANT_CONTENT_PLACEHOLDER）：Claude 系与 gpt-5.x 系都接受 ""；
+ * 不用单个空格，历史里大量「空格 + 工具调用」的轮次会让 gpt-5.x 在调用前先照抄一个空格再跟一串乱码。
+ */
+const EMPTY_ASSISTANT_TEXT = ''
 const IMAGE_ONLY_TEXT = 'Please analyze the attached image.'
 const TOOL_IMAGE_PLACEHOLDER = '[Tool returned an image, see attachment]'
+/** 调用没拿到结果（客户端中途取消、并行调用只回了一部分）时补的 error 结果 */
+const CANCELLED_TOOL_RESULT = 'Tool call was cancelled before it returned a result.'
+/** 历史里用过、这次没带定义的工具的占位描述（与 kiro.rs create_placeholder_tool 一致） */
+const PLACEHOLDER_TOOL_DESC =
+  'Unavailable: this tool appeared earlier in the conversation but is not available now. Do not call it.'
 const PRIMING_REPLY = 'I will follow these instructions.'
 /** 工具名上限，超了缩短并在响应里还原 */
 const TOOL_NAME_LIMIT = 64
+/** toolUseId 上限，超了或含非法字符的按哈希映射（见 kiroToolUseId） */
+const TOOL_USE_ID_LIMIT = 64
 /** 工具描述上限，超长部分会被上游拒绝 */
 const TOOL_DESC_LIMIT = 10_000
 /** 请求体上限的缺省值，与 DEFAULT_PROXY_CONFIG.payloadLimitKB 一致；实际用的是调用方传入的配置值 */
@@ -199,11 +222,15 @@ function normalizeImageFormat(raw: string): string {
 // ============ Anthropic → 中立结构 ============
 
 /** system 可以是字符串，也可以是 [{type:'text',text}] */
+/**
+ * 系统提示拼成一段文本。Claude Code 把计费头作为单独的第一个块发来，
+ * 每个请求的校验值都不同，逐块去掉开头的计费头，前缀才稳定（原因见 proxySession.dropBillingHeader）。
+ */
 function anthropicSystem(value: unknown): string {
-  if (typeof value === 'string') return value
+  if (typeof value === 'string') return dropBillingHeader(value)
   if (!Array.isArray(value)) return ''
   return value
-    .map((block) => str(asRecord(block)?.text))
+    .map((block) => dropBillingHeader(str(asRecord(block)?.text)))
     .filter(Boolean)
     .join('\n')
 }
@@ -363,7 +390,8 @@ export function normalizeAnthropicRequest(body: Record<string, unknown>): Normal
         ? thinkingField.budget_tokens
         : undefined,
     serverSearchQuery,
-    serverSearch
+    serverSearch,
+    sessionHint: anthropicSessionHint(body.metadata)
   }
 }
 
@@ -469,14 +497,15 @@ export function normalizeOpenAiRequest(body: Record<string, unknown>): Normalize
           ? body.max_completion_tokens
           : undefined,
     thinking: str(body.reasoning_effort) !== '' && body.reasoning_effort !== 'none',
-    effort: str(body.reasoning_effort) || undefined
+    effort: str(body.reasoning_effort) || undefined,
+    sessionHint: openAiSessionHint(body)
   }
 }
 
 // ============ 中立结构 → Kiro payload ============
 
 /** 工具名缩短后的还原表：短名 → 原名 */
-export type ToolNameMap = Map<string, string>
+type ToolNameMap = Map<string, string>
 
 /**
  * 工具名转成 Kiro 接受的形式，原名记进 map，响应里再还原。
@@ -497,6 +526,21 @@ function shortenToolName(name: string, map: ToolNameMap): string {
   // 原名不用转换的也登记（还原时原样返回）：先出现 a_b、后出现 a.b 时才能检测到撞名
   map.set(safe, name)
   return safe
+}
+
+/**
+ * toolUseId 转成 Kiro 接受的形式：1–64 个字母、数字、下划线或短横。
+ *
+ * 别家模型生成的 id 常不合规（带点号、冒号、竖线、空格，或超长），进了历史之后上游回
+ * 400 "Invalid tool use format." / TOOL_SCHEMA_INVALID（kiro.rs 0.9.11 #186 的实测）。
+ * 不合规的映射成 toolu_ + 原 id 的 SHA-256 前 58 位（共 64 字符），与 kiro.rs 的 map_tool_use_id_for_kiro 相同：
+ * 同一个原 id 永远得到同一个结果，toolUses 与配对的 toolResults 各自映射也能对上，历史前缀跨请求不变。
+ * 只作用于发给上游的历史与结果；Kiro 新生成的调用 id 本身合规，原样回给客户端，不需要还原。
+ */
+function kiroToolUseId(id: string): string {
+  if (/^[A-Za-z0-9_-]{1,64}$/.test(id)) return id
+  const digest = createHash('sha256').update(id).digest('hex')
+  return `toolu_${digest.slice(0, TOOL_USE_ID_LIMIT - 'toolu_'.length)}`
 }
 
 /** 补齐 Kiro 要求的 JSON Schema 形状：缺 type / properties 会被拒 */
@@ -531,8 +575,10 @@ function buildTools(
 
   /*
    * 历史里用过但这次没带定义的工具要补占位定义。
-   * Kiro 要求 history 引用的工具名必须在 tools 里出现，否则 400；
-   * Claude Code 在后续轮次里经常只带当前需要的工具。
+   * Kiro 要求 history 引用的工具名必须在 tools 里出现，否则 400（Kiro 比较工具名时不分大小写）；
+   * Claude Code 在后续轮次里经常只带当前需要的工具，MCP 工具也可能中途被卸载。
+   * 描述写明「不可用、别调」：占位定义也是工具，不写清楚模型会去调一个客户端已经没有的工具。
+   * 顺序是客户端声明的在前、占位的按历史里第一次出现的顺序在后，同样的输入总是得到同样的列表。
    */
   for (const raw of historyToolNames) {
     const name = shortenToolName(raw, map)
@@ -541,7 +587,7 @@ function buildTools(
     out.push({
       toolSpecification: {
         name,
-        description: 'Tool used in conversation history',
+        description: PLACEHOLDER_TOOL_DESC,
         inputSchema: {
           json: { type: 'object', properties: {}, required: [], additionalProperties: true }
         }
@@ -569,7 +615,8 @@ function mergeMessages(messages: NormMessage[]): NormMessage[] {
 }
 
 /**
- * 工具结果压成可读文本，供历史里的旧轮次使用。
+ * 工具结果压成可读文本。用在三处：禁用工具调用时的全部工具轮次（buildFlattenedTurns）、
+ * 结构化模式里配不上对的孤立结果（pairToolTurns）、裁剪历史后失去配对的结果（truncateHistory）。
  * 工具名只标在 user 侧的结果上：assistant 侧一旦出现「调用了某工具」的文本，
  * 模型会照着历史把这段文字当回复输出，而不是发起真正的结构化工具调用。
  */
@@ -619,7 +666,8 @@ interface HistoryTail {
 }
 
 /**
- * 历史拼好后的最后一道整理，保证发给 Kiro 的 history 满足它的硬性要求，同时不给模型留下可模仿的坏样本：
+ * 压成文本的历史（只用于禁用工具调用，见 buildFlattenedTurns）拼好后的最后一道整理，
+ * 保证发给 Kiro 的 history 满足它的硬性要求，同时不给模型留下可模仿的坏样本：
  *
  *  1. 去掉空壳 assistant 轮次（只剩「.」占位、没有结构化 toolUses）。
  *     这类轮次多是工具调用被拍平后留下的，长会话里攒上几十条，模型会照着学成「什么都不说」，
@@ -677,86 +725,217 @@ function uniqueById<T extends { toolUseId: string }>(items: T[]): T[] {
   })
 }
 
-export interface BuiltPayload {
-  payload: Record<string, unknown>
-  toolNameMap: ToolNameMap
-  /** 估算的输入 token，上游没回 contextUsage 时用它兜底 */
-  estimatedInputTokens: number
+// ============ history：结构化（默认）与压成文本（禁用工具调用） ============
+
+/** 当前消息与 history 的拼装结果（history 由各函数直接追加到传入的数组上） */
+interface Turns {
+  content: string
+  images: KiroImage[]
+  toolResults: NormToolResult[]
+  tools: Record<string, unknown>[]
+}
+
+/** 一条工具结果的全部文本，用来认出原样重发的结果 */
+function resultText(result: NormToolResult): string {
+  return result.content.map((c) => c.text).join('\n')
 }
 
 /**
- * 拼出 generateAssistantResponse 的请求体。
- *
- * @param modelId 已映射好的 Kiro 模型 id；'auto' 表示交给 Kiro 选，不带 modelId
+ * 结构化模式的消息预处理。每条消息只看它自己，不看它在第几轮：
+ *  - assistant 正文去掉「[Called tool …]」污染；
+ *  - toolUses 与 toolResults 的 id 按 kiroToolUseId 映射，两边各自映射也能对上；
+ *  - 去掉空壳 assistant（没有正文也没有调用，多是只剩思考内容的轮次）：长会话里攒多了，
+ *    模型会照着学成「什么都不说」；
+ *  - 相邻同角色合并（Kiro 要求严格交替），去掉空壳后挨在一起的 user 也在这一步合并。
+ * 拷贝出新对象，不改 request.messages：搜索循环会往里追加再重建一次，裁剪历史时也会改写结果文本。
  */
-export function buildKiroPayload(
-  request: NormalizedRequest,
-  modelId: string,
-  profileArn?: string,
-  /** 推理档位等按模型 schema 拼好的字段，放在请求体根级（见 kiroChat.buildPayload 的实测说明） */
-  additionalModelRequestFields?: Record<string, unknown>,
-  /** 请求体上限（字节），来自配置的 payloadLimitKB */
-  maxPayloadBytes: number = DEFAULT_PAYLOAD_BYTES
-): BuiltPayload {
-  const toolNameMap: ToolNameMap = new Map()
-  const merged = mergeMessages(request.messages)
-
-  // 末尾是 assistant（prefill）时截到最后一条 user：Kiro 不支持预填回复
-  let list = merged
-  const lastUserIndex = merged.map((m) => m.role).lastIndexOf('user')
-  if (merged.length && merged[merged.length - 1].role !== 'user' && lastUserIndex >= 0) {
-    list = merged.slice(0, lastUserIndex + 1)
+function prepareStructuredMessages(messages: NormMessage[]): NormMessage[] {
+  const cleaned: NormMessage[] = []
+  for (const message of messages) {
+    if (message.role === 'assistant') {
+      const text = stripPollutedToolText(message.text)
+      if (!text.trim() && !message.toolUses.length) continue
+      cleaned.push({
+        role: 'assistant',
+        text,
+        // Kiro 的 assistantResponseMessage 不收图片
+        images: [],
+        toolUses: message.toolUses.map((tool) => ({ ...tool, toolUseId: kiroToolUseId(tool.toolUseId) })),
+        toolResults: []
+      })
+      continue
+    }
+    cleaned.push({
+      role: 'user',
+      text: message.text,
+      images: [...message.images],
+      toolUses: [],
+      toolResults: message.toolResults.map((result) => ({
+        toolUseId: kiroToolUseId(result.toolUseId),
+        content: result.content.map((c) => ({ text: c.text })),
+        status: result.status
+      }))
+    })
   }
+  return mergeMessages(cleaned)
+}
 
-  const last = list[list.length - 1] ?? emptyMessage('user')
-  // 同一 id 的重复结果只留第一条（结构化字段与文本叙述都按这份来）
-  const current = { ...last, toolResults: uniqueById(last.toolResults) }
-  const past = list.slice(0, -1)
+/**
+ * 按 Kiro 的配对规则逐条校正工具轮次（同 kiro.rs 的 filter_historical_tool_results + pair_orphaned_tool_uses）：
+ *  - user 的 toolResults 只留能对上「紧邻的上一条 assistant 的 toolUses」的，同一 id 只留第一条，按调用顺序排；
+ *    上一条 assistant 有调用缺了结果（客户端中途取消、并行调用只回了一部分），补一条 error 结果。
+ *    Kiro 要求两边一一对应，否则 400。
+ *  - 对不上的结果（孤立结果）不进结构化字段：与更早某次结果 id、内容都相同的重发直接丢
+ *    （卡在重试循环里的客户端会反复发同样的结果），其余写成文本留在这条消息里，不悄悄丢内容。
+ *  - 同一 toolUseId 在整段对话里只认第一次出现的调用：id 重复时分不清结果是给哪一次的，
+ *    后面那次按没有调用处理，它的结果按上一条规则当孤立结果。
+ *
+ * 每条消息的结果只取决于它自己和它前面的消息，与它是不是最后一轮无关：
+ * request N 的当前消息到了 request N+1 变成历史，转出来还是同一个样子，前缀才稳定。
+ * 入参必须已严格交替且以 user 开头（见 buildStructuredTurns）。
+ */
+function pairToolTurns(messages: NormMessage[]): NormMessage[] {
+  const out: NormMessage[] = []
+  const seenUses = new Set<string>()
+  /** 已出现过的结果：toolUseId → 结果文本 */
+  const answered = new Map<string, string>()
+  /** toolUseId → 工具名，只含已处理过的（更早的）消息，孤立结果的文本靠它标明出处 */
+  const names = new Map<string, string>()
+  let pending: NormToolUse[] = []
 
-  const sendModelId = modelId && modelId !== 'auto' ? modelId : undefined
-  const history: Record<string, unknown>[] = []
+  for (const message of messages) {
+    if (message.role === 'assistant') {
+      const toolUses = message.toolUses.filter((tool) => {
+        if (seenUses.has(tool.toolUseId)) return false
+        seenUses.add(tool.toolUseId)
+        if (tool.name) names.set(tool.toolUseId, tool.name)
+        return true
+      })
+      out.push({ ...message, toolUses })
+      pending = toolUses
+      continue
+    }
 
-  // 系统提示作为历史第一对，而不是塞进当前消息
-  const systemText = request.system.trim()
-  if (systemText) {
+    const results = uniqueById(message.toolResults)
+    const byId = new Map(results.map((result) => [result.toolUseId, result]))
+    const toolResults = pending.map(
+      (tool): NormToolResult =>
+        byId.get(tool.toolUseId) ?? {
+          toolUseId: tool.toolUseId,
+          content: [{ text: CANCELLED_TOOL_RESULT }],
+          status: 'error'
+        }
+    )
+    const pendingIds = new Set(pending.map((tool) => tool.toolUseId))
+    const stray = results.filter(
+      (result) => !pendingIds.has(result.toolUseId) && answered.get(result.toolUseId) !== resultText(result)
+    )
+    for (const result of results) answered.set(result.toolUseId, resultText(result))
+
+    const text = message.text.trim() ? message.text : ''
+    out.push({
+      ...message,
+      text: [text, narrateToolResults(stray, names)].filter(Boolean).join('\n\n'),
+      toolResults
+    })
+    pending = []
+  }
+  return out
+}
+
+/** 结构化模式下 user 消息的 content：没有正文时用占位（Kiro 对空字符串 400） */
+function structuredUserContent(message: NormMessage): string {
+  if (message.text) return message.text
+  return message.images.length && !message.toolResults.length ? IMAGE_ONLY_TEXT : EMPTY_TEXT
+}
+
+/**
+ * 结构化 history（默认）。为什么要这样做：
+ *
+ * 上游的提示缓存按内容前缀匹配，同一段对话的下一次请求只有前缀逐字不变才能命中（命中部分约按一成计费）。
+ * 以前只保留最后一对结构化工具调用，更早的工具轮次压成文本、空壳轮次删掉再合并相邻 user，
+ * 于是 request N 里还是结构化的那一轮，到了 request N+1 就变成文本并进了上一条 user，
+ * 前缀从那一轮起就变了，系统提示之后的部分几乎永远命中不了。
+ *
+ * 现在 history 只追加：每条消息只按它自己和它前面的消息转换（见 prepareStructuredMessages、pairToolTurns），
+ * request N 的 history + 当前消息 + 模型回复，正好是 request N+1 history 的前缀。
+ * Kiro 的硬性要求都用结构化的办法满足，不靠压成文本：
+ *  - 严格交替、从 user 开始、以 assistant 收尾：相邻同角色已合并；assistant 打头时补一条占位 user；
+ *    末尾的 assistant（prefill）已由调用方截掉，末尾连续的 user 已合并成当前消息。
+ *  - toolUse / toolResult 一一配对：见 pairToolTurns。
+ *  - history 引用的工具名必须有定义：没带定义的补占位定义，放在当前消息的 tools 里（不在 history 里）。
+ */
+function buildStructuredTurns(
+  history: Record<string, unknown>[],
+  past: NormMessage[],
+  last: NormMessage,
+  declaredTools: NormTool[],
+  sendModelId: string | undefined,
+  toolNameMap: ToolNameMap
+): Turns {
+  const turns = past[0]?.role === 'assistant' ? [emptyMessage('user'), ...past] : past
+  // 客户端消息里一条 user 都没有（只有 assistant）时，把它的正文当成这一轮的输入
+  const current = last.role === 'user' ? last : { ...emptyMessage('user'), text: last.text }
+  const paired = pairToolTurns([...turns, current])
+  const now = paired.pop() ?? emptyMessage('user')
+
+  // 历史里引用到的所有工具名，按第一次出现的顺序
+  const referenced = new Set<string>()
+  for (const message of paired) {
+    for (const tool of message.toolUses) referenced.add(tool.name)
+  }
+  // 先登记客户端声明的工具再渲染历史：同一个原名缩短后与声明里的一致
+  const tools = buildTools(declaredTools, [...referenced], toolNameMap)
+
+  for (const message of paired) {
+    if (message.role === 'user') {
+      history.push({
+        userInputMessage: {
+          content: structuredUserContent(message),
+          ...(sendModelId ? { modelId: sendModelId } : {}),
+          origin: 'AI_EDITOR',
+          ...(message.images.length ? { images: message.images } : {}),
+          ...(message.toolResults.length
+            ? { userInputMessageContext: { toolResults: message.toolResults } }
+            : {})
+        }
+      })
+      continue
+    }
     history.push({
-      userInputMessage: {
-        content: systemText,
-        ...(sendModelId ? { modelId: sendModelId } : {}),
-        origin: 'AI_EDITOR'
+      assistantResponseMessage: {
+        content: message.text.trim() ? message.text : EMPTY_ASSISTANT_TEXT,
+        ...(message.toolUses.length
+          ? {
+              toolUses: message.toolUses.map((tool) => ({
+                toolUseId: tool.toolUseId,
+                name: shortenToolName(tool.name, toolNameMap),
+                input: tool.input
+              }))
+            }
+          : {})
       }
     })
-    history.push({ assistantResponseMessage: { content: PRIMING_REPLY } })
   }
 
-  /*
-   * 结构化的工具配对只保留一对：上一条 assistant 的 toolUses + 当前消息的 toolResults。
-   * Kiro 要求两边的 id 一一对应，否则 400；其余历史里的工具轮次一律压成文本。
-   *
-   * 配对按 id 校正而不是要求完全一致：
-   *  - 同一 id 的重复结果只留第一条；
-   *  - 不属于上一条 assistant 的结果不进结构化字段（仍以文本形式留在当前消息里）；
-   *  - 上一条 assistant 有调用缺了结果（客户端中途取消、并行调用只回了一部分），
-   *    补一条 error 结果，而不是让整轮退化成文本。
-   * 只要有一条结果对得上就保留结构化，模型才能接着这一轮工具调用往下走。
-   */
-  const lastAssistant = past[past.length - 1]?.role === 'assistant' ? past[past.length - 1] : undefined
-  const pendingUses = request.toolsDisabled
-    ? []
-    : uniqueById((lastAssistant?.toolUses ?? []).filter((t) => t.toolUseId))
-  const pendingIds = new Set(pendingUses.map((t) => t.toolUseId))
-  const answered = uniqueById(current.toolResults.filter((r) => pendingIds.has(r.toolUseId)))
-  const keepStructured = answered.length > 0
-  const structuredResults: NormToolResult[] = keepStructured
-    ? pendingUses.map(
-        (tool) =>
-          answered.find((r) => r.toolUseId === tool.toolUseId) ?? {
-            toolUseId: tool.toolUseId,
-            content: [{ text: 'Tool call was cancelled before it returned a result.' }],
-            status: 'error'
-          }
-      )
-    : []
+  return { content: structuredUserContent(now), images: now.images, toolResults: now.toolResults, tools }
+}
+
+/**
+ * 禁用工具调用时的 history：工具轮次全部压成文本（以前所有请求都走这条路，现在只留给这个模式）。
+ *
+ * 禁用时一个工具定义都不发（占位定义也是工具，模型看到了就能调），
+ * 结构化的 toolUses 会引用没有定义的工具名，Kiro 直接 400，所以只能丢掉调用、把结果写成文本。
+ * 这样会改写旧轮次，前缀跨请求会变、缓存难命中，但禁用工具本来少见，换来的是请求一定合法。
+ */
+function buildFlattenedTurns(
+  history: Record<string, unknown>[],
+  past: NormMessage[],
+  last: NormMessage,
+  sendModelId: string | undefined
+): Turns {
+  // 同一 id 的重复结果只留第一条
+  const current = { ...last, toolResults: uniqueById(last.toolResults) }
 
   // toolUseId → 工具名，旧轮次的结果文本靠它标明出自哪个工具
   const toolNames = new Map<string, string>()
@@ -777,54 +956,111 @@ export function buildKiroPayload(
       })
       continue
     }
-
-    const toolUses = message === lastAssistant && keepStructured ? pendingUses : []
-    // 不保留结构化 toolUses 时直接丢弃，不写成文本（工具名已标在对应的结果文本上）
-    const content = stripPollutedToolText(message.text) || EMPTY_TEXT
-    history.push({
-      assistantResponseMessage: {
-        content,
-        ...(toolUses.length
-          ? {
-              toolUses: toolUses.map((tool) => ({
-                toolUseId: tool.toolUseId,
-                name: shortenToolName(tool.name, toolNameMap),
-                input: tool.input
-              }))
-            }
-          : {})
-      }
-    })
+    // 调用直接丢弃，不写成文本（工具名已标在对应的结果文本上）
+    history.push({ assistantResponseMessage: { content: stripPollutedToolText(message.text) || EMPTY_TEXT } })
   }
 
-  const currentExtra = normalizeHistory(history, sendModelId)
+  const tail = normalizeHistory(history, sendModelId)
+  return {
+    content: [tail.text, userContent(current, toolNames)].filter(Boolean).join('\n\n'),
+    images: [...tail.images, ...current.images],
+    toolResults: [],
+    tools: []
+  }
+}
 
-  /*
-   * 禁用工具时一个定义都不发：占位定义也是工具，模型看到了就能调。
-   * 只有保留下来的结构化 toolUses 会引用工具名，只需为它们补占位定义；
-   * 已压成文本的旧轮次不引用任何工具，不必把客户端已经撤掉的工具再挂回去。
+/** 估算一条消息的输入 token：正文、工具结果、调用参数，图片按固定值 */
+function messageTokens(message: NormMessage): number {
+  let sum = estimateTokens(message.text) + (message.images.length ? 800 : 0)
+  for (const result of message.toolResults) sum += estimateTokens(resultText(result))
+  for (const tool of message.toolUses) sum += estimateTokens(JSON.stringify(tool.input))
+  return sum
+}
+
+interface BuiltPayload {
+  payload: Record<string, unknown>
+  toolNameMap: ToolNameMap
+  /** 估算的输入 token，上游没回 contextUsage 时用它兜底 */
+  estimatedInputTokens: number
+}
+
+/**
+ * 拼出 generateAssistantResponse 的请求体。
+ *
+ * @param modelId 已映射好的 Kiro 模型 id；'auto' 表示交给 Kiro 选，不带 modelId
+ */
+export function buildKiroPayload(
+  request: NormalizedRequest,
+  modelId: string,
+  profileArn?: string,
+  /** 推理档位等按模型 schema 拼好的字段，放在请求体根级（见 kiroChat.buildPayload 的实测说明） */
+  additionalModelRequestFields?: Record<string, unknown>,
+  /** 请求体上限（字节），来自配置的 payloadLimitKB */
+  maxPayloadBytes: number = DEFAULT_PAYLOAD_BYTES,
+  /**
+   * 会话级固定的 conversationId / agentContinuationId（见 proxySession.resolveSession）。
+   * 官方 IDE 同一会话复用同一个 conversationId；不传时每次随机（测试对话、内部子请求）。
    */
-  const referencedNames = keepStructured ? pendingUses.map((t) => t.name).filter(Boolean) : []
-  const tools = request.toolsDisabled ? [] : buildTools(request.tools, referencedNames, toolNameMap)
+  sessionIds?: { conversationId: string; agentContinuationId: string }
+): BuiltPayload {
+  const toolNameMap: ToolNameMap = new Map()
+  /*
+   * 禁用工具调用时没有任何工具定义，结构化的工具轮次发不出去，只能压成文本（见 buildFlattenedTurns）；
+   * 其余情况一律结构化、只追加（见 buildStructuredTurns）。
+   */
+  const structured = !request.toolsDisabled
+  const merged = structured ? prepareStructuredMessages(request.messages) : mergeMessages(request.messages)
+
+  // 末尾是 assistant（prefill）时截到最后一条 user：Kiro 不支持预填回复。末尾连续的 user 已在合并时并成一条
+  let list = merged
+  const lastUserIndex = merged.map((m) => m.role).lastIndexOf('user')
+  if (merged.length && merged[merged.length - 1].role !== 'user' && lastUserIndex >= 0) {
+    list = merged.slice(0, lastUserIndex + 1)
+  }
+
+  const last = list[list.length - 1] ?? emptyMessage('user')
+  const past = list.slice(0, -1)
+
+  const sendModelId = modelId && modelId !== 'auto' ? modelId : undefined
+  const history: Record<string, unknown>[] = []
+
+  // 系统提示作为历史第一对，而不是塞进当前消息。
+  // 计费头每个请求都不同，留着它前缀从第一个字就变了，上游缓存永远命中不了
+  const systemText = dropBillingHeader(request.system).trim()
+  if (systemText) {
+    history.push({
+      userInputMessage: {
+        content: systemText,
+        ...(sendModelId ? { modelId: sendModelId } : {}),
+        origin: 'AI_EDITOR'
+      }
+    })
+    history.push({ assistantResponseMessage: { content: PRIMING_REPLY } })
+  }
+
+  // 禁用工具时 tools 为空：一个定义都不发，占位定义也是工具，模型看到了就能调
+  const turns = structured
+    ? buildStructuredTurns(history, past, last, request.tools, sendModelId, toolNameMap)
+    : buildFlattenedTurns(history, past, last, sendModelId)
+
   const context: Record<string, unknown> = {}
-  if (tools.length) context.tools = tools
-  if (keepStructured) context.toolResults = structuredResults
+  if (turns.tools.length) context.tools = turns.tools
+  if (turns.toolResults.length) context.toolResults = turns.toolResults
 
   const userInputMessage: Record<string, unknown> = {
-    content: [currentExtra.text, userContent(current, toolNames)].filter(Boolean).join('\n\n'),
+    content: turns.content,
     ...(sendModelId ? { modelId: sendModelId } : {}),
     origin: 'AI_EDITOR',
     userInputMessageContext: context
   }
-  const currentImages = [...currentExtra.images, ...current.images]
-  if (currentImages.length) userInputMessage.images = currentImages
+  if (turns.images.length) userInputMessage.images = turns.images
 
   const payload: Record<string, unknown> = {
     conversationState: {
-      agentContinuationId: randomUUID(),
+      agentContinuationId: sessionIds?.agentContinuationId ?? randomUUID(),
       agentTaskType: 'vibe',
       chatTriggerType: 'MANUAL',
-      conversationId: randomUUID(),
+      conversationId: sessionIds?.conversationId ?? randomUUID(),
       currentMessage: { userInputMessage },
       ...(history.length ? { history } : {})
     }
@@ -842,7 +1078,7 @@ export function buildKiroPayload(
 
   const estimatedInputTokens =
     estimateTokens(systemText) +
-    list.reduce((sum, m) => sum + estimateTokens(m.text) + (m.images.length ? 800 : 0), 0) +
+    list.reduce((sum, m) => sum + messageTokens(m), 0) +
     request.tools.reduce((sum, t) => sum + estimateTokens(t.name + t.description), 0)
 
   return { payload, toolNameMap, estimatedInputTokens }
@@ -851,12 +1087,14 @@ export function buildKiroPayload(
 /**
  * 请求体过大时的裁剪，分两步，都从最旧的历史开始：
  *
- *  1. 先把历史里超长的单条消息截到 4000 字。agent 场景下撑爆体积的几乎总是
- *     某次读文件 / 跑命令的工具输出（在我们这里被压成了历史文本），
+ *  1. 先把历史里超长的正文和工具结果截到 4000 字。agent 场景下撑爆体积的几乎总是
+ *     某次读文件 / 跑命令的工具输出（结构化 toolResults 里的文本，禁用工具时是压成的结果文本），
  *     截掉它们的尾巴，对话的来龙去脉还在，比整轮丢掉损失小得多；
- *  2. 还不够，再整条丢最旧的历史。
+ *  2. 还不够，再成对丢最旧的历史（一条 user + 紧跟的 assistant），不会把一次调用和它的结果拆开。
+ *     丢完后打头那条 user 的结果对应的调用已随前一条 assistant 丢掉，留着会配不上对（Kiro 400），改写成文本。
  *
- * 上游对体积有硬限制，超了直接 400，裁历史比整轮失败好。
+ * 上游对体积有硬限制，超了直接 400，裁历史比整轮失败好。裁剪会改动前缀，这一轮的上游缓存因此命中不了，
+ * 但只在超限时才发生（默认上限 150MB，很少碰到）。
  * 系统提示那一对和最后 4 条始终保留，当前这一轮不动。
  */
 function truncateHistory(payload: Record<string, unknown>, maxBytes: number): void {
@@ -872,29 +1110,36 @@ function truncateHistory(payload: Record<string, unknown>, maxBytes: number): vo
   /*
    * 只整份序列化一次，之后按增量记账：载荷可能有几 MB，
    * 每改一条就重新 JSON.stringify 整份，是 O(消息数 × 载荷大小)，会卡住主线程好几秒。
-   * 两种改动的字节差都能精确算出：
-   *  - 改 content：只有这个字符串的 JSON 表示变了；
-   *  - 删一对历史：删掉的是这两条的 JSON 加上各自后面的逗号（后面一定还有至少 4 条）。
+   * 几种改动的字节差都能精确算出：
+   *  - 改一个字符串字段（正文、结果文本）：只有这个字符串的 JSON 表示变了；
+   *  - 删一对历史：删掉的是这两条的 JSON 加上各自后面的逗号（后面一定还有至少 4 条）；
+   *  - 改写打头那条 user：只算这一条前后的差。
    */
   let bytes = json(payload)
   if (bytes <= maxBytes) return
 
-  // 第一步：截断超长的旧消息。最后 4 条是模型最需要的上下文，不截
+  // 第一步：截断超长的旧正文与工具结果。最后 4 条是模型最需要的上下文，不截
   let truncated = 0
-  for (let i = hasPriming; i < history.length - 4; i++) {
-    const message =
-      asRecord(history[i].userInputMessage) ?? asRecord(history[i].assistantResponseMessage)
-    const content = str(message?.content)
-    if (!message || content.length <= HISTORY_TRUNCATE_CHARS) continue
-    const next =
-      `${content.slice(0, HISTORY_TRUNCATE_CHARS)}\n\n[Truncated by proxy: original ${content.length} chars]`
-    bytes += json(next) - json(content)
-    message.content = next
+  /** 截断 holder[key] 这个字符串字段（不超长或已降到上限以内时不动） */
+  const cut = (holder: Record<string, unknown> | null, key: string): void => {
+    const text = str(holder?.[key])
+    if (!holder || bytes <= maxBytes || text.length <= HISTORY_TRUNCATE_CHARS) return
+    const next = `${text.slice(0, HISTORY_TRUNCATE_CHARS)}\n\n[Truncated by proxy: original ${text.length} chars]`
+    bytes += json(next) - json(text)
+    holder[key] = next
     truncated++
-    if (bytes <= maxBytes) break
+  }
+  for (let i = hasPriming; i < history.length - 4 && bytes > maxBytes; i++) {
+    const user = asRecord(history[i].userInputMessage)
+    cut(user ?? asRecord(history[i].assistantResponseMessage), 'content')
+    const results = asRecord(user?.userInputMessageContext)?.toolResults
+    for (const result of Array.isArray(results) ? results : []) {
+      const parts = asRecord(result)?.content
+      for (const part of Array.isArray(parts) ? parts : []) cut(asRecord(part), 'text')
+    }
   }
 
-  // 第二步：整条丢（就地 splice，state.history 与 history 是同一个数组）
+  // 第二步：成对丢（就地 splice，state.history 与 history 是同一个数组）
   let dropped = 0
   while (bytes > maxBytes) {
     if (history.length - hasPriming <= 4) break
@@ -903,12 +1148,16 @@ function truncateHistory(payload: Record<string, unknown>, maxBytes: number): vo
     dropped += 2
   }
   if (dropped) {
-    // 在裁剪处留一句说明，模型才知道更早的上下文被省略了，不会把残缺的历史当成完整对话
     const first = asRecord(history[hasPriming]?.userInputMessage)
     if (first) {
-      const before = str(first.content)
-      first.content = `${TRUNCATED_NOTE}\n\n${realText(before)}`.trim()
-      bytes += json(first.content) - json(before)
+      const before = json(first)
+      // 它的结果配的是刚丢掉的那条 assistant 的调用，结构化留着会配不上对，改写成文本
+      const results = asRecord(first.userInputMessageContext)?.toolResults
+      const orphaned = Array.isArray(results) ? narrateToolResults(results as NormToolResult[], new Map()) : ''
+      delete first.userInputMessageContext
+      // 在裁剪处留一句说明，模型才知道更早的上下文被省略了，不会把残缺的历史当成完整对话
+      first.content = [TRUNCATED_NOTE, realText(first.content), orphaned].filter(Boolean).join('\n\n')
+      bytes += json(first) - before
     }
     state.history = history
   }
@@ -916,8 +1165,8 @@ function truncateHistory(payload: Record<string, unknown>, maxBytes: number): vo
   if (truncated || dropped) {
     log(
       'info',
-      `[Proxy] 请求体超过 ${Math.round(maxBytes / 1024)}KB：截断 ${truncated} 条旧消息，丢弃 ${dropped} 条旧历史，` +
-        `现为 ${Math.round(bytes / 1024)}KB`
+      `[Proxy] 请求体超过 ${Math.round(maxBytes / 1024)}KB：截断 ${truncated} 条旧消息，丢弃 ${dropped} 条旧历史，` + // i18n-ignore：日志
+        `现为 ${Math.round(bytes / 1024)}KB` // i18n-ignore：日志
     )
   }
 }
@@ -966,7 +1215,7 @@ export function repairPatchCall(call: StreamToolCall): StreamToolCall {
   return { ...call, input }
 }
 
-export interface StreamUsage {
+interface StreamUsage {
   inputTokens: number
   outputTokens: number
 }
@@ -1429,7 +1678,7 @@ export function normalizeResponsesRequest(body: Record<string, unknown>): Normal
   log(
     'debug',
     `[Proxy] Responses body keys=${Object.keys(body).join(',')} | ` +
-      `tools=${incomingToolTypes.join(', ') || '(无)'} | ` +
+      `tools=${incomingToolTypes.join(', ') || '(无)'} | ` + // i18n-ignore：日志
       `tool_choice=${JSON.stringify(body.tool_choice ?? null)} | ` +
       `include=${JSON.stringify(body.include ?? null)}`
   )
@@ -1525,7 +1774,8 @@ export function normalizeResponsesRequest(body: Record<string, unknown>): Normal
     maxTokens: typeof body.max_output_tokens === 'number' ? body.max_output_tokens : undefined,
     thinking: !!reasoning && str(reasoning.effort) !== '' && reasoning.effort !== 'none',
     effort: str(reasoning?.effort) || undefined,
-    toolOrigins
+    toolOrigins,
+    sessionHint: openAiSessionHint(body)
   }
 }
 

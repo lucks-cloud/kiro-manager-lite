@@ -22,11 +22,13 @@ import {
   shell,
   ipcMain
 } from 'electron'
+import { inAppChromeUserAgent } from './portalAgent'
 import { join } from 'path'
 import { acceptLanguageFor } from '../shared/portalLocale'
 import { listAvailableProfiles } from './kiroApi'
 import { recordOutbound } from './outboundLog'
 import type { Account } from '../shared/types'
+import { currentLanguage, t } from './i18n'
 
 const PORTAL_ORIGIN = 'https://app.kiro.dev'
 
@@ -61,34 +63,7 @@ const LOAD_TIMEOUT_MS = 6000
 /** 首屏最多尝试几次，之后交给错误页 */
 const LOAD_ATTEMPTS = 4
 
-/**
- * 伪装成普通 Chrome。
- *
- * 默认 UA 会带上应用名与 Electron/<版本>，对站点来说是显眼的自动化特征。
- * 版本号直接取内置 Chromium 的主版本而不是写死一个更新的值：UA 里声称的版本
- * 与实际引擎能力对不上，本身也是可被识别的破绽。
- */
-const CHROME_MAJOR = process.versions.chrome.split('.')[0] || '134'
-
-function platformToken(): string {
-  if (process.platform === 'darwin') return 'Macintosh; Intel Mac OS X 10_15_7'
-  if (process.platform === 'win32') return 'Windows NT 10.0; Win64; x64'
-  return 'X11; Linux x86_64'
-}
-
-const CHROME_UA =
-  `Mozilla/5.0 (${platformToken()}) AppleWebKit/537.36 (KHTML, like Gecko) ` +
-  `Chrome/${CHROME_MAJOR}.0.0.0 Safari/537.36`
-
-/**
- * 内置浏览器声明的 UA。
- *
- * 对外暴露是为了让主进程里「模拟网页行为」的接口（订阅那两个 CSRF 操作）用同一串：
- * 它们取的 CSRF token 与后续网页里的会话属于同一身份，UA 两边不一致没有意义。
- */
-export function inAppChromeUserAgent(): string {
-  return CHROME_UA
-}
+const CHROME_UA = inAppChromeUserAgent()
 
 /**
  * 应用内网页使用的地区，由设置里的「浏览器地区」决定。
@@ -326,7 +301,7 @@ function installNavGuard(wc: Electron.WebContents, barId?: number): (url: string
           showError(target, code, desc)
           return
         }
-        note(`连接不上，正在重试（${attempt + 1}/${LOAD_ATTEMPTS}）…`, true)
+        note(t('app.browserRetrying', { attempt: attempt + 1, total: LOAD_ATTEMPTS }), true)
         run()
       }
 
@@ -353,7 +328,7 @@ function installNavGuard(wc: Electron.WebContents, barId?: number): (url: string
         finish()
         // 主帧一直不返回，掐掉这次导航再重来
         wc.stop()
-        retryOrGiveUp(-7, '连接超时')
+        retryOrGiveUp(-7, t('app.connectTimeout'))
       }, LOAD_TIMEOUT_MS)
 
       wc.on('dom-ready', onReady)
@@ -370,7 +345,7 @@ function installNavGuard(wc: Electron.WebContents, barId?: number): (url: string
 
   // 渲染进程崩溃后视图会一直空着，这也是白屏的一种
   wc.on('render-process-gone', (_e, details) => {
-    showError(wc.getURL(), 0, `页面进程已退出（${details.reason}）`)
+    showError(wc.getURL(), 0, t('app.browserProcessGone', { reason: details.reason }))
   })
 
   // 用户自己点链接跳走并成功后，清掉失败记录，刷新按钮回归正常语义
@@ -497,7 +472,7 @@ function keepNavigationInApp(contents: Electron.WebContents): void {
      * （实测 contentView 是个空 View），没法把页面下移给工具条腾位置，
      * 只有 BaseWindow + 两个 WebContentsView 的结构才能带上工具条与地址栏。
      */
-    const popup = createBrowserShell('Kiro 官网')
+    const popup = createBrowserShell(t('app.browserWindowTitle'))
     popup.load(url)
     return { action: 'deny' }
   })
@@ -652,19 +627,19 @@ function popupBarMenu(
    * 新窗口共用同一个会话分区，出网路径与当前页面完全一致，IP 查询结果才有参考意义。
    */
   const openInNewWindow = (target: string): void => {
-    createBrowserShell('Kiro 官网').load(target)
+    createBrowserShell(t('app.browserWindowTitle')).load(target)
   }
 
   Menu.buildFromTemplate([
-    { label: '刷新', click: () => wc.reload() },
-    { label: '强制重新加载（忽略缓存）', click: () => wc.reloadIgnoringCache() },
+    { label: t('app.browserMenuReload'), click: () => wc.reload() },
+    { label: t('app.browserMenuForceReload'), click: () => wc.reloadIgnoringCache() },
     { type: 'separator' },
     {
       /*
        * 排查用：确认这个分区实际出网的 IP 与地区。
        * 三家并列是因为它们的判定库不一致，遇到结果可疑时能交叉比对。
        */
-      label: 'IP 查询',
+      label: t('app.browserMenuIpLookup'),
       submenu: IP_LOOKUP_SITES.map(({ label, url: site }) => ({
         label,
         click: () => openInNewWindow(site)
@@ -672,12 +647,12 @@ function popupBarMenu(
     },
     {
       // 百度能连上说明基础网络通，用来区分「网络问题」还是「目标站点问题」
-      label: '打开百度',
+      label: t('app.browserMenuOpenBaidu'),
       click: () => openInNewWindow('https://www.baidu.com')
     },
     { type: 'separator' },
     {
-      label: '复制链接',
+      label: t('app.browserMenuCopyLink'),
       enabled: !!url && !url.startsWith('data:'),
       // writeText 自 Electron 44 起返回 Promise，失败不该冒成未处理的拒绝
       click: () => void clipboard.writeText(url).catch(() => undefined)
@@ -685,13 +660,13 @@ function popupBarMenu(
     {
       // 这里是用户显式选择才外跳，和「点链接自动跳到系统浏览器」是两回事。
       // 注意：系统浏览器里没有这份会话，打开后会是未登录状态。
-      label: '在默认浏览器中打开（不带登录态）',
+      label: t('app.browserMenuOpenExternal'),
       enabled: /^https?:\/\//i.test(url),
       click: () => void shell.openExternal(url)
     },
     { type: 'separator' },
     {
-      label: wc.isDevToolsOpened() ? '关闭开发者工具' : '打开开发者工具',
+      label: wc.isDevToolsOpened() ? t('app.browserMenuCloseDevTools') : t('app.browserMenuOpenDevTools'),
       click: () => (wc.isDevToolsOpened() ? wc.closeDevTools() : wc.openDevTools({ mode: 'right' }))
     }
   ]).popup({
@@ -717,11 +692,11 @@ function escapeHtml(text: string): string {
  */
 function errorHtml(url: string, code: number, desc: string): string {
   const safeUrl = escapeHtml(url)
-  const reason = escapeHtml(desc || '未知错误')
-  const codeText = code ? `错误代码 ${code}` : ''
+  const reason = escapeHtml(desc || t('app.browserUnknownError'))
+  const codeText = code ? escapeHtml(t('app.browserErrorCode', { code })) : ''
 
   return `<!doctype html>
-<html lang="zh-CN">
+<html lang="${currentLanguage()}">
 <head><meta charset="utf-8" />
 <meta http-equiv="Content-Security-Policy"
       content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'" />
@@ -746,10 +721,10 @@ function errorHtml(url: string, code: number, desc: string): string {
   button:hover { background: #5b4bd6; }
 </style></head>
 <body>
-  <h1>页面打不开</h1>
+  <h1>${escapeHtml(t('app.browserErrorTitle'))}</h1>
   <p>${reason}${codeText ? ` · ${codeText}` : ''}</p>
   <p><code>${safeUrl}</code></p>
-  <button id="retry">重试</button>
+  <button id="retry">${escapeHtml(t('app.browserRetry'))}</button>
 <script>
   document.getElementById('retry').addEventListener('click', function () {
     location.href = ${JSON.stringify(url)}
@@ -761,7 +736,7 @@ function errorHtml(url: string, code: number, desc: string): string {
 /** 工具条页面：内联在这里，用 data: URL 加载，不占渲染层的构建入口 */
 function barHtml(padLeft: number): string {
   return `<!doctype html>
-<html lang="zh-CN">
+<html lang="${currentLanguage()}">
 <head><meta charset="utf-8" />
 <!--
   显式声明 CSP：内容全部内联在本文件里，不允许任何外部加载。
@@ -857,21 +832,21 @@ function barHtml(padLeft: number): string {
 
   <div id="row2">
     <div id="nav">
-      <button id="back" title="后退 (⌘/Ctrl + [)">
+      <button id="back" title="${escapeHtml(t('app.browserBack'))}">
         <svg viewBox="0 0 24 24"><path d="M15 19l-7-7 7-7" /></svg>
       </button>
-      <button id="forward" title="前进 (⌘/Ctrl + ])">
+      <button id="forward" title="${escapeHtml(t('app.browserForward'))}">
         <svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" /></svg>
       </button>
-      <button id="reload" title="刷新 (⌘/Ctrl + R)">
+      <button id="reload" title="${escapeHtml(t('app.browserReload'))}">
         <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7" /><path d="M20 5v6h-6" /></svg>
       </button>
     </div>
     <input id="url" type="text" spellcheck="false" autocomplete="off"
-           placeholder="输入网址后回车跳转，非网址按百度搜索" />
-    <button id="go" title="跳转">跳转</button>
-    <button id="more" title="更多操作" aria-haspopup="menu" aria-expanded="false">
-      更多
+           placeholder="${escapeHtml(t('app.browserUrlPlaceholder'))}" />
+    <button id="go" title="${escapeHtml(t('app.browserGo'))}">${escapeHtml(t('app.browserGo'))}</button>
+    <button id="more" title="${escapeHtml(t('app.browserMoreTitle'))}" aria-haspopup="menu" aria-expanded="false">
+      ${escapeHtml(t('app.browserMore'))}
       <svg class="chevron" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" /></svg>
     </button>
   </div>
@@ -924,12 +899,12 @@ function barHtml(padLeft: number): string {
   window.portalBar.onState(function (s) {
     loading = s.loading
     // note 是重试进度这类临时提示，比标题更该让用户看到
-    titleEl.textContent = s.note || (s.loading ? '加载中…' : (s.title || s.url || ''))
+    titleEl.textContent = s.note || (s.loading ? ${JSON.stringify(t('app.browserLoading'))} : (s.title || s.url || ''))
     titleEl.className = s.loading ? 'loading' : ''
     titleEl.title = s.url || ''
     $('back').disabled = !s.canGoBack
     $('forward').disabled = !s.canGoForward
-    $('reload').title = s.loading ? '停止加载' : '刷新 (⌘/Ctrl + R)'
+    $('reload').title = s.loading ? ${JSON.stringify(t('app.browserStopLoading'))} : ${JSON.stringify(t('app.browserReload'))}
     $('progress').className = s.loading ? 'on' : ''
 
     /*
@@ -1093,7 +1068,7 @@ function createBrowserShell(title: string): { win: BaseWindow; load: (url: strin
  */
 export async function openAccountPortal(account: Account): Promise<{ url: string }> {
   const { accessToken, refreshToken } = account.credentials
-  if (!accessToken && !refreshToken) throw new Error('账号缺少凭证，无法登录官网')
+  if (!accessToken && !refreshToken) throw new Error(t('app.browserMissingCredentials'))
 
   const profileArn = await resolvePortalArn(account)
 
@@ -1118,14 +1093,14 @@ export async function openAccountPortal(account: Account): Promise<{ url: string
   }
 
   if (!portalWindow || portalWindow.isDestroyed()) {
-    const shellWindow = createBrowserShell(`Kiro 官网 - ${account.email}`)
+    const shellWindow = createBrowserShell(t('app.browserAccountWindowTitle', { email: account.email }))
     portalWindow = shellWindow.win
     portalLoad = shellWindow.load
   }
 
   const win = portalWindow
-  if (!win) throw new Error('无法创建官网窗口')
-  win.setTitle(`Kiro 官网 - ${account.email}`)
+  if (!win) throw new Error(t('app.browserCreateWindowFailed'))
+  win.setTitle(t('app.browserAccountWindowTitle', { email: account.email }))
 
   // 走带看门狗重试的通道，而不是裸 loadURL：首屏挂住时能自动重来
   portalLoad?.(PORTAL_ORIGIN)
@@ -1145,7 +1120,7 @@ export async function openAccountPortal(account: Account): Promise<{ url: string
  * 这些链接本身已把凭据编码在 URL 里，不再需要额外注入 cookie。
  */
 export function openInAppUrl(url: string, title = 'Kiro'): { url: string } {
-  if (!/^https?:\/\//i.test(url)) throw new Error('只支持 http(s) 链接')
+  if (!/^https?:\/\//i.test(url)) throw new Error(t('app.browserHttpOnly'))
   preparePortalSession()
   const shellWindow = createBrowserShell(title)
   shellWindow.load(url)

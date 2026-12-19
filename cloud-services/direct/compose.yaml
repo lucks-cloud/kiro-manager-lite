@@ -1,0 +1,25 @@
+name: kiro-cloud-direct-services
+services:
+  direct:
+    build: .
+    image: kiro-cloud-services-direct
+    container_name: kiro-cloud-services-direct
+    environment:
+      DIRECT_HOSTS: ${DIRECT_HOSTS:?Set DIRECT_HOSTS to a comma-separated list of direct-mode domains}
+    restart: unless-stopped
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 384m
+    pids_limit: 64
+    volumes:
+      - direct-data:/app/data
+    ports:
+      - "127.0.0.1:18474:8080"
+    logging:
+      options:
+        max-size: "2m"
+        max-file: "2"
+volumes:
+  direct-data:

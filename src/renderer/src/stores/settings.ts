@@ -1,11 +1,14 @@
 import { acceptHMRUpdate, defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { theme } from 'ant-design-vue'
+import type { CloudConfirmation, CustomCloudChange } from '@shared/cloud'
 import {
   DEFAULT_SETTINGS,
   type AppInfo,
   type AppSettings
 } from '@shared/types'
+import { resolveLanguageSetting, type LanguageCode } from '@shared/i18n'
+import { locale, setLocale } from '@/i18n'
 
 export const useSettingsStore = defineStore('settings', () => {
   const settings = ref<AppSettings>({ ...DEFAULT_SETTINGS })
@@ -71,6 +74,20 @@ export const useSettingsStore = defineStore('settings', () => {
 
   watch(() => [isDark.value, primaryColor.value], applyTheme)
 
+  /** 实际生效的界面语言：跟随系统时看主进程读到的系统语言（见 AppInfo.systemLanguage） */
+  const language = computed<LanguageCode>(() =>
+    resolveLanguageSetting(settings.value.language, [appInfo.value?.systemLanguage])
+  )
+
+  /*
+   * 设置读回来之前 settings 是默认值（跟随系统），这时跟着切会误切一次，所以等 load 之后才跟随。
+   * 首屏在挂载前调用 load，这里只负责之后的切换。
+   */
+  const loaded = ref(false)
+  watch(language, (lang) => {
+    if (loaded.value && lang !== locale.value) void setLocale(lang)
+  })
+
   async function load(): Promise<void> {
     const [settingsRes, infoRes] = await Promise.all([
       window.api.getSettings(),
@@ -83,13 +100,43 @@ export const useSettingsStore = defineStore('settings', () => {
     if (infoRes.success && infoRes.data) appInfo.value = infoRes.data
     // watch 是异步刷新的，首屏这里同步应用一次，避免主题闪一下
     applyTheme()
-
+    await setLocale(language.value)
+    loaded.value = true
   }
 
-  async function update(patch: Partial<AppSettings>): Promise<void> {
+  async function update(patch: Partial<AppSettings>): Promise<boolean> {
+    const previous = settings.value
     settings.value = { ...settings.value, ...patch }
-    const res = await window.api.saveSettings(patch)
-    if (res.success && res.data) settings.value = { ...DEFAULT_SETTINGS, ...res.data }
+    const pending = settings.value
+    try {
+      const res = await window.api.saveSettings(patch)
+      if (!res.success || !res.data) return false
+      if (settings.value === pending) settings.value = { ...DEFAULT_SETTINGS, ...res.data }
+      return true
+    } finally {
+      if (settings.value === pending) settings.value = previous
+    }
+  }
+
+  // 开关和地址必须同时反映主进程的授权结果，确认前不乐观更新。
+  function applyCloud(data: AppSettings): void {
+    const { cloudUrl, cloudCustomUrls, cloudCustomModes, cloudEnabled } = data
+    settings.value = { ...settings.value, cloudUrl, cloudCustomUrls, cloudCustomModes, cloudEnabled }
+  }
+
+  async function setCloudEnabled(confirmation: CloudConfirmation | null): Promise<void> {
+    const res = confirmation === null
+      ? await window.api.saveSettings({ cloudEnabled: false })
+      : await window.api.confirmCloud(confirmation)
+    if (!res.success || !res.data) throw new Error(res.error)
+    applyCloud(res.data)
+  }
+
+  /** 自定义地址需等主进程完成连通性测试，成功之前保持原地址。 */
+  async function saveCloudUrl(change: CustomCloudChange): Promise<void> {
+    const res = await window.api.changeCustomCloud(change)
+    if (!res.success || !res.data) throw new Error(res.error)
+    applyCloud(res.data)
   }
 
   return {
@@ -98,11 +145,14 @@ export const useSettingsStore = defineStore('settings', () => {
     themeConfig,
     isDark,
     primaryColor,
+    language,
     toolbarSize,
     compactSize,
     confirmWidth,
     load,
-    update
+    update,
+    setCloudEnabled,
+    saveCloudUrl
   }
 })
 

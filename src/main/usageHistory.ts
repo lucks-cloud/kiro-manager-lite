@@ -6,7 +6,7 @@
 // 表整体读写都很贵（几千账号 × 上千条记录），所以这里在内存里缓存整张表，
 // 写入合并成一次防抖落盘：批量刷新上千个账号时不会再触发上千次全表序列化。
 import Store from 'electron-store'
-import type { AccountUsage, UsageHistoryEntry } from '../shared/types'
+import type { AccountUsage, RecentUsage, UsageHistoryEntry } from '../shared/types'
 
 /** 每个账号最多保留的记录数，超出丢弃最早的 */
 const MAX_ENTRIES_PER_ACCOUNT = 2000
@@ -69,17 +69,12 @@ export function getUsageHistory(accountId: string): UsageHistoryEntry[] {
   return history()[accountId] ?? []
 }
 
-/** 最近消耗统计的两个窗口：半小时与一小时 */
-export interface RecentUsage {
-  m30: number
-  m60: number
-}
-
 const HALF_HOUR_MS = 30 * 60_000
 const HOUR_MS = 60 * 60_000
+const DAY_MS = 24 * HOUR_MS
 
 /**
- * 一批账号 / Key 最近半小时、一小时实际消耗的积分，供列表排序用。
+ * 一批账号 / Key 最近半小时、一小时、一天实际消耗的积分，供列表排序用。
  *
  * 取窗口内各条记录的 delta 之和：delta 是相邻两次快照之间的增量，正好就是这段时间的消耗。
  * 只累加正数：额度重置时已用量会归零，delta 是负的，那不是「消耗」。
@@ -96,15 +91,18 @@ export function getRecentUsage(subjectIds: string[], at: number = Date.now()): R
     if (!entries?.length) continue
     let m30 = 0
     let m60 = 0
+    let h24 = 0
     for (let i = entries.length - 1; i >= 0; i--) {
       const entry = entries[i]
       const age = at - entry.at
-      if (age > HOUR_MS) break
-      const delta = entry.delta > 0 ? entry.delta : 0
-      m60 += delta
+      if (age > DAY_MS) break
+      if (age < 0 || !(entry.delta > 0)) continue
+      const delta = entry.delta
+      h24 += delta
+      if (age <= HOUR_MS) m60 += delta
       if (age <= HALF_HOUR_MS) m30 += delta
     }
-    result[id] = { m30: Number(m30.toFixed(6)), m60: Number(m60.toFixed(6)) }
+    result[id] = { m30: Number(m30.toFixed(6)), m60: Number(m60.toFixed(6)), h24: Number(h24.toFixed(6)) }
   }
   return result
 }
@@ -149,11 +147,21 @@ export function appendUsagePoint(accountId: string, usage: AccountUsage): boolea
 }
 
 export function clearUsageHistory(accountId: string): number {
+  return clearUsageHistories([accountId])
+}
+
+/** 先移除整批记录，再合并为一次同步写盘。 */
+export function clearUsageHistories(ids: readonly string[]): number {
+  if (!ids.length) return 0
   const all = history()
-  const count = all[accountId]?.length ?? 0
-  if (!count) return 0
-  delete all[accountId]
-  flushUsageHistory()
+  let count = 0
+  for (const id of ids) {
+    const size = all[id]?.length
+    if (!size) continue
+    count += size
+    delete all[id]
+  }
+  if (count) flushUsageHistory()
   return count
 }
 

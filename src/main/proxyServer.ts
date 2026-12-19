@@ -3,17 +3,18 @@
 // 面向 Claude Code、Codex 这类桌面 agent：它们只会说 Anthropic 或 OpenAI 协议，
 // 而 Kiro 的对话接口是 AWS event-stream + 自己一套 conversationState。
 // 这里做协议转换，账号调度与重试交给 proxyUpstream。
+import { ideListening, pauseIde, routeIde } from './kiroIde'
 import * as http from 'http'
-import { buildCodexCatalog, readCodexTemplate } from './proxyClients'
 import {
-  FALLBACK_MODEL_IDS,
   estimateTokens,
   mapProxyModel,
   resolveEffort
 } from '../shared/proxyModels'
 import { buildModelRequestFields } from '../shared/modelSchema'
 import { errorMessage } from '../shared/errors'
+import { watching } from './activity'
 import { log } from './logger'
+import { t } from './i18n'
 import {
   AnthropicSseWriter,
   OpenAiSseWriter,
@@ -45,6 +46,7 @@ import {
   cachedModelIds,
   callUpstream,
   ensureToken as ensureProxyToken,
+  ensureUpstreamToken,
   fetchProxyModels,
   poolMembers,
   poolOptionsFrom,
@@ -54,23 +56,23 @@ import {
 import { formatSearchResults, kiroWebSearch, type WebSearchResult } from './kiroWebSearch'
 import { randomUUID } from 'crypto'
 import { listRawApiKeyModels, listRawKiroModels } from './kiroChat'
+import { withAccountSession } from './directRenewal'
 import { checkProxyKey, recordKeyUsage, type KeyCheck } from './proxyKeys'
-import { accountUsage, clearAccountUsage, flushUsage, scheduleUsageFlush } from './proxyUsageStore'
+import { accountStatistics, accountUsageLookup, clearAccountUsage, flushUsage, recordAccountUsage } from './proxyUsageStore'
 import {
   LOG_CAPACITY,
-  bindProxyLogSource,
   emptyStats,
   flushProxyLogs,
-  loadProxyLogs,
-  scheduleProxyLogFlush,
-  type ProxyStats
+  proxyLogState,
+  readLogPage,
+  scheduleProxyLogFlush
 } from './proxyLogStore'
-import { getProxyConfig, getProxyModels, viewAccountData } from './store'
+import { publicModelBody, publicCounts } from './proxyPublic'
+import { getProxyConfig, getProxyModelField, getProxyModels, viewAccountData, viewProxyModels } from './store'
 import type {
   Account,
-  KiroModelInfo,
   ProxyModelCache,
-  ProxyAccountUsage,
+  ProxyClientTarget,
   ProxyConfig,
   ProxyInputType,
   ProxyLogEntry,
@@ -89,6 +91,8 @@ import {
 } from '../shared/types'
 import { setKeepAlive } from './net'
 import { rememberSearch, restoreSearchResults, searchMarker } from './searchMemory'
+import { resolveSession } from './proxySession'
+import { meterPromptCache, promptPrefixes } from './proxyCacheMeter'
 
 /** 配置里的数值夹到可用范围；缺失或非数字（旧配置、手改配置文件）回落默认值 */
 function clampNumber(value: unknown, min: number, max: number, fallback: number): number {
@@ -124,20 +128,12 @@ function heartbeatIdleMs(): number {
 const MAX_BODY_BYTES = 32 * 1024 * 1024
 
 let server: http.Server | null = null
+let starting: Promise<ProxyStatus> | undefined
+let binding: Promise<void> | undefined
+let startEpoch = 0
 let config: ProxyConfig = getProxyConfig()
 let startedAt = 0
 let lastError = ''
-
-/*
- * 日志和累计统计都从磁盘读回：关掉应用再打开，之前的请求记录还在。
- * id 从上次的最大值往后接，否则新日志会和读回的旧日志撞 id，
- * 界面按 id 就地替换时会把一条旧记录覆盖掉。
- */
-const persisted = loadProxyLogs()
-const stats: ProxyStats = persisted.stats
-const logs: ProxyLogEntry[] = persisted.logs
-let nextLogId = logs.reduce((max, entry) => Math.max(max, entry.id), 0) + 1
-bindProxyLogSource(() => ({ logs, stats }))
 
 /** 日志与状态的变化推给渲染进程，界面不用轮询 */
 type Notifier = (event: 'status' | 'log', payload: unknown) => void
@@ -164,19 +160,22 @@ function host(): string {
   return config.allowLan ? '0.0.0.0' : '127.0.0.1'
 }
 
-export function proxyStatus(): ProxyStatus {
+function proxyLiveStatus(): Pick<ProxyStatus, 'running' | 'port' | 'baseUrl' | 'startedAt' | 'error'> {
   return {
     running: !!server?.listening,
     port: config.port,
     baseUrl: `http://127.0.0.1:${config.port}`,
     startedAt: startedAt || undefined,
-    error: lastError || undefined,
-    ...stats
+    error: lastError || undefined
   }
 }
 
+export function proxyStatus(): ProxyStatus {
+  return { ...proxyLogState().stats, ...proxyLiveStatus() }
+}
+
 function pushStatus(): void {
-  notify('status', proxyStatus())
+  if (watching('proxy:status')) notify('status', proxyStatus())
 }
 
 // ============ 日志 ============
@@ -209,8 +208,10 @@ function markOutput(entry: ProxyLogEntry, type: ProxyOutputType): void {
 function newLog(
   entry: Omit<ProxyLogEntry, 'id' | 'at' | 'retries' | 'attempts' | 'outputTypes'>
 ): ProxyLogEntry {
+  const state = proxyLogState()
+  const { logs } = state
   const record: ProxyLogEntry = {
-    id: nextLogId++,
+    id: state.nextId++,
     at: Date.now(),
     retries: [],
     attempts: 0,
@@ -226,55 +227,48 @@ function newLog(
     return record
   }
   logs.unshift(record)
-  if (logs.length > LOG_CAPACITY) logs.length = LOG_CAPACITY
-  notify('log', record)
-  scheduleProxyLogFlush()
+  if (logs.length > LOG_CAPACITY) {
+    const evicted = logs.pop()!
+    untracked.add(evicted)
+  }
+  touchLog(record, true)
   return record
 }
-
-/**
- * 日志更新的推送节流。
- * 流式回复每几十毫秒就有新增量，逐条推会把 IPC 打满，界面也刷不动。
- */
-const pendingPush = new Set<ProxyLogEntry>()
-let pushTimer: NodeJS.Timeout | null = null
 
 /** 「记录日志」关闭期间产生的记录：只在内存里给 handleChat 用，不推送、不落盘 */
 const untracked = new WeakSet<ProxyLogEntry>()
 
 function touchLog(entry: ProxyLogEntry, immediate = false): void {
   // 不拦的话，界面按 id 找不到它就会当成新日志插进列表
-  if (untracked.has(entry)) return
-  scheduleProxyLogFlush()
-  if (immediate) {
-    pendingPush.delete(entry)
-    notify('log', entry)
+  if (untracked.has(entry)) {
+    // The final counters still change when a row was hidden or cleared.
+    if (immediate) scheduleProxyLogFlush()
     return
   }
-  pendingPush.add(entry)
-  if (pushTimer) return
-  pushTimer = setTimeout(() => {
-    pushTimer = null
-    for (const item of pendingPush) notify('log', item)
-    pendingPush.clear()
-  }, 150)
+  scheduleProxyLogFlush(entry, immediate, watching('proxy:log') ? displayLog : undefined)
+}
+
+// The Electron store can delay display until after the entry has been
+// evicted, cleared, or its last subscriber has left.
+function displayLog(entry: ProxyLogEntry): void {
+  if (!untracked.has(entry) && watching('proxy:log')) notify('log', entry)
 }
 
 export function proxyLogs(): ProxyLogEntry[] {
-  return logs
+  return proxyLogState().logs
 }
 
 export function clearProxyLogs(): void {
+  const { logs } = proxyLogState()
+  for (const entry of logs) untracked.add(entry)
   logs.length = 0
-  notify('log', null)
-  // 用户主动清空的，立刻写盘：不然马上退出应用，重开后日志又回来了
-  flushProxyLogs()
+  flushProxyLogs(true, () => { if (watching('proxy:log')) notify('log', null) })
 }
 
 export function resetProxyStats(): void {
-  Object.assign(stats, emptyStats())
+  Object.assign(proxyLogState().stats, emptyStats())
   pushStatus()
-  flushProxyLogs()
+  flushProxyLogs(true)
 }
 
 // ============ 按账号累计用量 ============
@@ -288,30 +282,16 @@ function recordUsage(
   account: Pick<Account, 'id' | 'email'>,
   delta: { credits: number; failed: boolean; inputTokens: number; outputTokens: number; durationMs: number }
 ): void {
-  const usage = accountUsage()
-  const index = usage.findIndex((item) => item.accountId === account.id)
-  const base: ProxyAccountUsage =
-    index >= 0
-      ? usage[index]
-      : { accountId: account.id, email: account.email, requests: 0, failed: 0, credits: 0, lastUsedAt: 0 }
-  const next: ProxyAccountUsage = {
-    ...base,
+  recordAccountUsage({
+    accountId: account.id,
     email: account.email,
-    requests: base.requests + 1,
-    failed: base.failed + (delta.failed ? 1 : 0),
-    credits: base.credits + delta.credits,
-    inputTokens: (base.inputTokens ?? 0) + delta.inputTokens,
-    outputTokens: (base.outputTokens ?? 0) + delta.outputTokens,
-    totalResponseMs: (base.totalResponseMs ?? 0) + delta.durationMs,
-    lastUsedAt: Date.now()
-  }
-  if (index >= 0) usage[index] = next
-  else usage.push(next)
-  scheduleUsageFlush()
-}
-
-export function proxyUsage(): ProxyAccountUsage[] {
-  return accountUsage()
+    credits: delta.credits,
+    failed: delta.failed,
+    inputTokens: delta.inputTokens,
+    outputTokens: delta.outputTokens,
+    durationMs: delta.durationMs,
+    at: Date.now()
+  })
 }
 
 export function clearProxyUsage(): void {
@@ -341,7 +321,7 @@ function readBody(req: http.IncomingMessage): Promise<Buffer> {
     req.on('data', (chunk: Buffer) => {
       size += chunk.length
       if (size > MAX_BODY_BYTES) {
-        reject(new Error('请求体过大'))
+        reject(new Error(t('proxy.requestBodyTooLarge')))
         req.destroy()
         return
       }
@@ -353,7 +333,10 @@ function readBody(req: http.IncomingMessage): Promise<Buffer> {
 }
 
 function sendJson(res: http.ServerResponse, status: number, body: unknown): void {
-  const text = JSON.stringify(body)
+  sendJsonText(res, status, JSON.stringify(body))
+}
+
+function sendJsonText(res: http.ServerResponse, status: number, text: string | Buffer): void {
   res.writeHead(status, {
     'content-type': 'application/json; charset=utf-8',
     'content-length': Buffer.byteLength(text),
@@ -443,23 +426,6 @@ function adminAuthorized(req: http.IncomingMessage): boolean {
 // ============ 请求处理 ============
 
 /**
- * Codex 请求 /v1/models?client_version=… 时要的是它自己的「模型目录」格式
- * （{ models: [{ slug, base_instructions, ... }] }），不是 OpenAI 的模型列表。
- *
- * 目录每次按「当前缓存的模型列表」现拼：刷新模型后 Codex 重启即可看到新模型，
- * 不用重新点「一键写入」。模板（系统提示等）来自写入时从本机 Codex 取的那一条；
- * 没写入过 Codex 就没有模板，返回 null 退回普通列表。
- */
-async function codexCatalog(): Promise<unknown | null> {
-  const template = await readCodexTemplate()
-  if (!template) return null
-  return buildCodexCatalog(template, currentModels(), {
-    model: config.defaultModel,
-    effort: config.defaultEffort
-  })
-}
-
-/**
  * 用账号池跑一次 Kiro MCP 搜索，失败就换下一个账号。
  *
  * 和对话请求共用同一批账号，但**不**共用重试预算：搜索是对话中的一个子步骤，
@@ -468,9 +434,9 @@ async function codexCatalog(): Promise<unknown | null> {
  */
 async function searchWithPool(query: string): Promise<WebSearchResult[]> {
   const members = poolMembers(poolOptionsFrom(config))
-  if (!members.length) throw new Error('没有可用账号')
+  if (!members.length) throw new Error(t('proxy.noAvailableAccount'))
 
-  let lastError: Error = new Error('没有可用账号')
+  let lastError: Error = new Error(t('proxy.noAvailableAccount'))
   for (const member of members.slice(0, 5)) {
     try {
       if (member.kind === 'apiKey') {
@@ -498,163 +464,16 @@ async function searchWithPool(query: string): Promise<WebSearchResult[]> {
 /** 拉一次上游 ListAvailableModels 的原始响应，只用于自检 */
 async function rawKiroModels(): Promise<unknown> {
   const [first] = poolMembers(poolOptionsFrom(config))
-  if (!first) throw new Error('没有可用账号')
+  if (!first) throw new Error(t('proxy.noAvailableAccount'))
   if (first.kind === 'apiKey') return listRawApiKeyModels(first.key.key, first.key.region)
-  const ready = await ensureProxyToken(first.account)
-  return listRawKiroModels({
+  const ready = await ensureUpstreamToken(first.account)
+  return withAccountSession(ready, () => listRawKiroModels({
     accessToken: ready.credentials.accessToken,
     profileArn: ready.profileArn || ready.credentials.profileArn,
     region: ready.credentials.region,
-    idp: ready.idp
-  })
-}
-
-/** 当前可用的模型：优先用从账号拉回的列表，没拉过时用兜底表 */
-function currentModels(): KiroModelInfo[] {
-  return (
-    getProxyModels()?.models ?? FALLBACK_MODEL_IDS.map((modelId) => ({ modelId }))
-  )
-}
-
-/**
- * 模型系列，给按系列分组显示的客户端用：
- * 认得的几个大系列直接归类，其余取 id 的前两段（deepseek-3.2 → deepseek-3）。
- */
-function modelFamily(id: string): string {
-  const lower = id.toLowerCase()
-  if (lower === 'auto') return 'auto'
-  if (lower.includes('opus')) return 'claude-opus'
-  if (lower.includes('sonnet')) return 'claude-sonnet'
-  if (lower.includes('haiku')) return 'claude-haiku'
-  if (lower.includes('glm')) return 'glm'
-  return lower.split(/[.-]/).slice(0, 2).join('-') || lower
-}
-
-/**
- * 一个模型在 /v1/models 里的完整条目。
- *
- * 为什么要这么多字段：OpenAI 标准只规定了 id / object / created / owned_by，
- * 但各客户端会从别的字段里读上限和能力——
- *  - context_length / max_tokens：OpenRouter 风格，Cherry Studio、LobeChat 读这两个；
- *  - max_input_tokens / max_output_tokens：LiteLLM 风格；
- *  - limit / modalities / reasoning / tool_call / attachment / cost / interleaved：
- *    models.dev 那套，OpenCode 靠它决定上下文窗口、能不能传图、推理内容走哪个字段；
- *  - capabilities：少数客户端读的嵌套版本。
- * 缺了这些，客户端只能按默认值（常见是 4K / 8K）来裁剪上下文，1M 的模型也被当成小模型用。
- *
- * 字段全部来自上游 ListAvailableModels，不写死；取不到的才用兜底值。
- * 两处容易写错的：
- *  - created 用秒，不是毫秒（1790732462123）：OpenAI 规范是 Unix 秒；
- *  - reasoning 按「该模型有没有推理档位」判断，不能只认 Claude 那种 thinking 字段，
- *    否则 gpt-5.6 明明有六个档位却标成 reasoning: false，客户端就不会给它开推理。
- */
-function modelEntry(model: KiroModelInfo, created: number): Record<string, unknown> {
-  const id = model.modelId
-  const name = model.modelName || id
-  const context = model.maxInputTokens ?? 200_000
-  const output = model.maxOutputTokens ?? 64_000
-  /*
-   * 没有这个字段 ≠ 只支持文本：已缓存的模型列表里可能没存它。
-   * Kiro 的对话模型全都收图片，缺省按「文本 + 图片」给，
-   * 否则缓存列表没刷新过的用户，客户端会以为所有模型都不能传图。
-   */
-  const inputTypes = model.inputTypes?.length ? model.inputTypes : ['TEXT', 'IMAGE']
-  const image = inputTypes.includes('IMAGE')
-  const efforts = model.effort?.options ?? []
-  const reasoning = efforts.length > 0
-  const inputModalities = ['text', ...(image ? ['image'] : [])]
-
-  return {
-    id,
-    object: 'model',
-    created,
-    owned_by: 'kiro',
-    name,
-    display_name: name,
-    model_name: name,
-    description: model.description ?? '',
-    family: modelFamily(id),
-    // 上游不给发布日期；models.dev 的 schema 里有这个键（OpenCode 按它排序），留空而不是省略
-    release_date: '',
-
-    // 上限：几种风格各给一份，值相同
-    context_length: context,
-    max_tokens: output,
-    max_input_tokens: context,
-    max_output_tokens: output,
-    limit: { context, input: context, output },
-
-    // 能力（models.dev 风格）
-    attachment: image,
-    reasoning,
-    temperature: true,
-    tool_call: true,
-    // 推理内容放在哪个字段里回给客户端：我们的 OpenAI 流式用 reasoning_content
-    interleaved: reasoning ? { field: 'reasoning_content' } : false,
-    modalities: { input: inputModalities, output: ['text'] },
-    capabilities: {
-      temperature: true,
-      reasoning,
-      attachment: image,
-      toolcall: true,
-      input: { text: true, audio: false, image, video: false, pdf: false },
-      output: { text: true, audio: false, image: false, video: false, pdf: false },
-      // 和顶层 interleaved 同一个值：推理模型给 { field }，告诉客户端推理内容在哪个字段
-      interleaved: reasoning ? { field: 'reasoning_content' } : false
-    },
-    // 走的是账号的积分，不按 token 计价；给 0 而不是省略，免得客户端显示「未知价格」
-    cost: { input: 0, output: 0, cache_read: 0, cache_write: 0 },
-
-    // Kiro 自己的字段
-    inputTypes,
-    rateMultiplier: model.rate ?? null,
-    rateUnit: model.rateUnit ?? 'Credit',
-    supportsThinking: reasoning,
-    supportsPromptCaching: model.promptCaching ?? false,
-    ...(reasoning
-      ? {
-          thinkingEfforts: efforts,
-          defaultThinkingEffort: model.effort?.default ?? null,
-          // 档位在 additionalModelRequestFields 里的位置：Claude 系 output_config，GPT 系 reasoning
-          thinkingSchemaPath: model.effort?.path[0] ?? null
-        }
-      : {}),
-
-    // OpenAI 旧版字段，个别 SDK 反序列化时要求存在
-    permission: [],
-    root: id,
-    parent: null
-  }
-}
-
-/**
- * OpenAI 风格的模型列表。
- *
- * 不额外列出 kiro- 前缀的别名：它绕不过 Cursor 免费版的模型检查（门禁看的是套餐，
- * 不是模型名，Cursor 走 CCursor），只会让列表里每个模型出现两次。
- * mapProxyModel 仍然认这个前缀，兼容已经写进客户端配置的旧模型名。
- */
-function modelList(): unknown {
-  const created = Math.floor(Date.now() / 1000)
-  return { object: 'list', data: currentModels().map((model) => modelEntry(model, created)) }
-}
-
-/** Gemini 的模型列表：name 要带 models/ 前缀，SDK 按它去拼 generateContent 的路径 */
-function geminiModelList(): unknown {
-  return {
-    // auto 也列出来：Gemini 客户端点 models/auto 时照样能用（交给 Kiro 选）
-    models: currentModels().map((model) => ({
-      name: `models/${model.modelId}`,
-      baseModelId: model.modelId,
-      // Google 的 Model 资源必有这个字段；上游没有版本概念，固定给 001
-      version: '001',
-      displayName: model.modelName || model.modelId,
-      description: model.description ?? '',
-      inputTokenLimit: model.maxInputTokens ?? 200_000,
-      outputTokenLimit: model.maxOutputTokens ?? 64_000,
-      supportedGenerationMethods: ['generateContent', 'streamGenerateContent']
-    }))
-  }
+    idp: ready.idp,
+    authMethod: ready.credentials.authMethod
+  }))
 }
 
 /** 当前账号池：/health 与 /admin/accounts 共用 */
@@ -673,15 +492,19 @@ function uptimeMs(): number {
  * 健康检查：status / version / running / accounts / availableAccounts / stats。
  * 字段名是 Kiro 反代监控里常见的形状，现成的监控脚本、面板能直接复用。
  */
-function healthPayload(): Record<string, unknown> {
+async function healthPayload(): Promise<Record<string, unknown>> {
+  const [accounts, availableAccounts] = await publicCounts(() => [
+    viewAccountData().accounts.length, poolIds().size
+  ])
+  const { stats } = proxyLogState()
   return {
     status: 'ok',
     version: appVersion,
     running: true,
     // accounts 是账号总数、availableAccounts 是此刻会被选中的，
     // 一个号失效时两个数一对比就能看出来
-    accounts: viewAccountData().accounts.length,
-    availableAccounts: poolIds().size,
+    accounts,
+    availableAccounts,
     stats: {
       totalRequests: stats.requests,
       successRequests: stats.succeeded,
@@ -690,39 +513,6 @@ function healthPayload(): Record<string, unknown> {
       uptime: uptimeMs()
     }
   }
-}
-
-/**
- * 一条请求日志换成 recentRequests 的精简形状。
- * model 是客户端请求里写的名字，kiroModel 是实际发给 Kiro 的。
- */
-function recentRequest(entry: ProxyLogEntry): Record<string, unknown> {
-  return {
-    timestamp: entry.at,
-    path: entry.path,
-    model: entry.model,
-    kiroModel: entry.kiroModel,
-    accountId: entry.accountId ?? 'unknown',
-    inputTokens: entry.inputTokens ?? 0,
-    outputTokens: entry.outputTokens ?? 0,
-    ...(entry.credits != null ? { credits: entry.credits } : {}),
-    responseTime: entry.durationMs ?? 0,
-    success: entry.state === 'success',
-    ...(entry.error ? { error: entry.error } : {})
-  }
-}
-
-/**
- * 最近 n 条请求，按时间正序（旧的在前）：
- * 解析脚本通常直接取最后一条当「最新」。
- * 只收已经结束的：还在输出中的请求 token 和耗时都还没定，给出去是半截数据。
- */
-function recentRequests(n: number): Record<string, unknown>[] {
-  return logs
-    .filter((entry) => entry.state === 'success' || entry.state === 'error')
-    .slice(0, n)
-    .reverse()
-    .map(recentRequest)
 }
 
 /**
@@ -735,32 +525,13 @@ function recentRequests(n: number): Record<string, unknown>[] {
  * 这个接口能被任何持有反代 Key 的客户端调用，Key 是可以分给别人的。
  * expiresAt 是凭证的过期时间戳，不是凭证本身，可以给。
  */
-function adminRoute(path: string, url: URL): unknown {
+async function adminRoute(path: string, url: URL): Promise<unknown> {
+  const { stats } = proxyLogState()
   if (path === '/admin/stats') {
-    const all = accountUsage()
-    /*
-     * accountStats：按账号 id 的字典。
-     * 数据是持久化的累计值，不只算本次启动以来，重启后不会清零。
-     */
-    const accountStats: Record<string, unknown> = {}
-    for (const item of all) {
-      const input = item.inputTokens ?? 0
-      const output = item.outputTokens ?? 0
-      const totalMs = item.totalResponseMs ?? 0
-      accountStats[item.accountId] = {
-        email: item.email,
-        requests: item.requests,
-        tokens: input + output,
-        inputTokens: input,
-        outputTokens: output,
-        errors: item.failed,
-        credits: item.credits,
-        lastUsed: item.lastUsedAt,
-        avgResponseTime: item.requests ? Math.round(totalMs / item.requests) : 0,
-        totalResponseTime: totalMs
-      }
-    }
-    return {
+    // Start both ordered reads before awaiting the first reply. Capture the
+    // live fields in the same turn, even when the listener stops mid-read.
+    const totals = accountStatistics()
+    const live = {
       // ---- 通用字段 ----
       totalRequests: stats.requests,
       successRequests: stats.succeeded,
@@ -770,20 +541,22 @@ function adminRoute(path: string, url: URL): unknown {
       outputTokens: stats.outputTokens,
       uptime: uptimeMs(),
       startTime: startedAt || null,
-      accountStats,
-      recentRequests: recentRequests(50),
       // ---- 本应用自有的 ----
       running: !!server?.listening,
       credits: stats.credits,
       successRate: stats.requests ? stats.succeeded / stats.requests : 0
     }
+    const [accountStats, page] = await Promise.all([totals, readLogPage(50, false)])
+    return { ...live, accountStats, ...page }
   }
 
   if (path === '/admin/accounts') {
     const pool = poolIds()
-    const usage = new Map(accountUsage().map((item) => [item.accountId, item]))
-    const accounts = viewAccountData().accounts.map((account) => {
-      const used = usage.get(account.id)
+    const mode = config.accountMode
+    const rows = viewAccountData().accounts
+    const latestAccountUsage = await accountUsageLookup()
+    const accounts = rows.map((account) => {
+      const used = latestAccountUsage(account.id)
       return {
         id: account.id,
         email: account.email,
@@ -804,7 +577,7 @@ function adminRoute(path: string, url: URL): unknown {
     return {
       total: accounts.length,
       available: accounts.filter((a) => a.isAvailable).length,
-      mode: config.accountMode,
+      mode,
       accounts
     }
   }
@@ -812,13 +585,7 @@ function adminRoute(path: string, url: URL): unknown {
   if (path === '/admin/logs') {
     // ?limit= 默认 100，最多给到内存里全部
     const limit = Math.max(1, Math.min(LOG_CAPACITY, Number(url.searchParams.get('limit')) || 100))
-    return {
-      // 精简字段、时间正序
-      recentRequests: recentRequests(limit),
-      // 我们的完整日志：新的在前，带协议、档位、重试过程等
-      total: logs.length,
-      logs: logs.slice(0, limit)
-    }
+    return readLogPage(Math.trunc(limit), true)
   }
 
   return undefined
@@ -828,12 +595,16 @@ interface HandleContext {
   protocol: ProxyProtocol
   path: string
   request: NormalizedRequest
+  /** 客户端请求头：有的客户端把会话标识放在 session_id 等头里，见 proxySession.headerSessionHint */
+  headers: http.IncomingHttpHeaders
   res: http.ServerResponse
   signal: AbortSignal
   /** 这次请求用的是哪个 Key；关掉校验且没带 Key 时为空，不计入任何 Key */
   keyId?: string
   keyName?: string
   keyValue?: string
+  /** 按 Key 后缀认出的客户端（见 proxyKeys.clientProxyKey）；手动配置的不带后缀，为空 */
+  client?: ProxyClientTarget
 }
 
 /** 配置里的 KB 换成字节；存了越界值（手改配置文件）也夹回可用范围 */
@@ -887,14 +658,17 @@ async function handleServerSearch(ctx: HandleContext, query: string): Promise<vo
     protocol: 'anthropic',
     path: ctx.path,
     stream: request.stream,
-    model: request.model || '(未指定)',
+    model: request.model || t('proxy.modelUnspecified'),
     kiroModel: 'web_search',
     keyName: ctx.keyName,
     keyValue: ctx.keyValue,
+    client: ctx.client,
     inputTypes: ['text'],
     state: 'pending'
   })
+  const { stats } = proxyLogState()
   stats.requests++
+  scheduleProxyLogFlush()
   pushStatus()
 
   let block: ServerSearchBlock
@@ -995,16 +769,18 @@ async function handleChat(ctx: HandleContext): Promise<void> {
   )
 
   // 推理档位：按目标模型自己的 schema 取值，模型没有这一层就不带
-  const modelInfo = getProxyModels()?.models.find((m) => m.modelId === mapped.modelId)
+  const schema = getProxyModelField(mapped.modelId, 'effort')
   const effort = resolveEffort({
     modelId: mapped.modelId,
-    schema: modelInfo?.effort,
+    schema,
     requested: request.effort,
     budget: request.thinkingBudget,
     configured: config.defaultEffort,
     isDefaultModel: mapped.modelId === config.defaultModel
   })
-  const requestFields = buildModelRequestFields(modelInfo?.effort, effort)
+  const requestFields = buildModelRequestFields(schema, effort)
+  // 缓存估算用的前缀指纹：后面的联网搜索循环会往 messages 里追加，必须趁原样时取（见 proxyCacheMeter）
+  const promptCache = promptPrefixes(request)
 
   /*
    * 主动给模型挂一个联网搜索工具，不等客户端来要。
@@ -1053,30 +829,49 @@ async function handleChat(ctx: HandleContext): Promise<void> {
     request.webSearch = undefined
   }
 
+  /*
+   * 会话：同一段对话固定 conversationId，并（开了会话粘连时）固定在同一个账号上。
+   * 上游的提示缓存按账号隔离、按内容前缀匹配，两样都稳定才可能命中。
+   * 在补回搜索结果之前取指纹，用的是客户端原样发来的第一条 user 消息。
+   */
+  const firstUser = request.messages.find((m) => m.role === 'user')
+  const session = resolveSession(request.sessionHint, ctx.headers, {
+    system: request.system,
+    firstUserText: firstUser?.text ?? '',
+    firstUserImages: (firstUser?.images ?? []).map((image) => image.source.bytes)
+  })
+  const sessionKey = config.sessionAffinity ? session.key : undefined
+
   // 历史里反代做过的搜索，把当时的结果补回去，原因见 searchMemory
   const restoredSearches = restoreSearchResults(request.messages)
   if (restoredSearches) log('debug', `[Proxy] 已为历史补回 ${restoredSearches} 次联网搜索的结果`)
 
   const payloadLimit = payloadLimitBytes()
+  const sessionIds = { conversationId: session.conversationId, agentContinuationId: session.agentContinuationId }
   const { payload, toolNameMap, estimatedInputTokens } = buildKiroPayload(
     request,
     mapped.modelId,
     undefined,
     requestFields,
-    payloadLimit
+    payloadLimit,
+    sessionIds
   )
 
   const entry = newLog({
     protocol,
     path: ctx.path,
     stream: request.stream,
-    model: request.model || '(未指定)',
+    model: request.model || t('proxy.modelUnspecified'),
     kiroModel: mapped.modelId,
     effort,
     keyName: ctx.keyName,
     keyValue: ctx.keyValue,
+    client: ctx.client,
     inputTypes: inputTypesOf(request.messages),
-    state: 'pending'
+    state: 'pending',
+    sessionId: session.conversationId,
+    sessionSource: session.source,
+    sticky: sessionKey ? undefined : 'off'
   })
 
   /** 记到 Key 名下；成功失败都记，失败的积分和输出自然是 0 */
@@ -1093,7 +888,9 @@ async function handleChat(ctx: HandleContext): Promise<void> {
       durationMs: Date.now() - startedAtMs
     })
   }
+  const { stats } = proxyLogState()
   stats.requests++
+  scheduleProxyLogFlush()
   pushStatus()
 
   const collected: CollectedResult = {
@@ -1110,13 +907,13 @@ async function handleChat(ctx: HandleContext): Promise<void> {
     if (!config.logStreamEvents) return
     log(
       'info',
-      `[Proxy/Stream] ${ctx.path} ${mapped.modelId} ${ok ? '完成' : '失败'} ` +
-        `文本块 ${events.text} · 推理块 ${events.thinking} · 工具调用 ${events.toolCalls} · ` +
+      `[Proxy/Stream] ${ctx.path} ${mapped.modelId} ${ok ? '完成' : '失败'} ` + // i18n-ignore：日志
+        `文本块 ${events.text} · 推理块 ${events.thinking} · 工具调用 ${events.toolCalls} · ` + // i18n-ignore：日志
         // 都是从请求开始的累计时间点（@ 表示「在第几毫秒」），不是各段耗时
-        `托管搜索 ${events.searchCalls} · 账号就绪 @${entry.prepareMs ?? '-'}ms · ` +
-        `上游响应头 @${entry.upstreamHeadersMs ?? '-'}ms · 首字 @${entry.firstTokenMs ?? '-'}ms · ` +
-        `请求体 ${entry.requestBytes != null ? Math.round(entry.requestBytes / 1024) : '-'}KB` +
-        ` · 上游回报模型 ${entry.upstreamModel ?? '无'}`
+        `托管搜索 ${events.searchCalls} · 账号就绪 @${entry.prepareMs ?? '-'}ms · ` + // i18n-ignore：日志
+        `上游响应头 @${entry.upstreamHeadersMs ?? '-'}ms · 首字 @${entry.firstTokenMs ?? '-'}ms · ` + // i18n-ignore：日志
+        `请求体 ${entry.requestBytes != null ? Math.round(entry.requestBytes / 1024) : '-'}KB` + // i18n-ignore：日志
+        ` · 上游回报模型 ${entry.upstreamModel ?? '无'}` // i18n-ignore：日志
     )
   }
 
@@ -1218,6 +1015,8 @@ async function handleChat(ctx: HandleContext): Promise<void> {
     toolNameMap: roundToolNameMap,
     endpoint: config.endpoint,
     pool: poolOptionsFrom(config),
+    // 搜索续轮与首轮是同一段对话，沿用同一个会话键，继续粘在同一个账号上
+    sessionKey,
     retryEnabled: config.retryEnabled,
     maxRetries: config.maxRetries,
     retryDelayMs: config.retryDelayMs,
@@ -1331,7 +1130,7 @@ async function handleChat(ctx: HandleContext): Promise<void> {
       })
       request.messages.push({ role: 'user', text: '', images: [], toolUses: [], toolResults })
 
-      const next = buildKiroPayload(request, mapped.modelId, undefined, requestFields, payloadLimit)
+      const next = buildKiroPayload(request, mapped.modelId, undefined, requestFields, payloadLimit, sessionIds)
       // 后续轮不传 onRequestBytes / onEndpoint / onTiming：日志里的请求体大小、端点与耗时只记首轮
       result = await callUpstream(baseOptions(next.payload, next.toolNameMap), callbacks)
     }
@@ -1348,6 +1147,27 @@ async function handleChat(ctx: HandleContext): Promise<void> {
       estimateTokens(collected.text) +
       estimateTokens(collected.thinking) +
       collected.toolCalls.reduce((sum, call) => sum + estimateTokens(JSON.stringify(call.input)), 0)
+    /*
+     * 缓存读写：Kiro 下发了 metadataEvent.tokenUsage 就用真实值（输入、输出也换成它给的）；
+     * 没下发（目前一直如此）就按提示前缀估算。只进日志与统计，发给客户端的 usage 口径不变：
+     * 客户端按 input + cache_read + cache_creation 算上下文，改了口径会让它算错压缩时机。
+     */
+    const realUsage = result.tokenUsage
+    let cache: { readTokens: number; writeTokens: number }
+    let cacheSource: 'upstream' | 'estimated'
+    if (realUsage) {
+      const totalInput =
+        realUsage.uncachedInputTokens + realUsage.cacheReadInputTokens + realUsage.cacheWriteInputTokens
+      if (totalInput > 0) collected.usage.inputTokens = totalInput
+      if (realUsage.outputTokens > 0) collected.usage.outputTokens = realUsage.outputTokens
+      cache = { readTokens: realUsage.cacheReadInputTokens, writeTokens: realUsage.cacheWriteInputTokens }
+      cacheSource = 'upstream'
+    } else {
+      // 作用域：账号 + 实际模型（auto 拿不到实际模型时按 auto 算）
+      const actualModel = result.reportedModel && result.reportedModel !== 'auto' ? result.reportedModel : mapped.modelId
+      cache = meterPromptCache(`${result.account.id}\u0000${actualModel}`, promptCache, collected.usage.inputTokens)
+      cacheSource = 'estimated'
+    }
 
     if (writer) {
       ensureStreamStarted()
@@ -1375,6 +1195,8 @@ async function handleChat(ctx: HandleContext): Promise<void> {
     stats.credits += result.credits
     stats.inputTokens += collected.usage.inputTokens
     stats.outputTokens += collected.usage.outputTokens
+    stats.cacheReadTokens += cache.readTokens
+    stats.cacheCreationTokens += cache.writeTokens
     recordUsage(result.account, {
       credits: result.credits,
       failed: false,
@@ -1388,9 +1210,13 @@ async function handleChat(ctx: HandleContext): Promise<void> {
     entry.httpStatus = 200
     entry.attempts = result.attempts
     entry.retries = result.retries
+    entry.sticky = result.sticky
     entry.credits = result.credits
     entry.inputTokens = collected.usage.inputTokens
     entry.outputTokens = collected.usage.outputTokens
+    entry.cacheReadTokens = cache.readTokens
+    entry.cacheCreationTokens = cache.writeTokens
+    entry.cacheSource = cacheSource
     entry.toolCalls = result.toolCalls
     entry.upstreamModel = result.reportedModel
     entry.durationMs = Date.now() - startedAtMs
@@ -1400,7 +1226,7 @@ async function handleChat(ctx: HandleContext): Promise<void> {
       log(
         'info',
         `[Proxy] ${ctx.path} ${mapped.modelId}${effort ? ` · ${effort}` : ''} ${result.account.email} ` +
-          `${entry.durationMs}ms 积分 ${result.credits.toFixed(4)}`
+          `${entry.durationMs}ms 积分 ${result.credits.toFixed(4)}` // i18n-ignore：日志
       )
     }
     logStreamSummary(true)
@@ -1468,6 +1294,7 @@ function handleCountTokens(res: http.ServerResponse, request: NormalizedRequest)
 const listener: http.RequestListener = (req, res) => {
   const url = new URL(req.url || '/', 'http://localhost')
   const path = url.pathname.replace(/\/+$/, '') || '/'
+  if (routeIde('local', req, res)) return
 
   if (req.method === 'OPTIONS') {
     res.writeHead(204, {
@@ -1506,7 +1333,7 @@ const listener: http.RequestListener = (req, res) => {
   void (async () => {
     try {
       if (path === '/health' || path === '/') {
-        sendJson(res, 200, healthPayload())
+        sendJson(res, 200, await healthPayload())
         return
       }
 
@@ -1516,12 +1343,12 @@ const listener: http.RequestListener = (req, res) => {
        */
       if (path === '/internal/web-search') {
         if (!authorized(req)) {
-          sendJson(res, 401, { error: 'API Key 不正确' })
+          sendJson(res, 401, { error: t('proxy.apiKeyInvalid') })
           return
         }
         const query = url.searchParams.get('q')?.trim()
         if (!query) {
-          sendJson(res, 400, { error: '缺少查询参数 q' })
+          sendJson(res, 400, { error: t('proxy.missingQueryParam', { name: 'q' }) })
           return
         }
         try {
@@ -1542,11 +1369,11 @@ const listener: http.RequestListener = (req, res) => {
        */
       if (path === '/kimi/search') {
         if (!authorized(req)) {
-          sendJson(res, 401, { error: 'API Key 不正确' })
+          sendJson(res, 401, { error: t('proxy.apiKeyInvalid') })
           return
         }
         if (req.method !== 'POST') {
-          sendJson(res, 405, { error: '只接受 POST' })
+          sendJson(res, 405, { error: t('proxy.onlyPost') })
           return
         }
         let query = ''
@@ -1554,11 +1381,11 @@ const listener: http.RequestListener = (req, res) => {
           const body = JSON.parse((await readBody(req)).toString('utf8') || '{}') as { text_query?: unknown }
           query = typeof body.text_query === 'string' ? body.text_query.trim() : ''
         } catch {
-          sendJson(res, 400, { error: '请求体不是 JSON' })
+          sendJson(res, 400, { error: t('proxy.bodyNotJson') })
           return
         }
         if (!query) {
-          sendJson(res, 400, { error: '缺少 text_query' })
+          sendJson(res, 400, { error: t('proxy.missingField', { name: 'text_query' }) })
           return
         }
         const started = Date.now()
@@ -1578,7 +1405,7 @@ const listener: http.RequestListener = (req, res) => {
           })
         } catch (error) {
           // 非 200 时它会把响应体原样拼进报错给模型看，写清楚是反代这边的搜索失败
-          sendJson(res, 502, { error: `Kiro 联网搜索失败：${errorMessage(error)}` })
+          sendJson(res, 502, { error: t('proxy.kiroWebSearchFailed', { error: errorMessage(error) }) })
         }
         return
       }
@@ -1590,7 +1417,7 @@ const listener: http.RequestListener = (req, res) => {
        */
       if (path === '/internal/kiro-models') {
         if (!authorized(req)) {
-          sendJson(res, 401, { error: 'API Key 不正确' })
+          sendJson(res, 401, { error: t('proxy.apiKeyInvalid') })
           return
         }
         try {
@@ -1601,41 +1428,36 @@ const listener: http.RequestListener = (req, res) => {
         return
       }
 
-      if (/^(\/v1)?\/models$/.test(path)) {
-        // client_version 是 Codex 独有的参数，据此区分「要目录」还是「要 OpenAI 列表」
-        const catalog = url.searchParams.has('client_version') ? await codexCatalog() : null
-        sendJson(res, 200, catalog ?? modelList())
-        return
-      }
-
-      if (path === '/v1beta/models') {
-        sendJson(res, 200, geminiModelList())
+      if (path === '/models' || path === '/v1/models' || path === '/v1beta/models') {
+        const format = path === '/v1beta/models' ? 'gemini'
+          : url.searchParams.has('client_version') ? 'codex' : 'openai'
+        sendJsonText(res, 200, await publicModelBody(format, config))
         return
       }
 
       // 管理 API：只读，一律要 Key
       if (path.startsWith('/admin/')) {
         if (!adminAuthorized(req)) {
-          sendJson(res, 401, { error: '管理 API 需要有效的 API Key' })
+          sendJson(res, 401, { error: t('proxy.adminApiKeyRequired') })
           return
         }
         if (req.method !== 'GET') {
-          sendJson(res, 405, { error: '只接受 GET' })
+          sendJson(res, 405, { error: t('proxy.onlyGet') })
           return
         }
-        const handled = adminRoute(path, url)
-        if (handled === undefined) sendJson(res, 404, { error: `不支持的管理接口：${path}` })
+        const handled = await adminRoute(path, url)
+        if (handled === undefined) sendJson(res, 404, { error: t('proxy.unsupportedAdminRoute', { path }) })
         else sendJson(res, 200, handled)
         return
       }
 
       if (!isAnthropic && !isAnthropicCount && !isOpenAi && !isResponses && !gemini) {
-        sendError(res, protocol, 404, `不支持的路径：${path}`)
+        sendError(res, protocol, 404, t('proxy.unsupportedPath', { path }))
         return
       }
 
       if (req.method !== 'POST') {
-        sendError(res, protocol, 405, '只接受 POST')
+        sendError(res, protocol, 405, t('proxy.onlyPost'))
         return
       }
 
@@ -1650,7 +1472,7 @@ const listener: http.RequestListener = (req, res) => {
       try {
         body = JSON.parse(raw.toString('utf-8') || '{}') as Record<string, unknown>
       } catch {
-        sendError(res, protocol, 400, '请求体不是合法 JSON')
+        sendError(res, protocol, 400, t('proxy.bodyInvalidJson'))
         return
       }
 
@@ -1668,7 +1490,7 @@ const listener: http.RequestListener = (req, res) => {
       }
 
       if (!request.messages.length) {
-        sendError(res, protocol, 400, gemini ? 'contents 不能为空' : 'messages 不能为空')
+        sendError(res, protocol, 400, t('proxy.fieldEmpty', { field: gemini ? 'contents' : 'messages' }))
         return
       }
 
@@ -1676,11 +1498,13 @@ const listener: http.RequestListener = (req, res) => {
         protocol,
         path,
         request,
+        headers: req.headers,
         res,
         signal: controller.signal,
         keyId: auth.keyId,
         keyName: auth.keyName,
-        keyValue: auth.keyValue
+        keyValue: auth.keyValue,
+        client: auth.client
       })
     } catch (error) {
       const message = errorMessage(error)
@@ -1693,12 +1517,6 @@ const listener: http.RequestListener = (req, res) => {
 
 // ============ API 端点在线调试 ============
 
-/**
- * 响应体最多带回这么多字符给界面。
- * 账号多的时候 /admin/accounts、/v1/models 格式化后能到几十万字符，上限给宽一些；
- * 再大就没人会在弹窗里往下翻了，要看全量用「复制」或 curl。
- */
-const TRY_BODY_LIMIT = 1_000_000
 const TRY_TIMEOUT_MS = 120_000
 
 interface ProxyTryResult {
@@ -1706,37 +1524,7 @@ interface ProxyTryResult {
   statusText: string
   durationMs: number
   contentType: string
-  /** 给界面显示的正文：JSON 已经格式化好了，界面不用再解析 */
-  body: string
-  /** 原始响应的完整文本，「复制」用它，不受显示截断影响 */
   raw: string
-  /** body 是不是格式化过的 JSON */
-  formatted: boolean
-  truncated: boolean
-}
-
-/**
- * 先格式化、再截断。
- *
- * 顺序不能反：先截到 20 万字符再交给界面去 JSON.parse 的话，
- * 响应一大（几十个账号的 /admin/accounts）截出来就是半截 JSON，
- * 解析失败，只能按一整行原文显示。
- * 截断落在行尾，不把一行切成两半。
- */
-function formatForDisplay(text: string, contentType: string): { body: string; formatted: boolean; truncated: boolean } {
-  let body = text
-  let formatted = false
-  if (/json/i.test(contentType) || /^\s*[[{]/.test(text)) {
-    try {
-      body = JSON.stringify(JSON.parse(text), null, 2)
-      formatted = true
-    } catch {
-      // 不是合法 JSON（SSE、HTML 错误页之类）就原样显示
-    }
-  }
-  if (body.length <= TRY_BODY_LIMIT) return { body, formatted, truncated: false }
-  const cut = body.lastIndexOf('\n', TRY_BODY_LIMIT)
-  return { body: body.slice(0, cut > 0 ? cut : TRY_BODY_LIMIT), formatted, truncated: true }
 }
 
 /**
@@ -1752,8 +1540,8 @@ export async function tryProxyEndpoint(input: {
   path: string
   body?: string
 }): Promise<ProxyTryResult> {
-  if (!server?.listening) throw new Error('本地反代还没启动，先打开上面的开关')
-  if (!/^\/[\w\-./:*?=&%]*$/.test(input.path)) throw new Error('路径不合法')
+  if (!server?.listening) throw new Error(t('proxy.proxyNotRunning'))
+  if (!/^\/[\w\-./:*?=&%]*$/.test(input.path)) throw new Error(t('proxy.invalidPath'))
 
   const key = config.apiKey.trim()
   const headers: Record<string, string> = {}
@@ -1785,11 +1573,10 @@ export async function tryProxyEndpoint(input: {
       statusText: res.statusText,
       durationMs: Date.now() - started,
       contentType,
-      raw: text,
-      ...formatForDisplay(text, contentType)
+      raw: text
     }
   } catch (error) {
-    if (controller.signal.aborted) throw new Error(`请求超时（${TRY_TIMEOUT_MS / 1000} 秒）`)
+    if (controller.signal.aborted) throw new Error(t('proxy.requestTimeout', { seconds: TRY_TIMEOUT_MS / 1000 }))
     throw error
   } finally {
     clearTimeout(timer)
@@ -1798,13 +1585,41 @@ export async function tryProxyEndpoint(input: {
 
 // ============ 生命周期 ============
 
-export async function startProxy(): Promise<ProxyStatus> {
+/** 新监听启动时，缺少模型缓存才后台拉取一次。失败不影响服务或后续手动刷新。 */
+function primeProxyModels(): void {
+  if (viewProxyModels()) return
+  void refreshProxyModels().catch((error) => {
+    log('warn', `[Proxy] 启动时拉取模型列表失败：${errorMessage(error)}`)
+  })
+}
+
+export function startProxy(): Promise<ProxyStatus> {
+  if (starting) return starting
+  const epoch = startEpoch
+  return starting = listenProxy().finally(() => {
+    if (startEpoch === epoch) starting = undefined
+  })
+}
+
+function cancelStart(): void {
+  startEpoch++
+  starting = undefined
+}
+
+async function listenProxy(): Promise<ProxyStatus> {
+  const epoch = startEpoch
+  const cancelled = () => epoch !== startEpoch
+  // A stop can supersede a bind before Node reports its result. Let the old
+  // callback release its socket before a subsequent start uses that port.
+  if (binding) await binding.catch(() => undefined)
+  if (cancelled()) return proxyStatus()
   config = getProxyConfig()
   if (server?.listening) return proxyStatus()
 
+  proxyLogState()
   lastError = ''
-  await new Promise<void>((resolve, reject) => {
-    const next = http.createServer(listener)
+  const next = http.createServer(listener)
+  const ready = new Promise<void>((resolve, reject) => {
     // agent 的长连接不该被服务端主动掐断；0 表示不超时
     next.keepAliveTimeout = 0
     next.headersTimeout = 0
@@ -1812,16 +1627,21 @@ export async function startProxy(): Promise<ProxyStatus> {
 
     const onError = (error: NodeJS.ErrnoException): void => {
       next.removeAllListeners()
+      if (cancelled()) return resolve()
       lastError =
         error.code === 'EADDRINUSE'
-          ? `端口 ${config.port} 已被占用，换一个端口再试`
+          ? t('proxy.portInUse', { port: config.port })
           : errorMessage(error)
       reject(new Error(lastError))
     }
 
     next.once('error', onError)
-    next.listen(config.port, host(), () => {
+    const listening = (): void => {
       next.removeListener('error', onError)
+      if (cancelled()) {
+        next.close()
+        return resolve()
+      }
       // 监听期间的错误（如网卡变化）记下来但不崩进程
       next.on('error', (error) => {
         lastError = errorMessage(error)
@@ -1829,36 +1649,38 @@ export async function startProxy(): Promise<ProxyStatus> {
         pushStatus()
       })
       server = next
+      ideListening('local', config.port)
       startedAt = Date.now()
       log('info', `[Proxy] 已启动：http://${host()}:${config.port}`)
-      /*
-       * 从没拉过模型列表时，启动后在后台拉一次：
-       * 客户端第一次请求 /v1/models 时就能拿到账号的真实模型，不用先去界面点刷新。
-       * 失败只记日志，不影响反代本身。
-       */
-      if (!getProxyModels()) {
-        void refreshProxyModels().catch((error) => {
-          log('warn', `[Proxy] 启动时拉取模型列表失败：${errorMessage(error)}`)
-        })
-      }
+      primeProxyModels()
       resolve()
-    })
+    }
+    next.listen(config.port, host(), listening)
   })
 
-  pushStatus()
+  binding = ready
+  try {
+    await ready
+  } finally {
+    if (binding === ready) binding = undefined
+  }
+  if (!cancelled()) pushStatus()
   return proxyStatus()
 }
 
 export function stopProxy(): ProxyStatus {
+  cancelStart()
+  pauseIde('local')
   // 用量和请求日志都是攒着批量落盘的，停服务时把没写的写掉
   flushUsage()
   flushProxyLogs()
   if (server) {
-    server.close()
-    // close 只等现有连接结束，agent 的 keep-alive 会挂着，直接断掉
-    server.closeAllConnections?.()
+    const current = server
+    current.close()
     server = null
     startedAt = 0
+    // close 只等现有连接结束，agent 的 keep-alive 会挂着，直接断掉
+    current.closeAllConnections?.()
     log('info', '[Proxy] 已停止')
   }
   pushStatus()
@@ -1868,7 +1690,7 @@ export function stopProxy(): ProxyStatus {
 /** 改配置：端口 / 监听范围变了要重启才生效 */
 export async function applyProxyConfig(next: ProxyConfig): Promise<ProxyStatus> {
   const needRestart =
-    server?.listening === true && (next.port !== config.port || next.allowLan !== config.allowLan)
+    (server?.listening === true || !!starting) && (next.port !== config.port || next.allowLan !== config.allowLan)
   config = next
   applyNetworkConfig(next)
   if (needRestart) {
@@ -1886,13 +1708,14 @@ export function flushProxyData(): void {
 }
 
 export function shutdownProxySync(): void {
+  cancelStart()
   // 放在 server 判断前：服务已停但还有没落盘的用量 / 日志时也要写
   flushUsage()
   flushProxyLogs()
   if (!server) return
   try {
-    server.closeAllConnections?.()
     server.close()
+    server.closeAllConnections?.()
   } catch {
     // 退出阶段不抛异常
   }

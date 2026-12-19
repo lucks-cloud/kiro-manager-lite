@@ -1,6 +1,8 @@
 // 分组相关的公用小工具：账号列表与 API Key 列表共用同一套分组语义
+import { watchEffect } from 'vue'
 import type { AccountGroup } from '@shared/types'
 import { groupIdsOf, isTrashed, type Groupable, type Trashable } from '@shared/itemGroups'
+import { t } from '@/i18n'
 
 /**
  * 筛选里代表「未分组」的哨兵值。
@@ -9,8 +11,14 @@ import { groupIdsOf, isTrashed, type Groupable, type Trashable } from '@shared/i
  */
 export const UNGROUPED = '__none__'
 
-/** 分组名称为空时的提示，新建与改名共用 */
-export const EMPTY_GROUP_NAME = '分组名称不能为空'
+/**
+ * 分组名称为空时的提示，新建与改名共用。
+ * 导出是活绑定，下面的 watchEffect 跟着界面语言改写它：导入方在用到时读到的就是当前语言的文案。
+ */
+export let EMPTY_GROUP_NAME = ''
+watchEffect(() => {
+  EMPTY_GROUP_NAME = t('app.groupNameEmpty')
+})
 
 /** 新建分组时的同名分组：同名直接复用已有的那个，避免建出一堆重名分组 */
 export function findGroupByName(
@@ -30,7 +38,7 @@ export function renameGroupError(
   label: string
 ): string | null {
   if (!label) return EMPTY_GROUP_NAME
-  if (groups.some((group) => group.id !== id && group.name === label)) return `分组「${label}」已存在`
+  if (groups.some((group) => group.id !== id && group.name === label)) return t('app.groupNameExists', { name: label })
   return null
 }
 
@@ -85,7 +93,10 @@ export function matchesGroupFilter(
 
 /** 条目的有效分组（按分组顺序），供卡片展示多个分组标签 */
 export function groupsOfItem(item: Groupable, groups: AccountGroup[]): AccountGroup[] {
-  const ids = new Set(groupIdsOf(item))
+  const list = groupIdsOf(item)
+  if (!list.length || !groups.length) return []
+  if (list.length === 1) return groups.filter((group) => group.id === list[0])
+  const ids = new Set(list)
   return groups.filter((group) => ids.has(group.id))
 }
 

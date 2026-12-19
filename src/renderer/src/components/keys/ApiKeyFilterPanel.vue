@@ -29,7 +29,7 @@ const emit = defineEmits<{ reset: [] }>()
     :status-meta="KEY_STATUS_META"
     :by-subscription="props.bySubscription"
     :by-status="props.byStatus"
-    :matched-text="`命中 ${props.matched} 个 API Key`"
+    :matched-text="$t('keysUi.filterMatched', { count: props.matched })"
     @reset="emit('reset')"
   />
 </template>

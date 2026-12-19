@@ -1,0 +1,64 @@
+.stat-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 8px;
+  border-radius: 10px;
+  background: var(--kal-block-bg);
+  font-size: 12px;
+}
+.stat-num { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.stat-num small { font-size: 11px; }
+
+/* 日志表：留表头，去掉所有分隔线，整行可点开详情 */
+.log-card :deep(.ant-card-body) { padding-top: 12px; }
+.empty { padding: 18px 0; text-align: center; font-size: 13px; }
+.log-table :deep(.ant-table) { background: transparent; font-size: 12px; }
+/*
+ * 表头与失败行的底色都要不透明：横向滚动时固定在右边的列盖在其他列上面，
+ * 半透明的底会把底下滚过去的字透出来。叠在卡片底色（--log-base-bg，见脚本里的 theme token）上，看起来和半透明时一样。
+ */
+.log-table :deep(.ant-table-thead > tr > th) {
+  border-bottom: none;
+  background: linear-gradient(var(--kal-block-bg), var(--kal-block-bg)) var(--log-base-bg, var(--kal-card-bg));
+  color: var(--kal-muted);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+/* 表头列之间那道竖线 */
+.log-table :deep(.ant-table-thead > tr > th::before) { display: none !important; }
+.log-table :deep(.ant-table-tbody > tr > td) { border-bottom: none; }
+.log-table :deep(.ant-table-tbody > tr) { cursor: pointer; }
+/* 失败的请求整行淡红底 */
+.log-table :deep(.ant-table-tbody > tr.log-tr.error > td) {
+  background: color-mix(in srgb, #ff4d4f 6%, var(--log-base-bg, var(--kal-card-bg)));
+}
+.log-table :deep(.ant-table-placeholder > td) { border-bottom: none; }
+.log-table :deep(.log-duration) { white-space: nowrap; }
+.log-model { font-weight: 600; }
+
+/*
+ * 图标 + 名称：用块级 flex，不用 inline-flex。inline-flex 的基线取第一个子项（图标）的下边缘，
+ * 整块会被抬到文字基线上方，和同一行别的格子里的字对不齐；块级 flex 由单元格居中，图标和字各自居中。
+ * 名称保持默认行高：字形本来就在行框里居中，压成 line-height: 1 并不会更居中，
+ * 反而让 overflow: hidden 把 g、p、y 的下伸部分裁掉（DeepSeek、WorkBuddy）。
+ */
+.client-cell { display: flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; }
+.client-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/*
+ * 请求详情抽屉：分组标题 + 两列表格。固定布局 + 定宽标签列（见 logDrawer.ts），各分组上下列线对齐；
+ * 长文本在各自单元格内换行。
+ */
+.detail-alert { margin-bottom: 16px; word-break: break-word; }
+.section-title { margin: 4px 0 8px; font-weight: 600; }
+.detail-desc { margin-bottom: 18px; }
+/* 比 ant 带边框描述列表的 table-layout: auto 多一级，才盖得过它 */
+.detail-desc :deep(.ant-descriptions-view > table) { table-layout: fixed; }
+.detail-desc :deep(.ant-descriptions-item-content) {
+  vertical-align: middle;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}

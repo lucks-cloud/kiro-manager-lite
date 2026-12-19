@@ -18,9 +18,9 @@ import {
   ThunderboltOutlined
 } from '@ant-design/icons-vue'
 import { useKeysStore } from '@/stores/keys'
-import { useSettingsStore } from '@/stores/settings'
 import { usePrivacy } from '@/composables/usePrivacy'
 import { displayNote as maskedNote } from '@/utils/display'
+import { t } from '@/i18n'
 import { errorMessage } from '@shared/errors'
 import type { KeyEntry } from '@shared/types'
 
@@ -29,11 +29,10 @@ const props = defineProps<{ open: boolean; keys: KeyEntry[] }>()
 const emit = defineEmits<{ 'update:open': [boolean] }>()
 
 const keysStore = useKeysStore()
-const settingsStore = useSettingsStore()
 const { maskKey } = usePrivacy()
 
 /** 最小提示词：可用的 Key 会计一次请求额度，内容越短消耗越小 */
-const PROBE_MESSAGE = '请回复 ok'
+const PROBE_MESSAGE = '请回复 ok' // i18n-ignore：发给模型的探测提示词，属于请求内容而非界面文案，改了会影响测活请求
 /** 交给 Kiro 自行挑模型，避免逐个 Key 拉模型列表 */
 const PROBE_MODEL = 'auto'
 
@@ -140,7 +139,7 @@ async function start(): Promise<void> {
         keysStore.applyChatResult(row.id)
       } else {
         row.state = 'fail'
-        row.detail = response.error || '测活失败'
+        row.detail = response.error || t('keysUi.batchTestFailed')
         keysStore.applyChatResult(row.id, row.detail)
       }
     } catch (cause) {
@@ -180,28 +179,26 @@ function close(): void {
     @cancel="close"
   >
     <template #title>
-      <span class="title"><ThunderboltOutlined />API Key 批量测活</span>
+      <span class="title"><ThunderboltOutlined />{{ $t('keysUi.batchTestTitle') }}</span>
     </template>
 
     <a-alert type="warning" show-icon style="margin-bottom: 12px">
-      <template #message>批量测活会对每个 Key 发起一次真实对话，可能消耗额度</template>
+      <template #message>{{ $t('keysUi.batchTestWarning') }}</template>
       <template #description>
-        额度只会被真正可用的 Key 消耗（每个计一次请求，提示词已压到最短）；
-        已失效或被封禁的 Key 会被上游直接拒绝，不产生消耗。
-        为避免被判为异常活动，这里按列表顺序逐个测试。
+        {{ $t('keysUi.batchTestWarningDesc') }}
       </template>
     </a-alert>
 
     <div class="summary">
-      <span class="count-text">共 {{ stat.total }} 个</span>
-      <a-tag v-if="stat.ok" color="green" :bordered="false">可用 {{ stat.ok }}</a-tag>
-      <a-tag v-if="stat.fail" color="red" :bordered="false">失败 {{ stat.fail }}</a-tag>
-      <a-tag v-if="stat.pending" :bordered="false">未测 {{ stat.pending }}</a-tag>
+      <span class="count-text">{{ $t('keysUi.batchTestTotal', { count: stat.total }) }}</span>
+      <a-tag v-if="stat.ok" color="green" :bordered="false">{{ $t('keysUi.batchTestOkCount', { count: stat.ok }) }}</a-tag>
+      <a-tag v-if="stat.fail" color="red" :bordered="false">{{ $t('keysUi.batchTestFailCount', { count: stat.fail }) }}</a-tag>
+      <a-tag v-if="stat.pending" :bordered="false">{{ $t('keysUi.batchTestPendingCount', { count: stat.pending }) }}</a-tag>
       <span class="spacer" />
       <span v-if="running" class="count-text">
-        正在测活 {{ stat.total - stat.pending }}/{{ stat.total }}
+        {{ $t('keysUi.batchTestProgress', { done: stat.total - stat.pending, total: stat.total }) }}
       </span>
-      <span v-else-if="finished" class="count-text">已完成</span>
+      <span v-else-if="finished" class="count-text">{{ $t('keysUi.batchTestFinished') }}</span>
     </div>
 
     <div ref="listRef" class="row-list">
@@ -218,15 +215,15 @@ function close(): void {
         </div>
         <div class="row-state">
           <template v-if="row.state === 'pending'">
-            <span class="muted">等待测活</span>
+            <span class="muted">{{ $t('keysUi.batchTestWaiting') }}</span>
           </template>
           <template v-else-if="row.state === 'testing'">
             <a-spin size="small" />
-            <span class="testing-text">测活中</span>
+            <span class="testing-text">{{ $t('keysUi.batchTestTesting') }}</span>
           </template>
           <template v-else-if="row.state === 'ok'">
             <CheckCircleFilled class="ok-icon" />
-            <span class="ok-text">可用</span>
+            <span class="ok-text">{{ $t('keysUi.batchTestOk') }}</span>
             <span class="muted">{{ row.detail }}</span>
           </template>
           <template v-else>
@@ -235,17 +232,17 @@ function close(): void {
           </template>
         </div>
       </div>
-      <a-empty v-if="!rows.length" description="还没有添加 API Key" />
+      <a-empty v-if="!rows.length" :description="$t('keysUi.batchTestEmpty')" />
     </div>
 
     <a-space style="width: 100%; justify-content: flex-end; margin-top: 16px">
-      <a-button @click="close">关闭</a-button>
+      <a-button @click="close">{{ $t('common.close') }}</a-button>
       <a-button v-if="running" danger @click="abort">
-        <template #icon><StopOutlined /></template>中止
+        <template #icon><StopOutlined /></template>{{ $t('keysUi.abort') }}
       </a-button>
       <a-button v-else type="primary" :disabled="!rows.length" @click="start">
         <template #icon><ThunderboltOutlined /></template>
-        {{ finished ? '重新测活' : '开始测活' }}
+        {{ finished ? $t('keysUi.batchTestRestart') : $t('keysUi.batchTestStart') }}
       </a-button>
     </a-space>
   </a-modal>

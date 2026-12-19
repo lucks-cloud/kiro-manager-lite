@@ -15,6 +15,7 @@ import { apiKeyHeaders, authHeaders } from './kiroChat'
 import { httpRequest } from './net'
 import { log } from './logger'
 import { localDate } from './utils'
+import { t } from './i18n'
 
 /** 单条搜索结果，字段沿用 Kiro MCP 的返回 */
 export interface WebSearchResult {
@@ -26,7 +27,7 @@ export interface WebSearchResult {
   domain?: string
 }
 
-export interface WebSearchCredentials {
+interface WebSearchCredentials {
   /** OAuth 账号的 accessToken，或 Kiro API Key（ksk_） */
   accessToken: string
   profileArn?: string
@@ -54,7 +55,7 @@ export async function kiroWebSearch(
   credentials: WebSearchCredentials
 ): Promise<WebSearchResult[]> {
   const text = query.trim()
-  if (!text) throw new Error('搜索词为空')
+  if (!text) throw new Error(t('kiro.searchQueryEmpty'))
 
   const endpoint = `${qEndpoint(credentials.region)}/mcp`
   const headers: Record<string, string> = {
@@ -80,7 +81,7 @@ export async function kiroWebSearch(
     timeoutMs: 30_000
   })
   const raw = await res.text()
-  if (!res.ok) throw new Error(`MCP HTTP ${res.status}: ${raw.slice(0, 300) || '没有响应体'}`)
+  if (!res.ok) throw new Error(`MCP HTTP ${res.status}: ${raw.slice(0, 300) || t('kiro.noResponseBody')}`)
 
   let payload:
     | {
@@ -91,13 +92,13 @@ export async function kiroWebSearch(
   try {
     payload = JSON.parse(raw)
   } catch {
-    throw new Error(`MCP 返回的不是 JSON：${raw.slice(0, 200)}`)
+    throw new Error(t('kiro.mcpNotJson', { body: raw.slice(0, 200) }))
   }
 
   if (payload?.error) {
-    throw new Error(`MCP error ${payload.error.code ?? -1}: ${payload.error.message ?? '未知错误'}`)
+    throw new Error(`MCP error ${payload.error.code ?? -1}: ${payload.error.message ?? t('kiro.unknownError')}`)
   }
-  if (payload?.result?.isError) throw new Error('MCP 返回 web_search 执行失败')
+  if (payload?.result?.isError) throw new Error(t('kiro.mcpToolFailed'))
 
   /*
    * 真正的结果是套在 content[0].text 里的一段 JSON 字符串，要再解一层。
@@ -105,15 +106,15 @@ export async function kiroWebSearch(
    * 模型会以为「搜过了没结果」然后凭记忆作答。
    */
   const first = payload?.result?.content?.[0]
-  if (!first || first.type !== 'text' || !first.text) throw new Error('MCP 返回内容为空')
+  if (!first || first.type !== 'text' || !first.text) throw new Error(t('kiro.mcpEmptyContent'))
 
   let parsed: { results?: WebSearchResult[]; error?: string }
   try {
     parsed = JSON.parse(first.text)
   } catch {
-    throw new Error(`MCP 返回的搜索结果不是合法 JSON：${first.text.slice(0, 200)}`)
+    throw new Error(t('kiro.mcpResultNotJson', { body: first.text.slice(0, 200) }))
   }
-  if (parsed.error?.trim()) throw new Error(`搜索失败：${parsed.error}`)
+  if (parsed.error?.trim()) throw new Error(t('kiro.searchFailed', { error: parsed.error }))
 
   const results = Array.isArray(parsed.results) ? parsed.results : []
   log('debug', `[WebSearch] "${text}" → ${results.length} 条结果`)

@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, type Component } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, ref, watch, type Component } from 'vue'
 import { useRouter } from 'vue-router'
+import { message } from 'ant-design-vue'
 import { APP_TAGLINE } from '@/utils/appInfo'
 import {
   CheckCircleOutlined,
@@ -27,50 +28,36 @@ import {
   tokenLife
 } from '@/utils/format'
 import { groupsOfItem } from '@/utils/groups'
-import { now as clock } from '@/utils/now'
+import { now as clock, useClock } from '@/utils/now'
 import { displayEmail, displayKey, displayName as accountName, displayNote } from '@/utils/display'
-import { keyDaysRemaining, keyIssue, keyStatusKey, keyTier, keyUsageRatio } from '@/utils/keyEntry'
+import { keyDaysRemaining, keyIssue, keyTier, keyUsageRatio } from '@/utils/keyEntry'
 import { maskGroupName, usePrivacy } from '@/composables/usePrivacy'
+import { provideCardStyles } from '@/composables/useCardStyles'
 import { regionLabel } from '@shared/regions'
+import { t } from '@/i18n'
+import HomeCard from '@/components/home/HomeCard.vue'
 import HomeActiveCard, { type HomeCardData } from '@/components/home/HomeActiveCard.vue'
-import QuotaStatsCard, { sumQuota } from '@/components/home/QuotaStatsCard.vue'
-import AccountDetailDrawer from '@/components/accounts/AccountDetailDrawer.vue'
-import ApiKeyDetailDrawer from '@/components/keys/ApiKeyDetailDrawer.vue'
-import ApiKeyTestModal from '@/components/keys/ApiKeyTestModal.vue'
+import { accountOverview, keyOverview } from '@shared/overview'
+import QuotaStatsCard from '@/components/home/QuotaStatsCard.vue'
 import type { AccountFilter, AccountLoginAction } from '@/stores/accounts'
 import type { Account, KeyEntry } from '@shared/types'
+
+const AccountDetailDrawer = defineAsyncComponent(() => import('@/components/accounts/AccountDetailDrawer.vue'))
+const ApiKeyDetailDrawer = defineAsyncComponent(() => import('@/components/keys/ApiKeyDetailDrawer.vue'))
+const ApiKeyTestModal = defineAsyncComponent(() => import('@/components/keys/ApiKeyTestModal.vue'))
 
 const router = useRouter()
 const accountsStore = useAccountsStore()
 const keysStore = useKeysStore()
 const settingsStore = useSettingsStore()
+provideCardStyles(true)
 
 const precision = computed(() => settingsStore.settings.usagePrecision)
 const active = computed(() => accountsStore.activeAccount)
 
-/**
- * 凭据统计：账号与 API Key 合在一起算，回收站里的都不计。
- * 正常 / 异常两端口径各自沿用列表页：账号看 status（异常 = 异常 + 封禁），
- * Key 看 keyStatusKey（异常 = 同步或测活报错）；未检查、已过期的两边都不算进这两项。
- */
-const credentialStats = computed(() => {
-  let accountNormal = 0
-  let accountAbnormal = 0
-  for (const a of accountsStore.liveAccounts) {
-    if (a.status === 'active') accountNormal++
-    else if (a.status === 'error' || a.status === 'banned') accountAbnormal++
-  }
-  let keyNormal = 0
-  let keyAbnormal = 0
-  for (const entry of keysStore.liveKeys) {
-    const s = keyStatusKey(entry)
-    if (s === 'normal') keyNormal++
-    else if (s === 'error') keyAbnormal++
-  }
-  const accounts = accountsStore.liveAccounts.length
-  const keys = keysStore.liveKeys.length
-  return { accounts, keys, accountNormal, accountAbnormal, keyNormal, keyAbnormal }
-})
+// 每张表独立更新。首页只拿到汇总时不必创建或遍历明细数组。
+const accountStats = computed(() => accountsStore.overview ?? accountOverview(accountsStore.accounts))
+const keyStats = computed(() => keysStore.overview ?? keyOverview(keysStore.data))
 
 interface StatCard {
   key: string
@@ -82,68 +69,52 @@ interface StatCard {
 }
 
 const statCards = computed<StatCard[]>(() => {
-  const s = credentialStats.value
+  const accounts = accountStats.value
+  const keys = keyStats.value
   return [
     {
       key: 'total',
-      label: '凭据总数',
-      value: s.accounts + s.keys,
+      label: t('app.homeStatTotal'),
+      value: accounts.count + keys.count,
       icon: SafetyCertificateOutlined,
       color: '#722ed1'
     },
     {
       key: 'accounts',
-      label: '账号数',
-      value: s.accounts,
+      label: t('app.homeStatAccounts'),
+      value: accounts.count,
       icon: TeamOutlined,
       color: '#1677ff',
       onClick: () => jumpToAccounts({})
     },
     {
       key: 'keys',
-      label: 'API Key 数',
-      value: s.keys,
+      label: t('app.homeStatKeys'),
+      value: keys.count,
       icon: KeyOutlined,
       color: '#13c2c2',
       onClick: () => void router.push({ name: 'keys' })
     },
     {
       key: 'normal',
-      label: '正常',
-      value: s.accountNormal + s.keyNormal,
+      label: t('app.statusNormal'),
+      value: accounts.normal + keys.normal,
       icon: CheckCircleOutlined,
       color: '#52c41a'
     },
     {
       key: 'abnormal',
-      label: '异常',
-      value: s.accountAbnormal + s.keyAbnormal,
+      label: t('app.statusError'),
+      value: accounts.abnormal + keys.abnormal,
       icon: WarningOutlined,
       color: '#ff4d4f'
     }
   ]
 })
 
-/** 账户额度统计：只统计状态正常的账号，回收站里的不计 */
-const accountQuota = computed(() =>
-  sumQuota(
-    accountsStore.liveAccounts
-      .filter((a) => a.status === 'active')
-      .map((a) => ({ limit: a.usage.limit ?? 0, used: a.usage.current ?? 0 }))
-  )
-)
-
-/** API Key 额度统计：不算报错的 Key（额度数据不可信），回收站里的不计 */
-const keyQuota = computed(() =>
-  sumQuota(
-    keysStore.liveKeys
-      .filter((entry) => keyStatusKey(entry) !== 'error')
-      .map((entry) => ({ limit: entry.totalCredits ?? 0, used: entry.usedCredits ?? 0 }))
-  )
-)
-
 // ============ 当前使用：IDE 账号 / CLI 账号 / 网关 API Key ============
 const activeCli = computed(() => accountsStore.activeAccountCli)
+useClock(() => [active.value?.credentials.expiresAt, activeCli.value?.credentials.expiresAt])
 /** 网关开启且选中的 Key；网关没开时为空 */
 const gatewayKey = computed(() => keysStore.activeKey ?? null)
 
@@ -151,11 +122,11 @@ const { maskAccount, maskKey } = usePrivacy()
 
 /** Token 剩余有效期，与账号卡片同一口径：不足 10 分钟标黄 */
 function tokenFoot(account: Account): { text: string; warn: boolean } {
-  const life = tokenLife(account.credentials.expiresAt, 'round')
-  if (life.state === 'unknown') return { text: 'Token 未知', warn: true }
-  if (life.state === 'expired') return { text: 'Token 已过期', warn: true }
-  if (life.state === 'minutes') return { text: `Token ${life.minutes} 分钟`, warn: life.minutes < 10 }
-  return { text: `Token ${life.hours} 小时`, warn: false }
+  const life = tokenLife(account.credentials.expiresAt, 'round', clock.value)
+  if (life.state === 'unknown') return { text: t('app.tokenUnknown'), warn: true }
+  if (life.state === 'expired') return { text: t('app.tokenExpired'), warn: true }
+  if (life.state === 'minutes') return { text: t('app.tokenMinutes', { count: life.minutes }), warn: life.minutes < 10 }
+  return { text: t('app.tokenHours', { count: life.hours }), warn: false }
 }
 
 /** 分组标签：跟随打码设置 */
@@ -163,7 +134,7 @@ function groupTags(names: string[], masked: boolean): HomeCardData['tags'] {
   return names.map((name) => ({
     text: masked ? maskGroupName() : name,
     color: 'purple',
-    title: masked ? undefined : `分组：${name}`
+    title: masked ? undefined : t('app.groupTagTitle', { name })
   }))
 }
 
@@ -176,8 +147,8 @@ function accountCard(account: Account | null): HomeCardData | null {
   const usage = account.usage
   const status = STATUS_META[account.status]
   const headTags: HomeCardData['headTags'] = []
-  if (account.isActive) headTags.push({ text: 'IDE 使用中', color: 'green' })
-  if (account.isActiveCli) headTags.push({ text: 'CLI 使用中', color: 'blue' })
+  if (account.isActive) headTags.push({ text: t('app.ideInUse'), color: 'green' })
+  if (account.isActiveCli) headTags.push({ text: t('app.cliInUse'), color: 'blue' })
   headTags.push({ text: status.text, color: status.color })
   const foot = tokenFoot(account)
   const days = account.subscription.daysRemaining
@@ -200,10 +171,10 @@ function accountCard(account: Account | null): HomeCardData | null {
     ratio: usage.percentUsed || 0,
     usageText: formatCreditsPair(usage.current, usage.limit, precision.value),
     updatedText: formatCheckedAt(account.lastCheckedAt, clock.value),
-    updatedTitle: `用量与积分更新于 ${formatDateTime(account.lastCheckedAt)}`,
+    updatedTitle: t('app.usageUpdatedAt', { time: formatDateTime(account.lastCheckedAt) }),
     footText: foot.text,
     footWarn: foot.warn,
-    footExtra: days != null ? `订阅剩 ${days} 天` : undefined,
+    footExtra: days != null ? t('app.subscriptionDaysLeft', { days }) : undefined,
     // IDE 使用中优先绿边，与账号列表里两端同号时的规则一致
     borderColor: account.isActive ? '#52c41a' : '#1677ff',
     error: account.lastError
@@ -225,11 +196,11 @@ const keyCard = computed<HomeCardData | null>(() => {
     secondary: entry.email ? displayEmail(entry.email, maskKey('email')) : undefined,
     note: displayNote(entry.note, maskKey('note')),
     headTags: [
-      { text: '网关使用中', color: 'purple' },
+      { text: t('app.gatewayInUse'), color: 'purple' },
       { text: status.text, color: status.color }
     ],
     tags: [
-      { text: entry.subscription || '等级未知', color: subscriptionMeta(keyTier(entry)).color },
+      { text: entry.subscription || t('app.tierUnknown'), color: subscriptionMeta(keyTier(entry)).color },
       { text: regionLabel(entry.region), color: 'default' },
       ...groupTags(
         groupsOfItem(entry, keysStore.groups).map((g) => g.name),
@@ -238,11 +209,11 @@ const keyCard = computed<HomeCardData | null>(() => {
     ],
     ratio: keyUsageRatio(entry),
     usageText: formatCreditsPair(entry.usedCredits, entry.totalCredits, precision.value),
-    updatedText: entry.lastCheckedAt ? formatCheckedAt(entry.lastCheckedAt, clock.value) : '尚未同步',
+    updatedText: entry.lastCheckedAt ? formatCheckedAt(entry.lastCheckedAt, clock.value) : t('app.notSynced'),
     updatedTitle: entry.lastCheckedAt
-      ? `用量与积分更新于 ${formatDateTime(entry.lastCheckedAt)}`
+      ? t('app.usageUpdatedAt', { time: formatDateTime(entry.lastCheckedAt) })
       : undefined,
-    footText: days != null ? `额度 ${days} 天后重置` : '重置时间未知',
+    footText: days != null ? t('app.quotaResetInDays', { days }) : t('app.quotaResetUnknown'),
     borderColor: '#722ed1',
     error: issue || undefined
   }
@@ -254,7 +225,44 @@ const keyDetail = ref<KeyEntry | null>(null)
 /** 抽屉里点在线测活：弹窗叠在抽屉上，抽屉保持打开 */
 const keyTestTarget = ref<KeyEntry | null>(null)
 
-/** 抽屉里的「修改备注」在首页没有对应弹窗，跳到 API Key 管理页处理 */
+// 抽屉的同步、换区和测活会更新列表与首页统计，先和路由、自动任务共用明细读取。
+let openRequest = 0
+function cancelOpen(): void { openRequest++ }
+watch([accountDetail, keyDetail], cancelOpen, { flush: 'sync' })
+watch(() => keysStore.data.activeKeyId, cancelOpen, { flush: 'sync' })
+onBeforeUnmount(cancelOpen)
+
+async function openAccountDetail(source: 'ide' | 'cli'): Promise<void> {
+  const current = source === 'ide' ? active : activeCli
+  const id = current.value?.id
+  if (!id) return
+  const request = ++openRequest
+  if (accountsStore.overview) {
+    try {
+      await accountsStore.ensureRows()
+    } catch (error) {
+      if (request === openRequest) message.error(error instanceof Error ? error.message : t('accounts.loadFailed'))
+      return
+    }
+  }
+  if (request === openRequest && current.value?.id === id) accountDetail.value = current.value
+}
+
+async function openKeyDetail(): Promise<void> {
+  const id = gatewayKey.value?.id
+  if (!id) return
+  const request = ++openRequest
+  if (keysStore.overview) {
+    try {
+      await keysStore.ensureRows()
+    } catch (error) {
+      if (request === openRequest) message.error(error instanceof Error ? error.message : t('proxyUi.loadKeysFailed'))
+      return
+    }
+  }
+  if (request === openRequest && gatewayKey.value?.id === id) keyDetail.value = gatewayKey.value
+}
+
 /**
  * 首页抽屉里的登录 / 退出：交给账户管理页执行（那里有安装检测、切号结果弹窗与卡片加载态），
  * 两处行为与状态完全一致。
@@ -265,6 +273,7 @@ function loginFromHome(action: AccountLoginAction, account: Account): void {
   void router.push({ name: 'accounts' })
 }
 
+/** 抽屉里的「修改备注」在首页没有对应弹窗，跳到 API Key 管理页处理 */
 function goKeys(): void {
   keyDetail.value = null
   void router.push({ name: 'keys' })
@@ -283,23 +292,15 @@ async function redetect(): Promise<void> {
 }
 
 // ============ 问候语 ============
-/** 按本地时间分段问候；每分钟校一次，窗口挂着跨过时段也会跟着变 */
-const now = ref(new Date())
-let greetTimer: ReturnType<typeof setInterval> | null = null
-onMounted(() => {
-  greetTimer = setInterval(() => (now.value = new Date()), 60_000)
-})
-onUnmounted(() => {
-  if (greetTimer) clearInterval(greetTimer)
-})
+/** 按本地时间分段问候；复用界面时钟，窗口挂着跨过时段也会跟着变 */
 const greeting = computed(() => {
-  const h = now.value.getHours()
-  if (h < 5) return '夜深了'
-  if (h < 9) return '早上好'
-  if (h < 12) return '上午好'
-  if (h < 14) return '中午好'
-  if (h < 18) return '下午好'
-  return '晚上好'
+  const h = new Date(clock.value).getHours()
+  if (h < 5) return t('app.greetNight')
+  if (h < 9) return t('app.greetMorning')
+  if (h < 12) return t('app.greetForenoon')
+  if (h < 14) return t('app.greetNoon')
+  if (h < 18) return t('app.greetAfternoon')
+  return t('app.greetEvening')
 })
 
 function jumpToAccounts(patch: Partial<AccountFilter>): void {
@@ -319,7 +320,7 @@ function jumpToAccounts(patch: Partial<AccountFilter>): void {
       <div class="hero-main">
         <img class="hero-logo" :src="kiroLogo" alt="Kiro Manager Lite" />
         <div>
-          <h1 class="hero-title">{{ greeting }}，欢迎使用 Kiro Manager Lite</h1>
+          <h1 class="hero-title">{{ $t('app.homeWelcome', { greeting }) }}</h1>
           <p class="hero-sub muted">{{ APP_TAGLINE }}</p>
         </div>
       </div>
@@ -327,10 +328,9 @@ function jumpToAccounts(patch: Partial<AccountFilter>): void {
 
     <!-- 统计卡片 -->
     <div class="stat-grid">
-      <a-card
+      <HomeCard
         v-for="card in statCards"
         :key="card.key"
-        size="small"
         :hoverable="!!card.onClick"
         class="stat-card"
         :class="{ 'is-static': !card.onClick }"
@@ -346,44 +346,44 @@ function jumpToAccounts(patch: Partial<AccountFilter>): void {
             <div class="stat-value">{{ card.value }}</div>
           </div>
         </div>
-      </a-card>
+      </HomeCard>
     </div>
 
     <!-- 额度统计：账户与 API Key 左右排列，两边都没有数据时整行不显示 -->
-    <div v-if="accountQuota.validCount || keyQuota.validCount" class="quota-grid">
+    <div v-if="accountStats.quota.validCount || keyStats.quota.validCount" class="quota-grid">
       <QuotaStatsCard
-        title="账户额度统计"
+        :title="$t('app.homeAccountQuota')"
         :icon="TeamOutlined"
         color="#1677ff"
-        noun="账号"
-        :stats="accountQuota"
+        :noun="$t('app.quotaNounAccount')"
+        :stats="accountStats.quota"
         :precision="precision"
       />
       <QuotaStatsCard
-        title="API Key 额度统计"
+        :title="$t('app.homeKeyQuota')"
         :icon="KeyOutlined"
         color="#13c2c2"
-        noun="API Key"
-        :stats="keyQuota"
+        :noun="$t('app.quotaNounKey')"
+        :stats="keyStats.quota"
         :precision="precision"
       />
     </div>
 
     <!-- 当前使用账号 -->
-    <a-card size="small" class="active-card section-card">
+    <HomeCard class="section-card">
       <template #title>
         <span class="card-title">
           <span class="icon-box sm" style="background: rgba(124, 58, 237, 0.12); color: #7c3aed">
             <ThunderboltOutlined />
           </span>
-          当前使用
+          {{ $t('app.homeInUse') }}
         </span>
       </template>
 
       <template #extra>
         <a-button size="small" :loading="detecting" @click="redetect">
           <template #icon><ReloadOutlined /></template>
-          重新检测
+          {{ $t('app.redetect') }}
         </a-button>
       </template>
 
@@ -393,29 +393,29 @@ function jumpToAccounts(patch: Partial<AccountFilter>): void {
         <HomeActiveCard
           title="Kiro IDE"
           :data="ideCard"
-          empty="Kiro IDE 当前登录的不是已管理的账号"
-          empty-action="去账户管理"
-          @open="accountDetail = active"
+          :empty="$t('app.homeIdeEmpty')"
+          :empty-action="$t('app.goAccounts')"
+          @open="openAccountDetail('ide')"
           @empty="router.push({ name: 'accounts' })"
         />
         <HomeActiveCard
           title="Kiro CLI · Crew"
           :data="cliCard"
-          empty="Kiro CLI / Crew 未登录已管理的账号"
-          empty-action="去账户管理"
-          @open="accountDetail = activeCli"
+          :empty="$t('app.homeCliEmpty')"
+          :empty-action="$t('app.goAccounts')"
+          @open="openAccountDetail('cli')"
           @empty="router.push({ name: 'accounts' })"
         />
         <HomeActiveCard
-          title="Kiro API Key（网关）"
+          :title="$t('app.homeCardKeyTitle')"
           :data="keyCard"
-          empty="本地网关未开启，或还没有选中 API Key"
-          empty-action="去 API Key 管理"
-          @open="keyDetail = gatewayKey"
+          :empty="$t('app.homeKeyEmpty')"
+          :empty-action="$t('app.goKeys')"
+          @open="openKeyDetail"
           @empty="router.push({ name: 'keys' })"
         />
       </div>
-    </a-card>
+    </HomeCard>
 
     <AccountDetailDrawer
       v-if="accountDetail"
@@ -590,11 +590,6 @@ function jumpToAccounts(patch: Partial<AccountFilter>): void {
   align-items: center;
   gap: 8px;
   font-weight: 600;
-}
-
-.title-hint {
-  font-size: 12px;
-  font-weight: 400;
 }
 
 /* 额度统计 / 当前使用账号：small 卡片的标题栏默认只有 38px 高、上下几乎贴边，这里放松一点 */

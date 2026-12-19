@@ -2,29 +2,7 @@
 import { Button, Modal, message } from 'ant-design-vue'
 import { RestOutlined } from '@ant-design/icons-vue'
 import { defineComponent, h, ref, type VNode } from 'vue'
-
-/** store 里各操作统一返回的结果形状 */
-interface ActionResult {
-  ok: boolean
-  error?: string
-}
-
-/**
- * 统一处理「成功提示 / 失败提示」。
- * failPrefix 为空时直接展示后端错误原文。
- */
-export function notifyResult(
-  res: ActionResult,
-  options: { success: string; failPrefix?: string }
-): boolean {
-  if (!res.ok) {
-    const { failPrefix } = options
-    message.error(failPrefix ? `${failPrefix}：${res.error}` : String(res.error))
-    return false
-  }
-  message.success(options.success)
-  return true
-}
+import { t } from '@/i18n'
 
 /** 复制到剪贴板并提示 */
 export function copyText(text: string, successMessage: string): void {
@@ -53,7 +31,7 @@ export function confirmDanger(options: {
 }): void {
   const { okButtonProps, ...rest } = options
   Modal.confirm({
-    cancelText: '取消',
+    cancelText: t('common.cancel'),
     ...(okButtonProps ? { okButtonProps } : { okType: 'danger' }),
     ...rest
   })
@@ -78,7 +56,7 @@ export function confirmDelete(options: {
 }): void {
   const { onTrash, ...rest } = options
   if (!onTrash) {
-    confirmDanger({ ...rest, okText: '确认删除', okButtonProps: { type: 'primary', danger: true } })
+    confirmDanger({ ...rest, okText: t('app.confirmDeleteOk'), okButtonProps: { type: 'primary', danger: true } })
     return
   }
 
@@ -112,13 +90,13 @@ export function confirmDelete(options: {
               disabled: deleting.value,
               onClick: () => void run(trashing, onTrash)
             },
-            { icon: () => h(RestOutlined), default: () => '放入回收站' }
+            { icon: () => h(RestOutlined), default: () => t('app.moveToTrash') }
           ),
           h('span', { style: 'flex:1' }),
           h(
             Button,
             { disabled: deleting.value || trashing.value, onClick: () => instance?.destroy() },
-            { default: () => '取消' }
+            { default: () => t('common.cancel') }
           ),
           h(
             Button,
@@ -129,7 +107,7 @@ export function confirmDelete(options: {
               disabled: trashing.value,
               onClick: () => void run(deleting, rest.onOk)
             },
-            { default: () => '确认删除' }
+            { default: () => t('app.confirmDeleteOk') }
           )
         ])
     }
@@ -150,11 +128,11 @@ export function confirmDelete(options: {
 /** API Key 设为当前：普通 primary 确认，label 必须由调用方按隐私设置处理。 */
 export function confirmUseApiKey(label: string, onOk: () => Promise<unknown>): void {
   Modal.confirm({
-    title: '使用此 API Key（设为当前）',
-    content: `确认使用 ${label} 并设为当前 API Key？`,
-    okText: '设为当前',
+    title: t('app.useApiKeyTitle'),
+    content: t('app.useApiKeyContent', { label }),
+    okText: t('app.useApiKeyOk'),
     okType: 'primary',
-    cancelText: '取消',
+    cancelText: t('common.cancel'),
     onOk
   })
 }

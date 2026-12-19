@@ -5,13 +5,13 @@
  */
 import type { LayoutMode } from '@shared/types'
 
-defineProps<{ mode: LayoutMode; size?: number }>()
+defineProps<{ mode: LayoutMode }>()
 </script>
 
 <template>
   <svg
-    :width="size ?? 22"
-    :height="size ?? 22"
+    width="22"
+    height="22"
     viewBox="0 0 24 24"
     fill="none"
     stroke="currentColor"

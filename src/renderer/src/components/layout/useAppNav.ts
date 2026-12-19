@@ -2,7 +2,7 @@
  * 导航菜单的数据与行为，左侧导航栏与顶部导航栏共用：菜单项、当前选中、跳转、明暗切换。
  */
 import { computed, type Component } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { loadRouteLocation, useRoute, useRouter } from 'vue-router'
 import {
   HomeOutlined,
   TeamOutlined,
@@ -16,11 +16,20 @@ import {
 import { useSettingsStore } from '@/stores/settings'
 import { useAccountsStore } from '@/stores/accounts'
 import { useKeysStore } from '@/stores/keys'
+import { t } from '@/i18n'
 
-interface NavItem {
+/** 二级菜单项：key 就是路由名，只放文字 */
+interface NavChild {
+  key: string
+  label: string
+}
+
+/** 一级菜单项。带 children 的是分组（如大模型网关），自己不对应页面，key 只用来记展开状态 */
+export interface NavItem {
   key: string
   label: string
   icon: Component
+  children?: NavChild[]
 }
 
 export function useAppNav() {
@@ -30,7 +39,23 @@ export function useAppNav() {
   const accountsStore = useAccountsStore()
   const keysStore = useKeysStore()
 
-  const selectedKeys = computed(() => [route.name as string])
+  // 二级页面（如常用工具下的各工具）用 meta.navKey 指向所属的一级菜单，没有就按路由名
+  const selectedKeys = computed(() => [(route.meta.navKey as string | undefined) || (route.name as string)])
+
+  // 只在按下主键后加载目标页面。取消点击不会跳转，也不启动页面的后台任务。
+  function preparePage(name: string): void {
+    if (route.name === name || !router.hasRoute(name)) return
+    if (name === 'accounts' && accountsStore.overview) {
+      void accountsStore.ensureRows().catch(() => {})
+    }
+    if (name === 'keys' && keysStore.overview) {
+      // 与页面脚本并行读取。若预读失败，路由守卫仍能重试。
+      void keysStore.ensureRows().catch(() => {})
+    }
+    void loadRouteLocation(router.resolve({ name })).catch(() => {
+      // 点击时仍由路由正常加载并报告错误。
+    })
+  }
 
   function navigate(info: { key: string | number }): void {
     void router.push({ name: String(info.key) })
@@ -45,34 +70,47 @@ export function useAppNav() {
     // 侧栏只数正常列表里的账号，不随「正在看回收站」变化
     const accountCount = accountsStore.liveCount
     return [
-      { key: 'home', label: '主页', icon: HomeOutlined },
+      { key: 'home', label: t('app.navHome'), icon: HomeOutlined },
       {
         key: 'accounts',
-        label: accountCount ? `账户管理（${accountCount}个）` : '账户管理',
+        label: accountCount ? t('app.navAccountsCount', { count: accountCount }) : t('app.navAccounts'),
         icon: TeamOutlined
       },
       {
         key: 'keys',
-        label: keysStore.count ? `API Key 管理（${keysStore.count}个）` : 'API Key 管理',
+        label: keysStore.count ? t('app.navKeysCount', { count: keysStore.count }) : t('app.navKeys'),
         icon: KeyOutlined
       },
-      { key: 'proxy', label: '本地反代', icon: CloudServerOutlined },
-      { key: 'tools', label: '常用工具', icon: ToolOutlined },
-      { key: 'logs', label: '系统日志', icon: FileTextOutlined },
-      { key: 'settings', label: '设置', icon: SettingOutlined },
-      { key: 'about', label: '关于', icon: InfoCircleOutlined }
+      {
+        key: 'gateway',
+        label: t('app.navProxy'),
+        icon: CloudServerOutlined,
+        children: [
+          { key: 'proxy', label: t('app.navProxyLocal') },
+          { key: 'relay', label: t('app.navProxyRelay') }
+        ]
+      },
+      { key: 'tools', label: t('app.navTools'), icon: ToolOutlined },
+      { key: 'logs', label: t('app.navLogs'), icon: FileTextOutlined },
+      { key: 'settings', label: t('app.navSettings'), icon: SettingOutlined },
+      { key: 'about', label: t('app.navAbout'), icon: InfoCircleOutlined }
     ]
   })
+
+  /** 当前页所在的分组（一级菜单的 key）；不在任何分组里时为空 */
+  const selectedGroup = computed(
+    () => items.value.find((item) => item.children?.some((child) => child.key === selectedKeys.value[0]))?.key
+  )
 
   /*
    * 快捷明暗切换：按当前实际明暗翻到另一边，固定成浅色 / 深色。
    * 「自动」下点一次也会变成固定值，想回到跟随系统去设置页选「自动」。
    */
-  const darkModeLabel = computed(() => (settingsStore.isDark ? '浅色模式' : '深色模式'))
+  const darkModeLabel = computed(() => (settingsStore.isDark ? t('app.themeLightMode') : t('app.themeDarkMode')))
 
   function toggleDark(): void {
     void settingsStore.update({ themeMode: settingsStore.isDark ? 'light' : 'dark' })
   }
 
-  return { items, selectedKeys, navigate, goHome, darkModeLabel, toggleDark }
+  return { items, selectedKeys, selectedGroup, navigate, preparePage, goHome, darkModeLabel, toggleDark }
 }

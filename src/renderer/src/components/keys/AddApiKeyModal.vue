@@ -4,10 +4,11 @@
  * API Key 管理页的「添加 API Key」与账号生成 Key 后的「添加到 API Key 管理」共用，
  * 后者会预填 Key、区域与备注。
  */
-import { onMounted, ref } from 'vue'
+import { ref } from 'vue'
 import { message } from 'ant-design-vue'
 import RegionSelect from '@/components/common/RegionSelect.vue'
 import { useKeysStore } from '@/stores/keys'
+import { t } from '@/i18n'
 import { DEFAULT_REGION } from '@shared/regions'
 
 const props = defineProps<{
@@ -27,11 +28,6 @@ const note = ref(props.initialNote ?? '')
 const region = ref(props.initialRegion || store.data.region || DEFAULT_REGION)
 const adding = ref(false)
 
-// 从账号页打开时 Key 管理页可能从没加载过，查重与上次区域都要先有数据
-onMounted(() => {
-  if (!store.data.keys.length) void store.load()
-})
-
 async function submit(): Promise<void> {
   adding.value = true
   try {
@@ -39,9 +35,9 @@ async function submit(): Promise<void> {
     const error = await store.add(rawKey, note.value, region.value)
     if (error) return void message.error(error)
     const added = store.data.keys.find((entry) => entry.key === rawKey)
-    const verifyError = added ? await store.sync(added.id) : null
-    if (verifyError) message.warning(`Key 已保存，但远端校验失败：${verifyError}`)
-    else message.success('API Key 已添加并校验通过')
+    const verifyError = added ? await store.sync(added.id, true) : null
+    if (verifyError) message.warning(t('keysUi.addVerifyFailed', { error: verifyError }))
+    else message.success(t('keysUi.addSuccess'))
     emit('added')
     emit('close')
   } finally {
@@ -53,7 +49,7 @@ async function submit(): Promise<void> {
 <template>
   <a-modal
     :open="true"
-    title="添加 Kiro API Key"
+    :title="$t('keysUi.addTitle')"
     centered
     :z-index="props.zIndex"
     :confirm-loading="adding"
@@ -64,12 +60,12 @@ async function submit(): Promise<void> {
       <a-form-item label="API Key" required>
         <a-input v-model:value="key" class="key-input" placeholder="ksk_..." allow-clear />
       </a-form-item>
-      <a-form-item label="区域" required>
+      <a-form-item :label="$t('keysUi.region')" required>
         <RegionSelect v-model:value="region" />
-        <div class="field-hint muted">不同 Key 可能属于不同区域，选错会导致额度查询与请求失败</div>
+        <div class="field-hint muted">{{ $t('keysUi.addRegionHint') }}</div>
       </a-form-item>
-      <a-form-item label="备注">
-        <a-input v-model:value="note" placeholder="例如：主力 Key" @press-enter="submit" />
+      <a-form-item :label="$t('common.note')">
+        <a-input v-model:value="note" :placeholder="$t('keysUi.addNotePlaceholder')" @press-enter="submit" />
       </a-form-item>
     </a-form>
   </a-modal>

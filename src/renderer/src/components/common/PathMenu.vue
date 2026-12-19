@@ -7,12 +7,13 @@
  */
 import { CopyOutlined, FolderOpenOutlined } from '@ant-design/icons-vue'
 import { copyText } from '@/utils/ui'
+import { t } from '@/i18n'
 
 const props = defineProps<{ path: string }>()
 const emit = defineEmits<{ reveal: [] }>()
 
 function onMenu({ key }: { key: string | number }): void {
-  if (key === 'copy') copyText(props.path, '路径已复制')
+  if (key === 'copy') copyText(props.path, t('components.pathCopied'))
   else emit('reveal')
 }
 </script>
@@ -24,11 +25,11 @@ function onMenu({ key }: { key: string | number }): void {
       <a-menu @click="onMenu">
         <a-menu-item key="copy">
           <template #icon><CopyOutlined /></template>
-          复制路径
+          {{ $t('components.pathCopy') }}
         </a-menu-item>
         <a-menu-item key="reveal">
           <template #icon><FolderOpenOutlined /></template>
-          打开所在目录
+          {{ $t('components.pathReveal') }}
         </a-menu-item>
       </a-menu>
     </template>

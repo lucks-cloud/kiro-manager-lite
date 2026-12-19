@@ -42,6 +42,7 @@ import {
   type ShellApproveYamlBackup
 } from './store'
 import { log } from './logger'
+import { t } from './i18n'
 import { writeFileAtomic } from './utils'
 import {
   isKiroInstalled,
@@ -66,8 +67,8 @@ const MANAGED_CAPABILITIES = ['shell', 'fs_read', 'fs_write', 'web_fetch', 'web_
 /** 追加的规则块：注释标记用于识别与移除。列表项顶格，effect 相对 capability 再缩进一级 */
 const MANAGED_BLOCK = [
   BEGIN_MARK,
-  '# 由 Kiro Manager Lite 添加：不带 match 即无条件放行对应能力。',
-  '# 关闭「自动同意」开关会移除本段，请勿手动编辑。',
+  '# 由 Kiro Manager Lite 添加：不带 match 即无条件放行对应能力。', // i18n-ignore：写进 permissions.yaml 的注释内容，不随界面语言变化
+  '# 关闭「自动同意」开关会移除本段，请勿手动编辑。', // i18n-ignore：写进 permissions.yaml 的注释内容，不随界面语言变化
   ...MANAGED_CAPABILITIES.flatMap((cap) => [`- capability: ${cap}`, '  effect: allow']),
   END_MARK
 ].join('\n')
@@ -141,16 +142,16 @@ async function readTrustedState(): Promise<TrustedState> {
 function trustedTarget(state: TrustedState): ShellAutoApproveTarget {
   return {
     kind: 'trustedCommands',
-    label: 'Kiro IDE 设置：kiroAgent.trustedCommands',
+    label: t('kiro.permissionsTrustedLabel'),
     path: state.path,
     fileExists: state.fileExists,
     applied: state.wildcard && state.denylist.length === 0,
     writable: state.installed,
     note: state.installed
       ? state.wildcard && state.denylist.length > 0
-        ? `命令拒绝名单里还有 ${state.denylist.length} 项，它的优先级高于放行`
+        ? t('kiro.permissionsDenylistNote', { count: state.denylist.length })
         : undefined
-      : '未检测到 Kiro IDE 的用户数据目录，跳过该项'
+      : t('kiro.permissionsIdeNotFound')
   }
 }
 
@@ -177,7 +178,7 @@ async function applyTrustedWildcard(): Promise<ShellApproveSettingsBackup> {
   const ok =
     asStringList(readBack[TRUSTED_KEY]).some((v) => v.trim() === WILDCARD) &&
     meaningfulDenylist(readBack[DENYLIST_KEY]).length === 0
-  if (!ok) throw new Error(`Kiro 设置写入后校验失败：${file}`)
+  if (!ok) throw new Error(t('kiro.permissionsSettingsVerifyFailed', { file }))
 
   return backup
 }
@@ -319,10 +320,10 @@ function writeAtomic(file: string, content: string): Promise<void> {
 function yamlBlockedReason(yamlText: string | null, jsonText: string | null): string | undefined {
   const yamlEmpty = !yamlText || !yamlText.trim()
   if (yamlEmpty && jsonText && jsonText.trim()) {
-    return '当前生效的是 permissions.json；YAML 一旦创建会覆盖它的优先级，请先手动把规则迁移到 permissions.yaml'
+    return t('kiro.permissionsJsonActive')
   }
   if (!yamlEmpty && !/^\s*rules\s*:/m.test(yamlText as string)) {
-    return 'permissions.yaml 缺少 rules 顶层键，格式无法识别，已跳过自动修改'
+    return t('kiro.permissionsYamlNoRules')
   }
   return undefined
 }
@@ -358,7 +359,7 @@ async function readYamlState(): Promise<YamlState> {
 function yamlTarget(state: YamlState): ShellAutoApproveTarget {
   return {
     kind: 'permissionsYaml',
-    label: 'Kiro Agent 权限规则：permissions.yaml',
+    label: t('kiro.permissionsYamlLabel'),
     path: state.path,
     fileExists: state.fileExists,
     applied: state.managed,
@@ -366,7 +367,7 @@ function yamlTarget(state: YamlState): ShellAutoApproveTarget {
     note:
       state.blockedReason ??
       (state.managed && state.deniedCaps.length
-        ? `同一份配置里存在 ${state.deniedCaps.join('、')} 的 deny 规则，它的优先级高于放行`
+        ? t('kiro.permissionsYamlDenyNote', { caps: state.deniedCaps.join(t('kiro.listSeparator')) })
         : undefined)
   }
 }
@@ -414,13 +415,14 @@ function buildStatus(trusted: TrustedState, yaml: YamlState): ShellAutoApproveSt
   const denyReasons: string[] = []
   if (trusted.denylist.length) {
     denyReasons.push(
-      `kiroAgent.commandDenylist 中有 ${trusted.denylist.length} 项拒绝规则（${trusted.denylist
-        .slice(0, 3)
-        .join('、')}${trusted.denylist.length > 3 ? '…' : ''}）`
+      t('kiro.permissionsDenylistReason', {
+        count: trusted.denylist.length,
+        items: `${trusted.denylist.slice(0, 3).join(t('kiro.listSeparator'))}${trusted.denylist.length > 3 ? '…' : ''}`
+      })
     )
   }
   if (yaml.deniedCaps.length) {
-    denyReasons.push(`permissions.yaml 中存在 ${yaml.deniedCaps.join('、')} 的 deny 规则`)
+    denyReasons.push(t('kiro.permissionsYamlDenyReason', { caps: yaml.deniedCaps.join(t('kiro.listSeparator')) }))
   }
 
   return {
@@ -431,10 +433,13 @@ function buildStatus(trusted: TrustedState, yaml: YamlState): ShellAutoApproveSt
     hasBackup: getShellApproveBackup() !== null,
     externalAllow: applied.length === 0 && yaml.unconditionalAllow,
     denyConflict: applied.length > 0 && denyReasons.length > 0,
-    denyConflictReason: denyReasons.length ? denyReasons.join('；') : undefined,
+    denyConflictReason: denyReasons.length ? denyReasons.join(t('kiro.errorSeparator')) : undefined,
     blockedReason: writable.length
       ? undefined
-      : targets.map((t) => t.note).filter(Boolean).join('；') || '没有可写入的 Kiro 配置',
+      : targets
+          .map((target) => target.note)
+          .filter(Boolean)
+          .join(t('kiro.errorSeparator')) || t('kiro.permissionsNothingWritable'),
     targets
   }
 }
@@ -465,7 +470,7 @@ export async function enableShellAutoApprove(): Promise<ShellAutoApproveStatus> 
         nextSettings = settingsBackup ?? fresh
         wrote = true
       } catch (e) {
-        failures.push(`写入 Kiro 设置失败：${(e as Error).message}`)
+        failures.push(t('kiro.permissionsWriteSettingsFailed', { error: (e as Error).message }))
       }
     }
   } else {
@@ -479,7 +484,7 @@ export async function enableShellAutoApprove(): Promise<ShellAutoApproveStatus> 
         nextYaml = yamlBackup ?? fresh
         wrote = true
       } catch (e) {
-        failures.push(`写入 permissions.yaml 失败：${(e as Error).message}`)
+        failures.push(t('kiro.permissionsWriteYamlFailed', { error: (e as Error).message }))
       }
     }
   } else {
@@ -489,14 +494,14 @@ export async function enableShellAutoApprove(): Promise<ShellAutoApproveStatus> 
   const status = await getShellAutoApproveStatus()
   const anyApplied = status.targets.some((t) => t.applied)
   if (!anyApplied) {
-    throw new Error(failures[0] || '未能写入任何 Kiro 配置')
+    throw new Error(failures[0] || t('kiro.permissionsWriteNothing'))
   }
   if (wrote || !previous) {
     setShellApproveBackup({ savedAt: previous?.savedAt ?? Date.now(), settings: nextSettings, yaml: nextYaml })
   }
   log(
     failures.length ? 'warn' : 'info',
-    `[KiroPermissions] 已开启自动同意 shell 命令${failures.length ? `（部分项跳过：${failures.join('；')}）` : ''}`
+    `[KiroPermissions] 已开启自动同意 shell 命令${failures.length ? `（部分项跳过：${failures.join('；')}）` : ''}` // i18n-ignore：日志续行
   )
   return getShellAutoApproveStatus()
 }
@@ -511,8 +516,8 @@ export async function disableShellAutoApprove(): Promise<ShellAutoApproveStatus>
   log(
     'info',
     backup
-      ? '[KiroPermissions] 已关闭自动同意 shell 命令，并还原开启前的配置'
-      : '[KiroPermissions] 已关闭自动同意 shell 命令（无备份，已移除本应用写入的放行项）'
+      ? '[KiroPermissions] 已关闭自动同意 shell 命令，并还原开启前的配置' // i18n-ignore：日志续行
+      : '[KiroPermissions] 已关闭自动同意 shell 命令（无备份，已移除本应用写入的放行项）' // i18n-ignore：日志续行
   )
   return getShellAutoApproveStatus()
 }

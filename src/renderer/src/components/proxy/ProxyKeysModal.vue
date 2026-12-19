@@ -8,7 +8,7 @@
  *
  * 曲线沿用 UsageHistoryModal 的手写 SVG：只有一条线，引图表库不划算。
  */
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { message } from 'ant-design-vue'
 import dayjs, { type Dayjs } from 'dayjs'
 import {
@@ -22,29 +22,36 @@ import {
   PlusOutlined,
   ReloadOutlined
 } from '@ant-design/icons-vue'
+import { I18nT, t } from '@/i18n'
+import { compactTokens } from '@/utils/logTokens'
 import { useProxyStore } from '@/stores/proxy'
+import { useProxyKeyUsage } from '@/composables/useProxyKeyUsage'
 import { smoothLinePath } from '@/utils/chart'
 import { formatCredits, formatDateTime } from '@/utils/format'
 import { confirmDanger, confirmDelete, copyText } from '@/utils/ui'
 import type {
   ProxyApiKeyView,
   ProxyKeyStats,
-  ProxyKeyUsage,
   ProxyProtocol
 } from '@shared/types'
 
-const emit = defineEmits<{ close: []; changed: [] }>()
+const emit = defineEmits<{ close: [] }>()
 const proxyStore = useProxyStore()
 
-const keys = ref<ProxyApiKeyView[]>([])
+const keys = shallowRef<ProxyApiKeyView[]>([])
+function replaceKeys(rows: ProxyApiKeyView[]): void {
+  keys.value = rows
+  proxyStore.extraKeyCount = rows.reduce((n, row) => n + Number(!row.isDefault), 0)
+}
+
 const loading = ref(false)
 
 async function load(): Promise<void> {
   loading.value = true
   try {
     const res = await window.api.listProxyKeys()
-    if (res.success && res.data) keys.value = res.data
-    else message.error(res.error || '读取 API Key 失败')
+    if (res.success && res.data) replaceKeys(res.data)
+    else message.error(res.error || t('proxyUi.loadKeysFailed'))
   } finally {
     loading.value = false
   }
@@ -66,14 +73,13 @@ async function create(): Promise<void> {
       name: newName.value.trim() || undefined,
       creditLimit: newLimit.value ?? 0
     })
-    if (!res.success || !res.data) return void message.error(res.error || '添加失败')
+    if (!res.success || !res.data) return void message.error(res.error || t('proxyUi.addFailed'))
     newName.value = ''
     newLimit.value = null
     await load()
     // 新建的那条默认露出明文：用户刚建完大概率就要复制
     revealed.value = new Set([...revealed.value, res.data.id])
-    message.success(`已添加「${res.data.name}」`)
-    emit('changed')
+    message.success(t('proxyUi.keyAdded', { name: res.data.name }))
   } finally {
     creating.value = false
   }
@@ -96,7 +102,7 @@ function maskKey(key: string): string {
 }
 
 function limitText(key: ProxyApiKeyView): string {
-  return key.creditLimit > 0 ? formatCredits(key.creditLimit, true) : '不限'
+  return key.creditLimit > 0 ? formatCredits(key.creditLimit, true) : t('proxyUi.unlimited')
 }
 
 /** 额度用了多少，进度条用；不限额度返回 null */
@@ -105,19 +111,19 @@ function usedPercent(key: ProxyApiKeyView): number | null {
   return Math.min(100, (key.total.credits / key.creditLimit) * 100)
 }
 
-const columns = [
-  { title: '名称', key: 'name', width: 240, ellipsis: true },
+const columns = computed(() => [
+  { title: t('proxyUi.name'), key: 'name', width: 240, ellipsis: true },
   { title: 'API Key', key: 'key' },
-  { title: '额度', key: 'limit', width: 150 },
-  { title: '请求', key: 'requests', width: 72, align: 'right' as const },
-  { title: '启用', key: 'enabled', width: 64, align: 'center' as const },
-  { title: '操作', key: 'action', width: 230, align: 'center' as const }
-]
+  { title: t('proxyUi.quota'), key: 'limit', width: 150 },
+  { title: t('proxyUi.requests'), key: 'requests', width: 72, align: 'right' as const },
+  { title: t('proxyUi.enabledColumn'), key: 'enabled', width: 64, align: 'center' as const },
+  { title: t('proxyUi.actions'), key: 'action', width: 230, align: 'center' as const }
+])
 
 async function toggleEnabled(key: ProxyApiKeyView, enabled: boolean): Promise<void> {
   const res = await window.api.updateProxyKey(key.id, { enabled })
-  if (!res.success || !res.data) return void message.error(res.error || '操作失败')
-  keys.value = res.data
+  if (!res.success || !res.data) return void message.error(res.error || t('proxyUi.operationFailed'))
+  replaceKeys(res.data)
 }
 
 /**
@@ -128,43 +134,38 @@ async function toggleEnabled(key: ProxyApiKeyView, enabled: boolean): Promise<vo
  */
 function makeDefault(key: ProxyApiKeyView): void {
   confirmDanger({
-    title: `使用「${key.name}」？`,
-    content:
-      '它会成为当前使用的 Key（页面上显示、一键写入客户端的就是它）；原来的 Key 转为自定义 Key「原默认 Key」，仍然可用。' +
-      '名称、额度与用量统计都跟着各自的密钥走。' +
-      '已一键写入过的客户端需要重新写入一次。',
-    okText: '使用该 Key',
+    title: t('proxyUi.useKeyConfirmTitle', { name: key.name }),
+    content: t('proxyUi.useKeyConfirmContent'),
+    okText: t('proxyUi.useThisKey'),
     zIndex: 1100,
     maskClosable: true,
     onOk: async () => {
       const res = await window.api.setDefaultProxyKey(key.id)
-      if (!res.success || !res.data) return void message.error(res.error || '设置失败')
-      keys.value = res.data.keys
+      if (!res.success || !res.data) return void message.error(res.error || t('proxyUi.setDefaultFailed'))
+      replaceKeys(res.data.keys)
       // 外面页面显示的默认 Key 与客户端接入状态都跟着变
       proxyStore.config = res.data.config
       proxyStore.status = res.data.status
       void proxyStore.loadClients()
       if (detailId.value === key.id) detailId.value = null
-      message.success(`已切换为使用「${key.name}」`)
-      emit('changed')
+      message.success(t('proxyUi.switchedToKey', { name: key.name }))
     }
   })
 }
 
 function remove(key: ProxyApiKeyView): void {
   confirmDelete({
-    title: `删除「${key.name}」`,
-    content: '删除后使用这个 Key 的客户端会立即被拒绝，它的用量统计也会一起删除。',
+    title: t('proxyUi.deleteKeyTitle', { name: key.name }),
+    content: t('proxyUi.deleteKeyContent'),
     // 从弹窗里发起，确认框得压在它上面
     zIndex: 1100,
     maskClosable: true,
     onOk: async () => {
       const res = await window.api.deleteProxyKey(key.id)
-      if (!res.success || !res.data) return void message.error(res.error || '删除失败')
-      keys.value = res.data
+      if (!res.success || !res.data) return void message.error(res.error || t('proxyUi.deleteFailed'))
+      replaceKeys(res.data)
       if (detailId.value === key.id) detailId.value = null
-      message.success('已删除')
-      emit('changed')
+      message.success(t('proxyUi.deleted'))
     }
   })
 }
@@ -173,27 +174,8 @@ function remove(key: ProxyApiKeyView): void {
 
 const detailId = ref<string | null>(null)
 const detail = computed(() => keys.value.find((k) => k.id === detailId.value) ?? null)
-const usage = ref<ProxyKeyUsage | null>(null)
-const usageLoading = ref(false)
-
-async function loadUsage(): Promise<void> {
-  const id = detailId.value
-  if (!id) return
-  usageLoading.value = true
-  try {
-    const res = await window.api.getProxyKeyUsage(id)
-    // 等结果回来时用户可能已经切走了，别把别人的数据填进来
-    if (detailId.value !== id) return
-    usage.value = res.success && res.data ? res.data : null
-  } finally {
-    usageLoading.value = false
-  }
-}
-
-watch(detailId, (id) => {
-  usage.value = null
-  if (id) void loadUsage()
-})
+const { usage, usageLoading, loadUsage, recentPagination, recentRows, restart } =
+  useProxyKeyUsage(detailId, error => message.error(error || t('proxyUi.operationFailed')))
 
 function openDetail(record: ProxyApiKeyView): void {
   detailId.value = record.id
@@ -205,12 +187,7 @@ const total = computed<ProxyKeyStats>(
     detail.value?.total ?? { requests: 0, failed: 0, credits: 0, inputTokens: 0, outputTokens: 0 }
 )
 
-/** 4 位以上的 token 数用万作单位，否则卡片上一长串数字看不过来 */
-function compact(n: number): string {
-  if (n >= 100_000_000) return `${(n / 100_000_000).toFixed(2)} 亿`
-  if (n >= 10_000) return `${(n / 10_000).toFixed(1)} 万`
-  return String(Math.round(n))
-}
+const compact = (n: number) => compactTokens(n, 'proxyUi')
 
 // ---- 编辑名称 / 额度 ----
 // 列表的「编辑」与详情页的「编辑」共用这一个弹窗
@@ -232,18 +209,17 @@ function startEdit(key: ProxyApiKeyView | null | undefined = detail.value): void
 async function saveEdit(): Promise<void> {
   const target = editTarget.value
   if (!target) return
-  if (!editName.value.trim()) return void message.warning('请填写名称')
+  if (!editName.value.trim()) return void message.warning(t('proxyUi.nameRequired'))
   saving.value = true
   try {
     const res = await window.api.updateProxyKey(target.id, {
       name: editName.value,
       creditLimit: editLimit.value ?? 0
     })
-    if (!res.success || !res.data) return void message.error(res.error || '保存失败')
-    keys.value = res.data
+    if (!res.success || !res.data) return void message.error(res.error || t('proxyUi.saveFailed'))
+    replaceKeys(res.data)
     editTarget.value = null
-    message.success('已保存')
-    emit('changed')
+    message.success(t('proxyUi.saved'))
   } finally {
     saving.value = false
   }
@@ -253,16 +229,16 @@ function resetUsage(): void {
   const target = detail.value
   if (!target) return
   confirmDanger({
-    title: `清空「${target.name}」的用量统计？`,
-    content: '总计、按模型、每日统计和明细都会清零；有额度的 Key 会重新从 0 开始计。',
-    okText: '清空',
+    title: t('proxyUi.resetUsageConfirmTitle', { name: target.name }),
+    content: t('proxyUi.resetUsageConfirmContent'),
+    okText: t('common.clear'),
     zIndex: 1100,
     maskClosable: true,
     onOk: async () => {
       const res = await window.api.resetProxyKeyUsage(target.id)
-      if (!res.success || !res.data) return void message.error(res.error || '清空失败')
-      keys.value = res.data
-      await loadUsage()
+      if (!res.success || !res.data) return void message.error(res.error || t('proxyUi.clearFailed'))
+      replaceKeys(res.data)
+      if (detailId.value === target.id) await restart()
     }
   })
 }
@@ -276,14 +252,14 @@ const modelRows = computed(() =>
     .sort((a, b) => b.credits - a.credits || b.requests - a.requests)
 )
 
-const modelColumns = [
-  { title: '模型', dataIndex: 'model', key: 'model', ellipsis: true },
-  { title: '请求', dataIndex: 'requests', key: 'requests', width: 80, align: 'right' as const },
-  { title: '失败', dataIndex: 'failed', key: 'failed', width: 70, align: 'right' as const },
-  { title: '输入 tokens', key: 'inputTokens', width: 110, align: 'right' as const },
-  { title: '输出 tokens', key: 'outputTokens', width: 110, align: 'right' as const },
-  { title: '积分', key: 'credits', width: 90, align: 'right' as const }
-]
+const modelColumns = computed(() => [
+  { title: t('proxyUi.model'), dataIndex: 'model', key: 'model', ellipsis: true },
+  { title: t('proxyUi.requests'), dataIndex: 'requests', key: 'requests', width: 80, align: 'right' as const },
+  { title: t('common.failed'), dataIndex: 'failed', key: 'failed', width: 70, align: 'right' as const },
+  { title: t('proxyUi.inputTokens'), key: 'inputTokens', width: 110, align: 'right' as const },
+  { title: t('proxyUi.outputTokens'), key: 'outputTokens', width: 110, align: 'right' as const },
+  { title: t('proxyUi.credits'), key: 'credits', width: 90, align: 'right' as const }
+])
 
 // ---- 明细 ----
 
@@ -294,30 +270,26 @@ const PROTOCOL_LABEL: Record<ProxyProtocol, string> = {
   gemini: 'Gemini'
 }
 
-const recentRows = computed(() =>
-  (usage.value?.recent ?? []).map((r, i) => ({ rowKey: `${r.at}-${i}`, ...r }))
-)
-
-const recentColumns = [
-  { title: '时间', key: 'at', width: 150 },
-  { title: '模型', dataIndex: 'model', key: 'model', ellipsis: true },
-  { title: '协议', key: 'protocol', width: 96 },
-  { title: '状态', key: 'ok', width: 64 },
-  { title: '输入', key: 'inputTokens', width: 84, align: 'right' as const },
-  { title: '输出', key: 'outputTokens', width: 84, align: 'right' as const },
-  { title: '积分', key: 'credits', width: 80, align: 'right' as const },
-  { title: '耗时', key: 'durationMs', width: 80, align: 'right' as const }
-]
+const recentColumns = computed(() => [
+  { title: t('proxyUi.time'), key: 'at', width: 150 },
+  { title: t('proxyUi.model'), dataIndex: 'model', key: 'model', ellipsis: true },
+  { title: t('proxyUi.protocol'), key: 'protocol', width: 96 },
+  { title: t('common.status'), key: 'ok', width: 64 },
+  { title: t('proxyUi.input'), key: 'inputTokens', width: 84, align: 'right' as const },
+  { title: t('proxyUi.output'), key: 'outputTokens', width: 84, align: 'right' as const },
+  { title: t('proxyUi.credits'), key: 'credits', width: 80, align: 'right' as const },
+  { title: t('proxyUi.duration'), key: 'durationMs', width: 80, align: 'right' as const }
+])
 
 // ============ 每日折线 ============
 
 type Metric = 'credits' | 'requests' | 'tokens'
 const metric = ref<Metric>('credits')
-const metricOptions = [
-  { label: '积分', value: 'credits' },
-  { label: '请求', value: 'requests' },
+const metricOptions = computed(() => [
+  { label: t('proxyUi.credits'), value: 'credits' },
+  { label: t('proxyUi.requests'), value: 'requests' },
   { label: 'Tokens', value: 'tokens' }
-]
+])
 
 /** 最近 n 天（含今天） */
 function lastDays(n: number): [Dayjs, Dayjs] {
@@ -342,7 +314,9 @@ function disabledFuture(current: Dayjs): boolean {
   return current.isAfter(dayjs(), 'day')
 }
 
-const rangePresets = [7, 30, 90].map((n) => ({ label: `最近 ${n} 天`, value: lastDays(n) }))
+const rangePresets = computed(() =>
+  [7, 30, 90].map((n) => ({ label: t('proxyUi.lastDays', { count: n }), value: lastDays(n) }))
+)
 
 function dayKey(at: number): string {
   const d = new Date(at)
@@ -519,12 +493,12 @@ const tab = ref<'daily' | 'model' | 'recent'>('daily')
           </a-button>
           <KeyOutlined />
           {{ detail.name }}
-          <a-tag v-if="detail.isDefault" :bordered="false" color="success">当前使用</a-tag>
-          <a-tag v-else-if="!detail.enabled" :bordered="false">已停用</a-tag>
+          <a-tag v-if="detail.isDefault" :bordered="false" color="success">{{ $t('proxyUi.inUse') }}</a-tag>
+          <a-tag v-else-if="!detail.enabled" :bordered="false">{{ $t('proxyUi.disabledTag') }}</a-tag>
         </template>
         <template v-else>
           <KeyOutlined />
-          API Key 管理
+          {{ $t('proxyUi.keysTitle') }}
         </template>
       </span>
     </template>
@@ -535,10 +509,10 @@ const tab = ref<'daily' | 'model' | 'recent'>('daily')
         <a-form layout="vertical" class="create-form">
           <a-row :gutter="12" align="bottom">
             <a-col :span="11">
-              <a-form-item label="名称">
+              <a-form-item :label="$t('proxyUi.name')">
                 <a-input
                   v-model:value="newName"
-                  placeholder="例如：给 Cherry Studio 用（留空自动命名）"
+                  :placeholder="$t('proxyUi.newNamePlaceholder')"
                   :maxlength="40"
                   allow-clear
                   @press-enter="create"
@@ -546,13 +520,13 @@ const tab = ref<'daily' | 'model' | 'recent'>('daily')
               </a-form-item>
             </a-col>
             <a-col :span="7">
-              <a-form-item label="积分额度">
+              <a-form-item :label="$t('proxyUi.creditLimit')">
                 <a-input-number
                   v-model:value="newLimit"
                   :min="0"
                   :step="10"
                   :precision="2"
-                  placeholder="不填或 0 为不限"
+                  :placeholder="$t('proxyUi.creditLimitPlaceholder')"
                   style="width: 100%"
                 />
               </a-form-item>
@@ -561,7 +535,7 @@ const tab = ref<'daily' | 'model' | 'recent'>('daily')
               <a-form-item label=" ">
                 <a-button type="primary" block :loading="creating" @click="create">
                   <template #icon><PlusOutlined /></template>
-                  添加 Key
+                  {{ $t('proxyUi.addKey') }}
                 </a-button>
               </a-form-item>
             </a-col>
@@ -569,10 +543,10 @@ const tab = ref<'daily' | 'model' | 'recent'>('daily')
         </a-form>
 
         <div class="list-head">
-          <span class="list-title">全部 API Key（{{ keys.length }}）</span>
+          <span class="list-title">{{ $t('proxyUi.allKeys', { count: keys.length }) }}</span>
           <a-button type="text" size="small" :loading="loading" @click="load">
             <template #icon><ReloadOutlined /></template>
-            刷新
+            {{ $t('common.refresh') }}
           </a-button>
         </div>
 
@@ -591,7 +565,7 @@ const tab = ref<'daily' | 'model' | 'recent'>('daily')
                   <span class="key-name" :title="record.name">{{ record.name }}</span>
                   <!-- 默认 Key 就是当前在用的那个：页面上显示、一键写入客户端的都是它 -->
                   <a-tag v-if="record.isDefault" :bordered="false" color="success" class="mini-tag">
-                    当前使用
+                    {{ $t('proxyUi.inUse') }}
                   </a-tag>
                 </span>
               </template>
@@ -606,7 +580,7 @@ const tab = ref<'daily' | 'model' | 'recent'>('daily')
                       <EyeOutlined v-else />
                     </template>
                   </a-button>
-                  <a-button type="text" size="small" @click="copyText(record.key, 'API Key 已复制')">
+                  <a-button type="text" size="small" @click="copyText(record.key, $t('common.copiedLabel', { label: 'API Key' }))">
                     <template #icon><CopyOutlined /></template>
                   </a-button>
                 </span>
@@ -642,15 +616,15 @@ const tab = ref<'daily' | 'model' | 'recent'>('daily')
               <template v-else-if="column.key === 'action'">
                 <!-- 纯文字按钮：几个动作并排时比一排图标更好认 -->
                 <span class="row-actions">
-                  <a-button type="link" size="small" @click.stop="openDetail(record)">统计</a-button>
-                  <a-button type="link" size="small" @click.stop="startEdit(record)">编辑</a-button>
+                  <a-button type="link" size="small" @click.stop="openDetail(record)">{{ $t('proxyUi.stats') }}</a-button>
+                  <a-button type="link" size="small" @click.stop="startEdit(record)">{{ $t('common.edit') }}</a-button>
                   <a-tooltip
                     :title="
                       record.isDefault
-                        ? '正在使用这个 Key'
+                        ? $t('proxyUi.keyInUseTip')
                         : record.enabled
                           ? ''
-                          : '已停用的 Key 不能使用，请先启用'
+                          : $t('proxyUi.keyDisabledTip')
                     "
                   >
                     <a-button
@@ -659,10 +633,10 @@ const tab = ref<'daily' | 'model' | 'recent'>('daily')
                       :disabled="record.isDefault || !record.enabled"
                       @click.stop="makeDefault(record)"
                     >
-                      使用该 Key
+                      {{ $t('proxyUi.useThisKey') }}
                     </a-button>
                   </a-tooltip>
-                  <a-tooltip :title="record.isDefault ? '当前使用的 Key 不能删除，可以在外面重新生成' : ''">
+                  <a-tooltip :title="record.isDefault ? $t('proxyUi.defaultKeyUndeletable') : ''">
                     <a-button
                       type="link"
                       size="small"
@@ -670,14 +644,14 @@ const tab = ref<'daily' | 'model' | 'recent'>('daily')
                       :disabled="record.isDefault"
                       @click.stop="remove(record)"
                     >
-                      删除
+                      {{ $t('common.delete') }}
                     </a-button>
                   </a-tooltip>
                 </span>
               </template>
             </template>
             <template #emptyText>
-              <span class="muted">还没有 API Key，在上面添加一个</span>
+              <span class="muted">{{ $t('proxyUi.noKeys') }}</span>
             </template>
           </a-table>
         </div>
@@ -696,47 +670,47 @@ const tab = ref<'daily' | 'model' | 'recent'>('daily')
                 <EyeOutlined v-else />
               </template>
             </a-button>
-            <a-button type="text" size="small" @click="copyText(detail.key, 'API Key 已复制')">
+            <a-button type="text" size="small" @click="copyText(detail.key, $t('common.copiedLabel', { label: 'API Key' }))">
               <template #icon><CopyOutlined /></template>
             </a-button>
           </div>
           <a-space>
             <a-button size="small" @click="startEdit(detail)">
               <template #icon><EditOutlined /></template>
-              编辑
+              {{ $t('common.edit') }}
             </a-button>
             <a-button size="small" :loading="usageLoading" @click="loadUsage">
               <template #icon><ReloadOutlined /></template>
             </a-button>
             <a-button size="small" danger :disabled="!total.requests" @click="resetUsage">
-              清空统计
+              {{ $t('proxyUi.resetUsage') }}
             </a-button>
           </a-space>
         </div>
 
         <div class="stat-cards">
           <div class="stat-card">
-            <span class="muted">总请求</span>
+            <span class="muted">{{ $t('proxyUi.totalRequests') }}</span>
             <strong class="num">{{ total.requests }}</strong>
-            <span v-if="total.failed" class="muted sub bad">失败 {{ total.failed }}</span>
+            <span v-if="total.failed" class="muted sub bad">{{ $t('proxyUi.failedCount', { count: total.failed }) }}</span>
           </div>
           <div class="stat-card">
-            <span class="muted">总积分</span>
+            <span class="muted">{{ $t('proxyUi.totalCredits') }}</span>
             <strong class="num">{{ formatCredits(total.credits, true) }}</strong>
-            <span class="muted sub">额度 {{ limitText(detail) }}</span>
+            <span class="muted sub">{{ $t('proxyUi.quotaValue', { value: limitText(detail) }) }}</span>
           </div>
           <div class="stat-card">
-            <span class="muted">输入 tokens</span>
+            <span class="muted">{{ $t('proxyUi.inputTokens') }}</span>
             <strong class="num">{{ compact(total.inputTokens) }}</strong>
           </div>
           <div class="stat-card">
-            <span class="muted">输出 tokens</span>
+            <span class="muted">{{ $t('proxyUi.outputTokens') }}</span>
             <strong class="num">{{ compact(total.outputTokens) }}</strong>
           </div>
         </div>
 
         <a-tabs v-model:active-key="tab" size="small" class="detail-tabs">
-          <a-tab-pane key="daily" tab="每日统计">
+          <a-tab-pane key="daily" :tab="$t('proxyUi.dailyStats')">
             <div class="chart-head">
               <!-- 不写 size，跟随设置里的控件尺寸（默认 / 大尺寸） -->
               <a-segmented v-model:value="metric" :options="metricOptions" />
@@ -802,21 +776,29 @@ const tab = ref<'daily' | 'model' | 'recent'>('daily')
               </svg>
               <div v-else class="chart-empty muted">
                 <LineChartOutlined />
-                还没有用量
+                {{ $t('proxyUi.noUsage') }}
               </div>
               <div v-if="hoverPoint" class="tooltip" :style="tooltipStyle">
                 <div class="tooltip-time">{{ hoverPoint.day }}</div>
-                <div>请求 <strong>{{ hoverPoint.stats.requests }}</strong></div>
-                <div>积分 <strong>{{ formatCredits(hoverPoint.stats.credits, true) }}</strong></div>
+                <I18nT keypath="proxyUi.tooltipRequests" tag="div">
+                  <template #value><strong>{{ hoverPoint.stats.requests }}</strong></template>
+                </I18nT>
+                <I18nT keypath="proxyUi.tooltipCredits" tag="div">
+                  <template #value><strong>{{ formatCredits(hoverPoint.stats.credits, true) }}</strong></template>
+                </I18nT>
                 <div>
-                  tokens 入 {{ compact(hoverPoint.stats.inputTokens) }} / 出
-                  {{ compact(hoverPoint.stats.outputTokens) }}
+                  {{
+                    $t('proxyUi.tooltipTokens', {
+                      input: compact(hoverPoint.stats.inputTokens),
+                      output: compact(hoverPoint.stats.outputTokens)
+                    })
+                  }}
                 </div>
               </div>
             </div>
           </a-tab-pane>
 
-          <a-tab-pane key="model" tab="按模型">
+          <a-tab-pane key="model" :tab="$t('proxyUi.byModel')">
             <div ref="modelBox" data-box="model" class="fill-box">
             <a-table
               :columns="modelColumns"
@@ -841,19 +823,19 @@ const tab = ref<'daily' | 'model' | 'recent'>('daily')
                   <span class="num">{{ formatCredits(record.credits, true) }}</span>
                 </template>
               </template>
-              <template #emptyText><span class="muted">还没有用量</span></template>
+              <template #emptyText><span class="muted">{{ $t('proxyUi.noUsage') }}</span></template>
             </a-table>
             </div>
           </a-tab-pane>
 
-          <a-tab-pane key="recent" :tab="`用量历史（${recentRows.length}）`">
+          <a-tab-pane key="recent" :tab="$t('proxyUi.usageHistory', { count: recentPagination.total })">
             <div ref="recentBox" data-box="recent" class="fill-box">
             <a-table
               :columns="recentColumns"
               :data-source="recentRows"
               row-key="rowKey"
               size="small"
-              :pagination="{ pageSize: 20, size: 'small', showSizeChanger: false, hideOnSinglePage: true }"
+              :pagination="recentPagination"
               :scroll="{ y: recentTableY }"
               :loading="usageLoading"
             >
@@ -869,7 +851,7 @@ const tab = ref<'daily' | 'model' | 'recent'>('daily')
                 </template>
                 <template v-else-if="column.key === 'ok'">
                   <a-tag :bordered="false" :color="record.ok ? 'success' : 'error'">
-                    {{ record.ok ? '成功' : '失败' }}
+                    {{ record.ok ? $t('common.success') : $t('common.failed') }}
                   </a-tag>
                 </template>
                 <template v-else-if="column.key === 'inputTokens'">
@@ -885,7 +867,7 @@ const tab = ref<'daily' | 'model' | 'recent'>('daily')
                   <span class="num muted">{{ (record.durationMs / 1000).toFixed(1) }}s</span>
                 </template>
               </template>
-              <template #emptyText><span class="muted">还没有用量</span></template>
+              <template #emptyText><span class="muted">{{ $t('proxyUi.noUsage') }}</span></template>
             </a-table>
             </div>
           </a-tab-pane>
@@ -900,24 +882,24 @@ const tab = ref<'daily' | 'model' | 'recent'>('daily')
     centered
     :width="420"
     :z-index="1100"
-    :title="editTarget ? `编辑「${editTarget.name}」` : ''"
-    ok-text="保存"
+    :title="editTarget ? $t('proxyUi.editKeyTitle', { name: editTarget.name }) : ''"
+    :ok-text="$t('common.save')"
     :confirm-loading="saving"
     :mask-closable="true"
     @ok="saveEdit"
     @cancel="editTarget = null"
   >
-    <a-form layout="vertical" class="edit-form">
-      <a-form-item label="名称" required>
-        <a-input v-model:value="editName" :maxlength="40" placeholder="例如：给 Cherry Studio 用" @press-enter="saveEdit" />
+    <a-form layout="vertical">
+      <a-form-item :label="$t('proxyUi.name')" required>
+        <a-input v-model:value="editName" :maxlength="40" :placeholder="$t('proxyUi.editNamePlaceholder')" @press-enter="saveEdit" />
       </a-form-item>
-      <a-form-item label="积分额度" extra="不填或填 0 表示不限；已用积分达到额度后，这个 Key 的请求返回 429">
+      <a-form-item :label="$t('proxyUi.creditLimit')" :extra="$t('proxyUi.creditLimitExtra')">
         <a-input-number
           v-model:value="editLimit"
           :min="0"
           :step="10"
           :precision="2"
-          placeholder="不填或 0 为不限"
+          :placeholder="$t('proxyUi.creditLimitPlaceholder')"
           style="width: 100%"
         />
       </a-form-item>

@@ -9,6 +9,7 @@ import {
 import PathMenu from '@/components/common/PathMenu.vue'
 import { useAccountsStore } from '@/stores/accounts'
 import { copyText } from '@/utils/ui'
+import { I18nT, t } from '@/i18n'
 import type { SwitchAccountResult } from '@shared/types'
 
 const props = defineProps<{
@@ -43,7 +44,7 @@ watch(
 
 async function reveal(path: string): Promise<void> {
   const res = await window.api.revealSsoCacheFile(path)
-  if (!res.success) message.error(res.error || '打开目录失败')
+  if (!res.success) message.error(res.error || t('accountTasks.openDirFailed'))
 }
 
 function close(): void {
@@ -74,44 +75,50 @@ async function restart(): Promise<void> {
         <ExclamationCircleFilled v-else style="color: #faad14" />
         {{
           verifyState === 'ok'
-            ? '切换成功'
+            ? $t('accountTasks.switchOk')
             : verifyState === 'failed'
-              ? '已写入，但校验未通过'
-              : '已写入，未拿到校验结果'
+              ? $t('accountTasks.switchVerifyFailed')
+              : $t('accountTasks.switchVerifyUnknown')
         }}
       </span>
     </template>
 
     <p class="lead">
-      账号 <strong>{{ props.accountLabel }}</strong> 的凭证已写入 Kiro IDE。
+      <I18nT keypath="accountTasks.switchLead">
+        <template #account><strong>{{ props.accountLabel }}</strong></template>
+      </I18nT>
     </p>
 
     <a-alert
       v-if="verifyState === 'ok'"
       type="success"
       show-icon
-      message="已用新 Token 实测通过用量接口，凭证可用"
+      :message="$t('accountTasks.switchVerifyOkMessage')"
       style="margin-bottom: 12px"
     />
     <a-alert
       v-else-if="verifyState === 'failed'"
       type="warning"
       show-icon
-      :message="`校验未通过：${props.result?.verifyError || '用量接口没有返回可识别的结果'}`"
-      description="凭证已经落盘，IDE 重启后可能仍然可用。若 IDE 报 Invalid token，请刷新该账号的用量后重试切换。"
+      :message="
+        $t('accountTasks.switchVerifyFailedMessage', {
+          error: props.result?.verifyError || $t('accountTasks.switchVerifyNoResult')
+        })
+      "
+      :description="$t('accountTasks.switchVerifyFailedDesc')"
       style="margin-bottom: 12px"
     />
     <a-alert
       v-else
       type="warning"
       show-icon
-      message="主进程没有返回校验结果"
-      description="通常是应用还在运行旧版本的主进程。请完全退出应用（含托盘）后重新启动，再切换一次即可看到实测结论。"
+      :message="$t('accountTasks.switchVerifyUnknownMessage')"
+      :description="$t('accountTasks.switchVerifyUnknownDesc')"
       style="margin-bottom: 12px"
     />
 
     <a-descriptions :column="1" size="small" class="detail">
-      <a-descriptions-item label="Token 文件">
+      <a-descriptions-item :label="$t('accountTasks.switchTokenFile')">
         <PathMenu
           v-if="props.result?.tokenPath"
           :path="props.result.tokenPath"
@@ -119,22 +126,22 @@ async function restart(): Promise<void> {
         />
         <span v-else class="mono">-</span>
       </a-descriptions-item>
-      <a-descriptions-item v-if="props.result?.clientRegPath" label="客户端注册">
+      <a-descriptions-item v-if="props.result?.clientRegPath" :label="$t('accountTasks.switchClientRegistration')">
         <PathMenu
           :path="props.result.clientRegPath"
           @reveal="reveal(props.result.clientRegPath!)"
         />
       </a-descriptions-item>
       <a-descriptions-item label="profileArn">
-        <a-tooltip v-if="props.result?.profileArn" title="点击复制">
+        <a-tooltip v-if="props.result?.profileArn" :title="$t('accountTasks.clickToCopy')">
           <a
             class="copy-value mono"
             role="button"
             tabindex="0"
-            @click="copyText(props.result.profileArn, 'profileArn 已复制')"
+            @click="copyText(props.result.profileArn, $t('common.copiedLabel', { label: 'profileArn' }))"
           >{{ props.result.profileArn }}</a>
         </a-tooltip>
-        <span v-else class="mono">(未写入)</span>
+        <span v-else class="mono">{{ $t('accountTasks.switchNotWritten') }}</span>
       </a-descriptions-item>
     </a-descriptions>
 
@@ -143,14 +150,14 @@ async function restart(): Promise<void> {
     </ul>
 
     <p class="muted tip">
-      已经在运行的 IDE 仍握着上一个账号的 Token，需要重启才会重新读取凭证。
+      {{ $t('accountTasks.switchRestartTip') }}
     </p>
 
     <a-space style="width: 100%; justify-content: flex-end">
-      <a-button @click="close">稍后手动重启</a-button>
+      <a-button @click="close">{{ $t('accountTasks.switchRestartLater') }}</a-button>
       <a-button type="primary" :loading="restarting" @click="restart">
         <template #icon><ReloadOutlined /></template>
-        重启 Kiro IDE
+        {{ $t('accountTasks.switchRestartIde') }}
       </a-button>
     </a-space>
   </a-modal>

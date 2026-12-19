@@ -9,18 +9,17 @@
  * 获取后按模型数量归类（8 个 / 9 个 / 10 个…），点某一档只看那些 Key；
  * 下载对象都是当前筛选下获取成功的 Key：
  *  - 导出（首选）：打开 API Key 导出弹窗，按所选导出模式导出这批 Key 本身
- *  - txt / xlsx（更多）：导出模型清单，下载前先选字段
+ *  - txt / xlsx / 复制到剪贴板（更多）：导出模型清单，先选字段
  *
  * 列表、筛选、下载等公共部分在 BatchModelsModalBase，这里只给 Key 特有的拉取方式、行头与文案。
  */
-import { computed } from 'vue'
 import BatchModelsModalBase, { type BatchModelsField } from '@/components/common/BatchModelsModalBase.vue'
 import ExportApiKeysModal from '@/components/keys/ExportApiKeysModal.vue'
 import { useKeysStore } from '@/stores/keys'
-import { useSettingsStore } from '@/stores/settings'
 import { usePrivacy } from '@/composables/usePrivacy'
 import { displayEmail, displayKey } from '@/utils/display'
 import { copyText } from '@/utils/ui'
+import { t } from '@/i18n'
 import type { IpcResult, KeyEntry, KiroModelInfo } from '@shared/types'
 
 /** keys 由调用方按界面顺序传入 */
@@ -28,7 +27,6 @@ const props = defineProps<{ keys: KeyEntry[] }>()
 const emit = defineEmits<{ close: [] }>()
 
 const store = useKeysStore()
-const settingsStore = useSettingsStore()
 const { maskKey } = usePrivacy()
 
 /** 按 id 在主进程取 Key，明文不经渲染进程来回传 */
@@ -60,9 +58,16 @@ const EXPORT_FIELDS: BatchModelsField<KeyEntry>[] = [
   },
   {
     key: 'email',
-    label: '邮箱',
+    get label() {
+      return t('common.email')
+    },
     text: (row) => row.item.email || '',
-    column: { title: '邮箱', width: 30 },
+    column: {
+      get title() {
+        return t('common.email')
+      },
+      width: 30
+    },
     cell: (row) => row.item.email || null
   }
 ]
@@ -72,10 +77,10 @@ const EXPORT_FIELDS: BatchModelsField<KeyEntry>[] = [
   <BatchModelsModalBase
     :items="props.keys"
     noun="Key"
-    alert="按列表顺序逐个查询每个 API Key 可用的模型，单个失败不影响后续。不同订阅档位能用的模型可能不同。"
-    empty-text="这一档下没有 API Key"
-    export-label="导出"
-    gone-text="这些 API Key 已不在列表里"
+    :alert="$t('keysUi.modelsAlert')"
+    :empty-text="$t('keysUi.modelsEmpty')"
+    :export-label="$t('common.export')"
+    :gone-text="$t('keysUi.modelsGone')"
     message-key="batch-key-models-abort"
     file-prefix="key-models-"
     :fields="EXPORT_FIELDS"
@@ -87,8 +92,8 @@ const EXPORT_FIELDS: BatchModelsField<KeyEntry>[] = [
     <template #head="{ item }">
       <span
         class="row-key mono"
-        title="点击复制完整 API Key"
-        @click="copyText(item.key, '已复制 API Key')"
+        :title="$t('keysUi.copyFullKeyTip')"
+        @click="copyText(item.key, $t('keysUi.keyCopied'))"
       >{{ keyText(item) }}</span>
       <span class="row-email muted">{{ emailText(item) }}</span>
       <a-tag v-if="item.subscription" :bordered="false" class="kal-batch-tier-tag">

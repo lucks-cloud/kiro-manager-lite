@@ -1,0 +1,75 @@
+:root {
+  color-scheme: light;
+  --bg: #f7f8fa;
+  --surface: #fff;
+  --raised: #fff;
+  --ink: #151820;
+  --copy: #40485a;
+  --muted: #697284;
+  --line: #e5e8ee;
+  --subtle: #f3f5f9;
+  --hover: #f6f8fd;
+  --brand: #3856e9;
+  --brand-bg: #edf1ff;
+  --chart: #4566ff;
+  --danger: #c4354b;
+  --danger-bg: #fff1f2;
+  --coral: #f36959;
+  --ok: #087e60;
+  --ok-bg: #e6f8f0;
+  --amber: #bc640c;
+  --violet: #8054db;
+  --strong: #15171e;
+  --on-strong: #fff;
+  --focus: #4163ff48;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #101217;
+  --surface: #191c23;
+  --raised: #222630;
+  --ink: #f2f4fa;
+  --copy: #c6cbda;
+  --muted: #9ba4b7;
+  --line: #2e333e;
+  --subtle: #232832;
+  --hover: #202633;
+  --brand: #94a7ff;
+  --brand-bg: #262f51;
+  --chart: #849aff;
+  --danger: #ff91a1;
+  --danger-bg: #3b222b;
+  --coral: #ff8977;
+  --ok: #61d8b4;
+  --ok-bg: #15372f;
+  --amber: #fdb169;
+  --violet: #ba9bff;
+  --strong: #f1f4fa;
+  --on-strong: #131721;
+  --focus: #90a4ff5c;
+}
+* {box-sizing:border-box}
+body {
+  margin:0; background:var(--bg); color:var(--ink);
+  font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  font-variant-numeric:tabular-nums; -webkit-font-smoothing:antialiased;
+}
+button,input,select {font:inherit}
+button,a {touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:not(:disabled) {cursor:pointer}
+a {text-decoration:none;color:inherit}
+h1,h2,h3,p {margin:0}
+button:focus-visible,a:focus-visible,[tabindex]:focus-visible {outline:3px solid var(--focus);outline-offset:3px}
+.icon-button {
+  border:0;background:transparent;border-radius:10px;width:36px;height:36px;color:var(--copy);
+  display:inline-grid;place-items:center;flex:none;padding:0;transition:background-color .15s,color .15s;
+}
+.icon-button:hover {color:var(--ink);background:var(--subtle)}
+.lucide {width:18px;height:18px;stroke-width:1.8;flex:none}
+.mark {display:block;flex:none}
+button.ant-btn {box-shadow:none}
+.ant-input-affix-wrapper .ant-input-prefix {margin-inline-end:10px;color:var(--muted)}
+.ant-select .ant-select-arrow {inset-inline-end:13px}
+@media(prefers-reduced-motion:reduce) {
+  *,*::before,*::after {animation-duration:0s!important;transition-duration:0s!important}
+}

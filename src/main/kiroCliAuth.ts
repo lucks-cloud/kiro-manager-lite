@@ -15,12 +15,13 @@
 // profileArn，缺 profile_name 会让 `kiro-cli chat --list-models` 报
 // "missing field `profile_name`"，表现为只能看到 1 个模型。三处都要按 CLI 的格式写到位。
 import { execFile } from 'child_process'
-import { existsSync } from 'fs'
+import { existsSync, realpathSync } from 'fs'
 import * as fs from 'fs/promises'
 import * as os from 'os'
 import * as path from 'path'
 import { DatabaseSync } from 'node:sqlite'
 import { log } from './logger'
+import { t } from './i18n'
 import { cleanChildEnv } from './childEnv'
 import { findBinary } from './proxyClientInstall'
 import { KIRO_OIDC_SCOPES, KIRO_START_URL } from './kiroEndpoints'
@@ -110,7 +111,7 @@ export function kiroCliDb(): { dbPath: string; dbExists: boolean } {
 export function assertKiroCliDb(): string {
   const { dbPath, dbExists } = kiroCliDb()
   if (!dbExists) {
-    throw new Error('未找到 kiro-cli 数据库，请先安装并至少运行 / 登录过一次 kiro-cli')
+    throw new Error(t('kiro.cliDbNotFound'))
   }
   return dbPath
 }
@@ -120,11 +121,23 @@ export function assertKiroCliDb(): string {
  * 和 kiro-cli 可执行文件，其余返回 null。渲染层传来的路径不可信，不能拿去随便定位。
  */
 export function kiroCliRevealablePath(target: string): string | null {
-  if (!target || typeof target !== 'string') return null
+  if (!target || typeof target !== 'string' || !path.isAbsolute(target) || target.includes('\0')) return null
   const resolved = path.resolve(target)
-  const rel = path.relative(path.resolve(kiroCliDataDir()), resolved)
+  const root = path.resolve(kiroCliDataDir())
+  const rel = path.relative(root, resolved)
   // 数据目录内的文件：相对路径非空、不往上跳、也不是另一个盘符下的绝对路径
-  if (rel && !rel.startsWith('..') && !path.isAbsolute(rel)) return resolved
+  if (rel && !rel.startsWith('..') && !path.isAbsolute(rel)) {
+    const parent = path.dirname(resolved)
+    if (parent !== root && existsSync(parent)) {
+      try {
+        const actual = path.relative(realpathSync(root), realpathSync(parent))
+        if (actual.startsWith('..') || path.isAbsolute(actual)) return null
+      } catch {
+        return null
+      }
+    }
+    return resolved
+  }
   const bin = findKiroCliBinary()
   if (!bin) return null
   const same =
@@ -178,7 +191,9 @@ async function keychainWrite(service: string, value: string): Promise<void> {
     '-w',
     value
   ])
-  if (code !== 0) throw new Error(`写入钥匙串 ${service} 失败：${stderr.trim().slice(0, 200)}`)
+  if (code !== 0) {
+    throw new Error(t('kiro.cliKeychainWriteFailed', { service, error: stderr.trim().slice(0, 200) }))
+  }
 }
 
 /** 条目不存在（security 返回 44）也视为成功 */
@@ -309,13 +324,13 @@ interface VerifyOutcome {
  */
 async function verifyWithCli(): Promise<VerifyOutcome> {
   const who = await runKiroCli(['whoami', '-f', 'json'], 15_000)
-  if (!who) return { verified: false, verifyError: '未找到 kiro-cli 可执行文件，跳过校验' }
+  if (!who) return { verified: false, verifyError: t('kiro.cliBinaryNotFound') }
   if (who.code !== 0) {
     const err = `${who.stdout}\n${who.stderr}`
       .split('\n')
       .map((l) => l.trim())
       .find((l) => l.length > 0)
-    return { verified: false, verifyError: (err || 'whoami 执行失败').slice(0, 200) }
+    return { verified: false, verifyError: (err || t('kiro.cliWhoamiFailed')).slice(0, 200) }
   }
   try {
     const data = JSON.parse(who.stdout.trim()) as { accountType?: string }
@@ -352,7 +367,7 @@ function clientSecretExpiry(): string {
 function socialProvider(provider: IdpType): 'github' | 'google' {
   if (provider === 'Github') return 'github'
   if (provider === 'Google') return 'google'
-  throw new Error(`社交登录只支持 Github / Google，收到：${provider}`)
+  throw new Error(t('kiro.cliSocialProviderUnsupported', { provider }))
 }
 
 /**
@@ -367,7 +382,7 @@ export async function writeKiroCliAuth(input: WriteKiroCliInput): Promise<KiroCl
   const isSocial = input.authMethod === 'social'
 
   if (!isSocial && (!input.clientId || !input.clientSecret)) {
-    throw new Error('IdC / BuilderId 账号需要 clientId 与 clientSecret 才能写入 kiro-cli')
+    throw new Error(t('kiro.cliClientRequired'))
   }
 
   // 先读快照并备份
@@ -424,7 +439,7 @@ export async function writeKiroCliAuth(input: WriteKiroCliInput): Promise<KiroCl
     }
     keychainWritten = true
   } else {
-    notes.push('当前平台不写钥匙串，仅写入 data.sqlite3（kiro-cli 会从中读取）')
+    notes.push(t('kiro.cliNoKeychain'))
   }
 
   // ---- sqlite（auth_kv 镜像 + state）----
@@ -457,8 +472,8 @@ export async function writeKiroCliAuth(input: WriteKiroCliInput): Promise<KiroCl
   log('info', `[KiroCLI] 已写入账号凭证（${input.provider} / ${input.authMethod}）`)
 
   const verify = await verifyWithCli()
-  if (verify.accountType) notes.push(`kiro-cli 识别为：${verify.accountType}`)
-  if (!verify.verified && verify.verifyError) notes.push(`校验未通过：${verify.verifyError}`)
+  if (verify.accountType) notes.push(t('kiro.cliRecognizedAs', { type: verify.accountType }))
+  if (!verify.verified && verify.verifyError) notes.push(t('kiro.cliVerifyFailed', { error: verify.verifyError }))
 
   return {
     dbPath,

@@ -17,6 +17,7 @@ import {
   compareVersion,
   isKnownPair
 } from '@shared/kiroVersion'
+import { I18nT, t } from '@/i18n'
 
 const settingsStore = useSettingsStore()
 
@@ -31,17 +32,19 @@ const sdkVersion = computed(() => settingsStore.settings.awsSdkVersion || DEFAUL
 /** SDK 列顶部的 IDE 版本行，不可选，和模型下拉一样用来确认「正在给哪个 IDE 选 SDK」 */
 const HEADER_VALUE = '__ide__'
 
-const cascaderOptions: CascaderProps['options'] = KIRO_VERSION_PAIRS.map((p) => ({
-  value: p.ide,
-  label: p.ide,
-  children: [
-    { value: HEADER_VALUE, label: `IDE ${p.ide}`, disabled: true },
-    ...p.sdks.map((sdk, i) => ({
-      value: sdk,
-      label: p.sdks.length > 1 && i === 0 ? `${sdk}（推荐）` : sdk
-    }))
-  ]
-}))
+const cascaderOptions = computed<CascaderProps['options']>(() =>
+  KIRO_VERSION_PAIRS.map((p) => ({
+    value: p.ide,
+    label: p.ide,
+    children: [
+      { value: HEADER_VALUE, label: `IDE ${p.ide}`, disabled: true },
+      ...p.sdks.map((sdk, i) => ({
+        value: sdk,
+        label: p.sdks.length > 1 && i === 0 ? t('tools.versionRecommended', { version: sdk }) : sdk
+      }))
+    ]
+  }))
+)
 
 /** 默认只读：点编辑图标解锁，选好后点保存才写入 */
 const editing = ref(false)
@@ -98,7 +101,8 @@ function onDropdownVisibleChange(open: boolean): void {
 function displayRender(): string {
   const pair = KIRO_VERSION_PAIRS.find((p) => p.ide === draftIde.value)
   const recommended = !!pair && pair.sdks.length > 1 && pair.sdks[0] === draftSdk.value
-  return `${draftIde.value} / ${draftSdk.value}${recommended ? '（推荐）' : ''}`
+  const text = `${draftIde.value} / ${draftSdk.value}`
+  return recommended ? t('tools.versionRecommended', { version: text }) : text
 }
 
 function startEdit(): void {
@@ -119,13 +123,13 @@ const saving = ref(false)
 /** 确认框里逐项列出有变化的部分 */
 const changes = computed(() =>
   [
-    { key: 'ide', label: 'Kiro IDE 版本', from: ideVersion.value, to: draftIde.value },
-    { key: 'sdk', label: 'AWS SDK 版本', from: sdkVersion.value, to: draftSdk.value }
+    { key: 'ide', label: t('tools.versionIdeLabel'), from: ideVersion.value, to: draftIde.value },
+    { key: 'sdk', label: t('tools.versionSdkLabel'), from: sdkVersion.value, to: draftSdk.value }
   ].filter((c) => c.from !== c.to)
 )
 
 function requestSave(): void {
-  if (!draftComplete.value) return void message.warning('请选择到 AWS SDK 版本')
+  if (!draftComplete.value) return void message.warning(t('tools.versionSelectSdk'))
   if (!dirty.value) {
     editing.value = false
     return
@@ -142,7 +146,7 @@ async function confirmSave(): Promise<void> {
     await settingsStore.update({ kiroIdeVersion: ide, awsSdkVersion: sdk })
     editing.value = false
     confirmOpen.value = false
-    message.success(`已更换为 KiroIDE ${ide} / aws-sdk-js ${sdk}，后续请求立即生效`)
+    message.success(t('tools.versionChanged', { ide, sdk }))
   } finally {
     saving.value = false
   }
@@ -150,7 +154,7 @@ async function confirmSave(): Promise<void> {
 
 /** 拼出某组版本对应的 UA，供卡片与确认框展示 */
 function uaOf(ide: string, sdk: string): string {
-  return `aws-sdk-js/${sdk} KiroIDE-${ide}-<机器码>`
+  return `aws-sdk-js/${sdk} KiroIDE-${ide}-<${t('tools.versionUaMachineId')}>`
 }
 
 const preview = computed(() => uaOf(ideVersion.value, sdkVersion.value))
@@ -171,8 +175,8 @@ const isDefault = computed(
 )
 const resetChanges = computed(() =>
   [
-    { key: 'ide', label: 'Kiro IDE 版本', from: ideVersion.value, to: DEFAULT_KIRO_IDE_VERSION },
-    { key: 'sdk', label: 'AWS SDK 版本', from: sdkVersion.value, to: DEFAULT_AWS_SDK_VERSION }
+    { key: 'ide', label: t('tools.versionIdeLabel'), from: ideVersion.value, to: DEFAULT_KIRO_IDE_VERSION },
+    { key: 'sdk', label: t('tools.versionSdkLabel'), from: sdkVersion.value, to: DEFAULT_AWS_SDK_VERSION }
   ].filter((c) => c.from !== c.to)
 )
 /** 默认组合是否在对照表里（不在时文案里如实说明，选择框按原值显示） */
@@ -189,7 +193,7 @@ async function confirmReset(): Promise<void> {
     editing.value = false
     draft.value = [DEFAULT_KIRO_IDE_VERSION, DEFAULT_AWS_SDK_VERSION]
     resetOpen.value = false
-    message.success('已恢复默认版本号，后续请求立即生效')
+    message.success(t('tools.versionResetDone'))
   } finally {
     resetting.value = false
   }
@@ -202,25 +206,25 @@ async function confirmReset(): Promise<void> {
       <div class="kal-tool-main">
         <div class="kal-tool-title">
           <TagsOutlined />
-          <strong>Kiro UA 请求头版本号</strong>
+          <strong>{{ $t('tools.kiroVersionTitle') }}</strong>
         </div>
         <div class="kal-tool-desc">
-          自定义对外请求 UA 里上报的 Kiro IDE 版本与 AWS SDK 版本，反代、测活、用量、令牌刷新与网关共用。
+          {{ $t('tools.versionCardDesc') }}
         </div>
         <div class="kal-tool-hint">
-          先选 IDE 版本，再选该版本官方安装包里实际打包的
-          <span class="mono">@aws/codewhisperer-streaming-client</span> 版本，保证两者始终成对，
-          不会拼出官方从未发布过的组合。服务端会按 UA 版本号做准入，过旧的版本对 Builder ID / IdC 账号会返回 403。
+          <I18nT keypath="tools.versionHint">
+            <template #pkg><span class="mono">@aws/codewhisperer-streaming-client</span></template>
+          </I18nT>
         </div>
       </div>
       <a-button
         size="small"
         :disabled="isDefault"
-        :title="isDefault ? '当前已是默认版本号' : undefined"
+        :title="isDefault ? $t('tools.versionAlreadyDefault') : undefined"
         @click="resetOpen = true"
       >
         <template #icon><UndoOutlined /></template>
-        恢复默认
+        {{ $t('tools.versionResetDefault') }}
       </a-button>
     </div>
 
@@ -238,35 +242,39 @@ async function confirmReset(): Promise<void> {
           popup-class-name="kiro-version-cascader-dropdown"
           @change="onCascaderChange"
           @dropdown-visible-change="onDropdownVisibleChange"
-          placeholder="选择 IDE 版本 / AWS SDK 版本"
+          :placeholder="$t('tools.versionPlaceholder')"
           style="width: 260px"
         />
-        <a-button v-if="!editing" aria-label="修改Kiro UA 请求头版本号" @click="startEdit">修改</a-button>
+        <a-button v-if="!editing" :aria-label="$t('tools.versionEditAria')" @click="startEdit">
+          {{ $t('tools.versionEdit') }}
+        </a-button>
         <template v-else>
           <a-button
             type="primary"
-            aria-label="保存Kiro UA 请求头版本号"
+            :aria-label="$t('tools.versionSaveAria')"
             :loading="saving"
             :disabled="!dirty || !draftComplete"
             @click="requestSave"
           >
-            确定
+            {{ $t('common.ok') }}
           </a-button>
-          <a-button aria-label="取消修改Kiro UA 请求头版本号" :disabled="saving" @click="cancelEdit">
-            取消
+          <a-button :aria-label="$t('tools.versionCancelAria')" :disabled="saving" @click="cancelEdit">
+            {{ $t('common.cancel') }}
           </a-button>
         </template>
       </a-input-group>
     </div>
     <div class="preview muted">
-      当前生效：<span class="mono">{{ preview }}</span>
+      <I18nT keypath="tools.versionCurrent">
+        <template #ua><span class="mono">{{ preview }}</span></template>
+      </I18nT>
     </div>
 
     <a-modal v-model:open="confirmOpen" :width="560" centered :mask-closable="false" :closable="!saving">
       <template #title>
         <span class="modal-title">
           <ExclamationCircleFilled style="color: #faad14" />
-          确认更换Kiro UA 请求头版本号
+          {{ $t('tools.versionConfirmTitle') }}
         </span>
       </template>
 
@@ -276,39 +284,46 @@ async function confirmReset(): Promise<void> {
           <span class="mono change-from">{{ c.from }}</span>
           <ArrowRightOutlined class="change-arrow" />
           <span class="mono change-to">{{ c.to }}</span>
-          <a-tag v-if="c.key === 'ide' && isDowngrade" color="orange">降级</a-tag>
-          <a-tag v-if="c.key === 'sdk' && notRecommended" color="default">非推荐</a-tag>
+          <a-tag v-if="c.key === 'ide' && isDowngrade" color="orange">{{ $t('tools.versionDowngrade') }}</a-tag>
+          <a-tag v-if="c.key === 'sdk' && notRecommended" color="default">
+            {{ $t('tools.versionNotRecommended') }}
+          </a-tag>
         </div>
       </div>
       <div class="ua-line muted">
-        更换后 UA：<span class="mono">{{ uaOf(draftIde, draftSdk) }}</span>
+        <I18nT keypath="tools.versionUaAfterChange">
+          <template #ua><span class="mono">{{ uaOf(draftIde, draftSdk) }}</span></template>
+        </I18nT>
       </div>
 
       <a-alert
         type="warning"
         style="margin: 14px 0"
-        message="修改Kiro UA 请求头版本号可能导致账号请求失败"
-        description="该值会写入反代、账号测活、模型列表、用量查询、令牌刷新与 API Key 网关的全部请求头，保存后立即对后续请求生效。"
+        :message="$t('tools.versionRiskTitle')"
+        :description="$t('tools.versionRiskDesc')"
       />
 
       <ul class="modal-points">
-        <li>服务端按 UA 版本号做准入：版本过旧时 Builder ID / IdC 账号会被拒绝，返回 403 "User is not authorized to make this call."。</li>
-        <li v-if="isDowngrade" class="warn">本次是降级操作，触发上述 403 的可能性更高。</li>
+        <li>{{ $t('tools.versionPoint403') }}</li>
+        <li v-if="isDowngrade" class="warn">{{ $t('tools.versionPointDowngrade') }}</li>
         <li v-if="notRecommended" class="warn">
-          该 IDE 版本同时打包了多份 SDK，你选的不是推荐的最高版本。
+          {{ $t('tools.versionPointNotRecommended') }}
         </li>
         <li>
-          若出现异常，可随时点「恢复默认」回到
-          <span class="mono">{{ DEFAULT_KIRO_IDE_VERSION }} / {{ DEFAULT_AWS_SDK_VERSION }}</span>。
+          <I18nT keypath="tools.versionPointRestore">
+            <template #version>
+              <span class="mono">{{ DEFAULT_KIRO_IDE_VERSION }} / {{ DEFAULT_AWS_SDK_VERSION }}</span>
+            </template>
+          </I18nT>
         </li>
       </ul>
 
-      <a-checkbox v-model:checked="acknowledged" class="ack">我已了解上述风险，确认更换</a-checkbox>
+      <a-checkbox v-model:checked="acknowledged" class="ack">{{ $t('tools.versionAck') }}</a-checkbox>
 
       <template #footer>
-        <a-button :disabled="saving" @click="confirmOpen = false">取消</a-button>
+        <a-button :disabled="saving" @click="confirmOpen = false">{{ $t('common.cancel') }}</a-button>
         <a-button type="primary" danger :disabled="!acknowledged" :loading="saving" @click="confirmSave">
-          确认更换
+          {{ $t('tools.versionConfirmChange') }}
         </a-button>
       </template>
     </a-modal>
@@ -317,7 +332,7 @@ async function confirmReset(): Promise<void> {
       <template #title>
         <span class="modal-title">
           <ExclamationCircleFilled style="color: #faad14" />
-          确认恢复默认版本号
+          {{ $t('tools.versionResetConfirmTitle') }}
         </span>
       </template>
 
@@ -330,22 +345,34 @@ async function confirmReset(): Promise<void> {
         </div>
       </div>
       <div class="ua-line muted">
-        恢复后 UA：<span class="mono">{{ uaOf(DEFAULT_KIRO_IDE_VERSION, DEFAULT_AWS_SDK_VERSION) }}</span>
+        <I18nT keypath="tools.versionUaAfterReset">
+          <template #ua>
+            <span class="mono">{{ uaOf(DEFAULT_KIRO_IDE_VERSION, DEFAULT_AWS_SDK_VERSION) }}</span>
+          </template>
+        </I18nT>
       </div>
 
       <ul class="modal-points" style="margin-top: 14px">
         <li>
-          默认组合 {{ DEFAULT_KIRO_IDE_VERSION }} / {{ DEFAULT_AWS_SDK_VERSION }} 是官方安装包里实际打包的搭配{{
-            defaultIsListed ? '' : `（不在下拉对照表的 ${KIRO_VERSION_PAIRS.length} 个版本里，恢复后选择框按原值显示）`
-          }}。
+          {{
+            defaultIsListed
+              ? $t('tools.versionDefaultPair', { ide: DEFAULT_KIRO_IDE_VERSION, sdk: DEFAULT_AWS_SDK_VERSION })
+              : $t('tools.versionDefaultPairUnlisted', {
+                  ide: DEFAULT_KIRO_IDE_VERSION,
+                  sdk: DEFAULT_AWS_SDK_VERSION,
+                  count: KIRO_VERSION_PAIRS.length
+                })
+          }}
         </li>
-        <li>保存后立即作用于反代、测活、用量、令牌刷新与网关的后续请求。</li>
-        <li>若有正在编辑但未保存的修改，会一并丢弃。</li>
+        <li>{{ $t('tools.versionResetPointApply') }}</li>
+        <li>{{ $t('tools.versionResetPointDiscard') }}</li>
       </ul>
 
       <template #footer>
-        <a-button :disabled="resetting" @click="resetOpen = false">取消</a-button>
-        <a-button type="primary" :loading="resetting" @click="confirmReset">确认恢复</a-button>
+        <a-button :disabled="resetting" @click="resetOpen = false">{{ $t('common.cancel') }}</a-button>
+        <a-button type="primary" :loading="resetting" @click="confirmReset">
+          {{ $t('tools.versionConfirmReset') }}
+        </a-button>
       </template>
     </a-modal>
   </a-card>

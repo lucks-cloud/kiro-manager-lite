@@ -1,17 +1,41 @@
 // 任务管理与刷新结果两个弹窗共用的文案与样式
 import type { RefreshTaskKind, RefreshTaskStatus } from '@shared/types'
+import { t } from '@/i18n'
 
 export const REFRESH_KIND_TEXT: Record<RefreshTaskKind, string> = {
-  key: '刷新密钥',
-  usage: '刷新用量与积分',
-  both: '刷新密钥与用量积分',
-  apikey: '刷新 API Key 用量与积分'
+  get key() {
+    return t('accountTasks.kindKey')
+  },
+  get usage() {
+    return t('accountTasks.kindUsage')
+  },
+  get both() {
+    return t('accountTasks.kindBoth')
+  },
+  get apikey() {
+    return t('accountTasks.kindApiKey')
+  }
 }
 
 export const REFRESH_STATUS_META: Record<RefreshTaskStatus, { text: string; color: string }> = {
-  running: { text: '进行中', color: 'processing' },
-  done: { text: '已完成', color: 'success' },
-  aborted: { text: '已中止', color: 'warning' }
+  running: {
+    get text() {
+      return t('accountTasks.statusRunning')
+    },
+    color: 'processing'
+  },
+  done: {
+    get text() {
+      return t('accountTasks.statusDone')
+    },
+    color: 'success'
+  },
+  aborted: {
+    get text() {
+      return t('accountTasks.statusAborted')
+    },
+    color: 'warning'
+  }
 }
 
 /**

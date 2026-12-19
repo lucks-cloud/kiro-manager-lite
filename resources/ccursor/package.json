@@ -1,0 +1,41 @@
+{
+  "name": "@cometix/ccursor",
+  "version": "0.0.17",
+  "description": "Cursor++ BYOK Installer — Bring Your Own Key for Cursor IDE",
+  "type": "module",
+  "bin": {
+    "ccursor": "dist/cli.cjs"
+  },
+  "scripts": {
+    "build": "node esbuild.js",
+    "build:vsix": "node src/build-vsix.js",
+    "build:all": "npm run build:vsix && npm run build"
+  },
+  "files": [
+    "dist/",
+    "vsix/"
+  ],
+  "keywords": [
+    "cursor",
+    "byok",
+    "llm",
+    "ai"
+  ],
+  "author": "CometixSpace",
+  "license": "AGPL-3.0-or-later",
+  "private": false,
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "acorn": "^8.19.2",
+    "acorn-walk": "^8.3.5",
+    "fflate": "^0.8.3"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.0"
+  }
+}

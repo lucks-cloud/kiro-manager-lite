@@ -10,20 +10,20 @@ import {
   StopOutlined,
   SyncOutlined
 } from '@ant-design/icons-vue'
-import { useSettingsStore } from '@/stores/settings'
 import { useAccountsStore } from '@/stores/accounts'
 import ModelCascader from '@/components/common/ModelCascader.vue'
 import TestOutputPanel from '@/components/common/TestOutputPanel.vue'
 import { useChatTest } from '@/composables/useChatTest'
 import { displayEmail } from '@/utils/display'
+import { serverRenewsTokens } from '@/utils/freshAccount'
 import { usePrivacy } from '@/composables/usePrivacy'
 import { errorMessage } from '@shared/errors'
+import { t } from '@/i18n'
 import type { Account, KiroModelInfo } from '@shared/types'
 
 const props = defineProps<{ account: Account | null }>()
 const emit = defineEmits<{ close: [] }>()
 
-const settingsStore = useSettingsStore()
 
 const { maskAccount } = usePrivacy()
 const accountsStore = useAccountsStore()
@@ -62,7 +62,10 @@ const {
     })),
   onChunk: (handler) => window.api.onChatChunk(handler),
   cancelRequest: (id) => void window.api.cancelChatTest(id),
-  okLabel: '账号可用'
+  // 写成 getter：结果摘要读取时再翻译，切换语言后跟着变
+  get okLabel() {
+    return t('accountTasks.testOkLabel')
+  }
 })
 
 const open = computed(() => !!props.account)
@@ -86,13 +89,15 @@ async function ensureAccessToken(accountId: string): Promise<string> {
   const expiresAt = current?.credentials.expiresAt ?? 0
   // 留 1 分钟余量，避免请求发出途中过期
   if (token && expiresAt - Date.now() > 60_000) return token
+  // 直连：令牌失效由服务端刷新并回传，本机不先行刷新。
+  if (token && current?.credentials.refreshToken && serverRenewsTokens()) return token
 
   refreshingToken.value = true
   try {
     const res = await accountsStore.refreshToken(accountId)
-    if (!res.ok) throw new Error(`刷新密钥失败：${res.error}`)
+    if (!res.ok) throw new Error(t('accountTasks.refreshKeyFailed', { error: res.error }))
     const fresh = accountsStore.get(accountId)?.credentials.accessToken
-    if (!fresh) throw new Error('刷新后仍然没有拿到 accessToken')
+    if (!fresh) throw new Error(t('accountTasks.testNoTokenAfterRefresh'))
     return fresh
   } finally {
     refreshingToken.value = false
@@ -112,19 +117,13 @@ async function loadModels(): Promise<void> {
   modelsError.value = ''
   models.value = []
   try {
-    const accessToken = await ensureAccessToken(account.id)
-    const res = await window.api.listKiroModels({
-      accessToken,
-      profileArn: account.profileArn || account.credentials.profileArn,
-      region: account.credentials.region,
-      idp: account.idp,
-      authMethod: account.credentials.authMethod
-    })
+    await ensureAccessToken(account.id)
+    const res = await accountsStore.listModels(account)
     if (res.success && res.data?.length) {
       // 写入列表并校正已选模型 / 档位
       applyModels(res.data)
     } else {
-      modelsError.value = res.error || '官方没有返回任何可用模型'
+      modelsError.value = res.error || t('accountTasks.testNoModels')
     }
   } catch (e) {
     modelsError.value = errorMessage(e)
@@ -156,23 +155,25 @@ async function start(): Promise<void> {
     const accessToken = await ensureAccessToken(account.id)
     // 续 Token 期间点了停止或关掉了弹窗：请求还没发出去，取消通知落了空，这里直接不发
     if (isCancelled(currentRequest)) {
-      error.value = '已取消'
+      error.value = t('accountTasks.testCancelled')
       return
     }
+    // 获取模型时可能已修正企业账号的 profileArn，弹窗仍持有打开时的快照。
+    const current = accountsStore.get(account.id) ?? account
     const res = await window.api.chatTest(currentRequest, {
       accountId: account.id,
       accessToken,
       modelId: modelId.value,
       message: text,
-      profileArn: account.profileArn || account.credentials.profileArn,
-      region: account.credentials.region,
-      idp: account.idp,
-      authMethod: account.credentials.authMethod,
+      profileArn: current.profileArn || current.credentials.profileArn,
+      region: current.credentials.region,
+      idp: current.idp,
+      authMethod: current.credentials.authMethod,
       additionalModelRequestFields: requestFields.value
     })
     rawTrace.value = res.data?.raw ?? res.raw ?? null
     if (res.success && res.data) result.value = res.data
-    else error.value = res.error || '测试失败'
+    else error.value = res.error || t('accountTasks.testFailed')
   } catch (e) {
     error.value = errorMessage(e)
   } finally {
@@ -191,14 +192,14 @@ function close(): void {
     <template #title>
       <span class="title">
         <SendOutlined />
-        账号测活
+        {{ $t('accountTasks.testTitle') }}
       </span>
     </template>
 
     <a-alert
       type="info"
       show-icon
-      :message="`当前账号：${accountLabel}`"
+      :message="$t('accountTasks.testCurrentAccount', { account: accountLabel })"
       style="margin-bottom: 16px"
     />
 
@@ -206,18 +207,18 @@ function close(): void {
     <div v-if="modelsLoading" class="stage">
       <a-spin size="large" />
       <span class="stage-text muted">
-        {{ refreshingToken ? '正在为该账号续期 Token…' : '正在拉取该账号可用的模型…' }}
+        {{ refreshingToken ? $t('accountTasks.testRenewingToken') : $t('accountTasks.testLoadingModels') }}
       </span>
     </div>
 
     <div v-else-if="modelsError" class="stage">
-      <a-result status="error" title="模型列表拉取失败" :sub-title="modelsError">
+      <a-result status="error" :title="$t('accountTasks.testModelsFailed')" :sub-title="modelsError">
         <template #extra>
           <a-space>
-            <a-button @click="close">关闭</a-button>
+            <a-button @click="close">{{ $t('common.close') }}</a-button>
             <a-button type="primary" @click="loadModels">
               <template #icon><SyncOutlined /></template>
-              重试
+              {{ $t('common.retry') }}
             </a-button>
           </a-space>
         </template>
@@ -227,7 +228,7 @@ function close(): void {
     <template v-else>
       <a-form layout="vertical">
         <!-- 标题带上模型数量：一眼看出这个账号拉到了几个主模型（不含二级档位） -->
-        <a-form-item :label="`模型（${models.length}个）`">
+        <a-form-item :label="$t('accountTasks.testModelLabel', { count: models.length })">
           <div class="model-row">
             <ModelCascader
               :models="cascaderModels"
@@ -235,7 +236,7 @@ function close(): void {
               :disabled="running"
               @change="selection = $event"
             />
-            <a-tooltip title="重新从 Kiro 官方拉取模型列表">
+            <a-tooltip :title="$t('accountTasks.testReloadModels')">
               <a-button :disabled="running" @click="loadModels">
                 <template #icon><SyncOutlined /></template>
               </a-button>
@@ -243,7 +244,7 @@ function close(): void {
           </div>
         </a-form-item>
 
-        <a-form-item label="发送内容">
+        <a-form-item :label="$t('accountTasks.testInputLabel')">
           <a-textarea v-model:value="input" :rows="3" :disabled="running" />
         </a-form-item>
       </a-form>
@@ -254,10 +255,10 @@ function close(): void {
         :raw="rawTrace"
         :hint="
           refreshingToken
-            ? '正在为该账号续期 Token…'
+            ? $t('accountTasks.testRenewingToken')
             : running
-              ? '等待模型返回…'
-              : '点击「开始测试」后这里会实时显示流式回复'
+              ? $t('accountTasks.testWaiting')
+              : $t('accountTasks.testOutputHint')
         "
       />
 
@@ -279,14 +280,14 @@ function close(): void {
       </a-alert>
 
       <a-space style="width: 100%; justify-content: flex-end; margin-top: 16px">
-        <a-button @click="close">关闭</a-button>
+        <a-button @click="close">{{ $t('common.close') }}</a-button>
         <a-button v-if="running" danger @click="cancel">
           <template #icon><StopOutlined /></template>
-          中止
+          {{ $t('accountTasks.abort') }}
         </a-button>
         <a-button v-else type="primary" :disabled="!ready" @click="start">
           <template #icon><SendOutlined /></template>
-          开始测试
+          {{ $t('accountTasks.testStart') }}
         </a-button>
       </a-space>
     </template>

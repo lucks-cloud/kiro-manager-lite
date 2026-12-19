@@ -1,8 +1,8 @@
 // 导入 / 导出格式转换
+import { t } from '@/i18n'
 import { DEFAULT_REGION } from '@shared/regions'
 import { groupIdsOf } from '@shared/itemGroups'
 import {
-  EXPORT_FIELD_META,
   EXPORT_FIELD_SEPARATOR,
   defaultExportFields,
   isFieldExportFormat,
@@ -146,21 +146,23 @@ function parseCsvRow(row: string): string[] {
 }
 
 const HEADER_ALIASES: Record<string, keyof AccountImportItem> = {
-  邮箱: 'email',
+  邮箱: 'email', // i18n-ignore：导入时识别中文 CSV 表头（本应用导出的 CSV 表头就是中文）
   email: 'email',
-  昵称: 'nickname',
+  昵称: 'nickname', // i18n-ignore：导入时识别中文 CSV 表头
   nickname: 'nickname',
-  登录方式: 'provider',
+  登录方式: 'provider', // i18n-ignore：导入时识别中文 CSV 表头
   idp: 'provider',
   provider: 'provider',
-  密码: 'password',
+  密码: 'password', // i18n-ignore：导入时识别中文 CSV 表头
   password: 'password',
   refreshtoken: 'refreshToken',
   'refresh token': 'refreshToken',
   clientid: 'clientId',
   clientsecret: 'clientSecret',
+  profilearn: 'profileArn',
+  profile_arn: 'profileArn',
   region: 'region',
-  区域: 'region',
+  区域: 'region', // i18n-ignore：导入时识别中文 CSV 表头
   token: 'refreshToken'
 }
 
@@ -239,6 +241,7 @@ function parseJsonEntry(raw: Record<string, unknown>): AccountImportItem {
     refreshToken: pick(entry, 'refreshToken', 'refresh_token') || '',
     clientId: pick(entry, 'clientId', 'client_id'),
     clientSecret: pick(entry, 'clientSecret', 'client_secret'),
+    profileArn: pick(entry, 'profileArn', 'profile_arn'),
     region: pick(entry, 'region', 'authRegion', 'auth_region'),
     /*
      * provider 缺失时按 authMethod 兜底：social 说明是社交登录，
@@ -265,7 +268,10 @@ export function parseImportContent(raw: string): ParsedImport {
 
     // 精简 JSON 数组 / 单对象
     const list = Array.isArray(parsed) ? parsed : [parsed]
-    const items = list.map(parseJsonEntry).filter((item) => !!item.refreshToken)
+    // 保留缺字段的行，让进度列表能按原序号逐条显示错误。
+    const items = list.map((entry) =>
+      entry && typeof entry === 'object' ? parseJsonEntry(entry) : { refreshToken: '' }
+    )
     return { items }
   } catch {
     // 非 JSON：CSV / 卡密 / TXT
@@ -297,6 +303,7 @@ export function buildImportItemsJson(items: AccountImportItem[]): string {
       if (it.clientId) out.clientId = it.clientId
       if (it.clientSecret) out.clientSecret = it.clientSecret
       if (it.region) out.region = it.region
+      if (it.profileArn) out.profileArn = it.profileArn
       return out
     }),
     null,
@@ -306,10 +313,10 @@ export function buildImportItemsJson(items: AccountImportItem[]): string {
 
 /** 失败账号导出文件名：kiro-failed-时间戳-N个.json */
 export function failedItemsFilename(count: number): string {
-  return `kiro-failed-${exportStamp()}-${count}个.json`
+  return t('accountIo.failedFilename', { stamp: exportStamp(), count })
 }
 
-export interface ExportOptions {
+interface ExportOptions {
   /** JSON 是否带 Token 等凭证；精简 JSON 固定带，按字段导出的格式由字段决定 */
   includeCredentials: boolean
   appVersion: string
@@ -359,9 +366,27 @@ function exportFieldCells(account: Account, key: ExportFieldKey, fixedColumns: b
   return [value]
 }
 
+/**
+ * CSV 表头固定用简体中文，不随界面语言变：导入时 HEADER_ALIASES 靠这些中文表头认列，
+ * 换成界面语言的字段名后，其他语言下导出的 CSV 就导不回来了。取值与 EXPORT_FIELD_META 的中文 label 一致。
+ */
+const CSV_HEADER_LABELS: Record<ExportFieldKey, string> = {
+  email: '邮箱', // i18n-ignore：CSV 表头，导入时按中文表头认列
+  password: '密码', // i18n-ignore：CSV 表头，导入时按中文表头认列
+  refreshToken: 'RefreshToken',
+  provider: '登录方式', // i18n-ignore：CSV 表头，导入时按中文表头认列
+  accessToken: 'AccessToken',
+  nickname: '昵称', // i18n-ignore：CSV 表头，导入时按中文表头认列
+  region: '区域', // i18n-ignore：CSV 表头，导入时按中文表头认列
+  subscription: '订阅', // i18n-ignore：CSV 表头，与旧版导出的文件格式保持一致
+  usedCredits: '已用积分', // i18n-ignore：CSV 表头，与旧版导出的文件格式保持一致
+  totalCredits: '总积分', // i18n-ignore：CSV 表头，与旧版导出的文件格式保持一致
+  status: '状态' // i18n-ignore：CSV 表头，与旧版导出的文件格式保持一致
+}
+
 /** CSV 表头：RefreshToken 后面跟 clientId、clientSecret 两列（能被导入解析认出） */
 function exportFieldHeaders(key: ExportFieldKey): string[] {
-  const label = EXPORT_FIELD_META[key].label
+  const label = CSV_HEADER_LABELS[key]
   return key === 'refreshToken' ? [label, 'clientId', 'clientSecret'] : [label]
 }
 
@@ -423,16 +448,22 @@ export function buildExportContent(
       // 精简 JSON，可直接粘回批量导入框；也是各家 Kiro 账号管理器都认的字段组合
       return JSON.stringify(
         accounts.map((a) => {
+          const provider = a.idp || 'BuilderId'
           const item: Record<string, string> = {
             email: a.email,
             // accessToken 放在 refreshToken 前面：部分管理器只读第一个 token 字段，
             // 带上它能让对方直接拿到可用的短期凭证，不必先做一次刷新
             accessToken: a.credentials.accessToken || '',
             refreshToken: a.credentials.refreshToken || '',
-            provider: a.idp || 'BuilderId'
+            provider,
+            // 老账号可能没存 authMethod，按登录方式推断：GitHub / Google 是 social，其余是 IdC
+            authMethod: a.credentials.authMethod || (isSocialIdp(provider) ? 'social' : 'IdC')
           }
           if (a.credentials.clientId) item.clientId = a.credentials.clientId
           if (a.credentials.clientSecret) item.clientSecret = a.credentials.clientSecret
+          // 只导出实测生效过的 ARN；没存过就不带，不替对方猜（Enterprise 猜错会被判 Invalid token）
+          const profileArn = a.profileArn || a.credentials.profileArn
+          if (profileArn) item.profileArn = profileArn
           return item
         }),
         null,

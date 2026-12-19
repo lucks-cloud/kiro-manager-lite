@@ -22,16 +22,16 @@ const emit = defineEmits<{ edit: []; clear: [] }>()
       @click="emit('edit')"
       @close.prevent="emit('clear')"
     >
-      批量查询：{{ props.hits }} / {{ props.total }} 个关键字有结果
+      {{ $t('components.batchQueryTag', { hits: props.hits, total: props.total }) }}
     </a-tag>
     <a-button
       v-if="props.missing.length"
       type="link"
       size="small"
       class="missing-link"
-      @click="copyText(props.missing.join('\n'), `已复制 ${props.missing.length} 个未找到的`)"
+      @click="copyText(props.missing.join('\n'), $t('components.batchQueryMissingCopied', { count: props.missing.length }))"
     >
-      复制未找到（{{ props.missing.length }}）
+      {{ $t('components.batchQueryCopyMissing', { count: props.missing.length }) }}
     </a-button>
   </span>
 </template>

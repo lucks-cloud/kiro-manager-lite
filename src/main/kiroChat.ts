@@ -3,14 +3,10 @@
 // 用量接口能通只说明 token 有效，不代表这个号真能出字：额度耗尽、模型无权限、
 // 被风控降级都只在真正发起对话时才暴露。所以这里走和 Kiro IDE 完全一样的
 // generateAssistantResponse，把流式增量原样回传界面。
-import { createHash, randomUUID } from 'crypto'
+import { randomUUID } from 'crypto'
 import { errorMessage } from '../shared/errors'
-import { listAvailableProfiles } from './kiroApi'
-import {
-  KIRO_BUILDER_ID_PLACEHOLDER_ARN,
-  KIRO_SOCIAL_PROFILE_ARN,
-  isSocialLogin
-} from './kiroAuth'
+import { keyRequestId, sharePendingQueries } from './keyRequests'
+import { mayRetryProfile, profileCandidates, profileKey, type AccountIdentity } from './kiroProfileArn'
 import {
   AWS_SINGLE_ATTEMPT_HEADERS,
   awsInvocationId,
@@ -20,7 +16,7 @@ import {
   qEndpoint
 } from './kiroEndpoints'
 import { httpRequest, httpStream } from './net'
-import { pushUnique } from './utils'
+import { t } from './i18n'
 import { jsonOf, takeFrames, type EventFrame } from './eventStream'
 import { parseModelEffort } from '../shared/modelSchema'
 import type { ChatRawAttempt, ChatRawTrace, ChatTestInput, KiroModelInfo } from '../shared/types'
@@ -34,14 +30,6 @@ const CHAT_ENDPOINTS = [
   `${qEndpoint()}/generateAssistantResponse`,
   `${codeWhispererEndpoint()}/generateAssistantResponse`
 ]
-
-/** 账号身份信息：决定请求头与 profileArn 的取法 */
-interface AccountIdentity {
-  profileArn?: string
-  region?: string
-  idp?: string
-  authMethod?: string
-}
 
 /**
  * 对话与模型列表接口的请求头。
@@ -93,76 +81,7 @@ function normalizeModelId(modelId: string): string {
   return modelId.trim().replace(/^(claude-(?:sonnet|haiku|opus))-(\d+)-(\d{1,2})(?=$|[^\d])/i, '$1-$2.$3')
 }
 
-/** ListAvailableProfiles 的结果缓存，避免每次测活都多打一次接口 */
-const PROFILE_ARN_TTL = 10 * 60 * 1000
-const profileArnCache = new Map<string, { arn?: string; at: number }>()
-
-function tokenKey(accessToken: string): string {
-  return createHash('sha256').update(accessToken).digest('hex').slice(0, 16)
-}
-
-/** 取未过期的缓存项；已过期的顺手删掉 */
-function cachedProfileArn(key: string): { arn?: string; at: number } | undefined {
-  const cached = profileArnCache.get(key)
-  if (!cached) return undefined
-  if (Date.now() - cached.at < PROFILE_ARN_TTL) return cached
-  profileArnCache.delete(key)
-  return undefined
-}
-
-/** 写入缓存，同时清掉其它已过期的条目：accessToken 会轮换，旧 token 的条目不会再被命中 */
-function cacheProfileArn(key: string, arn: string | undefined): void {
-  const now = Date.now()
-  for (const [k, entry] of profileArnCache) {
-    if (now - entry.at >= PROFILE_ARN_TTL) profileArnCache.delete(k)
-  }
-  profileArnCache.set(key, { arn, at: now })
-}
-
-/**
- * 该账号可以依次尝试的 profileArn，按成功率排序。
- *
- * 实测结论（KiroIDE-0.12.155 / aws-sdk-js-1.0.34 的 UA，2026-08）：
- *   - profileArn 是**必填**：不带会回 400 "profileArn is required for this request."
- *     （这是当前 UA 下的实测结论，不要按「不带也能通」去掉 ARN）
- *   - Enterprise / IdC：ListAvailableProfiles 返回的真实 ARN 最可信
- *   - Builder ID：没有 profile 概念，必须用 IDE 那个硬编码占位符，实测 200
- *   - Github / Google：后端认固定的 social ARN
- * 不带 profileArn 不作为候选：必然 400，只会多打一轮请求并把前一次更有价值的错误（如 403 封禁原因）顶掉。
- */
-export async function arnCandidatesFor(
-  accessToken: string,
-  identity: AccountIdentity
-): Promise<string[]> {
-  const out: string[] = []
-
-  // 账号里存着的 ARN（切号校验时实测过）最可信
-  if (identity.profileArn) pushUnique(out, identity.profileArn)
-
-  if (isSocialLogin({ authMethod: identity.authMethod, provider: identity.idp })) {
-    pushUnique(out, KIRO_SOCIAL_PROFILE_ARN)
-  } else {
-    // IdC / Enterprise：问后端要这个账号自己的 profile
-    const key = tokenKey(accessToken)
-    const cached = cachedProfileArn(key)
-    if (cached) {
-      if (cached.arn) pushUnique(out, cached.arn)
-    } else {
-      const arns = await listAvailableProfiles(accessToken, identity.region)
-      cacheProfileArn(key, arns[0])
-      if (arns[0]) pushUnique(out, arns[0])
-    }
-    /*
-     * BuilderId 没有 profile 概念，listAvailableProfiles 对它返回空，必须用 IDE 的硬编码占位符。
-     * 已经拿到真实 profile 的 IdC / Enterprise 账号不再追加占位符：它属于另一个组织，
-     * 对这类账号只会换来 403 "bearer token invalid"，还会把前一次更有价值的错误顶掉。
-     */
-    if (!out.length || identity.idp === 'BuilderId') pushUnique(out, KIRO_BUILDER_ID_PLACEHOLDER_ARN)
-  }
-  return out
-}
-
-/** 授权 / 参数类失败：换 profileArn 候选还有救，换端点没意义 */
+/** 授权 / 参数类失败换端点没有意义。 */
 function isAuthStatus(status: number): boolean {
   return status === 400 || status === 401 || status === 403
 }
@@ -189,27 +108,41 @@ interface RawModel {
   promptCaching?: { supportsPromptCaching?: boolean }
 }
 
-/**
- * 拉一次原始响应（不做字段映射），只用于自检：
- * 我们映射出的 KiroModelInfo 只是上游 Model schema 的一个子集，
- * 排查「某个上限/能力从哪来」时需要看未经加工的那份。
- */
-export async function listRawKiroModels(input: {
-  accessToken: string
-  profileArn?: string
-  region?: string
-  idp?: string
-}): Promise<unknown> {
-  const params = new URLSearchParams({ origin: 'AI_EDITOR', maxResults: '50' })
-  for (const arn of await arnCandidatesFor(input.accessToken, input)) {
-    params.set('profileArn', arn)
-    const res = await httpRequest(`${qEndpoint(input.region)}/ListAvailableModels?${params}`, {
-      method: 'GET',
-      headers: { ...authHeaders(input.accessToken), accept: 'application/json' }
-    })
-    if (res.ok) return res.json()
+type ModelInput = AccountIdentity & { accessToken: string }
+type ModelPage = { defaultModel?: RawModel; models?: RawModel[]; nextToken?: string }
+
+async function fetchModelPage(input: ModelInput, profileArn: string, nextToken?: string): Promise<ModelPage> {
+  const params = new URLSearchParams({ origin: 'AI_EDITOR', maxResults: '50', profileArn })
+  if (nextToken) params.set('nextToken', nextToken)
+  const res = await httpRequest(`${qEndpoint(input.region)}/ListAvailableModels?${params}`, {
+    cloud: 'models',
+    method: 'GET',
+    headers: { ...authHeaders(input.accessToken), accept: 'application/json' }
+  })
+  if (!res.ok) {
+    const body = await res.text().catch(() => '')
+    throw Object.assign(new Error(`HTTP ${res.status}: ${body.slice(0, 200)}`), { status: res.status })
   }
-  throw new Error('所有 profileArn 候选都被拒')
+  return res.json<ModelPage>()
+}
+
+/** 只在首个页面明确拒绝 ARN 时更换候选。分页失败不能重新请求前面的页。 */
+async function firstModelPage(input: ModelInput): Promise<{ page: ModelPage; profileArn: string }> {
+  let lastError: unknown
+  for await (const profileArn of profileCandidates(input.accessToken, input, 'models')) {
+    try {
+      return { page: await fetchModelPage(input, profileArn), profileArn }
+    } catch (e) {
+      if (!mayRetryProfile(e)) throw e
+      lastError = e
+    }
+  }
+  throw lastError ?? new Error(t('kiro.chatAllArnRejected'))
+}
+
+/** 自检返回首个页面的原始响应。 */
+export async function listRawKiroModels(input: ModelInput): Promise<unknown> {
+  return (await firstModelPage(input)).page
 }
 
 /** 上游 Model schema → 我们用到的字段；OAuth 与 API Key 两条路返回的是同一份 schema */
@@ -229,28 +162,40 @@ function toModelInfo(m: RawModel & { modelId: string }): KiroModelInfo {
   }
 }
 
-/** API Key 的模型列表原始响应（不做字段映射），自检用 */
-export async function listRawApiKeyModels(apiKey: string, region: string): Promise<unknown> {
-  const res = await httpRequest(
-    `https://management.${region}.kiro.dev/List-Available-Models?origin=AI_EDITOR&maxResults=200`,
-    { method: 'GET', headers: { ...apiKeyHeaders(apiKey), accept: 'application/json' } }
-  )
-  if (!res.ok) {
-    const body = await res.text().catch(() => '')
-    throw new Error(`HTTP ${res.status}: ${body.slice(0, 200)}`)
-  }
-  return res.json<unknown>()
+const queryKeyModels = sharePendingQueries<ModelPage>()
+// 只有测活弹窗自动加载时读取。手动刷新、模型详情、反代和自检始终发起实时查询。
+const recentKeyModels = new Map<string, { until: number; models: KiroModelInfo[] }>()
+const KEY_MODELS_TTL = 60_000
+const KEY_MODELS_LIMIT = 64
+
+/** 自检和模型列表共用已经解析的响应，避免多个调用方重复读取响应体。 */
+export function listRawApiKeyModels(apiKey: string, region: string): Promise<ModelPage> {
+  const id = keyRequestId(apiKey, region)
+  return queryKeyModels(id, async () => {
+    recentKeyModels.delete(id)
+    const res = await httpRequest(
+      `https://management.${region}.kiro.dev/List-Available-Models?origin=AI_EDITOR&maxResults=200`,
+      { cloud: 'models', method: 'GET', headers: { ...apiKeyHeaders(apiKey), accept: 'application/json' } }
+    )
+    if (!res.ok) {
+      const body = await res.text().catch(() => '')
+      throw new Error(`HTTP ${res.status}: ${body.slice(0, 200)}`)
+    }
+    return res.json<ModelPage>()
+  })
 }
 
 /**
  * 用 Kiro API Key 拉模型列表：走管理面 management.{region}.kiro.dev，
  * 与 Key 网关、API Key 页用的是同一个接口，返回的字段和 ListAvailableModels 一致。
  */
-export async function listApiKeyModels(apiKey: string, region: string): Promise<KiroModelInfo[]> {
-  const data = (await listRawApiKeyModels(apiKey, region)) as {
-    defaultModel?: RawModel
-    models?: RawModel[]
+export async function listApiKeyModels(apiKey: string, region: string, useRecent = false): Promise<KiroModelInfo[]> {
+  const id = keyRequestId(apiKey, region)
+  if (useRecent) {
+    const cached = recentKeyModels.get(id)
+    if (cached && cached.until > Date.now()) return cached.models
   }
+  const data = await listRawApiKeyModels(apiKey, region)
   const seen = new Set<string>()
   const out: KiroModelInfo[] = []
   for (const m of [data.defaultModel, ...(data.models ?? [])]) {
@@ -258,83 +203,58 @@ export async function listApiKeyModels(apiKey: string, region: string): Promise<
     seen.add(m.modelId)
     out.push(toModelInfo(m as RawModel & { modelId: string }))
   }
+  if (out.length) {
+    recentKeyModels.set(id, { until: Date.now() + KEY_MODELS_TTL, models: out })
+    if (recentKeyModels.size > KEY_MODELS_LIMIT) recentKeyModels.delete(recentKeyModels.keys().next().value!)
+  }
   return out
 }
 
-/** 用一个确定的 profileArn 把分页拉完 */
-async function fetchModelsWithArn(
-  accessToken: string,
-  identity: AccountIdentity,
-  profileArn: string | undefined
-): Promise<KiroModelInfo[]> {
-  const models: KiroModelInfo[] = []
-  const seen = new Set<string>()
-  let nextToken: string | undefined
-
-  const add = (m?: RawModel): void => {
-    if (!m?.modelId || seen.has(m.modelId)) return
-    seen.add(m.modelId)
-    models.push(toModelInfo(m as RawModel & { modelId: string }))
-  }
-
-  do {
-    const params = new URLSearchParams({ origin: 'AI_EDITOR', maxResults: '50' })
-    if (profileArn) params.set('profileArn', profileArn)
-    if (nextToken) params.set('nextToken', nextToken)
-
-    const res = await httpRequest(`${qEndpoint(identity.region)}/ListAvailableModels?${params}`, {
-      method: 'GET',
-      headers: { ...authHeaders(accessToken), accept: 'application/json' }
-    })
-    if (!res.ok) {
-      const body = await res.text().catch(() => '')
-      const err = new Error(`HTTP ${res.status}: ${body.slice(0, 200)}`) as Error & { status?: number }
-      err.status = res.status
-      throw err
-    }
-
-    // 响应形如 { defaultModel: {...}, models: [...], nextToken }，
-    // defaultModel 通常就是 auto，也已包含在 models 里，这里靠 modelId 去重
-    const data = await res.json<{ defaultModel?: RawModel; models?: RawModel[]; nextToken?: string }>()
-    add(data.defaultModel)
-    for (const m of data.models ?? []) add(m)
-    nextToken = data.nextToken
-  } while (nextToken)
-
-  return models
+interface ModelResult {
+  models: KiroModelInfo[]
+  profileArn: string
 }
 
-/**
- * 拉取该账号在 Kiro 官方可用的模型。
- *
- * profileArn 给错会直接 403，所以按候选逐个试（真实 ARN → 不带），
- * 全部被拒才把错误抛给界面（界面会回退到常用模型）。
- */
-export async function listKiroModels(input: {
-  accessToken: string
-  profileArn?: string
-  region?: string
-  idp?: string
-  authMethod?: string
-}): Promise<KiroModelInfo[]> {
-  // 入参已包含全部身份字段，直接当 identity 用
-  const identity: AccountIdentity = input
-  let lastError: Error | undefined
+/** 模型目录按页读取。原版与轻量查询共用认证、区域选择和翻页规则。 */
+async function* accountModelPages(input: ModelInput) {
+  const { page, profileArn } = await firstModelPage(input)
+  let data = page
+  while (true) {
+    yield { page: data, profileArn }
+    if (!data.nextToken) return
+    data = await fetchModelPage(input, profileArn, data.nextToken)
+  }
+}
 
-  for (const candidate of await arnCandidatesFor(input.accessToken, identity)) {
-    try {
-      const models = await fetchModelsWithArn(input.accessToken, identity, candidate)
-      if (models.length) return models
-    } catch (e) {
-      lastError = e instanceof Error ? e : new Error(String(e))
-      const status = (lastError as Error & { status?: number }).status
-      // 非授权类错误（网络、5xx）换 ARN 也没用
-      if (status !== undefined && !isAuthStatus(status)) break
+async function fetchAccountModels(input: ModelInput): Promise<ModelResult> {
+  const models: KiroModelInfo[] = []
+  const seen = new Set<string>()
+  let profileArn = ''
+  for await (const item of accountModelPages(input)) {
+    profileArn = item.profileArn
+    const data = item.page
+    for (const model of [data.defaultModel, ...(data.models ?? [])]) {
+      if (!model?.modelId || seen.has(model.modelId)) continue
+      seen.add(model.modelId)
+      models.push(toModelInfo(model as RawModel & { modelId: string }))
     }
   }
+  return { models, profileArn }
+}
 
-  if (lastError) throw lastError
-  return []
+// 只合并同时发起的相同查询。手动再次刷新仍实时请求模型列表。
+const pendingModels = new Map<string, Promise<ModelResult>>()
+export function listKiroModelsWithProfile(input: ModelInput): Promise<ModelResult> {
+  const key = JSON.stringify([profileKey(input.accessToken, input), input.profileArn])
+  const running = pendingModels.get(key)
+  if (running) return running
+  const task = fetchAccountModels(input).finally(() => pendingModels.delete(key))
+  pendingModels.set(key, task)
+  return task
+}
+
+export async function listKiroModels(input: ModelInput): Promise<KiroModelInfo[]> {
+  return (await listKiroModelsWithProfile(input)).models
 }
 
 // ============ 对话测活 ============
@@ -387,7 +307,8 @@ class RawRecorder {
 
   /** 非 2xx 的响应体原文 */
   body(text: string): void {
-    this.raw.body = text.length > RAW_MAX_BODY ? `${text.slice(0, RAW_MAX_BODY)}…（已截断）` : text
+    this.raw.body =
+      text.length > RAW_MAX_BODY ? t('kiro.rawBodyTruncated', { body: text.slice(0, RAW_MAX_BODY) }) : text
   }
 
   /** 结束这次尝试：成功、失败（带原因）或用户中止 */
@@ -468,7 +389,7 @@ function contextPrefix(modelId: string): string {
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
   const now = new Date()
   const local = now.toLocaleString('zh-CN', { hour12: false })
-  const name = !modelId || modelId === AUTO_MODEL_ID ? 'auto（由 Kiro 按任务选择）' : modelId
+  const name = !modelId || modelId === AUTO_MODEL_ID ? 'auto（由 Kiro 按任务选择）' : modelId // i18n-ignore：拼进发给 Kiro 的提示词上下文，不随界面语言变化
   return [
     '<model_information>',
     `Name: ${name}`,
@@ -599,13 +520,13 @@ async function streamWithArn(
     // 这个端点上是否已经往界面推过字：推过之后再失败不能换端点重发，否则回复会拼成两段
     let emitted = false
     try {
-      const res = await httpStream(url, { method: 'POST', headers, body, signal })
+      const res = await httpStream(url, { cloud: 'chat', method: 'POST', headers, body, signal })
       recorder.response(res.status, res.headers)
 
       if (!res.ok || !res.body) {
         const raw = await res.text().catch(() => '')
         recorder.body(raw)
-        lastError = `HTTP ${res.status}: ${raw.slice(0, 300) || '没有响应体'}`
+        lastError = `HTTP ${res.status}: ${raw.slice(0, 300) || t('kiro.noResponseBody')}`
         recorder.finish('error', lastError)
         // 凭证 / 权限问题换端点没有意义，交给上层换 profileArn 候选；账号级结论直接向上抛
         if (isAuthStatus(res.status) || isTerminalStatus(res.status)) {
@@ -623,8 +544,8 @@ async function streamWithArn(
 
       if (!read.text) {
         lastError = read.thinkingChars
-          ? `只返回了 ${read.thinkingChars} 字思考内容，没有正文`
-          : '接口返回了空响应，账号可能没有该模型的调用权限'
+          ? t('kiro.chatThinkingOnly', { count: read.thinkingChars })
+          : t('kiro.chatEmptyResponse')
         recorder.finish('error', lastError)
         if (index < CHAT_ENDPOINTS.length - 1) continue
         throw new Error(lastError)
@@ -642,8 +563,8 @@ async function streamWithArn(
     } catch (e) {
       lastError = errorMessage(e)
       if (signal?.aborted) {
-        recorder.finish('cancelled', '已取消')
-        throw new Error('已取消')
+        recorder.finish('cancelled', t('kiro.cancelled'))
+        throw new Error(t('kiro.cancelled'))
       }
       // 网络错误、超时、异常帧：前面没 finish 过的在这里补上原因
       if (!recorder.raw.error) recorder.finish('error', lastError)
@@ -657,13 +578,13 @@ async function streamWithArn(
     }
   }
 
-  throw new Error(lastError || '对话测试失败')
+  throw new Error(lastError || t('kiro.chatTestFailed'))
 }
 
 /**
  * 发起一次流式对话。
  *
- * profileArn 按候选逐个实测（账号自己的真实 ARN → 不带），只要有一个能出字就算通。
+ * 优先使用已知 profileArn，首次尝试被拒后才查找其他候选。
  * 已经开始出字之后不再重试，避免界面上出现两段拼在一起的回复。
  *
  * 每一次尝试（profileArn × 端点）都留下原始返回：成功时放进结果的 raw，
@@ -677,16 +598,9 @@ export async function streamKiroChat(
   const trace: ChatRawAttempt[] = []
   const fail = (e: unknown): ChatTestError => new ChatTestError(errorMessage(e), { attempts: trace })
 
-  let candidates: string[]
-  try {
-    candidates = await arnCandidatesFor(input.accessToken, input)
-  } catch (e) {
-    // 还没向对话接口发请求（查 profile 失败）：trace 为空，界面不显示查看按钮
-    throw fail(e)
-  }
   let lastError: unknown
-
-  for (const [index, candidate] of candidates.entries()) {
+  for await (const candidate of profileCandidates(input.accessToken, input, 'chat')) {
+    if (signal?.aborted) throw fail(new Error(t('kiro.cancelled')))
     let started = false
     try {
       const result = await streamWithArn(
@@ -704,16 +618,12 @@ export async function streamKiroChat(
       return { ...result, raw: { attempts: trace } }
     } catch (e) {
       lastError = e
-      if (signal?.aborted) throw fail(new Error('已取消'))
-      // 额度用尽、封禁是账号本身的结论，换 profileArn 也一样，不再多试
-      const status = (e as { status?: number }).status
-      if (started || index === candidates.length - 1 || (status !== undefined && isTerminalStatus(status))) {
-        throw fail(e)
-      }
+      if (signal?.aborted) throw fail(new Error(t('kiro.cancelled')))
+      if (started || !mayRetryProfile(e)) throw fail(e)
     }
   }
 
-  throw fail(lastError instanceof Error ? lastError : new Error('对话测试失败'))
+  throw fail(lastError instanceof Error ? lastError : new Error(t('kiro.chatTestFailed')))
 }
 
 // ============ API Key（ksk_）真实对话测活 ============
@@ -736,7 +646,7 @@ export async function streamApiKeyChat(
   callbacks: ChatStreamCallbacks,
   signal?: AbortSignal
 ): Promise<ChatStreamResult> {
-  if (!apiKey.startsWith('ksk_')) throw new Error('API Key 格式无效')
+  if (!apiKey.startsWith('ksk_')) throw new Error(t('kiro.chatApiKeyInvalid'))
   const chatInput: ChatTestInput = {
     accountId: 'api-key',
     accessToken: '',
@@ -755,6 +665,7 @@ export async function streamApiKeyChat(
 
   try {
     const res = await httpStream(url, {
+      cloud: 'chat',
       method: 'POST',
       headers,
       body,
@@ -765,7 +676,7 @@ export async function streamApiKeyChat(
     if (!res.ok || !res.body) {
       const raw = await res.text().catch(() => '')
       recorder.body(raw)
-      throw new Error(`HTTP ${res.status}: ${raw.slice(0, 300) || '没有响应体'}`)
+      throw new Error(`HTTP ${res.status}: ${raw.slice(0, 300) || t('kiro.noResponseBody')}`)
     }
 
     const read = await readChatStream(res.body, recorder, startedAt, callbacks.onDelta)
@@ -773,8 +684,8 @@ export async function streamApiKeyChat(
     if (!read.text) {
       throw new Error(
         read.thinkingChars
-          ? `只返回了 ${read.thinkingChars} 字思考内容，没有正文`
-          : '接口返回了空响应，Key 可能没有该模型的调用权限或额度已用尽'
+          ? t('kiro.chatThinkingOnly', { count: read.thinkingChars })
+          : t('kiro.chatKeyEmptyResponse')
       )
     }
 
@@ -790,8 +701,8 @@ export async function streamApiKeyChat(
     }
   } catch (error) {
     if (signal?.aborted) {
-      recorder.finish('cancelled', '已取消')
-      throw new ChatTestError('已取消', { attempts: trace })
+      recorder.finish('cancelled', t('kiro.cancelled'))
+      throw new ChatTestError(t('kiro.cancelled'), { attempts: trace })
     }
     recorder.finish('error', errorMessage(error))
     throw new ChatTestError(errorMessage(error), { attempts: trace })

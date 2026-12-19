@@ -1,21 +1,18 @@
 <script setup lang="ts">
-import { computed, h, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, h, onMounted, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { message, Modal } from 'ant-design-vue'
 import {
   AppstoreOutlined,
-  CheckCircleFilled,
   DeleteOutlined,
   DownOutlined,
   UploadOutlined,
   EditOutlined,
   ExclamationCircleFilled,
-  FileSearchOutlined,
-  KeyOutlined,
   PlusOutlined,
   PoweroffOutlined,
-  ReloadOutlined,
   RestOutlined,
+  RetweetOutlined,
   RollbackOutlined,
   SettingOutlined,
   FilterOutlined,
@@ -27,34 +24,23 @@ import {
 import { useKeysStore } from '@/stores/keys'
 import { useSettingsStore } from '@/stores/settings'
 import { usePrivacy } from '@/composables/usePrivacy'
-import { bodyPopupContainer, confirmDelete, confirmUseApiKey } from '@/utils/ui'
+import { confirmDelete, confirmUseApiKey } from '@/utils/ui'
 import {
   displayKey as maskedKey,
   displayNote as maskedNote
 } from '@/utils/display'
-import { shouldSkipKeyUsageRefresh } from '@shared/refreshPolicy'
-import RegionSelect from '@/components/common/RegionSelect.vue'
-import AddApiKeyModal from '@/components/keys/AddApiKeyModal.vue'
-import ImportApiKeysModal from '@/components/keys/ImportApiKeysModal.vue'
+import { keyUsageSkipReason } from '@shared/refreshPolicy'
 import VirtualGrid from '@/components/common/VirtualGrid.vue'
-import UsageHistoryModal from '@/components/accounts/UsageHistoryModal.vue'
-import GatewayHistoryModal from '@/components/keys/GatewayHistoryModal.vue'
-import ApiKeyDetailDrawer from '@/components/keys/ApiKeyDetailDrawer.vue'
-import ApiKeyTestModal from '@/components/keys/ApiKeyTestModal.vue'
-import KiroCliConnectModal from '@/components/keys/KiroCliConnectModal.vue'
-import ApiKeyBatchTestModal from '@/components/keys/ApiKeyBatchTestModal.vue'
-import ApiKeyFilterPanel from '@/components/keys/ApiKeyFilterPanel.vue'
-import ExportApiKeysModal from '@/components/keys/ExportApiKeysModal.vue'
-import GroupPanel from '@/components/common/GroupPanel.vue'
-import GroupManageModal from '@/components/common/GroupManageModal.vue'
 import SortMenu from '@/components/common/SortMenu.vue'
-import { SORT_FIELDS, compareBy, persistentSortKey, type SortField } from '@/utils/listSort'
-import GroupPickerModal from '@/components/common/GroupPickerModal.vue'
-import BatchNoteModal from '@/components/common/BatchNoteModal.vue'
+import { RECENT_SORT_FIELDS, SORT_FIELDS, sortList, persistentSortKey, type SortField } from '@/utils/listSort'
 import DisplayModeSelect from '@/components/common/DisplayModeSelect.vue'
 import CardContextMenu, { type ContextMenuItem } from '@/components/common/CardContextMenu.vue'
+import { useToolbarPopup } from '@/components/common/useToolbarPopup'
+import ListAction from '@/components/common/ListAction.vue'
+import { provideListToolbar } from '@/components/common/listToolbar'
+import ListPanelButton from '@/components/common/ListPanelButton.vue'
+import BatchQueryButton from '@/components/common/BatchQueryButton.vue'
 import TrashToggle from '@/components/common/TrashToggle.vue'
-import BatchQueryModal from '@/components/common/BatchQueryModal.vue'
 import BatchQueryTag from '@/components/common/BatchQueryTag.vue'
 import SearchScopeInput, {
   type SearchScopeOption
@@ -64,7 +50,7 @@ import { useRecentUsage } from '@/composables/useRecentUsage'
 import { useCardContextMenu } from '@/composables/useCardContextMenu'
 import { useListSelection } from '@/composables/useListSelection'
 import { matchesGroupFilter } from '@/utils/groups'
-import { daysInRange, inRange } from '@/utils/listFilter'
+import { daysInRange, filterList, inRange, selectionSet } from '@/utils/listFilter'
 import {
   keyDaysRemaining,
   keyIssue,
@@ -72,9 +58,9 @@ import {
   keyTier,
   keyUsageRatio as usageRatio
 } from '@/utils/keyEntry'
+import { provideCardStyles } from '@/composables/useCardStyles'
+import { KeyOutlined, vCardIcon } from '@/components/common/cardIcons'
 import KeyCard from '@/components/keys/KeyCard.vue'
-import ModelListModal from '@/components/common/ModelListModal.vue'
-import BatchKeyModelsModal from '@/components/keys/BatchKeyModelsModal.vue'
 import { NO_BATCH_QUERY_HITS, notifyBatchQueryResult, runBatchQuery } from '@/utils/batchQuery'
 import { createScopedSearchText } from '@/utils/searchText'
 import { isTrashed } from '@shared/itemGroups'
@@ -90,8 +76,37 @@ import type {
   KiroCapability,
   SubscriptionType
 } from '@shared/types'
+import { t } from '@/i18n'
+
+const GroupPanel = defineAsyncComponent(() => import('@/components/common/GroupPanel.vue'))
+const ApiKeyFilterPanel = defineAsyncComponent(() => import('@/components/keys/ApiKeyFilterPanel.vue'))
+const KeyNoteModal = defineAsyncComponent(() => import('@/components/keys/KeyNoteModal.vue'))
+const KeyRegionModal = defineAsyncComponent(() => import('@/components/keys/KeyRegionModal.vue'))
+const GatewayPortsModal = defineAsyncComponent(() => import('@/components/keys/GatewayPortsModal.vue'))
+const AddApiKeyModal = defineAsyncComponent(() => import('@/components/keys/AddApiKeyModal.vue'))
+const ImportApiKeysModal = defineAsyncComponent(() => import('@/components/keys/ImportApiKeysModal.vue'))
+const UsageHistoryModal = defineAsyncComponent(() => import('@/components/accounts/UsageHistoryModal.vue'))
+const GatewayHistoryModal = defineAsyncComponent(() => import('@/components/keys/GatewayHistoryModal.vue'))
+const GatewayResultModals = defineAsyncComponent(() => import('@/components/keys/GatewayResultModals.vue'))
+const GatewayRetryModal = defineAsyncComponent(() => import('@/components/keys/GatewayRetryModal.vue'))
+const ApiKeyDetailDrawer = defineAsyncComponent(() => import('@/components/keys/ApiKeyDetailDrawer.vue'))
+const ApiKeyTestModal = defineAsyncComponent(() => import('@/components/keys/ApiKeyTestModal.vue'))
+const KiroCliConnectModal = defineAsyncComponent(() => import('@/components/keys/KiroCliConnectModal.vue'))
+const ApiKeyBatchTestModal = defineAsyncComponent(() => import('@/components/keys/ApiKeyBatchTestModal.vue'))
+const ExportApiKeysModal = defineAsyncComponent(() => import('@/components/keys/ExportApiKeysModal.vue'))
+const GroupManageModal = defineAsyncComponent(() => import('@/components/common/GroupManageModal.vue'))
+const GroupPickerModal = defineAsyncComponent(() => import('@/components/common/GroupPickerModal.vue'))
+const BatchNoteModal = defineAsyncComponent(() => import('@/components/common/BatchNoteModal.vue'))
+const BatchQueryModal = defineAsyncComponent(() => import('@/components/common/BatchQueryModal.vue'))
+const ModelListModal = defineAsyncComponent(() => import('@/components/common/ModelListModal.vue'))
+const BatchKeyModelsModal = defineAsyncComponent(() => import('@/components/keys/BatchKeyModelsModal.vue'))
 
 const store = useKeysStore()
+provideCardStyles(true)
+// 卡片和只读标签的样式已由列表注册，主题变化只需同步样式哈希。
+const listTheme = provideListToolbar()
+const { ready: retryTip, triggerClass: retryClass, triggerEvents: retryEvents, PopupAnchor: RetryAnchor } =
+  useToolbarPopup('tooltip')
 const settingsStore = useSettingsStore()
 const { maskKey } = usePrivacy()
 
@@ -105,12 +120,12 @@ const search = ref('')
 
 /** 搜索范围：默认智能搜索（Key + 邮箱 + 备注），也可以只搜某一个字段 */
 type SearchScope = 'all' | 'key' | 'email' | 'note'
-const SEARCH_SCOPES: SearchScopeOption[] = [
-  { value: 'all', label: '智能搜索', placeholder: '搜索 API Key / 邮箱 / 备注' },
-  { value: 'key', label: 'API Key', placeholder: '只搜 API Key' },
-  { value: 'email', label: '邮箱', placeholder: '只搜邮箱' },
-  { value: 'note', label: '备注', placeholder: '只搜备注' }
-]
+const searchScopes = computed<SearchScopeOption[]>(() => [
+  { value: 'all', label: t('keys.scopeAll'), placeholder: t('keys.scopeAllPlaceholder') },
+  { value: 'key', label: 'API Key', placeholder: t('keys.scopeKeyPlaceholder') },
+  { value: 'email', label: t('common.email'), placeholder: t('keys.scopeEmailPlaceholder') },
+  { value: 'note', label: t('common.note'), placeholder: t('keys.scopeNotePlaceholder') }
+])
 const searchScope = ref<SearchScope>('all')
 
 // 旧版 Kiro 不读端点覆盖，开启网关会「写成功但请求照旧」，加载时探测一次并给出提示
@@ -226,11 +241,11 @@ const queryTextOf = createScopedSearchText<KeyEntry, SearchScope>({
  * 依赖这里而不是 data 的计算属性不会因此重新筛选。
  */
 const keyList = computed(() => data.value.keys)
+const activeKeyId = computed(() => data.value.activeKeyId)
 
 /** 当前所在这一边（正常列表或回收站）的 Key，顺序与 keys 一致；批量查询、筛选与统计共用 */
 const sideKeys = computed(() => {
-  const inTrash = trashView.value
-  return keyList.value.filter((entry) => isTrashed(entry) === inTrash)
+  return trashView.value ? keyList.value.filter(isTrashed) : store.liveKeys
 })
 
 /** 批量查询结果：只在当前所在的一边里查，不受其它筛选影响，「未找到」就是真的不在这里 */
@@ -261,7 +276,9 @@ async function moveToTrash(ids: string[], trashed: boolean): Promise<void> {
   selectedIds.value = selectedIds.value.filter((id) => !moved.has(id))
   clearDeletedKeyUi(ids)
   message.success(
-    trashed ? `已将 ${ids.length} 个 API Key 放入回收站` : `已将 ${ids.length} 个 API Key 移出回收站`
+    trashed
+      ? t('keys.movedToTrash', { count: ids.length })
+      : t('keys.movedOutOfTrash', { count: ids.length })
   )
 }
 
@@ -285,7 +302,9 @@ async function applyBatchNote(note: string): Promise<void> {
     const res = await store.setNoteForKeys(selectedIds.value, note)
     if (res.error) return void message.error(res.error)
     message.success(
-      note.trim() ? `已为 ${res.changed ?? 0} 个 Key 设置备注` : `已清空 ${res.changed ?? 0} 个 Key 的备注`
+      note.trim()
+        ? t('keys.batchNoteSet', { count: res.changed ?? 0 })
+        : t('keys.batchNoteCleared', { count: res.changed ?? 0 })
     )
     batchNoteOpen.value = false
   } finally {
@@ -293,20 +312,8 @@ async function applyBatchNote(note: string): Promise<void> {
   }
 }
 
-/**
- * 每种形态的单元格预估高度与最小列宽。
- * 列表模式给一个不可能满足的列宽，列数就恒为 1，虚拟滚动那边不用开分支。
- */
-const gridLayout = computed(() => {
-  switch (displayMode.value) {
-    case 'compact':
-      return { minColumnWidth: 350, estimatedHeight: 250 }
-    case 'list':
-      return { minColumnWidth: 100000, estimatedHeight: 80 }
-    default:
-      return { minColumnWidth: 350, estimatedHeight: 320 }
-  }
-})
+// 行高只用于估算屏外空间，已挂载的行会根据内容重新测量。
+const estimatedHeight = { card: 320, compact: 219, list: 120 } satisfies Record<AccountDisplayMode, number>
 
 /**
  * 一张带报错的卡片比同类卡片高出多少像素 = 报错行本身 + 它上面那道间距。
@@ -321,7 +328,7 @@ function keyItemExtra(entry: KeyEntry): number {
 }
 
 /** 筛选面板的命中计数：按全部 Key 统计，不受当前筛选影响 */
-const keyStats = computed(() => {
+const subscriptionCounts = computed(() => {
   const bySubscription: Record<SubscriptionType, number> = {
     Free: 0,
     Pro: 0,
@@ -331,20 +338,22 @@ const keyStats = computed(() => {
     Teams: 0,
     Student: 0
   }
+  // Only the filter panel needs per-tier totals. The toolbar shows status.
+  for (const entry of sideKeys.value) bySubscription[keyTier(entry)]++
+  return bySubscription
+})
+const statusCounts = computed(() => {
   const byStatus: Record<KeyStatus, number> = { normal: 0, error: 0, unchecked: 0 }
-  // 只统计当前所在的一边（正常列表或回收站），筛选面板上的数字才和列表对得上
-  for (const entry of sideKeys.value) {
-    const tier = keyTier(entry)
-    bySubscription[tier] = (bySubscription[tier] ?? 0) + 1
-    const status = keyStatusKey(entry)
-    byStatus[status] = (byStatus[status] ?? 0) + 1
-  }
-  return { bySubscription, byStatus }
+  for (const entry of sideKeys.value) byStatus[keyStatusKey(entry)]++
+  return byStatus
 })
 const configOpen = ref(false)
 const configKrs = ref(19830)
 const configCps = ref(19831)
 const savingConfig = ref(false)
+/** 网关错误自动续接弹窗；重试策略热更新，网关运行中也能改 */
+const retryOpen = ref(false)
+const autoRetry = computed(() => settingsStore.settings.gatewayAutoRetryThrottle)
 /** 正在换区的 Key */
 const regionTarget = ref<KeyEntry | null>(null)
 const regionValue = ref(DEFAULT_REGION)
@@ -378,7 +387,7 @@ const forcingTakeover = ref(false)
  * toggle：工具栏的开启 / 关闭网关，开启时用列表最上方的 Key。
  *
  * 写在模板里而不是 Modal.confirm：Modal.confirm 不在 a-config-provider 里，
- * 「设置 → 外观 → 控件尺寸」管不到它的按钮，宽度也是写死的 416。
+ * 「设置 → 界面与显示 → 控件尺寸」管不到它的按钮，宽度也是写死的 416。
  */
 type GatewayConfirm =
   | { kind: 'select'; entry: KeyEntry }
@@ -386,9 +395,9 @@ type GatewayConfirm =
 const gatewayConfirm = ref<GatewayConfirm | null>(null)
 const gatewayConfirmBusy = ref(false)
 const restartPromptTitle = computed(() => {
-  if (restartPrompt.value?.reason === 'gateway-enabled') return 'API Key 接管已开启'
-  if (restartPrompt.value?.reason === 'gateway-disabled') return 'API Key 接管已关闭'
-  return '当前 API Key 已切换'
+  if (restartPrompt.value?.reason === 'gateway-enabled') return t('keys.takeoverEnabledTitle')
+  if (restartPrompt.value?.reason === 'gateway-disabled') return t('keys.takeoverDisabledTitle')
+  return t('keys.keySwitchedTitle')
 })
 const restartPromptKeyLabel = computed(() => {
   const keyId = restartPrompt.value?.keyId
@@ -401,19 +410,19 @@ const restartPromptMessage = computed(() => {
   if (!prompt) return ''
   const keyLabel = restartPromptKeyLabel.value
   if (prompt.reason === 'key-selected') {
-    return `已切换为 ${keyLabel || '新的 API Key'}，后续网关请求会立即使用该 Key。`
+    return t('keys.switchedTo', { name: keyLabel || t('keys.newApiKey') })
   }
   if (prompt.reason === 'gateway-disabled') {
     return prompt.needRestart
-      ? 'API Key 网关已关闭。Kiro IDE 需要重启后，才会重新加载恢复后的官方端点。'
-      : 'API Key 网关已关闭，Kiro IDE 的官方端点已经恢复。'
+      ? t('keys.gatewayDisabledNeedRestart')
+      : t('keys.gatewayDisabledRestored')
   }
   const enabledText = keyLabel
-    ? `已开启网关并将 ${keyLabel} 设为当前 API Key。`
-    : 'API Key 网关已开启。'
+    ? t('keys.gatewayEnabledWithKey', { name: keyLabel })
+    : t('keys.gatewayEnabled')
   return prompt.needRestart
-    ? `${enabledText} Kiro IDE 需要重启后，才会重新加载本地网关端点。`
-    : `${enabledText} 如当前 IDE 会话未重新连接，可重启后继续使用。`
+    ? t('keys.enabledNeedRestart', { text: enabledText })
+    : t('keys.enabledMayRestart', { text: enabledText })
 })
 
 /** API Key 没有会过期的 Token，排序项里不列 Token 有效期 */
@@ -424,13 +433,12 @@ const sortKey = persistentSortKey('kal:keys-sort', sortFields)
 const usageSubjectId = (entry: KeyEntry): string => `key:${entry.id}`
 
 /*
- * 近半小时 / 近 1 小时积分用量：只在选了这两种排序时向主进程批量取。
+ * 最近积分用量：选择近期用量排序时向主进程批量取。
  * Key 数据整表替换即表示有同步结果写回（用量可能变了），据此重取。
  */
 const recentUsage = useRecentUsage({
   sortKey,
-  subjectIds: () =>
-    data.value.keys.filter((entry) => isTrashed(entry) === trashView.value).map(usageSubjectId),
+  subjectIds: () => data.value.keys.map(usageSubjectId),
   version: () => data.value.keys
 })
 
@@ -440,6 +448,9 @@ const recentUsage = useRecentUsage({
  */
 const matchedKeys = computed(() => {
   const needle = search.value.trim().toLowerCase()
+  if (!needle && !activeFilterCount.value && !filter.value.groupIds.length && !batchQuery.value.length) {
+    return sideKeys.value
+  }
   const {
     subscriptions,
     statuses,
@@ -455,73 +466,69 @@ const matchedKeys = computed(() => {
     createdFrom,
     createdTo
   } = filter.value
-  const groupSet = groupIds.length ? new Set(groupIds) : null
+  const statusSet = selectionSet(statuses)
+  const subscriptionSet = selectionSet(subscriptions)
+  const groupSet = selectionSet(groupIds)
+  const usageRanged = usageMin != null || usageMax != null
+  const creditRanged = creditMin != null || creditMax != null
+  const remainingRanged = remainingMin != null || remainingMax != null
+  const daysRemainingRanged = daysRemainingMin != null || daysRemainingMax != null
+  const createdRanged = createdFrom != null || createdTo != null
   // 分组表先取出来，判断时不必每次都经过 store 的 getter；只在按分组筛选时才需要它
   const groupLookup = groupSet ? store.groupMap : null
   const groupExists = (id: string): boolean => !!groupLookup?.has(id)
   const queryMatched = batchQueryResult.value?.matched ?? null
   const scope = searchScope.value
-  // 没设用量范围时不必为每个 Key 算用量比例
-  const usageRanged = usageMin != null || usageMax != null
   // 回收站与正常列表互不可见：搜索与筛选都只作用于当前所在的那一边（sideKeys）
-  return sideKeys.value.filter((entry) => {
+  return filterList(sideKeys.value, (entry) => {
     // 批量查询：命中任意一个关键字（Key / 邮箱 / 备注模糊匹配）
     if (queryMatched && !queryMatched.has(entry.id)) return false
     // 搜索：智能搜索走 Key + 邮箱 + 备注，选了具体字段就只搜那一个
     if (needle && !queryTextOf(entry, scope).includes(needle)) return false
     // 多分组：命中所选任一分组即可；分组都已被删除的 Key 视为未分组
     if (groupSet && !matchesGroupFilter(entry, groupSet, groupExists)) return false
-    if (subscriptions.length && !subscriptions.includes(keyTier(entry))) return false
-    if (statuses.length && !statuses.includes(keyStatusKey(entry))) return false
+    if (subscriptionSet && !subscriptionSet.has(keyTier(entry))) return false
+    if (statusSet && !statusSet.has(keyStatusKey(entry))) return false
     // 范围条件（含两端、未设置的一端不限、天数缺值的处理）见 utils/listFilter
     if (usageRanged && !inRange(usageRatio(entry), usageMin, usageMax)) return false
     // 积分：按总积分（额度上限）过滤
-    if (!inRange(entry.totalCredits || 0, creditMin, creditMax)) return false
+    if (creditRanged && !inRange(entry.totalCredits || 0, creditMin, creditMax)) return false
     // 剩余积分：总积分 − 已用积分，超额使用时按 0 算
-    const remaining = Math.max(0, (entry.totalCredits || 0) - (entry.usedCredits || 0))
-    if (!inRange(remaining, remainingMin, remainingMax)) return false
-    if (!daysInRange(keyDaysRemaining(entry), daysRemainingMin, daysRemainingMax)) return false
+    if (remainingRanged) {
+      const remaining = Math.max(0, (entry.totalCredits || 0) - (entry.usedCredits || 0))
+      if (!inRange(remaining, remainingMin, remainingMax)) return false
+    }
+    if (daysRemainingRanged && !daysInRange(keyDaysRemaining(entry), daysRemainingMin, daysRemainingMax)) return false
     // 导入时间：界面给过来的是精确到秒的时刻
-    if (!inRange(entry.createdAt, createdFrom, createdTo)) return false
+    if (createdRanged && !inRange(entry.createdAt, createdFrom, createdTo)) return false
     return true
   })
 })
 
+function keySortValue(entry: KeyEntry, field: SortField): number | string | undefined {
+  if (field === 'email') return entry.email
+  // 没有积分变化记录的 Key 算缺值，有记录但这段时间没消耗的是 0
+  if (RECENT_SORT_FIELDS.includes(field)) return recentUsage.valueOf(usageSubjectId(entry), field)
+  if (field === 'reset') return keyDaysRemaining(entry)
+  // 没查到过额度的 Key 三项积分都算缺值
+  const total = entry.totalCredits
+  if (!total) return undefined
+  if (field === 'usage') return usageRatio(entry)
+  if (field === 'usedCredits') return entry.usedCredits || 0
+  if (field === 'remainingCredits') return total - (entry.usedCredits || 0)
+  return undefined
+}
+
 /** 界面上的卡片顺序：活跃的 Key 置顶，其余按所选排序 */
 const filteredKeys = computed(() => {
-  // 排序比较器每次比较都会读，先取出来，免得反复经过响应式 getter
-  const activeId = data.value.activeKeyId
-  // 用量比例算一次记下来：比较器里每次比较要算两遍，n log n 次就是一笔不小的开销
-  const ratios = new Map<string, number>()
-  const ratioOf = (entry: KeyEntry): number => {
-    let value = ratios.get(entry.id)
-    if (value === undefined) ratios.set(entry.id, (value = usageRatio(entry)))
-    return value
-  }
-  const compare = compareBy(
+  const activeId = activeKeyId.value
+  return sortList(
+    matchedKeys.value,
     sortKey.value,
-    (entry: KeyEntry, field: SortField) => {
-      if (field === 'email') return entry.email
-      // 没有积分变化记录的 Key 算缺值，排到最后；有记录但这段时间没消耗的是 0
-      if (field === 'recent30' || field === 'recent60') {
-        return recentUsage.valueOf(usageSubjectId(entry), field)
-      }
-      // 没查到过额度的 Key 三项积分都算缺值，排到最后
-      const total = entry.totalCredits
-      if (field === 'usage') return total ? ratioOf(entry) : undefined
-      if (field === 'usedCredits') return total ? entry.usedCredits || 0 : undefined
-      if (field === 'remainingCredits') return total ? total - (entry.usedCredits || 0) : undefined
-      if (field === 'reset') return keyDaysRemaining(entry) ?? undefined
-      return field === 'createdAt' ? entry.createdAt : undefined
-    },
-    (entry: KeyEntry) => entry.createdAt
+    keySortValue,
+    entry => entry.createdAt,
+    entry => Number(entry.id === activeId)
   )
-  // matchedKeys 是缓存着的计算结果，复制一份再排，不能就地改它
-  return matchedKeys.value.slice().sort((a, b) => {
-    const active = Number(b.id === activeId) - Number(a.id === activeId)
-    if (active) return active
-    return compare(a, b)
-  })
 })
 
 /**
@@ -572,8 +579,8 @@ const batchTargets = computed(() => {
   return [...visible, ...hidden]
 })
 // 复用筛选面板那一次遍历的结果，口径与状态 chip 完全一致
-const normalCount = computed(() => keyStats.value.byStatus.normal)
-const errorCount = computed(() => keyStats.value.byStatus.error)
+const normalCount = computed(() => statusCounts.value.normal)
+const errorCount = computed(() => statusCounts.value.error)
 
 /**
  * API Key 是否遮蔽只由全局「隐私打码」决定，本页所有展示位置一律走这里。
@@ -630,7 +637,7 @@ async function submitEdit(): Promise<void> {
   const error = await store.update(editId.value, editNote.value)
   if (error) return void message.error(error)
   editOpen.value = false
-  message.success('备注已保存')
+  message.success(t('keys.noteSaved'))
 }
 
 function clearDeletedKeyUi(ids: string[]): void {
@@ -663,7 +670,7 @@ function remove(entry: KeyEntry): void {
     if (error) return void message.error(error)
     selectedIds.value = selectedIds.value.filter((id) => id !== entry.id)
     clearDeletedKeyUi([entry.id])
-    message.success('已删除')
+    message.success(t('keys.deleted'))
   }
   if (!settingsStore.settings.confirmBeforeDeleteApiKey) {
     void doRemove()
@@ -672,10 +679,10 @@ function remove(entry: KeyEntry): void {
   const label = displayNote(entry.note) || displayKey(entry.key)
   // 正常列表里多一个「放入回收站」；已在回收站里的再删就是彻底删除
   confirmDelete({
-    title: trashView.value ? '彻底删除 API Key' : '删除 API Key',
+    title: trashView.value ? t('keys.deletePermanentTitle') : t('keys.deleteTitle'),
     content: trashView.value
-      ? `确认彻底删除 ${label}？删除后无法恢复。`
-      : `确认删除 ${label}？此操作不可撤销；也可以先放入回收站。`,
+      ? t('keys.deletePermanentContent', { name: label })
+      : t('keys.deleteContent', { name: label }),
     onOk: doRemove,
     onTrash: trashView.value ? undefined : () => moveToTrash([entry.id], true)
   })
@@ -684,7 +691,7 @@ function remove(entry: KeyEntry): void {
 function keyConfirmationLabel(entry: KeyEntry): string {
   const key = displayKey(entry.key)
   const note = displayNote(entry.note)
-  return note ? `${note}（${key}）` : key
+  return note ? t('keys.keyWithNote', { note, key }) : key
 }
 
 async function applySelection(entry: KeyEntry): Promise<void> {
@@ -723,10 +730,13 @@ async function guardConflict(keyId?: string): Promise<boolean> {
   }
 }
 
-/** 开启失败时的兜底：竞态下别的网关抢先接管，仍给出强制接管入口 */
+/**
+ * 开启失败时的兜底：竞态下别的网关抢先接管，仍给出强制接管入口。
+ * 不按报错文案判断（主进程的报错随界面语言翻译），直接重新探测一次冲突，探到才弹强制接管。
+ */
 async function handleEnableError(error: string, keyId?: string): Promise<boolean> {
-  if (error.includes('本地网关') && (await guardConflict(keyId))) return true
-  message.error(`开启网关失败：${error}`)
+  if (await guardConflict(keyId)) return true
+  message.error(t('keys.enableGatewayFailed', { error }))
   return false
 }
 
@@ -757,25 +767,27 @@ async function confirmEnableGatewayAndSelect(entry: KeyEntry): Promise<void> {
 
 const gatewayConfirmTitle = computed(() => {
   const prompt = gatewayConfirm.value
-  if (prompt?.kind === 'select') return 'API Key 网关未开启'
-  return prompt?.enabling ? '开启 API Key 网关' : '关闭 API Key 网关'
+  if (prompt?.kind === 'select') return t('keys.gatewayNotEnabledTitle')
+  return prompt?.enabling ? t('keys.enableGatewayTitle') : t('keys.disableGatewayTitle')
 })
 
 const gatewayConfirmContent = computed(() => {
   const prompt = gatewayConfirm.value
   if (!prompt) return ''
   if (prompt.kind === 'select') {
-    return `切换到 ${keyConfirmationLabel(prompt.entry)} 前需要先开启网关。开启后会将 Kiro IDE 的 AI 请求端点切换到本地网关。`
+    return t('keys.confirmSelectContent', { name: keyConfirmationLabel(prompt.entry) })
   }
   return prompt.enabling
-    ? `开启后会将 Kiro IDE 的 AI 请求端点切换到本地网关，并使用列表最上方的第一个 API Key：${prompt.entry ? keyConfirmationLabel(prompt.entry) : ''}`
-    : '关闭后会停止接管 Kiro IDE 的 AI 请求，并还原官方端点。'
+    ? t('keys.confirmEnableContent', {
+        name: prompt.entry ? keyConfirmationLabel(prompt.entry) : ''
+      })
+    : t('keys.confirmDisableContent')
 })
 
 const gatewayConfirmOkText = computed(() => {
   const prompt = gatewayConfirm.value
-  if (prompt?.kind === 'select') return '开启网关并使用该 API Key'
-  return prompt?.enabling ? '开启网关' : '关闭网关'
+  if (prompt?.kind === 'select') return t('keys.enableAndUseKey')
+  return prompt?.enabling ? t('keys.enableGateway') : t('keys.disableGateway')
 })
 
 /** 关闭网关用红色确认按钮，开启用主色 */
@@ -815,9 +827,9 @@ async function forceTakeover(): Promise<void> {
   forcingTakeover.value = true
   try {
     const error = await store.setEnabled(true, prompt.keyId, true)
-    if (error) return void message.error(`强制接管失败：${error}`)
+    if (error) return void message.error(t('keys.forceTakeoverFailed', { error }))
     conflictPrompt.value = null
-    message.success('已强制接管 Kiro IDE 的 AI 请求端点')
+    message.success(t('keys.forceTakeoverDone'))
     restartPrompt.value = {
       reason: 'gateway-enabled',
       keyId: prompt.keyId ?? data.value.activeKeyId ?? undefined,
@@ -846,7 +858,7 @@ async function sync(entry: KeyEntry): Promise<void> {
   try {
     const error = await store.sync(entry.id)
     if (error) return void message.error(error)
-    message.success('订阅与额度已同步')
+    message.success(t('keys.syncDone'))
   } finally {
     setBusy(entry.id, 'sync', false)
   }
@@ -857,13 +869,31 @@ async function syncAll(): Promise<void> {
   const scope = batchTargets.value
   const isFullRun = !selectedIds.value.length
 
-  // 全量刷新时跳过确定性失败的 Key（凭证被拒、403、封禁），省下必然白跑的请求。
+  // 全量刷新时跳过确定性失败的 Key（凭证被拒、403、封禁），省下必然白跑的请求；
+  // 开了「用完不再刷新」时，额度已用完、还没到重置时间的 Key 也跳过。
   // 勾选场景不跳过：用户已经明确指定了目标。单个卡片的刷新按钮同样不受影响。
-  const targets = isFullRun ? scope.filter((entry) => !shouldSkipKeyUsageRefresh(entry)) : scope
-  const skipped = scope.length - targets.length
+  const skipExhausted = settingsStore.settings.skipExhaustedKeyUsage
+  const now = Date.now()
+  let invalid = 0
+  let exhausted = 0
+  const targets = isFullRun
+    ? scope.filter((entry) => {
+        const reason = keyUsageSkipReason(entry, skipExhausted, now)
+        if (reason === 'invalid') invalid++
+        else if (reason === 'exhausted') exhausted++
+        return !reason
+      })
+    : scope
+  const skipped = invalid + exhausted
   if (!targets.length) {
+    const parts = [
+      invalid ? t('keys.skipInvalidCount', { count: invalid }) : '',
+      exhausted ? t('keys.skipExhaustedCount', { count: exhausted }) : ''
+    ].filter(Boolean)
     return void message.info(
-      skipped ? `${skipped} 个 API Key 凭证已失效，已全部跳过` : '没有可刷新的 API Key'
+      parts.length
+        ? t('keys.allSkipped', { reasons: parts.join(t('keys.clauseSeparator')) })
+        : t('keys.nothingToRefresh')
     )
   }
 
@@ -873,9 +903,9 @@ async function syncAll(): Promise<void> {
     if (result.error) return void message.error(result.error)
     // 只有刷了当前列表全部才算「刷了全量」，据此把自动刷新整轮往后顺延；被终止的不算
     if (isFullRun && !result.aborted) store.scheduleUsageRefresh()
-    const skippedText = skipped ? `，跳过 ${skipped}` : ''
-    const verb = result.aborted ? '已终止' : '完成'
-    const text = `用量刷新${verb}：成功 ${result.success}，失败 ${result.failed}${skippedText}`
+    const skippedText = skipped ? t('keys.refreshSkippedSuffix', { count: skipped }) : ''
+    const counts = { success: result.success, failed: result.failed, skipped: skippedText }
+    const text = result.aborted ? t('keys.refreshAborted', counts) : t('keys.refreshDone', counts)
     if (result.failed) message.warning(text)
     else if (result.aborted) message.info(text)
     else message.success(text)
@@ -894,13 +924,13 @@ function test(entry: KeyEntry): void {
  * 生成 API Key / 获取订阅链接要用账号的登录凭证，API Key 本身没有，
  * 所以 Key 卡片的右键菜单没有这两项。
  */
-const normalMenu: ContextMenuItem[] = [
-  { key: 'note', label: '设置备注', icon: EditOutlined },
-  { key: 'group', label: '设置分组', icon: AppstoreOutlined },
-  { key: 'models', label: '查询可用模型', icon: BranchesOutlined },
-  { key: 'trash', label: '放入回收站', icon: RestOutlined, divided: true },
-  { key: 'remove', label: '删除该 API Key', icon: DeleteOutlined, danger: true }
-]
+const normalMenu = computed<ContextMenuItem[]>(() => [
+  { key: 'note', label: t('keys.menuSetNote'), icon: EditOutlined },
+  { key: 'group', label: t('keys.menuSetGroup'), icon: AppstoreOutlined },
+  { key: 'models', label: t('keys.menuListModels'), icon: BranchesOutlined },
+  { key: 'trash', label: t('keys.menuTrash'), icon: RestOutlined, divided: true },
+  { key: 'remove', label: t('keys.menuRemove'), icon: DeleteOutlined, danger: true }
+])
 
 /** 只作用于单个条目的菜单项：多选时也只查右键的那一个，文案不带数量 */
 const SINGLE_ONLY = new Set(['models'])
@@ -912,14 +942,14 @@ async function loadKeyModels(): Promise<KiroModelInfo[]> {
   const target = modelsTarget.value
   if (!target) return []
   const res = await window.api.listKeyModelDetails(target.id)
-  if (!res.success) throw new Error(res.error || '查询可用模型失败')
+  if (!res.success) throw new Error(res.error || t('keys.listModelsQueryFailed'))
   return res.data ?? []
 }
 
-const trashMenu: ContextMenuItem[] = [
-  { key: 'restore', label: '移出回收站', icon: RollbackOutlined },
-  { key: 'remove', label: '彻底删除', icon: DeleteOutlined, danger: true, divided: true }
-]
+const trashMenu = computed<ContextMenuItem[]>(() => [
+  { key: 'restore', label: t('keys.menuRestore'), icon: RollbackOutlined },
+  { key: 'remove', label: t('keys.menuRemovePermanent'), icon: DeleteOutlined, danger: true, divided: true }
+])
 
 /** 整页只有一个右键菜单实例；作用目标与高亮规则见 useCardContextMenu */
 const contextMenu = useCardContextMenu<KeyEntry>({ selectedIds })
@@ -935,14 +965,19 @@ const cardHandlers = {
 
 /** 作用于多项时，菜单文案带上数量 */
 const contextMenuItems = computed<ContextMenuItem[]>(() => {
-  const base = trashView.value ? trashMenu : normalMenu
+  const base = trashView.value ? trashMenu.value : normalMenu.value
   const count = menuTargetIds.value.length
   if (count <= 1) return base
   return base.map((item) => {
     if (SINGLE_ONLY.has(item.key)) return item
     return {
       ...item,
-      label: item.key === 'remove' ? `${trashView.value ? '彻底删除' : '删除'}所选 API Key（${count}个）` : `${item.label}（${count}个）`
+      label:
+        item.key === 'remove'
+          ? trashView.value
+            ? t('keys.menuRemoveSelectedPermanent', { count })
+            : t('keys.menuRemoveSelected', { count })
+          : t('keys.menuWithCount', { label: item.label, count })
     }
   })
 })
@@ -963,27 +998,29 @@ function onContextMenu(key: string): void {
 
 function removeSelected(): void {
   const ids = [...selectedIds.value]
-  if (!ids.length) return void message.info('请先选择 API Key')
+  if (!ids.length) return void message.info(t('keys.selectKeyFirst'))
   const execute = async (): Promise<void> => {
-    const deletedIds: string[] = []
-    let failed = 0
-    for (const id of ids) {
-      const error = await store.remove(id)
-      if (error) failed++
-      else deletedIds.push(id)
-    }
-    const remaining = new Set(data.value.keys.map((entry) => entry.id))
+    const { deletedIds, error } = await store.removeMany(ids)
+    if (error) return void message.error(error)
+    const failed = ids.length - deletedIds.length
+    const remaining = new Set<string>()
+    for (const entry of data.value.keys) remaining.add(entry.id)
     selectedIds.value = selectedIds.value.filter((id) => remaining.has(id))
     clearDeletedKeyUi(deletedIds)
-    const text = `已删除 ${deletedIds.length} 个${failed ? `，失败 ${failed} 个` : ''}`
+    const text = t('keys.deletedCount', {
+      count: deletedIds.length,
+      failed: failed ? t('keys.deletedFailedSuffix', { count: failed }) : ''
+    })
     failed ? message.warning(text) : message.success(text)
   }
   if (!settingsStore.settings.confirmBeforeDeleteApiKey) return void execute()
   confirmDelete({
-    title: trashView.value ? `彻底删除 ${ids.length} 个 API Key` : `删除 ${ids.length} 个 API Key`,
+    title: trashView.value
+      ? t('keys.deleteManyPermanentTitle', { count: ids.length })
+      : t('keys.deleteManyTitle', { count: ids.length }),
     content: trashView.value
-      ? '删除后无法恢复。'
-      : '删除后无法恢复；正在接管中使用的当前 Key 会被保护，不会删除。也可以先放入回收站。',
+      ? t('keys.deleteManyPermanentContent')
+      : t('keys.deleteManyContent'),
     onOk: execute,
     onTrash: trashView.value ? undefined : () => moveToTrash(ids, true)
   })
@@ -994,7 +1031,7 @@ const cliTarget = ref<KeyEntry | null>(null)
 
 function copy(entry: KeyEntry): void {
   window.api.writeClipboard(entry.key)
-  message.success('完整 API Key 已复制')
+  message.success(t('keys.fullKeyCopied'))
 }
 
 function exportKeys(): void {
@@ -1005,7 +1042,7 @@ function exportKeys(): void {
 async function toggleGateway(checked: boolean, target?: KeyEntry): Promise<void> {
   const targetKey = checked ? target ?? firstListedKey.value : undefined
   if (checked && !targetKey) {
-    message.warning('请先添加 API Key')
+    message.warning(t('keys.addKeyFirst'))
     return
   }
   const error = await store.setEnabled(checked, targetKey?.id)
@@ -1032,10 +1069,10 @@ async function toggleGateway(checked: boolean, target?: KeyEntry): Promise<void>
 function showUnsupportedModal(): void {
   const ver = capability.value?.version
   Modal.warning({
-    title: '当前 Kiro 版本不支持本地网关',
+    title: t('keys.unsupportedTitle'),
     content: h('div', [
-      h('p', `检测到 Kiro ${ver || '(未知版本)'}，当前版本不支持本地网关。`),
-      h('p', '请升级 Kiro 到 0.12.xxx 及以上版本后再使用。'),
+      h('p', t('keys.unsupportedDetected', { version: ver || t('keys.unknownVersion') })),
+      h('p', t('keys.unsupportedUpgrade')),
       h(
         'a',
         {
@@ -1044,10 +1081,10 @@ function showUnsupportedModal(): void {
           rel: 'noopener noreferrer',
           style: 'display:inline-block;margin-top:8px'
         },
-        '前往 Kiro 官网下载最新版本 →'
+        t('keys.goDownloadOfficial')
       )
     ]),
-    okText: '我知道了'
+    okText: t('keys.gotIt')
   })
 }
 
@@ -1059,7 +1096,7 @@ async function confirmToggleGateway(): Promise<void> {
     return
   }
   if (enabling && !firstKey) {
-    message.warning('请先添加 API Key')
+    message.warning(t('keys.addKeyFirst'))
     return
   }
   if (enabling && (await guardConflict(firstKey?.id))) return
@@ -1078,7 +1115,7 @@ async function saveConfig(): Promise<void> {
     const error = await store.configure(configKrs.value, configCps.value)
     if (error) return void message.error(error)
     configOpen.value = false
-    message.success('网关配置已保存')
+    message.success(t('keys.configSaved'))
   } finally {
     savingConfig.value = false
   }
@@ -1095,7 +1132,7 @@ async function submitRegion(): Promise<void> {
   const target = regionTarget.value
   if (!target) return
   const next = regionValue.value.trim()
-  if (!next) return void message.warning('请选择或填写区域')
+  if (!next) return void message.warning(t('keys.regionRequired'))
   if (next === target.region) {
     regionTarget.value = null
     return
@@ -1105,7 +1142,7 @@ async function submitRegion(): Promise<void> {
     const error = await store.setRegion(target.id, next)
     if (error) return void message.error(error)
     regionTarget.value = null
-    message.success(`区域已改为 ${next}，已重新同步额度`)
+    message.success(t('keys.regionChanged', { region: next }))
   } finally {
     savingRegion.value = false
   }
@@ -1116,7 +1153,7 @@ async function restartIde(): Promise<boolean> {
   try {
     const result = await window.api.restartKiroIde()
     if (!result.success || !result.data) {
-      message.error(result.error || '重启 Kiro IDE 失败')
+      message.error(result.error || t('keys.restartIdeFailed'))
       return false
     }
     if (!result.data.started) {
@@ -1127,7 +1164,7 @@ async function restartIde(): Promise<boolean> {
     if (status.value) status.value = { ...status.value, needRestart: false }
     return true
   } catch (cause) {
-    message.error(cause instanceof Error ? cause.message : '重启 Kiro IDE 失败')
+    message.error(cause instanceof Error ? cause.message : t('keys.restartIdeFailed'))
     return false
   } finally {
     restartingIde.value = false
@@ -1143,108 +1180,116 @@ onMounted(() => {
   void detectCapability()
 })
 
-/**
- * 统计已持久化，网关关闭时累计值依然要显示，所以进页面就先拉一次。
- * 但只有网关运行时才需要持续轮询（RPM 与新增请求会变），关闭后停掉定时器。
- */
-watch(
-  () => data.value.enabled,
-  (enabled) => {
-    if (enabled) store.startStatsPolling()
-    else {
-      store.stopStatsPolling()
-      void store.refreshStats()
-    }
-  },
-  { immediate: true }
-)
-
-onUnmounted(() => store.stopStatsPolling())
+store.watchCardStats()
 </script>
 
 <template>
   <div class="keys-page">
-    <a-card class="gateway-card" :bordered="false">
-      <div class="gateway-row">
-        <div class="gateway-main">
-          <div class="gateway-title">
-            <KeyOutlined />
-            <strong>API Key 接管</strong>
-            <a-tag :color="status?.ideTakenOver ? 'success' : data.enabled ? 'warning' : 'default'">
-              {{ status?.ideTakenOver ? '运行中' : data.enabled ? '启动中' : '未开启' }}
-            </a-tag>
-            <a-tooltip
-              v-if="status?.endpointsHijacked"
-              title="Kiro IDE 把 settings.json 里的端点改回去了，应用已自动改写回本地网关。若该提示长期不消失，请检查该文件是否可写。"
-            >
-              <a-tag color="warning">端点被回写，已自动恢复</a-tag>
-            </a-tooltip>
+    <div class="gateway-card ant-card" :class="[listTheme, 'ant-card-' + settingsStore.settings.componentSize]">
+      <div class="ant-card-body">
+        <div class="gateway-row">
+          <div class="gateway-main">
+            <div class="gateway-title">
+              <span v-once v-card-icon="KeyOutlined" />
+              <strong>{{ $t('keys.takeoverTitle') }}</strong>
+              <span
+                class="ant-tag"
+                :class="[listTheme, status?.ideTakenOver ? 'ant-tag-success' : data.enabled ? 'ant-tag-warning' : 'ant-tag-default']"
+              >
+                {{
+                  status?.ideTakenOver
+                    ? $t('keys.statusRunning')
+                    : data.enabled
+                      ? $t('keys.statusStarting')
+                      : $t('keys.statusOff')
+                }}
+              </span>
+              <a-tooltip v-if="status?.endpointsHijacked" :title="$t('keys.endpointsHijackedTip')">
+                <a-tag color="warning">{{ $t('keys.endpointsHijacked') }}</a-tag>
+              </a-tooltip>
+            </div>
+            <div class="gateway-desc">
+              {{
+                $t('keys.currentKey', {
+                  name:
+                    displayNote(activeKey?.note) ||
+                    (activeKey ? displayKey(activeKey.key) : $t('keys.noKeySelected'))
+                })
+              }}
+              · {{ activeKey?.region || status?.region || DEFAULT_REGION }}
+              · KRS {{ data.ports.krs }} / CPS {{ data.ports.cps }}
+            </div>
+            <div class="gateway-hint">
+              {{ $t('keys.gatewayHint') }}
+            </div>
           </div>
-          <div class="gateway-desc">
-            当前：{{
-              displayNote(activeKey?.note) ||
-              (activeKey ? displayKey(activeKey.key) : '未选择 Key')
-            }}
-            · {{ activeKey?.region || status?.region || DEFAULT_REGION }}
-            · KRS {{ data.ports.krs }} / CPS {{ data.ports.cps }}
-          </div>
-          <div class="gateway-hint">
-            API Key 不会替换 IDE 登录账号；开启后仅将 AI 请求额度切换为当前 Key。
-            默认端口为 KRS 19830 / CPS 19831。
-          </div>
-        </div>
-        <a-button
-          :type="data.enabled ? 'primary' : 'default'"
-          :danger="data.enabled"
-          :loading="loading || inspectingConflict"
-          @click="confirmToggleGateway"
-        >
-          <template #icon><PoweroffOutlined /></template>
-          {{ data.enabled ? '关闭网关' : '开启网关' }}
-        </a-button>
-        <a-tooltip :title="data.enabled ? '关闭接管后才能修改' : '本地网关端口'">
-          <a-button :disabled="data.enabled || loading" @click="openConfig">
-            <template #icon><SettingOutlined /></template>
+          <a-button
+            :type="data.enabled ? 'primary' : 'default'"
+            :danger="data.enabled"
+            :loading="loading || inspectingConflict"
+            @click="confirmToggleGateway"
+          >
+            <template #icon><PoweroffOutlined /></template>
+            {{ data.enabled ? $t('keys.disableGateway') : $t('keys.enableGateway') }}
           </a-button>
-        </a-tooltip>
-      </div>
+          <a-tooltip :title="data.enabled ? $t('keys.configLocked') : $t('keys.gatewayPorts')">
+            <a-button :disabled="data.enabled || loading" :aria-label="$t('keys.gatewayPorts')" @click="openConfig">
+              <template #icon><SettingOutlined /></template>
+            </a-button>
+          </a-tooltip>
+          <!-- 按钮贴着卡片右缘：提示框右对齐、向左展开，下箭头对准按钮中心，不被窗口边缘挤歪 -->
+          <a-badge :dot="autoRetry" color="green" :offset="[-4, 4]" :class="retryClass" v-bind="retryEvents">
+            <ListAction :aria-label="$t('keys.autoRetry')" @click="retryOpen = true">
+              <template #icon><RetweetOutlined /></template>
+            </ListAction>
+          </a-badge>
+          <a-tooltip
+            v-if="retryTip"
+            :title="autoRetry ? $t('keys.autoRetryOn') : $t('keys.autoRetryOff')"
+            placement="topRight"
+            arrow-point-at-center
+          >
+            <RetryAnchor />
+          </a-tooltip>
+        </div>
 
-      <a-alert
-        v-if="gatewayUnsupported"
-        class="gateway-unsupported"
-        type="warning"
-        show-icon
-        message="当前 Kiro 版本不支持本地网关"
-      >
-        <template #description>
-          <span>
-            检测到 Kiro {{ capability?.version || '(未知版本)' }}，当前版本不支持本地网关。请升级 Kiro 到 0.12.xxx 及以上版本后再使用。
-          </span>
-          <a
-            href="https://kiro.dev/downloads/"
-            target="_blank"
-            rel="noopener noreferrer"
-            style="margin-left: 8px"
-          >前往下载新版本 →</a>
-        </template>
-      </a-alert>
-    </a-card>
+        <a-alert
+          v-if="gatewayUnsupported"
+          class="gateway-unsupported"
+          type="warning"
+          show-icon
+          :message="$t('keys.unsupportedTitle')"
+        >
+          <template #description>
+            <span>
+              {{
+                $t('keys.unsupportedDesc', {
+                  version: capability?.version || $t('keys.unknownVersion')
+                })
+              }}
+            </span>
+            <a
+              href="https://kiro.dev/downloads/"
+              target="_blank"
+              rel="noopener noreferrer"
+              style="margin-left: 8px"
+            >{{ $t('keys.goDownload') }}</a>
+          </template>
+        </a-alert>
+      </div>
+    </div>
 
     <div class="keys-header">
       <div class="toolbar">
-        <a-tooltip title="批量查询">
-          <a-button
-            :type="batchQuery.length ? 'primary' : 'default'"
-            aria-label="批量查询"
-            @click="batchQueryOpen = true"
-          >
-            <template #icon><FileSearchOutlined /></template>
-          </a-button>
-        </a-tooltip>
+        <BatchQueryButton
+          :count="batchQuery.length"
+          :label="$t('keys.batchQuery')"
+          @click="batchQueryOpen = true"
+        />
         <SearchScopeInput
           v-model:value="search"
           v-model:scope="searchScope"
-          :options="SEARCH_SCOPES"
+          :options="searchScopes"
         />
         <BatchQueryTag
           v-if="batchQuery.length"
@@ -1255,84 +1300,71 @@ onUnmounted(() => store.stopStatsPolling())
           @clear="batchQuery = []"
         />
         <span class="toolbar-spacer" />
-        <a-button type="primary" @click="addOpen = true">
-          <template #icon><PlusOutlined /></template>添加 API Key
-        </a-button>
-        <a-button @click="importOpen = true"><template #icon><DownloadOutlined /></template>导入</a-button>
-        <a-button :disabled="!data.keys.length" @click="exportKeys">
-          <template #icon><UploadOutlined /></template>导出
-        </a-button>
+        <ListAction type="primary" @click="addOpen = true">
+          <template #icon><PlusOutlined /></template>{{ $t('keys.addApiKey') }}
+        </ListAction>
+        <ListAction @click="importOpen = true"><template #icon><DownloadOutlined /></template>{{ $t('common.import') }}</ListAction>
+        <ListAction :disabled="!data.keys.length" @click="exportKeys">
+          <template #icon><UploadOutlined /></template>{{ $t('common.export') }}
+        </ListAction>
       </div>
 
       <div class="meta-bar">
-        <span class="count-text">共 {{ filteredKeys.length }} 个 API Key</span>
-        <a-tag v-if="normalCount" color="green" :bordered="false">正常 {{ normalCount }}</a-tag>
-        <a-tag v-if="errorCount" color="red" :bordered="false">异常 {{ errorCount }}</a-tag>
+        <span class="count-text">{{ $t('keys.totalCount', { count: filteredKeys.length }) }}</span>
+        <span v-if="normalCount" class="ant-tag ant-tag-green ant-tag-borderless" :class="listTheme">{{ $t('keys.normalCount', { count: normalCount }) }}</span>
+        <span v-if="errorCount" class="ant-tag ant-tag-red ant-tag-borderless" :class="listTheme">{{ $t('keys.errorCount', { count: errorCount }) }}</span>
         <a-tag v-if="activeFilterCount" color="purple" closable @close="resetFilter">
-          筛选中 {{ activeFilterCount }} 项
+          {{ $t('keys.filteringCount', { count: activeFilterCount }) }}
         </a-tag>
         <span class="toolbar-spacer" />
 
-        <a-popover
+        <ListPanelButton
           v-model:open="filterOpen"
-          trigger="click"
-          placement="bottomRight"
-          :get-popup-container="bodyPopupContainer"
+          :size="toolbarSize"
+          :count="activeFilterCount"
+          :label="$t('keys.filter')"
+          :title="$t('keys.filterTitle')"
         >
-          <template #title>
-            <span>筛选条件</span>
-          </template>
-          <template #content>
-            <ApiKeyFilterPanel
-              v-if="filterOpen"
-              :filter="filter"
-              :by-subscription="keyStats.bySubscription"
-              :by-status="keyStats.byStatus"
-              :matched="filteredKeys.length"
-              @reset="resetFilter"
-            />
-          </template>
-          <a-badge :count="activeFilterCount" :offset="[-4, 4]">
-            <a-button :size="toolbarSize" :type="activeFilterCount ? 'primary' : 'default'">
-              <template #icon><FilterOutlined /></template>
-              筛选
-            </a-button>
-          </a-badge>
-        </a-popover>
+          <template #icon><FilterOutlined /></template>
+          <ApiKeyFilterPanel
+            :filter="filter"
+            :by-subscription="subscriptionCounts"
+            :by-status="statusCounts"
+            :matched="filteredKeys.length"
+            @reset="resetFilter"
+          />
+        </ListPanelButton>
 
         <!-- 分组：管理入口 + 按分组筛选，与账号列表同一套交互 -->
-        <a-popover
-          :open="groupOpen"
-          trigger="click"
-          placement="bottomRight"
-          :get-popup-container="bodyPopupContainer"
-          @open-change="(open: boolean) => (groupOpen = open)"
+        <ListPanelButton
+          v-model:open="groupOpen"
+          :size="toolbarSize"
+          :count="filter.groupIds.length"
+          :label="$t('keys.group')"
         >
-          <template #content>
-            <GroupPanel
-              v-if="groupOpen"
-              :api="groupApi"
-              :selected="filter.groupIds"
-              :matched="filteredKeys.length"
-              entity="Key"
-              @toggle="toggleGroupFilter"
-              @clear="filter.groupIds = []"
-              @manage="openGroupManage"
-            />
-          </template>
-          <a-badge :count="filter.groupIds.length" :offset="[-4, 4]">
-            <a-button :size="toolbarSize" :type="filter.groupIds.length ? 'primary' : 'default'">
-              <template #icon><AppstoreOutlined /></template>
-              分组
-            </a-button>
-          </a-badge>
-        </a-popover>
+          <template #icon><AppstoreOutlined /></template>
+          <GroupPanel
+            :api="groupApi"
+            :selected="filter.groupIds"
+            :matched="filteredKeys.length"
+            entity="Key"
+            @toggle="toggleGroupFilter"
+            @clear="filter.groupIds = []"
+            @manage="openGroupManage"
+          />
+        </ListPanelButton>
 
         <SortMenu v-model="sortKey" :fields="sortFields" :size="toolbarSize" />
-        <a-divider type="vertical" style="margin: 0 2px" />
+        <div role="separator" class="ant-divider ant-divider-vertical" :class="listTheme" style="margin: 0 2px" />
         <a-button :size="toolbarSize" :loading="syncing" @click="syncAll">
           <template #icon><SyncOutlined /></template>
-          {{ syncing ? `正在刷新${selectedIds.length ? selectedIds.length + '个API Key' : ''}用量/积分...` : `刷新用量/积分${batchScopeSuffix}` }}
+          {{
+            syncing
+              ? selectedIds.length
+                ? $t('keys.refreshingCount', { count: selectedIds.length })
+                : $t('keys.refreshing')
+              : $t('keys.refreshUsage', { suffix: batchScopeSuffix })
+          }}
         </a-button>
         <PrivacyToggleButton :size="toolbarSize" scope="key" />
 
@@ -1354,32 +1386,32 @@ onUnmounted(() => store.stopStatsPolling())
           @click="moveToTrash([...selectedIds], false)"
         >
           <template #icon><RollbackOutlined /></template>
-          移出回收站（{{ selectedIds.length }}个）
+          {{ $t('keys.restoreCount', { count: selectedIds.length }) }}
         </a-button>
 
         <!-- 批量操作作用于全部勾选项，没有勾选时不显示 -->
         <a-dropdown v-if="!trashView && selectedIds.length">
           <a-button :size="toolbarSize">
-            批量操作（{{ selectedIds.length }}个）
+            {{ $t('keys.batchActions', { count: selectedIds.length }) }}
             <DownOutlined />
           </a-button>
           <template #overlay>
             <a-menu>
               <a-menu-item key="test" @click="batchTestOpen = true">
                 <ThunderboltOutlined />
-                批量测活
+                {{ $t('keys.batchTest') }}
               </a-menu-item>
               <a-menu-item key="models" @click="batchModelsOpen = true">
                 <BranchesOutlined />
-                批量获取模型
+                {{ $t('keys.batchModels') }}
               </a-menu-item>
               <a-menu-item key="note" @click="batchNoteOpen = true">
                 <EditOutlined />
-                批量设置备注
+                {{ $t('keys.batchNote') }}
               </a-menu-item>
               <a-menu-item key="group" @click="batchGroupOpen = true">
                 <AppstoreOutlined />
-                批量设置分组
+                {{ $t('keys.batchGroup') }}
               </a-menu-item>
             </a-menu>
           </template>
@@ -1387,44 +1419,48 @@ onUnmounted(() => store.stopStatsPolling())
         <!-- 删除作用于全部勾选项（不受当前搜索影响），条数与确认弹窗里的数字一致 -->
         <a-button v-if="selectedIds.length" :size="toolbarSize" danger @click="removeSelected">
           <template #icon><DeleteOutlined /></template>
-          {{ trashView ? '彻底删除' : '删除' }}（{{ selectedIds.length }}个）
+          {{
+            trashView
+              ? $t('keys.removePermanentCount', { count: selectedIds.length })
+              : $t('keys.removeCount', { count: selectedIds.length })
+          }}
         </a-button>
-        <a-divider type="vertical" style="margin: 0 2px" />
+        <div role="separator" class="ant-divider ant-divider-vertical" :class="listTheme" style="margin: 0 2px" />
         <a-checkbox
           :checked="allVisibleSelected"
           :indeterminate="someVisibleSelected"
           :disabled="!filteredKeys.length"
           @change="(event: any) => toggleSelectVisible(event.target.checked)"
-        >全选</a-checkbox>
+        >{{ $t('common.selectAll') }}</a-checkbox>
         <template v-if="selectedIds.length">
-          <span class="count-text">已选 {{ selectedIds.length }}</span>
-          <a-button type="link" :size="toolbarSize" @click="selectedIds = []">清空</a-button>
+          <span class="count-text">{{ $t('keys.selectedCount', { count: selectedIds.length }) }}</span>
+          <a-button type="link" :size="toolbarSize" @click="selectedIds = []">{{ $t('common.clear') }}</a-button>
         </template>
       </div>
     </div>
 
     <!-- API Key 卡片同样使用虚拟网格：无论总数多少，只挂载视口附近的卡片。 -->
-    <!--
-      key 绑定展示形态：切换形态时行高相差很大，而虚拟滚动量到的高度只允许变高，
-      重挂载一次让它重新测量。
-    -->
+    <!-- 展示模式改变时同时清空旧模式的行高记录。 -->
     <VirtualGrid
       v-if="filteredKeys.length"
       :key="displayMode"
+      :class="{ 'vg-cards': displayMode === 'card' }"
       class="key-grid"
       :items="filteredKeys"
       :item-key="keyItemKey"
       :item-extra="keyItemExtra"
-      :min-column-width="gridLayout.minColumnWidth"
+      :min-column-width="350"
+      :single-column="displayMode === 'list'"
       :gap="displayMode === 'list' ? 8 : 10"
-      :estimated-height="gridLayout.estimatedHeight"
+      :estimated-height="estimatedHeight[displayMode]"
+      :buffer-rows="displayMode === 'card' ? 0 : 1"
     >
       <!-- 事件一律绑定稳定的方法引用，props 没变的卡片不会被重新渲染（见 KeyCard） -->
       <template #default="{ item: entry }">
         <KeyCard
           :entry="entry"
-          :stats="store.gatewayStats[entry.id]"
-          :active="entry.id === data.activeKeyId"
+          :stats="displayMode === 'card' ? store.gatewayStats[entry.id] : undefined"
+          :active="entry.id === activeKeyId"
           :selected="selectedSet.has(entry.id)"
           :context-active="contextIds.has(entry.id)"
           :mode="displayMode"
@@ -1446,10 +1482,14 @@ onUnmounted(() => store.stopStatsPolling())
         />
       </template>
     </VirtualGrid>
-    <a-empty v-else-if="trashView" class="empty" :description="store.trashedCount ? '回收站里没有符合条件的 Key' : '回收站是空的'">
-      <a-button @click="toggleTrashView">返回 API Key 列表</a-button>
+    <a-empty
+      v-else-if="trashView"
+      class="empty"
+      :description="store.trashedCount ? $t('keys.trashNoMatch') : $t('keys.trashEmpty')"
+    >
+      <a-button @click="toggleTrashView">{{ $t('keys.backToList') }}</a-button>
     </a-empty>
-    <a-empty v-else class="empty" :description="store.count ? '没有匹配的 Key' : '还没有 API Key，请先添加'" />
+    <a-empty v-else class="empty" :description="store.count ? $t('keys.noMatch') : $t('keys.noKeys')" />
 
     <KiroCliConnectModal
       v-if="cliTarget"
@@ -1463,39 +1503,16 @@ onUnmounted(() => store.stopStatsPolling())
 
     <ImportApiKeysModal v-if="importOpen" @close="importOpen = false" />
 
-    <a-modal
+    <KeyRegionModal
       v-if="regionTarget"
-      :open="true"
-      title="修改所属区域"
-      centered
-      :confirm-loading="savingRegion"
+      v-model:region="regionValue"
+      :display="displayKey(regionTarget.key)"
+      :saving="savingRegion"
       @ok="submitRegion"
       @cancel="regionTarget = null"
-    >
-      <a-form layout="vertical">
-        <a-form-item label="API Key">
-          <div class="token-box mono">{{ regionTarget ? displayKey(regionTarget.key) : '' }}</div>
-        </a-form-item>
-        <a-form-item label="区域" required>
-          <RegionSelect v-model:value="regionValue" />
-        </a-form-item>
-      </a-form>
-      <a-alert
-        type="warning"
-        show-icon
-        message="换区后该 Key 已缓存的订阅、额度与积分历史会被清空，需要重新同步。"
-      />
-    </a-modal>
+    />
 
-    <!-- 备注用多行输入，与账号的编辑弹窗、批量设置备注保持一致：备注常写好几件事 -->
-    <a-modal v-if="editOpen" v-model:open="editOpen" title="修改备注" @ok="submitEdit">
-      <a-textarea
-        v-model:value="editNote"
-        :rows="3"
-        placeholder="留空表示无备注"
-        allow-clear
-      />
-    </a-modal>
+    <KeyNoteModal v-if="editOpen" v-model:open="editOpen" v-model:note="editNote" @ok="submitEdit" />
 
     <ExportApiKeysModal v-if="exportOpen" v-model:open="exportOpen" :selected-ids="selectedIds" />
 
@@ -1516,13 +1533,14 @@ onUnmounted(() => store.stopStatsPolling())
       v-if="batchNoteOpen"
       :ids="selectedIds"
       entity="Key"
-      placeholder="例如：本地网关 / 待观察 / 某渠道"
+      :placeholder="$t('keys.batchNotePlaceholder')"
       :saving="savingNote"
       @submit="applyBatchNote"
       @close="batchNoteOpen = false"
     />
 
     <CardContextMenu
+      v-if="contextMenu.target.value"
       :open="contextMenu.state.open"
       :x="contextMenu.state.x"
       :y="contextMenu.state.y"
@@ -1532,9 +1550,9 @@ onUnmounted(() => store.stopStatsPolling())
     />
     <BatchQueryModal
       v-if="batchQueryOpen"
-      fields="API Key、邮箱、备注"
+      :fields="$t('keys.batchQueryFields')"
       :initial="batchQuery"
-      placeholder="ksk_xxxxxxxx&#10;a@gmail.com&#10;备注里的关键字"
+      :placeholder="$t('keys.batchQueryPlaceholder')"
       @submit="applyBatchQuery"
       @close="batchQueryOpen = false"
     />
@@ -1598,7 +1616,7 @@ onUnmounted(() => store.stopStatsPolling())
       :ok-button-props="{ danger: gatewayConfirmDanger }"
       :cancel-button-props="{ disabled: gatewayConfirmBusy }"
       :confirm-loading="gatewayConfirmBusy"
-      cancel-text="取消"
+      :cancel-text="$t('common.cancel')"
       @ok="submitGatewayConfirm"
       @cancel="closeGatewayConfirm"
     >
@@ -1611,129 +1629,31 @@ onUnmounted(() => store.stopStatsPolling())
       <p class="gateway-confirm-text">{{ gatewayConfirmContent }}</p>
     </a-modal>
 
-    <a-modal
-      v-if="restartPrompt"
-      :open="true"
-      width="520px"
-      :footer="null"
-      :mask-closable="false"
-      :closable="!restartingIde"
-      @cancel="restartPrompt = null"
-    >
-      <template #title>
-        <span class="restart-title">
-          <CheckCircleFilled style="color: #52c41a" />
-          {{ restartPromptTitle }}
-        </span>
-      </template>
+    <GatewayResultModals
+      v-if="restartPrompt || conflictPrompt"
+      :restart-prompt="restartPrompt"
+      :restart-prompt-title="restartPromptTitle"
+      :restart-prompt-message="restartPromptMessage"
+      :restarting-ide="restartingIde"
+      :conflict="conflictPrompt?.conflict"
+      :ports="data.ports"
+      :forcing-takeover="forcingTakeover"
+      @dismiss-restart="restartPrompt = null"
+      @confirm-restart="confirmRestart"
+      @dismiss-conflict="conflictPrompt = null"
+      @force-takeover="forceTakeover"
+    />
 
-      <p v-if="restartPrompt?.reason === 'key-selected'" class="restart-lead">
-        当前凭证切换已完成。
-      </p>
-      <p v-else-if="restartPrompt?.reason === 'gateway-disabled'" class="restart-lead">
-        Kiro IDE 的 AI 请求端点已恢复为官方服务。
-      </p>
-      <p v-else class="restart-lead">
-        Kiro IDE 的 AI 请求端点已配置为本地 API Key 网关。
-      </p>
+    <GatewayRetryModal v-if="retryOpen" v-model:open="retryOpen" />
 
-      <a-alert
-        :type="restartPrompt?.needRestart ? 'warning' : 'success'"
-        show-icon
-        :message="restartPromptMessage"
-        style="margin-bottom: 14px"
-      />
-
-      <p class="muted restart-tip">
-        {{
-          restartPrompt?.reason === 'key-selected'
-            ? '网关会实时读取当前 Key；重启可让 IDE 当前会话重新建立连接。'
-            : '已经运行的 Kiro IDE 可能仍缓存旧端点，建议现在重启以确保配置完全生效。'
-        }}
-      </p>
-
-      <a-space style="width: 100%; justify-content: flex-end">
-        <a-button :disabled="restartingIde" @click="restartPrompt = null">稍后手动重启</a-button>
-        <a-button type="primary" :loading="restartingIde" @click="confirmRestart">
-          <template #icon><ReloadOutlined /></template>
-          立即重启 Kiro IDE
-        </a-button>
-      </a-space>
-    </a-modal>
-
-    <a-modal
-      v-if="conflictPrompt"
-      :open="true"
-      width="560px"
-      :footer="null"
-      :mask-closable="false"
-      :closable="!forcingTakeover"
-      @cancel="conflictPrompt = null"
-    >
-      <template #title>
-        <span class="restart-title">
-          <ExclamationCircleFilled style="color: #faad14" />
-          Kiro IDE 已被其它本地网关接管
-        </span>
-      </template>
-
-      <p class="restart-lead">
-        Kiro IDE 的 AI 请求端点当前指向下面的本地地址，说明有其它网关或同类工具正在接管：
-      </p>
-      <div class="conflict-endpoints">
-        <span
-          v-for="endpoint in conflictPrompt?.conflict.endpoints || []"
-          :key="endpoint"
-          class="mono conflict-endpoint"
-        >{{ endpoint }}</span>
-      </div>
-
-      <a-alert
-        type="warning"
-        show-icon
-        style="margin-bottom: 14px"
-        message="强制接管会结束占用这些端口的本地进程，并把端点改写到本应用网关。"
-        description="其它工具的接管会立即失效；若它以 Kiro IDE 扩展形式运行，扩展进程会一起结束，建议随后重启 IDE。"
-      />
-
-      <p class="muted restart-tip">
-        冲突端口：{{ (conflictPrompt?.conflict.ports || []).join('、') || '未识别' }}
-        · 本应用网关端口：KRS {{ data.ports.krs }} / CPS {{ data.ports.cps }}
-      </p>
-
-      <a-space style="width: 100%; justify-content: flex-end">
-        <a-button :disabled="forcingTakeover" @click="conflictPrompt = null">取消</a-button>
-        <a-button type="primary" danger :loading="forcingTakeover" @click="forceTakeover">
-          <template #icon><PoweroffOutlined /></template>
-          强制关闭并接管
-        </a-button>
-      </a-space>
-    </a-modal>
-
-    <a-modal
+    <GatewayPortsModal
       v-if="configOpen"
-      v-model:open="configOpen"
-      title="网关配置"
-      centered
-      :confirm-loading="savingConfig"
+      v-model:krs="configKrs"
+      v-model:cps="configCps"
+      :saving="savingConfig"
       @ok="saveConfig"
-    >
-      <a-form layout="vertical">
-        <div class="port-row">
-          <a-form-item label="KRS 生成面端口" required>
-            <a-input-number v-model:value="configKrs" :min="1024" :max="65535" />
-          </a-form-item>
-          <a-form-item label="CPS 控制面端口" required>
-            <a-input-number v-model:value="configCps" :min="1024" :max="65535" />
-          </a-form-item>
-        </div>
-      </a-form>
-      <a-alert
-        message="建议保持默认端口；端口需为 1024–65535 的整数，且 KRS 与 CPS 不能相同。"
-        type="info"
-        show-icon
-      />
-    </a-modal>
+      @cancel="configOpen = false"
+    />
   </div>
 </template>
 
@@ -1754,16 +1674,9 @@ onUnmounted(() => store.stopStatsPolling())
 .count-text { color: var(--kal-muted); font-size: 12px; }
 .key-grid { flex: 1 1 auto; min-height: 0; }
 .empty { margin: 70px 0; }
-.port-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-.port-row :deep(.ant-input-number) { width: 100%; }
 .restart-title { display: inline-flex; align-items: center; gap: 8px; }
-.restart-lead { margin: 0 0 12px; }
 /* 隐私打码关闭时 Key 是一长串不带空格的字符，允许在任意处折行，免得撑出弹窗 */
 .gateway-confirm-text { margin: 0; overflow-wrap: anywhere; }
-.restart-tip { margin: 0 0 14px; font-size: 12px; }
-.conflict-endpoints { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
-.conflict-endpoint { padding: 3px 8px; border-radius: 6px; background: var(--kal-block-bg); font-size: 12px; }
-.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
 @media (max-width: 900px) {
   .gateway-row { align-items: flex-start; flex-wrap: wrap; }
 }

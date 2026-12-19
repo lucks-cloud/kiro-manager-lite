@@ -8,6 +8,7 @@
 //  - 接管 console：现有代码里到处都是 console.log('[Xxx] ...')，接管后自动入库，
 //    不需要逐个改调用点，也不影响终端输出
 import { app } from 'electron'
+import { logText } from '../shared/logText'
 import * as path from 'path'
 import * as fs from 'fs/promises'
 import { LOG_LEVELS, type LogEntry, type LogLevel, type LogQuery, type LogQueryResult } from '../shared/types'
@@ -20,11 +21,8 @@ const LINES_PER_FILE = 5_000
 const KEEP_FILES = 10
 /** 写盘批量间隔 */
 const FLUSH_INTERVAL_MS = 800
-/** 单条消息最大长度，超长截断，避免个别巨量响应体把内存吃满 */
-const MAX_MESSAGE_LENGTH = 4_000
-
 /** 环形缓冲：写满后从头覆盖，entries 的物理顺序不代表时间顺序 */
-const buffer: (LogEntry | undefined)[] = new Array(MEMORY_CAPACITY)
+const buffer: (LogEntry | undefined)[] = []
 let writeIndex = 0
 let stored = 0
 let nextId = 1
@@ -36,7 +34,7 @@ const categoryCounts = new Map<string, number>()
 
 /** 待落盘队列 */
 let pending: LogEntry[] = []
-let flushTimer: ReturnType<typeof setInterval> | null = null
+let flushTimer: ReturnType<typeof setTimeout> | null = null
 
 /** 当前分片文件与已写行数 */
 let currentFile: string | null = null
@@ -82,6 +80,7 @@ function flush(): Promise<void> {
   pending = []
   flushing = writeBatch(batch).finally(() => {
     flushing = null
+    if (pending.length) scheduleFlush()
   })
   return flushing
 }
@@ -89,16 +88,16 @@ function flush(): Promise<void> {
 async function writeBatch(batch: LogEntry[]): Promise<void> {
   try {
     await fs.mkdir(getLogDir(), { recursive: true })
-    let rest = batch
-    while (rest.length > 0) {
+    let offset = 0
+    while (offset < batch.length) {
       if (!currentFile || currentLines >= LINES_PER_FILE) {
         currentFile = newFileName()
         currentLines = 0
         await pruneFiles()
       }
       const room = LINES_PER_FILE - currentLines
-      const slice = rest.slice(0, room)
-      rest = rest.slice(room)
+      const slice = batch.slice(offset, offset + room)
+      offset += slice.length
       const text = slice.map((e) => JSON.stringify(e)).join('\n') + '\n'
       await fs.appendFile(currentFile, text, 'utf-8')
       currentLines += slice.length
@@ -123,15 +122,14 @@ function decCategory(category: string): void {
   else categoryCounts.set(category, left)
 }
 
-/** 记录一条日志 */
-export function log(level: LogLevel, raw: string): void {
-  const text = raw.length > MAX_MESSAGE_LENGTH ? `${raw.slice(0, MAX_MESSAGE_LENGTH)}…（已截断）` : raw
-  const { category, message } = splitCategory(text)
-  const entry: LogEntry = { id: nextId++, at: Date.now(), level, category, message }
-
+function indexEntry(entry: LogEntry): void {
   // 覆盖位置上的旧记录要先把它的计数扣掉
   const replaced = buffer[writeIndex]
   if (replaced) {
+    if (activeFilter?.bits[writeIndex]) {
+      activeFilter.bits[writeIndex] = 0
+      activeFilter.matched--
+    }
     counts[replaced.level]--
     decCategory(replaced.category)
   } else {
@@ -140,10 +138,19 @@ export function log(level: LogLevel, raw: string): void {
   buffer[writeIndex] = entry
   writeIndex = (writeIndex + 1) % MEMORY_CAPACITY
 
-  counts[level]++
-  categoryCounts.set(category, (categoryCounts.get(category) ?? 0) + 1)
+  counts[entry.level]++
+  categoryCounts.set(entry.category, (categoryCounts.get(entry.category) ?? 0) + 1)
+}
 
+/** 记录一条日志 */
+export function log(level: LogLevel, raw: string): void {
+  const text = logText(raw)
+  const { category, message } = splitCategory(text)
+  const entry: LogEntry = { id: nextId++, at: Date.now(), level, category, message }
+
+  indexEntry(entry)
   pending.push(entry)
+  scheduleFlush()
   scheduleNotify()
 }
 
@@ -165,43 +172,48 @@ function scheduleNotify(): void {
 
 // ============ 查询 ============
 
-/** 按时间降序（最新在前）遍历内存缓冲 */
-function forEachNewestFirst(visit: (entry: LogEntry) => void): void {
-  for (let i = 1; i <= stored; i++) {
-    const entry = buffer[(writeIndex - i + MEMORY_CAPACITY) % MEMORY_CAPACITY]
-    if (entry) visit(entry)
-  }
-}
+// A filter cache contains only membership bits, indexed by ring position.
+// Advancing the write head retires a bit before reusing its position.
+let activeFilter: { key: string; cursor: number; matched: number; bits: Uint8Array } | undefined
 
 export function queryLogs(query: LogQuery = {}): LogQueryResult {
-  const { keyword, levels, category, since, limit = 1000 } = query
+  const { keyword, levels, category, since, limit = 1000, afterId } = query
   const needle = keyword?.trim().toLowerCase()
-  const levelSet = levels && levels.length ? new Set(levels) : null
-
-  /*
-   * 从最新往最旧遍历，只收前 limit 条，最后翻成时间升序。
-   * 不用「升序遍历 + 超出就 shift 掉最旧的」：每次 shift 都要整体挪动数组，
-   * 命中上万条时就是上千万次元素移动，日志页每次刷新都会卡。
-   * matched 仍然统计全部命中数（界面上要显示「命中 N 条」）。
-   */
+  const levelSet = levels?.length ? new Set(levels) : null
+  const filtered = !!(levelSet || category || since !== undefined || needle)
+  const cursor = stored ? nextId - 1 : 0
+  const firstId = nextId - stored
+  const key = filtered && since === undefined ? JSON.stringify([needle, levels, category, limit]) : ''
+  const delta = since === undefined && afterId !== undefined && Number.isSafeInteger(afterId)
+    && afterId >= firstId && afterId <= cursor
+    && (!filtered || (activeFilter?.key === key && activeFilter.cursor === afterId))
+  const cache = !key ? undefined : delta ? activeFilter
+    : { key, cursor, matched: 0, bits: new Uint8Array(MEMORY_CAPACITY) }
   const hits: LogEntry[] = []
-  let matched = 0
-  forEachNewestFirst((entry) => {
-    if (levelSet && !levelSet.has(entry.level)) return
-    if (category && entry.category !== category) return
-    if (since !== undefined && entry.at < since) return
-    if (needle) {
-      const haystack = `${entry.category} ${entry.message}`.toLowerCase()
-      if (!haystack.includes(needle)) return
-    }
+  let matched = cache?.matched ?? 0
+  const available = delta ? cursor - afterId : stored
+  const scan = filtered ? available : Math.min(available, Math.max(0, Math.ceil(limit)))
+  for (let i = 1; i <= scan; i++) {
+    const pos = (writeIndex - i + MEMORY_CAPACITY) % MEMORY_CAPACITY
+    const entry = buffer[pos]
+    if (!entry || (levelSet && !levelSet.has(entry.level))) continue
+    if (category && entry.category !== category) continue
+    if (since !== undefined && entry.at < since) continue
+    if (needle && !`${entry.category} ${entry.message}`.toLowerCase().includes(needle)) continue
+    if (cache) cache.bits[pos] = 1
     matched++
     if (hits.length < limit) hits.push(entry)
-  })
-  hits.reverse()
-
+  }
+  if (cache) {
+    cache.matched = matched
+    cache.cursor = cursor
+    activeFilter = cache
+  }
   return {
-    entries: hits,
-    matched,
+    entries: hits.reverse(),
+    cursor,
+    ...(delta ? { afterId, firstId } : {}),
+    matched: filtered ? matched : stored,
     total: stored,
     counts: { ...counts },
     categories: [...categoryCounts.keys()].sort()
@@ -210,7 +222,12 @@ export function queryLogs(query: LogQuery = {}): LogQueryResult {
 
 /** 清空内存与磁盘上的全部日志 */
 export async function clearLogs(): Promise<void> {
-  buffer.fill(undefined)
+  while (flushing) await flushing
+  if (flushTimer) clearTimeout(flushTimer)
+  if (notifyTimer) clearTimeout(notifyTimer)
+  flushTimer = notifyTimer = null
+  activeFilter = undefined
+  buffer.length = 0
   writeIndex = 0
   stored = 0
   pending = []
@@ -218,7 +235,16 @@ export async function clearLogs(): Promise<void> {
   categoryCounts.clear()
   currentFile = null
   currentLines = 0
+  // 清理期间收到的新日志保留到下一批，防止旧分片在删除后又被写回。
+  flushing = removeLogFiles().finally(() => {
+    flushing = null
+    if (pending.length) scheduleFlush()
+  })
+  await flushing
+  notify?.(stored)
+}
 
+async function removeLogFiles(): Promise<void> {
   try {
     const dir = getLogDir()
     const files = await fs.readdir(dir)
@@ -228,79 +254,37 @@ export async function clearLogs(): Promise<void> {
   } catch {
     // 目录不存在即无需清理
   }
-  notify?.(0)
 }
 
 /** 导出为纯文本，供界面下载。不传筛选就是全部 */
 export function exportLogs(query: LogQuery = {}): string {
-  const { entries } = queryLogs({ ...query, limit: MEMORY_CAPACITY })
+  const { entries } = queryLogs({ ...query, afterId: undefined, limit: MEMORY_CAPACITY })
   return entries
     .map((e) => `${new Date(e.at).toISOString()} [${e.level.toUpperCase()}] [${e.category}] ${e.message}`)
     .join('\n')
 }
 
-// ============ 接管 console ============
-
-type ConsoleMethod = 'debug' | 'log' | 'info' | 'warn' | 'error'
-
-/** console 方法到日志级别的映射 */
-const METHOD_LEVEL: Record<ConsoleMethod, LogLevel> = {
-  debug: 'debug',
-  log: 'info',
-  info: 'info',
-  warn: 'warn',
-  error: 'error'
+// 只在有新日志时唤醒。写入中的新增条目交给 finally 安排下一批。
+function scheduleFlush(): void {
+  if (flushTimer || flushing) return
+  flushTimer = setTimeout(() => {
+    flushTimer = null
+    void flush()
+  }, FLUSH_INTERVAL_MS)
+  flushTimer.unref()
 }
 
-/** 把参数拼成一行文本，Error 取 message，对象走 JSON */
-function stringify(args: unknown[]): string {
-  return args
-    .map((arg) => {
-      if (typeof arg === 'string') return arg
-      if (arg instanceof Error) return arg.message
-      try {
-        return JSON.stringify(arg)
-      } catch {
-        return String(arg)
-      }
-    })
-    .join(' ')
-}
-
-let consoleInstalled = false
-
-/**
- * 接管主进程 console：原样输出到终端，同时写入日志中心。
- * 现有代码里的 console.log('[Net] ...') 因此自动进入日志页，无需改调用点。
- */
-export function installConsoleBridge(): void {
-  if (consoleInstalled) return
-  consoleInstalled = true
-
-  for (const method of Object.keys(METHOD_LEVEL) as ConsoleMethod[]) {
-    const original = console[method].bind(console)
-    console[method] = (...args: unknown[]): void => {
-      original(...args)
-      try {
-        log(METHOD_LEVEL[method], stringify(args))
-      } catch {
-        // 记录失败绝不能影响业务，也不要再打日志避免递归
-      }
-    }
-  }
-}
-
-/** 启动日志中心：登记新日志回调并开始周期落盘 */
 export function initLogger(onAppend: (total: number) => void): void {
   notify = onAppend
-  if (!flushTimer) flushTimer = setInterval(() => void flush(), FLUSH_INTERVAL_MS)
 }
 
 /** 退出前把剩余日志刷出去 */
 export async function shutdownLogger(): Promise<void> {
-  if (flushTimer) clearInterval(flushTimer)
-  flushTimer = null
+  if (notifyTimer) clearTimeout(notifyTimer)
+  notifyTimer = null
   // 定时器那一轮可能还没写完：等它结束，再把剩下的刷出去
   while (flushing) await flushing
+  if (flushTimer) clearTimeout(flushTimer)
+  flushTimer = null
   await flush()
 }

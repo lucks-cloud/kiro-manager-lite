@@ -14,6 +14,7 @@ import * as os from 'os'
 import { URL } from 'url'
 import { writeFileAtomic, writeFileAtomicSync } from './utils'
 import { errorMessage } from '../shared/errors'
+import { t } from './i18n'
 import type { KeyGatewayConflict } from '../shared/types'
 
 /** Kiro IDE 用户数据根目录（跨平台） */
@@ -66,7 +67,7 @@ const CPS_KEY = 'codewhisperer.config.cpsEndpoints'
 /** 我们对外声明会重定向的区域；本地代理统一转发到用户配置的实际区域 */
 const REDIRECT_REGIONS = ['us-east-1', 'eu-central-1']
 
-export interface EndpointEntry {
+interface EndpointEntry {
   region: string
   endpoint: string
 }
@@ -194,7 +195,7 @@ export async function endpointConflict(
     )
   ]
   return {
-    message: `Kiro IDE 已被其它本地网关接管（${endpoints.join('、')}）。请先关闭其它本地网关或同类工具。`,
+    message: t('kiro.gatewayTakenOver', { endpoints: endpoints.join(t('kiro.listSeparator')) }),
     endpoints,
     ports
   }
@@ -233,7 +234,7 @@ export async function applyEndpointOverride(
     readBack[KRS_KEY] = original.krs
     readBack[CPS_KEY] = original.cps
     await writeSettings(file, readBack).catch(() => undefined)
-    throw new Error(`Kiro 端点写入后校验失败，已恢复原配置：${file}`)
+    throw new Error(t('kiro.endpointVerifyFailed', { file }))
   }
   return { changed: true, settingsPath: file, original }
 }

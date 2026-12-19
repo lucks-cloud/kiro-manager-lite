@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { message } from 'ant-design-vue'
-import { CopyOutlined, GlobalOutlined, ReloadOutlined } from '@ant-design/icons-vue'
+import { CopyOutlined, ReloadOutlined, WifiOutlined } from '@ant-design/icons-vue'
 import { copyText } from '@/utils/ui'
 import githubSvg from '@/assets/sites/github.svg?raw'
 import googleSvg from '@/assets/sites/google.svg?raw'
@@ -9,6 +9,7 @@ import youtubeSvg from '@/assets/sites/youtube.svg?raw'
 import kiroSvg from '@/assets/sites/kiro.svg?raw'
 import amazonSvg from '@/assets/sites/amazon.svg?raw'
 import type { IpInfo, SiteTestId, SiteTestResult } from '@shared/types'
+import { t } from '@/i18n'
 
 /**
  * 图标以内联 SVG 渲染而不是 <img>：GitHub 图标用 currentColor 填充，
@@ -35,7 +36,7 @@ async function loadIp(): Promise<void> {
     const res = await window.api.getIpInfo()
     if (!res.success || !res.data) {
       ip.value = null
-      ipError.value = res.error || '查询 IP 失败'
+      ipError.value = res.error || t('tools.networkIpFailed')
       return
     }
     ip.value = res.data
@@ -69,7 +70,7 @@ async function testOne(id: SiteTestId): Promise<void> {
   try {
     const res = await window.api.testSite(id)
     if (res.success && res.data) results[id] = res.data
-    else results[id] = { id, url: '', ok: false, error: res.error || '测试失败' }
+    else results[id] = { id, url: '', ok: false, error: res.error || t('tools.networkTestFailed') }
   } finally {
     testing[id] = false
   }
@@ -96,8 +97,8 @@ function latencyLevel(result?: SiteTestResult): 'good' | 'fair' | 'poor' | 'fail
 }
 
 function copyIp(): void {
-  if (ip.value) copyText(ip.value.ip, 'IP 已复制')
-  else message.warning('还没有查询到 IP')
+  if (ip.value) copyText(ip.value.ip, t('common.copiedLabel', { label: 'IP' }))
+  else message.warning(t('tools.networkNoIpYet'))
 }
 
 onMounted(refreshAll)
@@ -108,25 +109,24 @@ onMounted(refreshAll)
     <div class="kal-tool-row">
       <div class="kal-tool-main">
         <div class="kal-tool-title">
-          <GlobalOutlined />
-          <strong>网络检测</strong>
+          <WifiOutlined />
+          <strong>{{ $t('tools.networkTitle') }}</strong>
         </div>
-        <div class="kal-tool-desc">查看当前出口 IP，并测试常用网站的连通性与延迟。</div>
+        <div class="kal-tool-desc">{{ $t('tools.networkCardDesc') }}</div>
         <div class="kal-tool-hint">
-          请求走设置里的网络代理（未配置时使用系统环境变量代理），结果反映的是本应用与 Kiro 请求实际经过的出口。
-          延迟为发起请求到收到响应头的耗时，包含 DNS、TCP 与 TLS 握手；收到任何 HTTP 响应都算连通。
+          {{ $t('tools.networkHint') }}
         </div>
       </div>
       <a-button size="small" :loading="ipLoading || anyTesting" @click="refreshAll">
         <template #icon><ReloadOutlined /></template>
-        全部重测
+        {{ $t('tools.networkRetestAll') }}
       </a-button>
     </div>
 
     <!-- 出口 IP -->
     <div class="ip-box">
       <!-- 查询中用骨架屏占住 IP 与地区两行，高度和出结果后一致，不跳动 -->
-      <div v-if="ipLoading" class="ip-body">
+      <div v-if="ipLoading">
         <div class="ip-main">
           <a-skeleton-button active size="small" shape="circle" class="sk-flag" />
           <a-skeleton-input active size="small" class="sk-ip" />
@@ -135,7 +135,7 @@ onMounted(refreshAll)
           <a-skeleton-input active size="small" class="sk-meta" />
         </div>
       </div>
-      <div v-else-if="ip" class="ip-body">
+      <div v-else-if="ip">
         <div class="ip-main">
           <span class="ip-flag">{{ flagOf(ip.countryCode) }}</span>
           <span class="ip-addr mono">{{ ip.ip }}</span>
@@ -147,11 +147,11 @@ onMounted(refreshAll)
           <span v-if="location">{{ location }}</span>
           <span v-if="ip.org">{{ ip.org }}</span>
           <span v-if="ip.timezone">{{ ip.timezone }}</span>
-          <span class="muted">来源 {{ ip.source }}</span>
+          <span class="muted">{{ $t('tools.networkIpSource', { source: ip.source }) }}</span>
         </div>
       </div>
       <div v-else-if="ipError" class="ip-error">{{ ipError }}</div>
-      <div v-else class="muted ip-placeholder">还没有查询出口 IP</div>
+      <div v-else class="muted ip-placeholder">{{ $t('tools.networkNoIp') }}</div>
     </div>
 
     <!-- 网站测试 -->
@@ -163,7 +163,7 @@ onMounted(refreshAll)
         class="site-tile"
         :class="latencyLevel(results[site.id])"
         :disabled="testing[site.id]"
-        :title="results[site.id]?.error || `点击重新测试 ${site.host}`"
+        :title="results[site.id]?.error || $t('tools.networkRetestSite', { host: site.host })"
         @click="testOne(site.id)"
       >
         <span class="site-icon" v-html="site.icon" />
@@ -178,7 +178,7 @@ onMounted(refreshAll)
           <template v-if="results[site.id]?.ok">
             {{ results[site.id]?.latencyMs }} ms
           </template>
-          <template v-else-if="results[site.id]">不可达</template>
+          <template v-else-if="results[site.id]">{{ $t('tools.networkUnreachable') }}</template>
           <template v-else>-</template>
         </span>
         <span v-if="results[site.id]?.status && !testing[site.id]" class="site-status muted">

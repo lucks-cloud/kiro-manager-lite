@@ -1,10 +1,23 @@
+import { TableLoader } from '@/utils/tableLoader'
+import type { KeyOverview } from '@shared/overview'
+import { applyKeyChanges, mergeKeyUsage, type KeyEditResult } from '@shared/rowChanges'
+import { changeKeyRegion } from '@shared/keyRegion'
+import { RowLookup } from '@/utils/rowLookup'
+import { deadlineTimer } from '@/utils/deadline'
+import { mergeGatewayStats } from '@/utils/gatewayStats'
+import { visibleInterval } from '@/utils/visibleInterval'
 import { acceptHMRUpdate, defineStore } from 'pinia'
-import { computed, ref, shallowRef } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import {
   DEFAULT_KEY_GATEWAY_DATA,
   DEFAULT_SETTINGS,
   type AccountGroup,
+  type GatewayFields,
+  type GatewaySettingResult,
+  type KeyAppendFields,
   type KeyEntry,
+  type KeyImportResult,
+  type KeyRemovalFields,
   type RefreshTaskTrigger,
   type KeyGatewayConflict,
   type KeyGatewayData,
@@ -13,9 +26,10 @@ import {
   type KeyModelInfo,
   type IpcResult
 } from '@shared/types'
-import { oldestCheckedFirst, shouldSkipKeyUsageRefresh } from '@shared/refreshPolicy'
+import { keyUsageSkipReason, oldestCheckedFirst } from '@shared/refreshPolicy'
 import { createRateGate } from '@/utils/rateGate'
 import { runPool } from '@/utils/format'
+import type { ImportReporter } from '@/utils/importProgress'
 import { useRefreshLogStore } from '@/stores/refreshLog'
 import { isTrashed, sameGroupIds, validGroupIdsOf } from '@shared/itemGroups'
 import {
@@ -29,9 +43,20 @@ import {
 import { toPlain } from '@/utils/ipc'
 import { sameData, shareUnchangedById } from '@/utils/sameData'
 import { useSettingsStore } from '@/stores/settings'
+import { t } from '@/i18n'
 
-/** 网关统计的轮询间隔：RPM 是一分钟窗口，3 秒一刷足够跟手又不浪费 */
+/** Electron 轮询和原生通知失败时的重试间隔。 */
 const STATS_POLL_MS = 3000
+
+/** 自动刷新日志里的跳过说明：凭证失效与额度用完分开计数 */
+function describeKeySkips(skipped: number, exhausted: number): string {
+  const invalid = skipped - exhausted
+  const parts = [
+    invalid > 0 ? `${invalid} 个凭证已失效的 Key` : '', // i18n-ignore：只拼进 console 日志，日志不翻译
+    exhausted > 0 ? `${exhausted} 个额度已用完的 Key` : '' // i18n-ignore：只拼进 console 日志，日志不翻译
+  ].filter(Boolean)
+  return parts.length ? `，跳过 ${parts.join('、')}` : '' // i18n-ignore：只拼进 console 日志，日志不翻译
+}
 
 export const useKeysStore = defineStore('keys', () => {
   const settingsStore = useSettingsStore()
@@ -46,6 +71,7 @@ export const useKeysStore = defineStore('keys', () => {
     keys: [],
     ports: { ...DEFAULT_KEY_GATEWAY_DATA.ports }
   })
+  const overview = shallowRef<KeyOverview | null>(null)
   const status = ref<KeyGatewayStatus | null>(null)
   const loading = ref(false)
   const detecting = ref(false)
@@ -54,9 +80,8 @@ export const useKeysStore = defineStore('keys', () => {
   const throttleUntil = ref<number | null>(null)
   /** 已请求终止、正在等手上的请求返回，供界面显示「正在终止」 */
   const refreshAborting = ref(false)
-  /** 网关调用统计，按 keyId 索引；网关未运行时为空对象。只整体替换，用浅层响应式 */
+  /** 按 keyId 索引的持久化统计，网关关闭时仍显示累计值。 */
   const gatewayStats = shallowRef<Record<string, KeyGatewayUsageStats>>({})
-  let statsTimer: ReturnType<typeof setInterval> | null = null
   const usageTask = ref({
     running: false,
     type: 'api-key-usage-refresh' as const,
@@ -65,46 +90,77 @@ export const useKeysStore = defineStore('keys', () => {
   })
   const nextUsageRefreshAt = ref<number | null>(null)
 
+  const lookup = new RowLookup<KeyEntry>()
+  function findKey(id: string | null | undefined): KeyEntry | undefined {
+    const preview = overview.value?.activeKey
+    return preview && preview.id === id ? preview : lookup.first(data.value.keys, id)
+  }
   const activeKey = computed(() =>
-    data.value.enabled
-      ? data.value.keys.find((entry) => entry.id === data.value.activeKeyId)
-      : undefined
+    data.value.enabled ? findKey(data.value.activeKeyId) : undefined
   )
   const effectiveKey = computed(() => {
     const current = status.value
     if (!current?.observedInCurrentSession || !current.lastForwardedKeyId) return undefined
-    return data.value.keys.find((entry) => entry.id === current.lastForwardedKeyId)
+    return findKey(current.lastForwardedKeyId)
   })
-  /** 正常列表里的 Key（不含回收站） */
-  const liveKeys = computed(() => data.value.keys.filter((entry) => !isTrashed(entry)))
+  // 切换网关状态或端口只替换 data 外层，不必再次扫描整张表。
+  const keyRows = computed(() => data.value.keys)
   /** 回收站里的 Key 数，显示在回收站按钮的角标上；只计数，不分配数组 */
   const trashedCount = computed(() => {
     let trashed = 0
-    for (const entry of data.value.keys) {
+    for (const entry of keyRows.value) {
       if (isTrashed(entry)) trashed++
     }
     return trashed
   })
+  /** 回收站为空时保留原数组。列表排序和筛选均不原地修改它。 */
+  const liveKeys = computed(() => {
+    const rows = keyRows.value
+    return trashedCount.value ? rows.filter((entry) => !isTrashed(entry)) : rows
+  })
   /** 侧栏等处展示的数量只算正常列表 */
-  const count = computed(() => data.value.keys.length - trashedCount.value)
+  const count = computed(() => overview.value?.count ?? (keyRows.value.length - trashedCount.value))
 
   /** 放入 / 移出回收站；接管中使用的当前 Key 由主进程拒绝 */
   async function setTrashed(ids: string[], trashed: boolean): Promise<string | null> {
     const target = [...new Set(ids.filter(Boolean))]
     if (!target.length) return null
     const res = await window.api.setKeysTrashed(target, trashed)
-    return applyData(res, trashed ? '放入回收站失败' : '移出回收站失败')
+    return applyFields(res, trashed ? t('keys.trashFailed') : t('keys.restoreFailed'))
   }
 
   let statusRevision = 0
+  let tableRevision = 0
+
+  const loader = new TableLoader(
+    'keys',
+    mode => window.api.loadKeys(mode),
+    next => {
+      if (!('keys' in next)) {
+        // 明细仍为空，避免把预览当作可修改的整表。较晚的网关推送优先。
+        overview.value = next
+        data.value = { ...data.value, region: next.region, ...(next.groups && { groups: next.groups }) }
+        if (next.activeKey && !status.value) applyGatewayFlags(true, next.activeKey.id)
+        return
+      }
+      overview.value = null
+      showRows(next)
+    },
+    () => t('proxyUi.loadKeysFailed')
+  )
 
   function replace(next: KeyGatewayData): void {
+    loader.replace(next)
+  }
+
+  function showRows(next: KeyGatewayData): void {
+    tableRevision++
     data.value = {
       ...next,
       activeKeyId: next.enabled ? (next.activeKeyId ?? null) : null,
       /*
-       * 结构共享：主进程每次都返回整表新对象，内容没变的 Key 沿用旧对象。
-       * 卡片按对象身份判断 props、搜索文本按对象身份缓存，批量刷新（syncMany 每个 Key 回来都整表替换一次）时
+       * 结构共享：主进程返回整表新对象时，内容没变的 Key 沿用旧对象。
+       * 卡片按对象身份判断 props、搜索文本按对象身份缓存，新增、导入和删除时
        * 只有真正变了的那几张卡会重新渲染。keys 数组本身照旧每次换新，依赖它判断「有同步结果写回」的地方不受影响。
        */
       keys: shareUnchangedById(data.value.keys, next.keys),
@@ -121,18 +177,33 @@ export const useKeysStore = defineStore('keys', () => {
     return null
   }
 
+  /** 行号与 ID 都要匹配。导入或删除与回复交错时只重读一次，切勿重复提交修改。 */
+  async function applyFields(res: IpcResult<KeyEditResult>, fallback: string): Promise<string | null> {
+    if (!res.success || !res.data) return res.error || fallback
+    if ('keys' in res.data) return applyData({success:true, data:res.data}, fallback)
+    try {
+      const edits = res.data
+      if (edits.rows.length || edits.fields.groups || edits.size !== data.value.keys.length) {
+        const next = applyKeyChanges(data.value, edits)
+        lookup.reusePositions(data.value.keys, next.keys)
+        data.value = next
+      }
+      return null
+    } catch {
+      return applyData(await window.api.loadKeys(), fallback)
+    }
+  }
+
   /**
    * 把一次真实对话测活的结论同步到本地卡片。
    * 主进程在 keys:chat-test 里已经落库，这里做本地更新是为了让卡片状态立即变化，
    * 不必为每个 Key 再往返一次 IPC 重新加载整表。
    */
   function applyChatResult(id: string, error?: string): void {
-    const index = data.value.keys.findIndex((item) => item.id === id)
-    if (index === -1) return
-    // data 是浅层响应式，必须换新对象才会通知界面
-    const keys = data.value.keys.slice()
-    keys[index] = { ...keys[index], lastChatError: error || undefined, lastChatCheckedAt: Date.now() }
-    data.value = { ...data.value, keys }
+    const keys = lookup.patch(data.value.keys, id, {
+      lastChatError: error || undefined, lastChatCheckedAt: Date.now()
+    })
+    if (keys) data.value = { ...data.value, keys }
   }
 
   /** 只同步网关开关与当前 Key；值没变就不换对象，免得整页白白重算 */
@@ -142,48 +213,248 @@ export const useKeysStore = defineStore('keys', () => {
     data.value = { ...data.value, enabled, activeKeyId: nextActive }
   }
 
+  function needsActiveRow(current: KeyGatewayStatus): boolean {
+    const previewId = overview.value?.activeKey?.id
+    return (current.enabled && (!previewId || current.activeKeyId !== previewId)) ||
+      !!(current.observedInCurrentSession && current.lastForwardedKeyId && current.lastForwardedKeyId !== previewId)
+  }
+
   function applyStatus(next: KeyGatewayStatus): void {
     statusRevision++
     status.value = next
     applyGatewayFlags(next.enabled, next.activeKeyId)
+    if (overview.value && needsActiveRow(next)) {
+      void ensureRows().catch(error => console.error('[Key]', error))
+    }
   }
 
-  async function load(): Promise<void> {
+  async function ensureRows(): Promise<void> {
+    await loader.ensureRows()
+    // 状态推送可能在读明细期间到达。只有最新推送能决定当前网关状态。
+    const current = status.value
+    if (current) applyGatewayFlags(current.enabled, current.activeKeyId)
+  }
+
+  async function load(preferOverview = false): Promise<void> {
     const revisionAtStart = statusRevision
-    const [keysRes, statusRes] = await Promise.all([
-      window.api.loadKeys(),
+    const [, statusRes] = await Promise.all([
+      loader.start(preferOverview).catch(error => console.error('[Key]', error)),
       window.api.getKeyGatewayStatus()
     ])
-    if (keysRes.success && keysRes.data) replace(keysRes.data)
-    // 加载期间若收到主进程推送，保留更新的推送状态，避免旧快照回写覆盖。
     if (statusRes.success && statusRes.data && statusRevision === revisionAtStart) {
       applyStatus(statusRes.data)
     } else if (status.value) {
       applyGatewayFlags(status.value.enabled, status.value.activeKeyId)
     }
+    if (overview.value && status.value && needsActiveRow(status.value)) {
+      await ensureRows().catch(error => console.error('[Key]', error))
+    }
+  }
+
+  type AppendResult = KeyGatewayData | KeyAppendFields
+  type AppendInput = { text: string; region?: string; note?: string; summary?: KeyImportResult<AppendResult> }
+
+  function patchAppend(before: KeyGatewayData, fields: KeyAppendFields, input: AppendInput): boolean {
+    const current = data.value
+    const { text, region, note, summary } = input
+    if (!loader.loaded || overview.value || fields.kind !== 'appendFields' ||
+        fields.size !== before.keys.length || fields.size !== current.keys.length ||
+        !Array.isArray(fields.rows) || fields.rows.length !== (summary ? summary.added : 1) ||
+        !fields.region || fields.region !== (fields.rows.length ? region?.trim() || before.region : before.region)) {
+      return false
+    }
+    const ids = new Set<string>()
+    const keys = new Set<string>()
+    for (const row of fields.rows) {
+      if (typeof row?.id !== 'string' || !row.id || ids.has(row.id) ||
+          typeof row.key !== 'string' || !row.key || keys.has(row.key) ||
+          row.region !== fields.region || !Number.isSafeInteger(row.createdAt)) return false
+      ids.add(row.id)
+      keys.add(row.key)
+    }
+    const lines = summary ? text.split(/\r?\n/).map(line => line.trim()).filter(Boolean) : []
+    const matches = new Map<string, string>()
+    const wanted = new Set(lines)
+    for (let i = 0; i < current.keys.length; i++) {
+      const row = current.keys[i]
+      const previous = before.keys[i]
+      if ((previous !== row && !sameKey(previous, row)) || ids.has(row.id) || keys.has(row.key)) return false
+      if (summary && wanted.has(row.key)) matches.set(row.key, row.id)
+    }
+    if (summary) {
+      // 重复行既可命中旧记录，又可指向本次更早加入的一行，保留原始行序。
+      if (!Array.isArray(summary.outcomes) || summary.outcomes.length !== lines.length) return false
+      let added = 0, skipped = 0, invalid = 0
+      for (const [index, outcome] of summary.outcomes.entries()) {
+        const key = lines[index]
+        if (outcome?.status === 'added') {
+          const row = fields.rows[added++]
+          if (!row || outcome.id !== row.id || key !== row.key) return false
+          matches.set(key, row.id)
+        } else if (outcome?.status === 'skipped') {
+          if (!outcome.id || matches.get(key) !== outcome.id) return false
+          skipped++
+        } else if (outcome?.status === 'invalid' && typeof outcome.error === 'string') invalid++
+        else return false
+      }
+      if (added !== summary.added || skipped !== summary.skipped || invalid !== summary.invalid) return false
+    } else if (fields.rows[0].key !== text.trim() || fields.rows[0].note !== (note?.trim() || undefined)) {
+      return false
+    }
+    if (fields.rows.length) {
+      tableRevision++
+      data.value = { ...current, keys: current.keys.concat(fields.rows), region: fields.region }
+    }
+    return true
+  }
+
+  function appendSnapshot() {
+    return { before: data.value, revision: tableRevision, statusAtStart: statusRevision }
+  }
+
+  async function applyAppend(
+    { before, revision, statusAtStart }: ReturnType<typeof appendSnapshot>, next: AppendResult, input: AppendInput
+  ): Promise<string | null> {
+    if (revision === tableRevision && next && typeof next === 'object' && 'keys' in next && Array.isArray(next.keys)) {
+      replaceAfterEdit(before, next)
+    } else if (revision === tableRevision && next && typeof next === 'object' && 'kind' in next &&
+               patchAppend(before, next, input)) {
+      return null
+    } else {
+      // 追加已提交。遇到过期投影只取一次最新表，避免重新执行并生成新的 ID。
+      const pending = appendSnapshot()
+      const rows = await window.api.loadKeys('rows')
+      if (!rows.success || !rows.data) return rows.error || t('proxyUi.loadKeysFailed')
+      if (pending.revision === tableRevision) {
+        replaceAfterEdit(pending.before, rows.data)
+      } else if (next && typeof next === 'object' && 'kind' in next && Array.isArray(next.rows) &&
+                 next.rows.length && next.rows.every((row, i) => row && sameKey(row, rows.data?.keys[next.size + i]))) {
+        // 另一批追加先到。只有重新读到相同新增行、且前缀现在吻合时，才补上这一批。
+        patchAppend(data.value, next, input)
+      }
+      // 校验不通过的投影不能将错误 ID 送入导入后的自动验证。
+      if (input.summary) {
+        const lines = input.text.split(/\r?\n/).map(line => line.trim()).filter(Boolean)
+        const { outcomes } = input.summary
+        if (!Array.isArray(outcomes) || outcomes.length !== lines.length ||
+            outcomes.some((outcome, i) => outcome?.status !== 'invalid' &&
+              (!outcome?.id || lookup.first(data.value.keys, outcome.id)?.key !== lines[i]))) {
+          return t('keys.importFailed')
+        }
+      }
+    }
+    if (statusAtStart !== statusRevision && status.value) applyGatewayFlags(status.value.enabled, status.value.activeKeyId)
+    return null
   }
 
   async function add(key: string, note?: string, region?: string): Promise<string | null> {
-    return applyData(await window.api.addKey(key, note, region), '添加失败')
+    const snapshot = appendSnapshot()
+    const res = await window.api.addKey(key, note, region, 'appendFields')
+    if (!res.success || !res.data) return res.error || t('keys.addFailed')
+    return applyAppend(snapshot, res.data, { text: key, note, region })
   }
 
   async function importText(
     text: string,
     region?: string
-  ): Promise<{
-    error?: string
-    added?: number
-    skipped?: number
-    invalid?: number
-  }> {
-    const res = await window.api.importKeys(text, region)
-    if (!res.success || !res.data) return { error: res.error || '导入失败' }
-    replace(res.data.data)
-    return res.data
+  ): Promise<KeyImportResult | { error: string }> {
+    const snapshot = appendSnapshot()
+    const res = await window.api.importKeys(text, region, 'appendFields')
+    if (!res.success || !res.data) return { error: res.error || t('keys.importFailed') }
+    const error = await applyAppend(snapshot, res.data.data, { text, region, summary: res.data })
+    return error ? { error } : { ...res.data, data: data.value }
   }
 
   async function update(id: string, note: string): Promise<string | null> {
-    return applyData(await window.api.updateKey(id, note), '保存失败')
+    return applyFields(await window.api.updateKey(id, note), t('keys.saveFailed'))
+  }
+
+  type GatewayTarget = { kind: 'region'; id: string; region: string } | { kind: 'selection'; id: string }
+
+  function patchGateway(fields: GatewayFields, target?: GatewayTarget): boolean {
+    const current = data.value
+    if (!loader.loaded || overview.value || fields.kind !== 'gatewayFields' ||
+        fields.size !== current.keys.length || typeof fields.region !== 'string' ||
+        (fields.settingsPath !== undefined && typeof fields.settingsPath !== 'string') ||
+        !Number.isInteger(fields.ports?.krs) || !Number.isInteger(fields.ports?.cps)) return false
+    const { row, selection, region, settingsPath } = fields
+    let keys = current.keys
+    if (target?.kind === 'selection') {
+      // 旧数据可能有重复 ID。与网关一致，只能接管第一个匹配项。
+      if (row !== undefined || !selection || selection.id !== target.id ||
+          !Number.isSafeInteger(selection.index) || typeof selection.region !== 'string' ||
+          lookup.firstPosition(keys, selection.id) !== selection.index ||
+          keys[selection.index].region !== selection.region) return false
+    } else if (target?.kind === 'region') {
+      if (selection !== undefined || !row || row.id !== target.id || row.region !== target.region ||
+          typeof row.previous !== 'string' || !Number.isSafeInteger(row.index) ||
+          lookup.firstPosition(keys, row.id) !== row.index) return false
+      const entry = keys[row.index]
+      if (entry.region !== row.previous) return false
+      if (row.previous !== row.region) {
+        // 以回复到达时的行保留并发更新的备注、分组和回收站标记。
+        const changed = { ...entry }
+        changeKeyRegion(changed, row.region)
+        keys = keys.slice()
+        keys[row.index] = changed
+        lookup.reusePositions(current.keys, keys)
+      }
+    } else if (row !== undefined || selection !== undefined) return false
+
+    const ports = current.ports.krs === fields.ports.krs && current.ports.cps === fields.ports.cps
+      ? current.ports : fields.ports
+    if (keys !== current.keys || ports !== current.ports || region !== current.region || settingsPath !== current.settingsPath) {
+      const next = { ...current, keys, ports, region }
+      if (settingsPath === undefined) delete next.settingsPath
+      else next.settingsPath = settingsPath
+      data.value = next
+    }
+    return true
+  }
+
+  let settingRequest = 0
+  let appliedSetting = 0
+  let settingStatusRevision = -1
+
+  async function saveGateway(
+    request: Promise<IpcResult<GatewaySettingResult>>,
+    fallback: string,
+    target?: GatewayTarget
+  ): Promise<string | null> {
+    const ticket = ++settingRequest
+    const revision = statusRevision
+    const before = data.value
+    const res = await request
+    if (!res.success || !res.data) return res.error || fallback
+    const { data: result, status: nextStatus } = res.data
+    const stale = ticket < appliedSetting
+    if (stale && target?.kind !== 'region') return null
+    if (!stale) appliedSetting = ticket
+    let error: string | null = null
+    if (!stale && 'keys' in result && before.keys === data.value.keys) {
+      replace(result)
+    } else if (stale || 'keys' in result || !patchGateway(result, target)) {
+      // 只补读一次，不重复提交。补读期间已到达的新整表或行编辑优先。
+      const snapshot = data.value
+      const wasLoaded = loader.loaded
+      const latest = appliedSetting
+      const rows = await window.api.loadKeys('rows')
+      if (latest === appliedSetting && snapshot.keys === data.value.keys) {
+        error = applyData(rows, t('proxyUi.loadKeysFailed'))
+      } else if (!wasLoaded && ticket === appliedSetting && !('keys' in result)) {
+        // 之前发出的明细读取先完成了，只补上它尚未包含的网关字段。
+        patchGateway(result, target)
+      }
+    }
+    // 请求期间可能有更晚的启停推送。它决定接管状态，表头区域仍来自 Key 表。
+    if (ticket === appliedSetting && (revision === statusRevision || statusRevision === settingStatusRevision)) {
+      applyStatus(nextStatus)
+      settingStatusRevision = statusRevision
+    } else if (status.value) {
+      applyGatewayFlags(status.value.enabled, status.value.activeKeyId)
+    }
+    if (target?.kind === 'region') await sync(target.id)
+    return error
   }
 
   /**
@@ -191,26 +462,140 @@ export const useKeysStore = defineStore('keys', () => {
    * 同步失败不影响换区本身：sync 内部已持久化 lastError 并回填数据，卡片会展示。
    */
   async function setRegion(id: string, region: string): Promise<string | null> {
-    const res = await window.api.setKeyRegion(id, region)
-    if (!res.success || !res.data) return res.error || '修改区域失败'
-    replace(res.data.data)
-    applyStatus(res.data.status)
-    await sync(id)
-    return null
+    return saveGateway(window.api.setKeyRegion(id, region, 'gatewayFields'),
+      t('keys.setRegionFailed'), { kind: 'region', id, region: region.trim() })
+  }
+
+  function finishDeletion(deletedIds: string[]): void {
+    if (!deletedIds.length) return
+    console.warn(`[Key] 已删除 ${deletedIds.length} 个 API Key`)
+    const nextStats = { ...gatewayStats.value }
+    for (const id of deletedIds) delete nextStats[id]
+    gatewayStats.value = nextStats
+    invalidateStats()
+  }
+
+  type Deletion = { deletedIds: string[]; error?: string }
+
+  function sameKey(a: KeyEntry, b: KeyEntry | undefined): boolean {
+    return !!b && a.id === b.id && a.key === b.key && a.createdAt === b.createdAt
+  }
+
+  // 只在兼容整表或恢复读取期间发生了行更新时才合并。不能让旧快照撤销新的用量。
+  function replaceAfterEdit(before: KeyGatewayData, next: KeyGatewayData): void {
+    const live = data.value.keys
+    if (live !== before.keys) {
+      const updates = new Map<string, KeyEntry>()
+      for (let i = 0; i < live.length; i++) {
+        const old = before.keys[i]
+        if (old && old !== live[i] && sameKey(old, live[i])) updates.set(old.id, live[i])
+      }
+      if (updates.size) {
+        const keys = next.keys.map(row => {
+          const update = updates.get(row.id)
+          if (!update || !sameKey(row, update)) return row
+          updates.delete(row.id)
+          return (update.lastCheckedAt ?? 0) >= (row.lastCheckedAt ?? 0) ? update : row
+        })
+        next = { ...next, keys }
+      }
+    }
+    replace(next)
+  }
+
+  function patchRemoval(before: KeyGatewayData, wanted: Set<string>, fields: KeyRemovalFields): boolean {
+    const current = data.value
+    // 正常表永远不能删除接管中的 Key。旧表需要清理失效选择时返回整表。
+    if (!loader.loaded || overview.value || fields.kind !== 'removalFields' || fields.clearActive !== false ||
+        fields.size !== before.keys.length || fields.size !== current.keys.length ||
+        !Number.isSafeInteger(fields.removed) || fields.removed < 0 || fields.removed > fields.size ||
+        !Array.isArray(fields.deletedIds) || fields.deletedIds.length > fields.removed) return false
+    const found = new Set<string>()
+    const keys: KeyEntry[] = []
+    for (let i = 0; i < current.keys.length; i++) {
+      const entry = current.keys[i]
+      const previous = before.keys[i]
+      if (previous !== entry && !sameKey(previous, entry)) return false
+      if (wanted.has(entry.id) && !(before.enabled && before.activeKeyId === entry.id)) {
+        if (current.enabled && current.activeKeyId === entry.id) return false
+        found.add(entry.id)
+      } else if (fields.removed) {
+        // 保留删除请求期间写回的用量、备注等最新字段和所有未删除行的引用。
+        keys.push(entry)
+      }
+    }
+    if (found.size !== fields.deletedIds.length || (fields.removed && keys.length !== fields.size - fields.removed)) {
+      return false
+    }
+    let index = 0
+    for (const id of wanted) {
+      if (found.has(id) && fields.deletedIds[index++] !== id) return false
+    }
+    if (fields.removed) {
+      tableRevision++
+      data.value = { ...current, keys }
+    }
+    return true
+  }
+
+  async function deleteRows(ids: string | string[]): Promise<Deletion> {
+    const before = data.value
+    const revision = tableRevision
+    const statusAtStart = statusRevision
+    const batch = Array.isArray(ids)
+    const wanted = new Set(batch ? ids.filter(id => typeof id === 'string' && id.trim()) : [ids])
+    const res = await window.api.deleteKey(ids, 'removalFields')
+    if (!res.success || !res.data) {
+      return { deletedIds: [], error: res.error || t('keys.deleteFailed') }
+    }
+    const result = res.data
+    let deletedIds: string[]
+    if (revision === tableRevision && typeof result === 'object' &&
+        ('keys' in result && Array.isArray(result.keys) ||
+          'data' in result && Array.isArray(result.data?.keys) && Array.isArray(result.deletedIds))) {
+      // 兼容旧宿主的单删整表和批删包装。
+      const full = 'keys' in result ? result : result.data
+      deletedIds = 'keys' in result ? [...wanted] : result.deletedIds
+      replaceAfterEdit(before, full)
+    } else if (revision === tableRevision && typeof result === 'object' && 'kind' in result &&
+               (batch || result.removed > 0) &&
+               patchRemoval(before, wanted, result)) {
+      deletedIds = result.deletedIds
+    } else {
+      // 删除已提交，不能重试写操作。重新取一次快照，期间若有更新的整表则以它为准。
+      const reading = tableRevision
+      const snapshot = data.value
+      const rows = await window.api.loadKeys('rows')
+      if (!rows.success || !rows.data) return { deletedIds: [], error: rows.error || t('proxyUi.loadKeysFailed') }
+      if (reading === tableRevision) {
+        replaceAfterEdit(snapshot, rows.data)
+      } else {
+        // 两次删除的回复可能乱序。只补上本次快照已确认删除的原行，不能复活另一批已删行。
+        const confirmed = rows.data.keys
+        const current = data.value
+        const keys = current.keys.filter(row => {
+          if (!wanted.has(row.id) || (current.enabled && current.activeKeyId === row.id)) return true
+          const old = lookup.first(before.keys, row.id)
+          return !old || !sameKey(old, row) || !!lookup.first(confirmed, row.id)
+        })
+        if (keys.length !== current.keys.length) {
+          tableRevision++
+          data.value = { ...current, keys }
+        }
+      }
+      deletedIds = [...wanted].filter(id => lookup.first(before.keys, id) && !lookup.first(data.value.keys, id))
+    }
+    if (statusAtStart !== statusRevision && status.value) applyGatewayFlags(status.value.enabled, status.value.activeKeyId)
+    finishDeletion(deletedIds)
+    return { deletedIds }
   }
 
   async function remove(id: string): Promise<string | null> {
-    // 删除前记下完整 Key 写进日志，删完就查不到了；日志不做隐私打码
-    const key = data.value.keys.find((entry) => entry.id === id)?.key
-    const error = applyData(await window.api.deleteKey(id), '删除失败')
-    if (error) return error
-    console.warn(`[Key] 已删除 1 个 API Key（${key ?? id}）`)
-    const nextStats = { ...gatewayStats.value }
-    delete nextStats[id]
-    gatewayStats.value = nextStats
-    // 本地改过，下次轮询不论内容如何都要以主进程为准
-    lastStatsText = ''
-    return null
+    return (await deleteRows(id)).error ?? null
+  }
+
+  async function removeMany(ids: string[]): Promise<Deletion> {
+    return ids.length ? deleteRows(ids) : { deletedIds: [] }
   }
 
   /**
@@ -227,7 +612,7 @@ export const useKeysStore = defineStore('keys', () => {
     const changed = data.value.keys.filter(
       (entry) => target.has(entry.id) && entry.note !== value
     ).length
-    const error = applyData(await window.api.setKeysNote([...target], note), '设置备注失败')
+    const error = await applyFields(await window.api.setKeysNote([...target], note), t('keys.setNoteFailed'))
     return error ? { error } : { changed }
   }
 
@@ -254,7 +639,7 @@ export const useKeysStore = defineStore('keys', () => {
   const groupCounts = computed(() => countByGroup(data.value.keys, groups.value))
 
   async function commitGroups(next: AccountGroup[]): Promise<string | null> {
-    return applyData(await window.api.setKeyGroups(toPlain(next)), '保存分组失败')
+    return applyFields(await window.api.setKeyGroups(toPlain(next)), t('keys.saveGroupsFailed'))
   }
 
   /** 新建分组；同名直接复用已有的那个，避免建出一堆重名分组 */
@@ -299,42 +684,37 @@ export const useKeysStore = defineStore('keys', () => {
     const changed = data.value.keys.filter(
       (entry) => target.has(entry.id) && !sameGroupIds(validGroupIdsOf(entry, exists), wanted)
     ).length
-    const error = applyData(await window.api.setKeysGroup([...target], toPlain(wanted)), '设置分组失败')
+    const error = await applyFields(await window.api.setKeysGroup([...target], toPlain(wanted)), t('keys.setGroupFailed'))
     return error ? { error } : { changed }
   }
 
   async function select(id: string): Promise<string | null> {
-    const res = await window.api.selectKey(id)
-    if (!res.success || !res.data) return res.error || '切换失败'
-    replace(res.data.data)
-    applyStatus(res.data.status)
-    return null
+    return saveGateway(window.api.selectKey(id, 'gatewayFields'),
+      t('keys.switchFailed'), { kind: 'selection', id })
   }
 
-  async function listModels(id: string): Promise<{ error?: string; data?: KeyModelInfo[] }> {
-    const res = await window.api.listKeyModels(id)
-    return res.success && res.data ? { data: res.data } : { error: res.error || '模型列表获取失败' }
+  async function listModels(id: string, useRecent = false): Promise<{ error?: string; data?: KeyModelInfo[] }> {
+    const res = await window.api.listKeyModels(id, useRecent)
+    return res.success && res.data ? { data: res.data } : { error: res.error || t('keys.listModelsFailed') }
   }
 
-  async function sync(id: string): Promise<string | null> {
-    const res = await window.api.syncKey(id)
-    if (!res.success || !res.data) {
-      // 主进程失败时仍会保存 lastError；重新载入以保留旧额度并展示错误。
-      const latest = await window.api.loadKeys()
-      if (latest.success && latest.data) replace(latest.data)
-      return res.error || '同步失败'
-    }
-    replace(res.data)
-    return null
+  async function sync(id: string, importing = false): Promise<string | null> {
+    const res = await window.api.syncKeyEntry(id, importing)
+    // 成功与失败都返回最新条目，避免重新载入所有 Key 和校验用量历史。
+    if (res.data?.entry) patchEntry(res.data.entry)
+    if (res.success && res.data?.ok) return null
+    return res.data?.error || res.error || t('keys.syncFailed')
   }
 
   /** 用一个 Key 的最新记录替换本地那一条（批量刷新逐个回填，不重载整表） */
   function patchEntry(entry: KeyEntry): void {
-    const index = data.value.keys.findIndex((item) => item.id === entry.id)
-    if (index === -1) return
-    const keys = data.value.keys.slice()
-    keys[index] = entry
-    data.value = { ...data.value, keys }
+    const rows = data.value.keys
+    const current = lookup.first(rows, entry.id)
+    if (!current) return
+    const merged = mergeKeyUsage(current, entry)
+    if (merged === current) return
+    const keys = lookup.replace(rows, entry.id, merged)
+    if (keys) data.value = { ...data.value, keys }
   }
 
   /** 任务日志里显示的名字：有邮箱用邮箱，没有就用 Key 的首尾片段 */
@@ -371,7 +751,9 @@ export const useKeysStore = defineStore('keys', () => {
     error?: string
     success?: number
     failed?: number
+    /** 跳过总数，其中 skippedExhausted 个是额度已用完 */
     skipped?: number
+    skippedExhausted?: number
     aborted?: boolean
   }
 
@@ -379,12 +761,16 @@ export const useKeysStore = defineStore('keys', () => {
    * 批量刷新 API Key 的用量与积分，手动与自动共用。
    *
    * 节奏由批量并发与设置里的频率限制（每刷新 N 个等待 M 秒）控制。
-   * 每轮记一条任务日志（设置 → API Key 刷新 → 任务管理）。
+   * 普通刷新记录任务日志，导入校验通过 report 直接更新弹窗中的原始行。
    */
-  async function runKeyBatch(ids: string[], trigger: RefreshTaskTrigger): Promise<KeyBatchResult> {
+  async function runKeyBatch(
+    ids: string[],
+    trigger: RefreshTaskTrigger,
+    report?: ImportReporter<string>
+  ): Promise<KeyBatchResult> {
     if (!ids.length) return { success: 0, failed: 0 }
     await stopCurrentRun()
-    const run = executeKeyBatch(ids, trigger)
+    const run = executeKeyBatch(ids, trigger, report)
     currentRun = run
     try {
       return await run
@@ -395,7 +781,8 @@ export const useKeysStore = defineStore('keys', () => {
 
   async function executeKeyBatch(
     ids: string[],
-    trigger: RefreshTaskTrigger
+    trigger: RefreshTaskTrigger,
+    report?: ImportReporter<string>
   ): Promise<KeyBatchResult> {
     batchAborted = false
     refreshAborting.value = false
@@ -411,12 +798,12 @@ export const useKeysStore = defineStore('keys', () => {
         throttleUntil.value = until
         if (until) {
           console.info(
-            `[Key] 频率限制：每刷新 ${apiKeyThrottleEvery} 个暂停 ${apiKeyThrottleWaitSeconds}s`
+            `[Key] 频率限制：每刷新 ${apiKeyThrottleEvery} 个暂停 ${apiKeyThrottleWaitSeconds}s` // i18n-ignore：console 日志，不翻译
           )
         }
       }
     })
-    const recorder = refreshLog.begin('apikey', trigger, ids.length)
+    const recorder = report ? null : refreshLog.begin('apikey', trigger, ids.length)
     let success = 0
     let failed = 0
     let finished = false
@@ -427,19 +814,24 @@ export const useKeysStore = defineStore('keys', () => {
         async (id) => {
           if (batchAborted) return
           if (!(await gate.enter())) return
-          const label = labelOf(data.value.keys.find((item) => item.id === id)) || id
+          const label = recorder && labelOf(lookup.first(data.value.keys, id))
+          report?.(id, { state: 'running' })
           try {
-            const res = await window.api.syncKeyEntry(id)
+            const res = await window.api.syncKeyEntry(id, !!report)
             const outcome = res.success && res.data ? res.data : { ok: false, error: res.error }
             if (res.data?.entry) patchEntry(res.data.entry)
-            const error = outcome.error || '同步失败'
+            const error = outcome.error || t('keys.syncFailed')
             outcome.ok ? success++ : failed++
-            recorder.record(id, label, { usage: outcome.ok ? { ok: true } : { ok: false, error } })
+            const entry = res.data?.entry
+            report?.(id, outcome.ok
+              ? { state: 'ok', email: entry?.email, tier: entry?.subscription }
+              : { state: 'fail', error })
+            recorder?.record(id, label || id, { usage: outcome.ok ? { ok: true } : { ok: false, error } })
           } catch (e) {
             failed++
-            recorder.record(id, label, {
-              usage: { ok: false, error: e instanceof Error ? e.message : String(e) }
-            })
+            const error = e instanceof Error ? e.message : String(e)
+            report?.(id, { state: 'fail', error })
+            recorder?.record(id, label || id, { usage: { ok: false, error } })
           } finally {
             gate.leave()
             usageTask.value.done++
@@ -451,98 +843,102 @@ export const useKeysStore = defineStore('keys', () => {
       finished = !batchAborted
       return { success, failed, aborted: !finished }
     } finally {
-      recorder.finish(finished ? 'done' : 'aborted')
+      recorder?.finish(finished ? 'done' : 'aborted')
       usageTask.value.running = false
       throttleUntil.value = null
       refreshAborting.value = false
       batchAborted = false
       syncRunning.value = false
       console.info(
-        `[Key] API Key 用量刷新结束：共 ${ids.length}，成功 ${success}，失败 ${failed}` +
-          (finished ? '' : '（已终止）')
+        `[Key] API Key 用量刷新结束：共 ${ids.length}，成功 ${success}，失败 ${failed}` + // i18n-ignore：console 日志，不翻译
+          (finished ? '' : '（已终止）') // i18n-ignore：console 日志，不翻译
       )
     }
   }
 
   /**
    * 刷新全部 Key：跳过回收站与确定性失效的（凭证被拒、封禁），最久未检查的优先。
-   * 自动刷新、导入后同步走这里。
+   * 开了「用完不再刷新」时，额度已用完、还没到重置时间的也跳过。
+   * 自动刷新和手动全量刷新走这里。
    */
   async function syncAll(trigger: RefreshTaskTrigger = 'manual'): Promise<KeyBatchResult> {
-    if (syncRunning.value) return { error: 'API Key 用量正在同步，请稍候' }
-    const candidates = liveKeys.value.filter((entry) => !shouldSkipKeyUsageRefresh(entry))
+    if (syncRunning.value) return { error: t('keys.usageSyncBusy') }
+    const skipExhausted = settingsStore.settings.skipExhaustedKeyUsage
+    const now = Date.now()
+    let skippedExhausted = 0
+    const candidates = liveKeys.value.filter((entry) => {
+      const reason = keyUsageSkipReason(entry, skipExhausted, now)
+      if (reason === 'exhausted') skippedExhausted++
+      return !reason
+    })
     const skipped = liveKeys.value.length - candidates.length
     const result = await runKeyBatch(oldestCheckedFirst(candidates), trigger)
-    return { ...result, skipped }
+    return { ...result, skipped, skippedExhausted }
   }
 
   /** 手动刷新指定的 Key（按传入顺序），逐个完成时更新页头进度 */
-  async function syncMany(ids: string[]): Promise<KeyBatchResult> {
-    if (syncRunning.value) return { error: 'API Key 用量正在同步，请稍候' }
-    return runKeyBatch(ids, 'manual')
+  async function syncMany(
+    ids: string[],
+    report?: ImportReporter<string>
+  ): Promise<KeyBatchResult> {
+    if (syncRunning.value) return { error: t('keys.usageSyncBusy') }
+    return runKeyBatch(ids, 'manual', report)
   }
 
-  /**
-   * 网关调用统计。仅在网关运行期间有意义，关闭后主进程会清空。
-   * 用轮询而非推送：这些数字变化很快，界面上没必要逐条实时刷。
-   */
-  let lastStatsText = ''
+  let statsCursor = 0
+  let pendingStats: ReturnType<typeof window.api.getKeyGatewayStats> | undefined
 
-  async function refreshStats(): Promise<void> {
-    const res = await window.api.getKeyGatewayStats()
-    if (!res.success || !res.data) return
-    // 每 3 秒轮询一次，空闲时结果几乎总是一样；内容没变就不换对象，免得整页跟着重渲染
-    const text = JSON.stringify(res.data)
-    if (text === lastStatsText) return
-    lastStatsText = text
-    gatewayStats.value = reuseUnchangedStats(gatewayStats.value, res.data)
+  // 删除和重置后重新读取完整快照。切换显示模式只需作废在途请求，保留上次已合并的游标。
+  function invalidateStats(): void {
+    pendingStats = undefined
+    statsCursor = 0
   }
 
-  /**
-   * 每份统计对象序列化后的文本，按对象身份记：统计对象拿到后从不修改，旧值的文本算一次就够了，
-   * 每轮轮询只需序列化新拿到的那份。按身份而不是按 id 记，整表被重置、删除时也不会对错号。
-   */
-  const statsTextCache = new WeakMap<KeyGatewayUsageStats, string>()
-
-  function statsTextOf(stats: KeyGatewayUsageStats): string {
-    let text = statsTextCache.get(stats)
-    if (text === undefined) statsTextCache.set(stats, (text = JSON.stringify(stats)))
-    return text
-  }
-
-  /**
-   * 整表有变化时，逐个 Key 比较：内容没变的沿用旧对象。
-   * 卡片按对象身份判断 props 是否变化，这样一轮轮询里只有真正有请求的那几张卡会重新渲染。
-   */
-  function reuseUnchangedStats(
-    prev: Record<string, KeyGatewayUsageStats>,
-    next: Record<string, KeyGatewayUsageStats>
-  ): Record<string, KeyGatewayUsageStats> {
-    const merged: Record<string, KeyGatewayUsageStats> = {}
-    for (const [id, stats] of Object.entries(next)) {
-      const old = prev[id]
-      merged[id] = old && statsTextOf(old) === statsTextOf(stats) ? old : stats
+  async function refreshStats(): Promise<boolean | undefined> {
+    if (pendingStats) return
+    let request: ReturnType<typeof window.api.getKeyGatewayStats> | undefined
+    try {
+      request = window.api.getKeyGatewayStats(statsCursor)
+      pendingStats = request
+      const res = await request
+      if (pendingStats !== request) return
+      if (!res.success || !res.data) return false
+      gatewayStats.value = mergeGatewayStats(gatewayStats.value, res.data, res.partial)
+      statsCursor = res.revision ?? 0
+      return true
+    } catch (error) {
+      if (pendingStats === request) {
+        console.warn('[Key] getKeyGatewayStats', error)
+        return false
+      }
+    } finally {
+      if (pendingStats === request) pendingStats = undefined
     }
-    return merged
   }
 
   async function resetStats(keyId?: string): Promise<void> {
     const res = await window.api.resetKeyGatewayStats(keyId)
     if (res.success && res.data) {
-      gatewayStats.value = res.data
-      lastStatsText = ''
+      invalidateStats()
+      gatewayStats.value = mergeGatewayStats(gatewayStats.value, res.data)
     }
   }
 
-  function startStatsPolling(): void {
-    if (statsTimer) return
-    void refreshStats()
-    statsTimer = setInterval(() => void refreshStats(), STATS_POLL_MS)
-  }
-
-  function stopStatsPolling(): void {
-    if (statsTimer) clearInterval(statsTimer)
-    statsTimer = null
+  /** 在 Key 页 setup 中调用，随页面卸载自动清理。仅卡片显示统计，停用网关时只读一次。 */
+  function watchCardStats(): void {
+    watch(
+      () => settingsStore.settings.keyDisplayMode === 'card' ? data.value.enabled : undefined,
+      (enabled, _, onCleanup) => {
+        if (enabled === undefined) return
+        const stop = enabled ? visibleInterval(refreshStats, STATS_POLL_MS) : undefined
+        if (!enabled) void refreshStats()
+        onCleanup(() => {
+          stop?.()
+          pendingStats = undefined
+        })
+      },
+      { immediate: true }
+    )
   }
 
   /** 查询 Kiro IDE 是否已被其它本地网关接管；无冲突返回 null。 */
@@ -551,7 +947,7 @@ export const useKeysStore = defineStore('keys', () => {
     conflict?: KeyGatewayConflict | null
   }> {
     const res = await window.api.inspectKeyGatewayConflict()
-    if (!res.success) return { error: res.error || '接管状态检测失败' }
+    if (!res.success) return { error: res.error || t('keys.inspectConflictFailed') }
     return { conflict: res.data ?? null }
   }
 
@@ -561,7 +957,7 @@ export const useKeysStore = defineStore('keys', () => {
       const res = enabled
         ? await window.api.enableKeyGateway(keyId, force)
         : await window.api.disableKeyGateway()
-      if (!res.success || !res.data) return res.error || '操作失败'
+      if (!res.success || !res.data) return res.error || t('keys.operationFailed')
       applyStatus(res.data)
       return null
     } finally {
@@ -570,31 +966,26 @@ export const useKeysStore = defineStore('keys', () => {
   }
 
   async function configure(krs: number, cps: number): Promise<string | null> {
-    const res = await window.api.configureKeyGateway({ ports: { krs, cps } })
-    if (!res.success || !res.data) return res.error || '保存配置失败'
-    replace(res.data.data)
-    applyStatus(res.data.status)
-    return null
+    return saveGateway(window.api.configureKeyGateway({ ports: { krs, cps } }, 'gatewayFields'),
+      t('keys.saveConfigFailed'))
   }
 
   async function detectCurrentApiKey(): Promise<string | null> {
     detecting.value = true
     try {
       const res = await window.api.getKeyGatewayStatus()
-      if (!res.success || !res.data) return res.error || '检测失败'
+      if (!res.success || !res.data) return res.error || t('keys.detectFailed')
       applyStatus(res.data)
       return null
     } catch (error) {
-      return error instanceof Error ? error.message : '检测失败'
+      return error instanceof Error ? error.message : t('keys.detectFailed')
     } finally {
       detecting.value = false
     }
   }
 
   // ============ API Key 用量自动刷新 ============
-  const AUTO_TICK_MS = 1_000
   const LAST_RUN_STORAGE = 'kal:auto-api-key-usage-refresh-at'
-  let tickTimer: ReturnType<typeof setInterval> | null = null
   let autoRunning = false
   let appliedInterval = 0
 
@@ -624,7 +1015,7 @@ export const useKeysStore = defineStore('keys', () => {
       while (due <= Date.now()) due += intervalMs()
       nextUsageRefreshAt.value = due
       console.info(
-        `[ApiKeyAutoRefresh] 上一轮刷新还没结束，跳过本轮，下一轮 ${new Date(due).toLocaleTimeString('zh-CN', { hour12: false })}`
+        `[ApiKeyAutoRefresh] 上一轮刷新还没结束，跳过本轮，下一轮 ${new Date(due).toLocaleTimeString('zh-CN', { hour12: false })}` // i18n-ignore：console 日志，不翻译
       )
       return
     }
@@ -632,17 +1023,19 @@ export const useKeysStore = defineStore('keys', () => {
     const next = Date.now() + intervalMs()
     nextUsageRefreshAt.value = next
     try {
+      await ensureRows()
+      if (nextUsageRefreshAt.value !== next) return
       if (data.value.keys.length) {
         const result = await syncAll('auto')
         if (result.error) console.warn(`[ApiKeyAutoRefresh] ${result.error}`)
         else
           console.info(
-            `[ApiKeyAutoRefresh] 完成：成功 ${result.success}，失败 ${result.failed}` +
-              (result.skipped ? `，跳过 ${result.skipped} 个凭证已失效的 Key` : '')
+            `[ApiKeyAutoRefresh] 完成：成功 ${result.success}，失败 ${result.failed}` + // i18n-ignore：console 日志，不翻译
+              describeKeySkips(result.skipped ?? 0, result.skippedExhausted ?? 0)
           )
       }
       markRan()
-      if (Date.now() >= next) nextUsageRefreshAt.value = Date.now() + intervalMs()
+      if (nextUsageRefreshAt.value === next && Date.now() >= next) nextUsageRefreshAt.value = Date.now() + intervalMs()
     } catch (error) {
       console.error('[ApiKeyAutoRefresh] 本轮刷新异常：', error)
     } finally {
@@ -650,17 +1043,14 @@ export const useKeysStore = defineStore('keys', () => {
     }
   }
 
-  function ensureTick(): void {
-    if (!tickTimer) tickTimer = setInterval(() => void autoTick(), AUTO_TICK_MS)
-  }
+  const { start: ensureTick, stop: stopTick } = deadlineTimer([nextUsageRefreshAt], autoTick)
 
   function startAutoRefresh(): void {
     const enabled = settingsStore.settings.autoRefreshApiKeyUsage
     const interval = settingsStore.settings.apiKeyUsageRefreshInterval
     if (!enabled) {
       nextUsageRefreshAt.value = null
-      if (tickTimer) clearInterval(tickTimer)
-      tickTimer = null
+      stopTick()
       return
     }
     if (nextUsageRefreshAt.value === null || appliedInterval !== interval) {
@@ -686,13 +1076,14 @@ export const useKeysStore = defineStore('keys', () => {
   function stopAutoRefresh(): void {
     // 可能正停在频率限制的等待里，让它退出，否则关窗后仍在后台刷
     if (currentRun) batchAborted = true
-    if (tickTimer) clearInterval(tickTimer)
-    tickTimer = null
+    stopTick()
     nextUsageRefreshAt.value = null
   }
 
   return {
     data,
+    overview,
+    ensureRows,
     status,
     loading,
     detecting,
@@ -715,6 +1106,7 @@ export const useKeysStore = defineStore('keys', () => {
     update,
     setNoteForKeys,
     remove,
+    removeMany,
     // 分组
     groups,
     groupMap,
@@ -730,10 +1122,8 @@ export const useKeysStore = defineStore('keys', () => {
     syncAll,
     syncMany,
     gatewayStats,
-    refreshStats,
     resetStats,
-    startStatsPolling,
-    stopStatsPolling,
+    watchCardStats,
     startAutoRefresh,
     scheduleUsageRefresh,
     stopAutoRefresh,

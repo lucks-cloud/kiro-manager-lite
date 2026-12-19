@@ -1,17 +1,34 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { MenuFoldOutlined, MenuUnfoldOutlined } from '@ant-design/icons-vue'
 import kiroLogo from '@/assets/kiro-logo.png'
 import ThemeModeIcon from '@/components/common/ThemeModeIcon.vue'
 import { useSettingsStore } from '@/stores/settings'
 import { useUpdateStore } from '@/stores/update'
 import { useAppNav } from './useAppNav'
+import { useOverflowMenu } from './useOverflowMenu'
+import InlineNav from './InlineNav.vue'
 
 const settingsStore = useSettingsStore()
 const updateStore = useUpdateStore()
-const { items, selectedKeys, navigate, goHome, darkModeLabel, toggleDark } = useAppNav()
+const { items, selectedKeys, selectedGroup, navigate, preparePage, goHome, darkModeLabel, toggleDark } = useAppNav()
 
 const collapsed = computed(() => settingsStore.settings.sidebarCollapsed)
+
+/*
+ * 展开着的分组。进入分组里的页面时自动展开它（从别处跳进来也看得到当前在哪一项）；
+ * 用户手动收起后不再强行打开，直到下一次跳进这个分组。
+ */
+const openKeys = ref<string[]>(selectedGroup.value ? [selectedGroup.value] : [])
+// 折叠时悬停弹出的菜单独立记录，恢复展开时沿用原分组，不把悬停当成展开操作。
+const popupKeys = ref(collapsed.value ? [...openKeys.value] : [])
+watch(collapsed, () => { popupKeys.value = [] })
+watch(selectedGroup, (group) => {
+  const keys = collapsed.value ? popupKeys : openKeys
+  if (group && !keys.value.includes(group)) keys.value = [...keys.value, group]
+})
+
+const { Menu, failed, loadMenu } = useOverflowMenu(collapsed)
 </script>
 
 <template>
@@ -22,26 +39,49 @@ const collapsed = computed(() => settingsStore.settings.sidebarCollapsed)
   >
     <div class="sidebar-brand">
       <!-- 点 logo 回主页；点「新版本」角标打开更新弹窗 -->
-      <div class="brand-logo-wrap" role="link" aria-label="回到主页" @click="goHome">
+      <div class="brand-logo-wrap" role="link" :aria-label="$t('app.backHome')" @click="goHome">
         <img class="brand-logo" :src="kiroLogo" alt="Kiro Manager Lite" />
         <span v-if="updateStore.hasUpdate" class="brand-update-badge" @click.stop="updateStore.showModal">
-          新版本
+          {{ $t('app.newVersionBadge') }}
         </span>
       </div>
     </div>
 
-    <a-menu
+    <InlineNav
+      v-if="!collapsed"
+      v-model:open-keys="openKeys"
+      :items="items"
+      :selected="selectedKeys[0]"
+      :group="selectedGroup"
+      @prepare="preparePage"
+      @navigate="navigate"
+    />
+    <Menu
+      v-else-if="Menu"
+      v-model:open-keys="popupKeys"
       :selected-keys="selectedKeys"
       :inline-collapsed="collapsed"
       mode="inline"
       style="border-inline-end: none; flex: 1 1 auto"
       @click="navigate"
     >
-      <a-menu-item v-for="item in items" :key="item.key" :title="item.label">
-        <template #icon><component :is="item.icon" /></template>
-        <span>{{ item.label }}</span>
-      </a-menu-item>
-    </a-menu>
+      <template v-for="item in items" :key="item.key">
+        <!-- 分组（大模型网关）：自己不跳转，点开是二级菜单；折叠侧栏时二级菜单以浮层弹出 -->
+        <Menu.SubMenu v-if="item.children" :key="item.key" :title="item.label">
+          <template #icon><component :is="item.icon" /></template>
+          <Menu.Item v-for="child in item.children" :key="child.key" @pointerdown.left="preparePage(child.key)" :title="child.label">
+            {{ child.label }}
+          </Menu.Item>
+        </Menu.SubMenu>
+        <Menu.Item v-else :key="item.key" @pointerdown.left="preparePage(item.key)" :title="item.label">
+          <template #icon><component :is="item.icon" /></template>
+          <span>{{ item.label }}</span>
+        </Menu.Item>
+      </template>
+    </Menu>
+    <div v-else style="flex: 1 1 auto" :aria-busy="!failed">
+      <button v-if="failed" type="button" @click="loadMenu">{{ $t('common.retry') }}</button>
+    </div>
 
     <!-- 自己用 flex 排版，折叠态的居中不依赖 antd 组件的内部结构 -->
     <div class="sidebar-footer">
@@ -58,7 +98,7 @@ const collapsed = computed(() => settingsStore.settings.sidebarCollapsed)
           <span v-if="!collapsed">{{ darkModeLabel }}</span>
         </a-button>
       </a-tooltip>
-      <a-tooltip :title="collapsed ? '展开侧栏' : ''" placement="right">
+      <a-tooltip :title="collapsed ? $t('app.sidebarExpand') : ''" placement="right">
         <a-button
           type="text"
           class="footer-btn"
@@ -68,7 +108,7 @@ const collapsed = computed(() => settingsStore.settings.sidebarCollapsed)
             <MenuUnfoldOutlined v-if="collapsed" />
             <MenuFoldOutlined v-else />
           </template>
-          <span v-if="!collapsed">收起侧栏</span>
+          <span v-if="!collapsed">{{ $t('app.sidebarCollapse') }}</span>
         </a-button>
       </a-tooltip>
     </div>

@@ -5,8 +5,7 @@
  * 左边是反代支持的全部端点，每行两个图标：复制成 curl、模拟请求。
  * 右边是选中端点的请求面板：可以改请求体、发出去、看原样的响应。
  *
- * 请求由主进程代发（见 proxyServer.tryProxyEndpoint），走的是真实 HTTP：
- * 鉴权、额度、请求日志、统计都和外部客户端完全一样，模拟请求会出现在请求日志里。
+ * 桌面端通过真实 HTTP 请求本机服务，沿用对应端点的鉴权、额度、日志与统计规则。
  */
 import { computed, ref } from 'vue'
 import { message } from 'ant-design-vue'
@@ -17,6 +16,7 @@ import {
   PlayCircleOutlined,
   SendOutlined
 } from '@ant-design/icons-vue'
+import { I18nT, t } from '@/i18n'
 import { copyText } from '@/utils/ui'
 
 const props = defineProps<{
@@ -45,14 +45,23 @@ interface Endpoint {
   sample?: () => Record<string, unknown>
 }
 
-const chatMessages = [{ role: 'user', content: '用一句话介绍你自己' }]
+const chatMessages = [
+  {
+    role: 'user',
+    get content() {
+      return t('proxyUi.samplePrompt')
+    }
+  }
+]
 
 const ENDPOINTS: Endpoint[] = [
   {
     id: 'openai',
     method: 'POST',
     path: '/v1/chat/completions',
-    desc: 'OpenAI 兼容',
+    get desc() {
+      return t('proxyUi.endpointOpenAi')
+    },
     group: 'api',
     auth: 'bearer',
     requestPath: () => '/v1/chat/completions',
@@ -66,13 +75,15 @@ const ENDPOINTS: Endpoint[] = [
     group: 'api',
     auth: 'bearer',
     requestPath: () => '/v1/responses',
-    sample: () => ({ model: props.model, input: '用一句话介绍你自己', stream: false })
+    sample: () => ({ model: props.model, input: t('proxyUi.samplePrompt'), stream: false })
   },
   {
     id: 'messages',
     method: 'POST',
     path: '/v1/messages',
-    desc: 'Claude 兼容',
+    get desc() {
+      return t('proxyUi.endpointClaude')
+    },
     group: 'api',
     auth: 'anthropic',
     requestPath: () => '/v1/messages',
@@ -92,7 +103,9 @@ const ENDPOINTS: Endpoint[] = [
     id: 'count',
     method: 'POST',
     path: '/v1/messages/count_tokens',
-    desc: 'Token 计数',
+    get desc() {
+      return t('proxyUi.endpointCountTokens')
+    },
     group: 'api',
     auth: 'anthropic',
     requestPath: () => '/v1/messages/count_tokens',
@@ -102,7 +115,9 @@ const ENDPOINTS: Endpoint[] = [
     id: 'models',
     method: 'GET',
     path: '/v1/models',
-    desc: '模型列表',
+    get desc() {
+      return t('proxyUi.endpointModels')
+    },
     group: 'api',
     auth: 'bearer',
     requestPath: () => '/v1/models'
@@ -111,17 +126,21 @@ const ENDPOINTS: Endpoint[] = [
     id: 'gemini',
     method: 'POST',
     path: '/v1beta/models/*:generateContent',
-    desc: 'Gemini 兼容',
+    get desc() {
+      return t('proxyUi.endpointGemini')
+    },
     group: 'api',
     auth: 'gemini',
     requestPath: () => `/v1beta/models/${props.model}:generateContent`,
-    sample: () => ({ contents: [{ role: 'user', parts: [{ text: '用一句话介绍你自己' }] }] })
+    sample: () => ({ contents: [{ role: 'user', parts: [{ text: t('proxyUi.samplePrompt') }] }] })
   },
   {
     id: 'gemini-models',
     method: 'GET',
     path: '/v1beta/models',
-    desc: 'Gemini 模型',
+    get desc() {
+      return t('proxyUi.endpointGeminiModels')
+    },
     group: 'api',
     auth: 'gemini',
     requestPath: () => '/v1beta/models'
@@ -130,7 +149,9 @@ const ENDPOINTS: Endpoint[] = [
     id: 'health',
     method: 'GET',
     path: '/health',
-    desc: '健康检查',
+    get desc() {
+      return t('proxyUi.endpointHealth')
+    },
     group: 'api',
     auth: 'none',
     requestPath: () => '/health'
@@ -139,7 +160,9 @@ const ENDPOINTS: Endpoint[] = [
     id: 'admin-stats',
     method: 'GET',
     path: '/admin/stats',
-    desc: '详细统计',
+    get desc() {
+      return t('proxyUi.endpointAdminStats')
+    },
     group: 'admin',
     auth: 'bearer',
     requestPath: () => '/admin/stats'
@@ -148,7 +171,9 @@ const ENDPOINTS: Endpoint[] = [
     id: 'admin-accounts',
     method: 'GET',
     path: '/admin/accounts',
-    desc: '账号列表',
+    get desc() {
+      return t('proxyUi.endpointAdminAccounts')
+    },
     group: 'admin',
     auth: 'bearer',
     requestPath: () => '/admin/accounts'
@@ -157,7 +182,9 @@ const ENDPOINTS: Endpoint[] = [
     id: 'admin-logs',
     method: 'GET',
     path: '/admin/logs',
-    desc: '请求日志',
+    get desc() {
+      return t('proxyUi.endpointAdminLogs')
+    },
     group: 'admin',
     auth: 'bearer',
     requestPath: () => '/admin/logs?limit=20'
@@ -165,8 +192,8 @@ const ENDPOINTS: Endpoint[] = [
 ]
 
 const groups = computed(() => [
-  { title: 'API 端点', items: ENDPOINTS.filter((e) => e.group === 'api') },
-  { title: '管理 API（需要 API Key）', items: ENDPOINTS.filter((e) => e.group === 'admin') }
+  { title: t('proxyUi.apiEndpoints'), items: ENDPOINTS.filter((e) => e.group === 'api') },
+  { title: t('proxyUi.adminApi'), items: ENDPOINTS.filter((e) => e.group === 'admin') }
 ])
 
 // ============ 复制 curl ============
@@ -204,7 +231,7 @@ function curlOf(endpoint: Endpoint, body?: string): string {
 
 function copyCurl(endpoint: Endpoint): void {
   const body = selected.value?.id === endpoint.id ? requestBody.value : undefined
-  copyText(curlOf(endpoint, body), 'curl 命令已复制')
+  copyText(curlOf(endpoint, body), t('proxyUi.curlCopied'))
 }
 
 // ============ 模拟请求 ============
@@ -236,13 +263,13 @@ async function send(endpoint?: Endpoint): Promise<void> {
   if (endpoint) select(endpoint)
   const target = selected.value
   if (!target) return
-  if (!props.running) return void message.warning('本地反代还没启动，先打开上面的开关')
+  if (!props.running) return void message.warning(t('proxyUi.proxyNotRunning'))
 
   if (target.method === 'POST') {
     try {
       JSON.parse(requestBody.value || '{}')
     } catch {
-      return void message.error('请求体不是合法的 JSON')
+      return void message.error(t('proxyUi.invalidJsonBody'))
     }
   }
 
@@ -255,17 +282,13 @@ async function send(endpoint?: Endpoint): Promise<void> {
       path: target.requestPath(),
       body: target.method === 'POST' ? requestBody.value || '{}' : undefined
     })
-    if (!res.success || !res.data) sendError.value = res.error || '请求失败'
+    if (!res.success || !res.data) sendError.value = res.error || t('proxyUi.requestFailed')
     else response.value = res.data
   } finally {
     sending.value = false
   }
 }
 
-/**
- * 显示用的正文。JSON 在主进程里已经格式化好了（必须在截断之前做，见 formatForDisplay），
- * 这里不做解析——截断过的 JSON 解析不了，在这里解析会退回成一整行原文。
- */
 const prettyBody = computed(() => response.value?.body ?? '')
 
 const statusColor = computed(() => {
@@ -289,7 +312,7 @@ const statusColor = computed(() => {
     @cancel="emit('close')"
   >
     <template #title>
-      <span class="title"><ApiOutlined />API 端点</span>
+      <span class="title"><ApiOutlined />{{ $t('proxyUi.apiEndpoints') }}</span>
     </template>
 
     <div class="body">
@@ -313,12 +336,12 @@ const statusColor = computed(() => {
               <span class="muted desc">{{ endpoint.desc }}</span>
             </span>
             <span class="row-actions" @click.stop>
-              <a-tooltip title="复制 curl">
+              <a-tooltip :title="$t('proxyUi.copyCurl')">
                 <a-button type="text" size="small" @click="copyCurl(endpoint)">
                   <template #icon><CopyOutlined /></template>
                 </a-button>
               </a-tooltip>
-              <a-tooltip title="模拟请求">
+              <a-tooltip :title="$t('proxyUi.simulateRequest')">
                 <a-button type="text" size="small" :disabled="sending" @click="send(endpoint)">
                   <template #icon>
                     <LoadingOutlined v-if="sending && selected?.id === endpoint.id" />
@@ -335,7 +358,9 @@ const statusColor = computed(() => {
       <div class="panel">
         <div v-if="!selected" class="placeholder muted">
           <ApiOutlined />
-          点左侧任意端点查看请求，点 <PlayCircleOutlined /> 直接发一次
+          <I18nT keypath="proxyUi.endpointPlaceholder">
+            <template #icon><PlayCircleOutlined /></template>
+          </I18nT>
         </div>
 
         <template v-else>
@@ -344,12 +369,12 @@ const statusColor = computed(() => {
             <span class="mono req-url">{{ baseUrl }}{{ selected.requestPath() }}</span>
             <a-button type="primary" size="small" :loading="sending" @click="send()">
               <template #icon><SendOutlined /></template>
-              发送
+              {{ $t('proxyUi.send') }}
             </a-button>
           </div>
 
           <template v-if="selected.method === 'POST'">
-            <div class="section-title">请求体</div>
+            <div class="section-title">{{ $t('proxyUi.requestBody') }}</div>
             <a-textarea
               v-model:value="requestBody"
               class="mono editor"
@@ -357,17 +382,17 @@ const statusColor = computed(() => {
               spellcheck="false"
             />
           </template>
-          <div v-else class="muted get-hint">GET 请求没有请求体，直接发送即可。</div>
+          <div v-else class="muted get-hint">{{ $t('proxyUi.getNoBody') }}</div>
 
           <div class="section-title">
-            响应
+            {{ $t('proxyUi.response') }}
             <template v-if="response">
               <a-tag :bordered="false" :color="statusColor" class="mini-tag">
                 {{ response.status }} {{ response.statusText }}
               </a-tag>
               <span class="muted">{{ response.durationMs }}ms</span>
               <span v-if="response.contentType" class="muted">· {{ response.contentType.split(';')[0] }}</span>
-              <a-button type="text" size="small" class="copy-resp" @click="copyText(response.raw, response.truncated ? '完整响应已复制' : '响应已复制')">
+              <a-button type="text" size="small" class="copy-resp" @click="copyText(response.raw, response.truncated ? $t('proxyUi.fullResponseCopied') : $t('proxyUi.responseCopied'))">
                 <template #icon><CopyOutlined /></template>
               </a-button>
             </template>
@@ -376,14 +401,14 @@ const statusColor = computed(() => {
             <!-- 和账号 / API Key 测活弹窗同一种加载态：大号转圈在上，说明文字在下 -->
             <div v-if="sending" class="resp-loading">
               <a-spin size="large" />
-              <span class="muted">等待响应…</span>
+              <span class="muted">{{ $t('proxyUi.waitingResponse') }}</span>
             </div>
             <a-alert v-else-if="sendError" type="error" show-icon :message="sendError" />
             <pre v-else-if="response" class="mono resp-body">{{ prettyBody }}</pre>
-            <span v-else class="muted resp-empty">还没有发送</span>
+            <span v-else class="muted resp-empty">{{ $t('proxyUi.notSent') }}</span>
           </div>
           <div v-if="response?.truncated" class="muted trunc">
-            响应太长，只显示了前 100 万字符；右上角复制的是完整内容。
+            {{ $t('proxyUi.responseTruncated') }}
           </div>
         </template>
       </div>

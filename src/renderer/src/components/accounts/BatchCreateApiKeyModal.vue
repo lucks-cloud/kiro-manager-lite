@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
- * 账号批量生成 API Key：每个选中账号一行，点「开始生成」后按顺序逐个生成。
+ * 账号批量生成 API Key：每个选中账号一行，点「开始生成」后按底部设置的并发数生成。
  * 完整 Key 上游只返回一次，生成后可逐个复制、复制全部，或通过批量导入添加到 API Key 管理。
- * 逐个执行与中止见 useBatchRun。
+ * 并发执行与中止见 useBatchRun。
  */
 import { computed, ref } from 'vue'
 import {
@@ -13,14 +13,17 @@ import {
   StopOutlined
 } from '@ant-design/icons-vue'
 import ImportApiKeysModal from '@/components/keys/ImportApiKeysModal.vue'
+import BatchConcurrencyInput from '@/components/common/BatchConcurrencyInput.vue'
 import { useSettingsStore } from '@/stores/settings'
 import { useBatchRun, type BatchRow } from '@/utils/batchRun'
 import { displayEmail } from '@/utils/display'
 import { usePrivacy } from '@/composables/usePrivacy'
 import { toPlain } from '@/utils/ipc'
 import { confirmDanger, copyText } from '@/utils/ui'
-import { applyRefreshedCredentials, randomKeyName } from '@/utils/accountApiKey'
-import type { Account } from '@shared/types'
+import { applyControlResult, randomKeyName } from '@/utils/accountApiKey'
+import { freshAccount } from '@/utils/freshAccount'
+import { t } from '@/i18n'
+import { DEFAULT_SETTINGS, type Account } from '@shared/types'
 
 /** accounts 由调用方按界面顺序传入 */
 const props = defineProps<{ accounts: Account[] }>()
@@ -48,18 +51,21 @@ const { running, aborted, stat, started, start, abort, stopSilently } = useBatch
   rows,
   listRef,
   messageKey: 'batch-apikey-abort',
+  concurrency: () => settingsStore.settings.batchConcurrency || DEFAULT_SETTINGS.batchConcurrency,
   async runOne(row) {
     const name = label.value.trim() || randomKeyName()
-    const res = await window.api.createAccountApiKey(toPlain(row.account), name)
+    // 控制面要未过期的 accessToken，非 IDE 当前账号的 token 多半已过期，按需续一次；续期失败按该行失败处理
+    const account = await freshAccount(row.account)
+    const res = await window.api.createAccountApiKey(toPlain(account), name)
     if (res.success && res.data) {
-      applyRefreshedCredentials(row.account.id, res.data.refreshed)
+      applyControlResult(account, res.data)
       row.state = 'ok'
       row.apiKey = res.data.apiKey
       row.region = res.data.region
       saved.value = false
     } else {
       row.state = 'fail'
-      row.error = res.error || '生成失败'
+      row.error = res.error || t('accountIo.apiKeyCreateFailed')
     }
   }
 })
@@ -80,13 +86,13 @@ function displayKey(key: string): string {
 }
 
 function copyOne(row: Row): void {
-  if (row.apiKey) copyText(row.apiKey, '已复制 API Key')
+  if (row.apiKey) copyText(row.apiKey, t('accountIo.apiKeyCopied'))
 }
 
 /** 复制全部：一行一个，可直接粘到 API Key 管理的批量导入里 */
 function copyAll(): void {
   if (!created.value.length) return
-  copyText(importText.value, `已复制 ${created.value.length} 个 API Key`)
+  copyText(importText.value, t('accountIo.apiKeysCopied', { count: created.value.length }))
   saved.value = true
 }
 
@@ -100,30 +106,30 @@ function close(): void {
   stopSilently()
   if (!created.value.length || saved.value) return void emit('close')
   confirmDanger({
-    title: '还没有保存生成的 API Key，确认关闭？',
-    content: '完整 API Key 关闭后无法再次获取。可以先复制全部，或添加到 API Key 管理。',
-    okText: '仍然关闭',
+    title: t('accountIo.unsavedCloseTitle'),
+    content: t('accountIo.unsavedCloseContent'),
+    okText: t('accountIo.closeAnyway'),
     onOk: () => emit('close')
   })
 }
 </script>
 
 <template>
-  <a-modal :open="true" width="760px" centered :footer="null" :mask-closable="false" @cancel="close">
+  <a-modal :open="true" width="900px" centered :footer="null" :mask-closable="false" @cancel="close">
     <template #title>
-      <span class="title"><KeyOutlined />批量生成 API Key</span>
+      <span class="title"><KeyOutlined />{{ $t('accountIo.batchApiKeyTitle') }}</span>
     </template>
 
     <a-alert
       type="info"
       show-icon
       style="margin-bottom: 12px"
-      message="按列表顺序逐个为账号生成一个 API Key，单个失败不影响后续账号。完整 Key 只显示这一次，生成后请复制或添加到 API Key 管理。"
+      :message="$t('accountIo.batchApiKeyAlert')"
     />
 
     <a-input
       v-model:value="label"
-      placeholder="密钥名称（留空则每个随机生成）"
+      :placeholder="$t('accountIo.apiKeyNamePlaceholder')"
       :maxlength="64"
       :disabled="running"
       allow-clear
@@ -131,13 +137,13 @@ function close(): void {
     />
 
     <div class="summary">
-      <span class="count-text">共 {{ stat.total }} 个账号</span>
-      <a-tag v-if="stat.ok" color="green" :bordered="false">成功 {{ stat.ok }}</a-tag>
-      <a-tag v-if="stat.fail" color="red" :bordered="false">失败 {{ stat.fail }}</a-tag>
-      <a-tag v-if="stat.pending" :bordered="false">未生成 {{ stat.pending }}</a-tag>
+      <span class="count-text">{{ $t('accountIo.totalAccounts', { count: stat.total }) }}</span>
+      <a-tag v-if="stat.ok" color="green" :bordered="false">{{ $t('accountIo.statOk', { count: stat.ok }) }}</a-tag>
+      <a-tag v-if="stat.fail" color="red" :bordered="false">{{ $t('accountIo.statFail', { count: stat.fail }) }}</a-tag>
+      <a-tag v-if="stat.pending" :bordered="false">{{ $t('accountIo.statPending', { count: stat.pending }) }}</a-tag>
       <span class="spacer" />
       <span v-if="running" class="count-text">
-        正在生成 {{ stat.ok + stat.fail + 1 }}/{{ stat.total }}
+        {{ $t('accountIo.generatingProgress', { current: stat.ok + stat.fail + 1, total: stat.total }) }}
       </span>
     </div>
 
@@ -155,16 +161,16 @@ function close(): void {
         </div>
         <div class="row-state">
           <template v-if="row.state === 'pending'">
-            <span class="muted">等待生成</span>
+            <span class="muted">{{ $t('accountIo.rowPending') }}</span>
           </template>
           <template v-else-if="row.state === 'running'">
             <a-spin size="small" />
-            <span class="running-text">生成中</span>
+            <span class="running-text">{{ $t('accountIo.rowRunning') }}</span>
           </template>
           <template v-else-if="row.state === 'ok'">
             <CheckCircleFilled class="ok-icon" />
-            <span class="ok-text">已生成</span>
-            <a-tooltip title="复制 API Key">
+            <span class="ok-text">{{ $t('accountIo.rowDone') }}</span>
+            <a-tooltip :title="$t('accountIo.copyApiKey')">
               <a-button type="text" size="small" @click="copyOne(row)">
                 <template #icon><CopyOutlined /></template>
               </a-button>
@@ -181,17 +187,18 @@ function close(): void {
     <div class="kal-batch-footer">
       <a-button :disabled="!created.length || running" @click="copyAll">
         <template #icon><CopyOutlined /></template>
-        复制全部（{{ created.length }}）
+        {{ $t('accountIo.copyAllCount', { count: created.length }) }}
       </a-button>
       <a-button :disabled="!created.length || running" @click="openImport">
         <template #icon><KeyOutlined /></template>
-        添加到 API Key 管理
+        {{ $t('accountIo.addToApiKeys') }}
       </a-button>
       <span class="spacer" />
-      <a-button @click="close">关闭</a-button>
+      <BatchConcurrencyInput :disabled="running" />
+      <a-button @click="close">{{ $t('common.close') }}</a-button>
       <a-button v-if="running" danger :loading="aborted" @click="abort">
         <template v-if="!aborted" #icon><StopOutlined /></template>
-        {{ aborted ? '正在中止' : '中止' }}
+        {{ aborted ? $t('accountIo.aborting') : $t('accountIo.abort') }}
       </a-button>
       <a-button
         v-else
@@ -200,7 +207,7 @@ function close(): void {
         @click="start"
       >
         <template #icon><KeyOutlined /></template>
-        {{ started && stat.fail ? '重试失败项' : '开始生成' }}
+        {{ started && stat.fail ? $t('accountIo.retryFailedItems') : $t('accountIo.startGenerate') }}
       </a-button>
     </div>
   </a-modal>

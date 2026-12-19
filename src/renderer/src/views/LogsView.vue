@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { uiVisible, visibleSubscription } from '@/utils/visibleInterval'
 import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { message } from 'ant-design-vue'
 import {
@@ -14,7 +15,8 @@ import { formatLogTime } from '@/utils/format'
 import { exportStamp } from '@/utils/transfer'
 import { toPlain } from '@/utils/ipc'
 import { bodyPopupContainer, confirmDanger } from '@/utils/ui'
-import { LOG_LEVELS, type LogEntry, type LogLevel, type LogQuery } from '@shared/types'
+import { LOG_LEVELS, type LogEntry, type LogLevel, type LogQuery, type LogQueryResult } from '@shared/types'
+import { t } from '@/i18n'
 
 /**
  * 单行日志的高度估算值（padding 3 + line-height 16 + padding 3）。
@@ -24,13 +26,13 @@ const ROW_HEIGHT = 22
 /** 新日志到达后的重查节流：高频写入时不必每条都刷界面 */
 const REFRESH_THROTTLE_MS = 700
 
-const TIME_RANGES = [
-  { value: 0, label: '全部时间' },
-  { value: 5 * 60_000, label: '最近 5 分钟' },
-  { value: 60 * 60_000, label: '最近 1 小时' },
-  { value: 6 * 60 * 60_000, label: '最近 6 小时' },
-  { value: 24 * 60 * 60_000, label: '最近 24 小时' }
-]
+const timeRanges = computed(() => [
+  { value: 0, label: t('logs.rangeAll') },
+  { value: 5 * 60_000, label: t('logs.rangeLast5Minutes') },
+  { value: 60 * 60_000, label: t('logs.rangeLastHour') },
+  { value: 6 * 60 * 60_000, label: t('logs.rangeLast6Hours') },
+  { value: 24 * 60 * 60_000, label: t('logs.rangeLast24Hours') }
+])
 
 const LIMITS = [500, 1000, 5000, 20000]
 
@@ -55,11 +57,12 @@ const total = ref(0)
 const counts = ref<Record<LogLevel, number>>({ debug: 0, info: 0, warn: 0, error: 0 })
 const categories = ref<string[]>([])
 const loading = ref(false)
+// 查询中或只更新统计时，不让 VirtualList 因 key 函数变更重建行高索引。
+const logId = (entry: LogEntry): number => entry.id
 
 // 泛型组件拿不到 InstanceType，按暴露出的方法声明即可（与 VirtualGrid 的用法一致）
 const listRef = ref<{
   scrollToBottom: (smooth?: boolean) => void
-  scrollToTop: () => void
 } | null>(null)
 
 /**
@@ -82,8 +85,8 @@ function backToBottom(): void {
 }
 
 const followTip = computed(() => {
-  if (!autoFollow.value) return '已关闭自动跟随，点击开启'
-  return awayFromBottom.value ? '自动跟随已开启，向上翻看时暂停' : '自动跟随最新日志'
+  if (!autoFollow.value) return t('logs.followOff')
+  return awayFromBottom.value ? t('logs.followPaused') : t('logs.followOn')
 })
 
 /** 手动开启跟随时顺带回到底部，否则开了却还停在上面会让人困惑 */
@@ -93,7 +96,7 @@ function toggleFollow(): void {
 }
 
 const categoryOptions = computed(() => [
-  { value: '', label: '全部分类' },
+  { value: '', label: t('logs.allCategories') },
   ...categories.value.map((c) => ({ value: c, label: c }))
 ])
 
@@ -113,16 +116,60 @@ function buildQuery(overrides: Partial<LogQuery> = {}): LogQuery {
   })
 }
 
+/** 先丢弃缓冲区已移除的行和超过显示上限的行，保留未变化的记录。 */
+function mergeEntries(previous: LogEntry[], data: LogQueryResult, max: number, since?: number): LogEntry[] {
+  const added = data.entries
+  if (data.afterId === undefined) return added
+  if (added.length >= max) return added.length === max ? added : added.slice(-max)
+  let start = Math.max(0, previous.length + added.length - max)
+  if (data.firstId !== undefined) {
+    while (start < previous.length && previous[start].id < data.firstId) start++
+  }
+  // 时间乱序可能导致中间行过期时，主进程会直接返回全量快照。
+  if (since !== undefined) {
+    while (start < previous.length && previous[start].at < since) start++
+  }
+  if (!start) return added.length ? previous.concat(added) : previous
+  if (start === previous.length) return added
+  if (!added.length) return previous.slice(start)
+  const kept = previous.length - start
+  const next = new Array<LogEntry>(kept + added.length)
+  for (let i = 0; i < kept; i++) next[i] = previous[start + i]
+  for (let i = 0; i < added.length; i++) next[kept + i] = added[i]
+  return next
+}
+
+let revision = 0
+let cursor: { filter: string; id: number; since?: number } | undefined
 async function refresh(keepPosition = false): Promise<void> {
+  const current = ++revision
+  const query = buildQuery()
+  // 比较用户选择的时长。窗口向前移动时附上上次成功的时间下界，时钟回拨则重取。
+  const { since, ...criteria } = query
+  const filter = JSON.stringify([range.value, criteria])
+  if (keepPosition && cursor && filter === cursor.filter &&
+      (since === undefined || (cursor.since !== undefined && since >= cursor.since))) {
+    query.afterId = cursor.id
+    if (since !== undefined) query.previousSince = cursor.since
+  } else cursor = undefined
   loading.value = true
   try {
-    const res = await window.api.queryLogs(buildQuery())
-    if (!res.success || !res.data) return void message.error(res.error || '读取日志失败')
-    entries.value = res.data.entries
-    matched.value = res.data.matched
-    total.value = res.data.total
-    counts.value = res.data.counts
-    categories.value = res.data.categories
+    const res = await window.api.queryLogs(query)
+    if (current !== revision) return
+    const data = res.data
+    if (!res.success || !data) return void message.error(res.error || t('logs.loadFailed'))
+    if (data.afterId !== undefined && data.afterId !== query.afterId) {
+      cursor = undefined
+      if (query.afterId !== undefined) return await refresh(keepPosition)
+      return void message.error(t('logs.loadFailed'))
+    }
+    entries.value = mergeEntries(entries.value, data, limit.value, since)
+    const id = data.cursor
+    cursor = id !== undefined && Number.isSafeInteger(id) && id > 0 ? { filter, id, since } : undefined
+    matched.value = data.matched
+    total.value = data.total
+    counts.value = data.counts
+    categories.value = data.categories
     /*
      * 贴底跟随的两个前提：手动开关开着，且用户当前就停在底部附近。
      * 用户向上翻看历史时（awayFromBottom）绝不自动滚，否则视图会被新日志
@@ -130,10 +177,10 @@ async function refresh(keepPosition = false): Promise<void> {
      */
     if (!keepPosition || (autoFollow.value && !awayFromBottom.value)) {
       await Promise.resolve()
-      listRef.value?.scrollToBottom()
+      if (current === revision) listRef.value?.scrollToBottom()
     }
   } finally {
-    loading.value = false
+    if (current === revision) loading.value = false
   }
 }
 
@@ -149,12 +196,18 @@ function clearLevels(): void {
 }
 
 async function download(): Promise<void> {
-  const res = await window.api.exportLogs(buildQuery({ limit: undefined }))
-  if (!res.success || !res.data) return void message.error(res.error || '导出失败')
-  if (!res.data.content) return void message.info('当前筛选没有日志可导出')
-  const saved = await window.api.exportToFile(res.data.content, `kiro-logs-${exportStamp()}.log`)
-  if (!saved.success) return void message.error(saved.error || '保存失败')
-  if (saved.data?.saved) message.success('日志已导出')
+  const filename = `kiro-logs-${exportStamp()}.log`
+  const res = await window.api.exportLogs(buildQuery({ limit: undefined }), filename)
+  if (!res.success || !res.data) return void message.error(res.error || t('logs.exportFailed'))
+  if (res.data.saved !== undefined) {
+    if (res.data.empty) message.info(t('logs.exportEmpty'))
+    else if (res.data.saved) message.success(t('logs.exported'))
+    return
+  }
+  if (!res.data.content) return void message.info(t('logs.exportEmpty'))
+  const saved = await window.api.exportToFile(res.data.content, filename)
+  if (!saved.success) return void message.error(saved.error || t('logs.saveFailed'))
+  if (saved.data?.saved) message.success(t('logs.exported'))
 }
 
 /** 模板里访问不到 window，单独包一层 */
@@ -164,14 +217,14 @@ function openLogDir(): void {
 
 function clearAll(): void {
   confirmDanger({
-    title: '清空系统日志',
-    content: '会同时删除磁盘上已归档的日志分片，操作不可撤销。',
-    okText: '清空',
+    title: t('logs.clearTitle'),
+    content: t('logs.clearContent'),
+    okText: t('common.clear'),
     onOk: async () => {
       const res = await window.api.clearLogs()
-      if (!res.success) return void message.error(res.error || '清空失败')
+      if (!res.success) return void message.error(res.error || t('logs.clearFailed'))
       await refresh()
-      message.success('日志已清空')
+      message.success(t('logs.cleared'))
     }
   })
 }
@@ -179,23 +232,34 @@ function clearAll(): void {
 // 筛选条件变化即重查；输入框改动也走这里，antd 的 allow-clear 同样能触发
 watch([keyword, levels, category, range, limit], () => void refresh())
 
-let offAppend: (() => void) | undefined
+let offVisibility: (() => void) | undefined
 let throttleTimer: ReturnType<typeof setTimeout> | null = null
 
+function resumeLogs(): void {
+  if (uiVisible()) void refresh(true)
+}
+
 onMounted(() => {
-  void refresh()
-  offAppend = window.api.onLogAppended(() => {
-    if (throttleTimer) return
-    throttleTimer = setTimeout(() => {
+  offVisibility = visibleSubscription(() => {
+    const off = window.api.onLogAppended(() => {
+      if (throttleTimer) return
+      throttleTimer = setTimeout(() => {
+        throttleTimer = null
+        resumeLogs()
+      }, REFRESH_THROTTLE_MS)
+    })
+    return () => {
+      off()
+      if (throttleTimer) clearTimeout(throttleTimer)
       throttleTimer = null
-      void refresh(true)
-    }, REFRESH_THROTTLE_MS)
-  })
+    }
+  }, resumeLogs)
+  void refresh()
 })
 
 onUnmounted(() => {
-  offAppend?.()
-  if (throttleTimer) clearTimeout(throttleTimer)
+  offVisibility?.()
+  ++revision
 })
 </script>
 
@@ -205,7 +269,7 @@ onUnmounted(() => {
       <a-input
         v-model:value="keyword"
         allow-clear
-        placeholder="按消息、分类搜索…"
+        :placeholder="$t('logs.searchPlaceholder')"
         class="search-input"
       >
         <template #prefix><SearchOutlined /></template>
@@ -214,7 +278,7 @@ onUnmounted(() => {
       <!-- 尺寸不显式指定，跟随全局 component-size="large"，与搜索框保持一致 -->
       <a-select
         v-model:value="range"
-        :options="TIME_RANGES"
+        :options="timeRanges"
         style="width: 160px"
         :get-popup-container="bodyPopupContainer"
       />
@@ -229,12 +293,17 @@ onUnmounted(() => {
         v-model:value="limit"
         style="width: 110px"
         :get-popup-container="bodyPopupContainer"
-        :options="LIMITS.map((n) => ({ value: n, label: n >= 1000 ? `${n / 1000}K 行` : `${n} 行` }))"
+        :options="
+          LIMITS.map((n) => ({
+            value: n,
+            label: n >= 1000 ? $t('logs.limitRowsK', { n: n / 1000 }) : $t('logs.limitRows', { n })
+          }))
+        "
       />
 
       <div class="level-chips">
         <button class="chip" :class="{ on: levels.length === 0 }" @click="clearLevels">
-          全部 {{ total }}
+          {{ $t('logs.allLevels', { count: total }) }}
         </button>
         <button
           v-for="level in LOG_LEVELS"
@@ -258,22 +327,22 @@ onUnmounted(() => {
             <template #icon><VerticalAlignBottomOutlined /></template>
           </a-button>
         </a-tooltip>
-        <a-tooltip title="刷新">
+        <a-tooltip :title="$t('common.refresh')">
           <a-button :loading="loading" @click="refresh()">
             <template #icon><SyncOutlined /></template>
           </a-button>
         </a-tooltip>
-        <a-tooltip title="下载当前筛选结果">
+        <a-tooltip :title="$t('logs.downloadFiltered')">
           <a-button @click="download">
             <template #icon><DownloadOutlined /></template>
           </a-button>
         </a-tooltip>
-        <a-tooltip title="打开日志目录">
+        <a-tooltip :title="$t('logs.openLogDir')">
           <a-button @click="openLogDir">
             <template #icon><FolderOpenOutlined /></template>
           </a-button>
         </a-tooltip>
-        <a-tooltip title="清空日志">
+        <a-tooltip :title="$t('logs.clearLogs')">
           <a-button danger @click="clearAll">
             <template #icon><ClearOutlined /></template>
           </a-button>
@@ -282,8 +351,8 @@ onUnmounted(() => {
     </div>
 
     <div class="logs-meta muted">
-      命中 {{ matched }} 条，显示最新 {{ entries.length }} 条
-      <template v-if="matched > entries.length">（可调整右上角行数上限）</template>
+      {{ $t('logs.meta', { matched, shown: entries.length }) }}
+      <template v-if="matched > entries.length">{{ $t('logs.metaLimitHint') }}</template>
     </div>
 
     <div class="logs-body">
@@ -291,8 +360,7 @@ onUnmounted(() => {
         ref="listRef"
         :items="entries"
         :row-height="ROW_HEIGHT"
-        dynamic-height
-        :item-key="(item: LogEntry) => item.id"
+        :item-key="logId"
         @scroll-state="onScrollState"
       >
         <template #default="{ item }">
@@ -306,7 +374,7 @@ onUnmounted(() => {
       </VirtualList>
 
       <div v-if="!entries.length" class="logs-empty muted">
-        {{ total ? '当前筛选没有匹配的日志' : '暂时还没有日志' }}
+        {{ total ? $t('logs.noMatch') : $t('logs.empty') }}
       </div>
 
       <!-- 向上翻看时才出现：提示已暂停跟随，点一下回到最新 -->
@@ -318,7 +386,7 @@ onUnmounted(() => {
           @click="backToBottom"
         >
           <VerticalAlignBottomOutlined class="bb-icon" />
-          <span class="bb-text">回到最新</span>
+          <span class="bb-text">{{ $t('logs.backToLatest') }}</span>
         </button>
       </Transition>
     </div>

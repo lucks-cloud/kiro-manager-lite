@@ -9,9 +9,9 @@ import {
   ExportOutlined,
   ThunderboltOutlined
 } from '@ant-design/icons-vue'
-import { useSettingsStore } from '@/stores/settings'
 import { usePrivacy } from '@/composables/usePrivacy'
 import { displayKey as maskedKey } from '@/utils/display'
+import { I18nT, t } from '@/i18n'
 import type { KiroCliEnvStatus } from '@shared/types'
 
 const props = defineProps<{
@@ -23,7 +23,6 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ (e: 'update:open', value: boolean): void }>()
 
-const settingsStore = useSettingsStore()
 const { maskKey } = usePrivacy()
 const DOC_URL = 'https://kiro.dev/docs/getting-started/authentication/#use-the-api-key'
 
@@ -52,11 +51,11 @@ async function writeEnv(): Promise<void> {
   const res = await window.api.writeKiroCliEnv(props.apiKey)
   busy.value = ''
   if (!res.success || !res.data) {
-    message.error(`写入失败：${res.error || '未知错误'}`)
+    message.error(t('keysUi.cliWriteFailed', { error: res.error || t('keysUi.unknownError') }))
     return
   }
   env.value = res.data
-  message.success('已写入，新开一个终端即可直接使用 kiro-cli')
+  message.success(t('keysUi.cliWrittenDone'))
 }
 
 async function removeEnv(): Promise<void> {
@@ -64,11 +63,11 @@ async function removeEnv(): Promise<void> {
   const res = await window.api.removeKiroCliEnv()
   busy.value = ''
   if (!res.success || !res.data) {
-    message.error(`移除失败：${res.error || '未知错误'}`)
+    message.error(t('keysUi.cliRemoveFailed', { error: res.error || t('keysUi.unknownError') }))
     return
   }
   env.value = res.data
-  message.success('已移除 KIRO_API_KEY')
+  message.success(t('keysUi.cliRemoved'))
 }
 
 // ============ 手动设置 ============
@@ -113,17 +112,25 @@ function command(key: string, kind: Shell): string {
 
 /** 每种写法写到了哪里、怎么撤掉 */
 const SHELL_HINT: Record<Shell, string> = {
-  zsh: '追加到 ~/.zshrc（macOS 默认终端）。撤销：删掉 ~/.zshrc 里这一行',
-  bash: '追加到 ~/.bashrc（多数 Linux 发行版默认终端）。撤销：删掉 ~/.bashrc 里这一行',
-  powershell: '写入 Windows 用户环境变量，PowerShell 与 cmd 都能读到。撤销：把第一行的 Key 换成 $null 再执行',
-  cmd: '写入 Windows 用户环境变量，cmd 与 PowerShell 都能读到。撤销：在「编辑账户的环境变量」里删掉 KIRO_API_KEY'
+  get zsh() {
+    return t('keysUi.cliHintZsh')
+  },
+  get bash() {
+    return t('keysUi.cliHintBash')
+  },
+  get powershell() {
+    return t('keysUi.cliHintPowershell')
+  },
+  get cmd() {
+    return t('keysUi.cliHintCmd')
+  }
 }
 
 const shown = computed(() => command(props.displayKey, shell.value))
 
 function copyCommand(): void {
   window.api.writeClipboard(command(props.apiKey, shell.value))
-  message.success('命令已复制（含完整 API Key）')
+  message.success(t('keysUi.cliCommandCopied'))
 }
 
 function openDoc(): void {
@@ -134,25 +141,27 @@ function openDoc(): void {
 <template>
   <a-modal
     :open="open"
-    title="用 API Key 连接 Kiro CLI"
+    :title="$t('keysUi.cliTitle')"
     centered
     :width="640"
     :footer="null"
     @cancel="emit('update:open', false)"
   >
     <p class="lead">
-      Kiro CLI 读取环境变量 <code>KIRO_API_KEY</code> 登录，不用浏览器，适合 CI/CD 与自动化脚本。
+      <I18nT keypath="keysUi.cliLead">
+        <template #env><code>KIRO_API_KEY</code></template>
+      </I18nT>
     </p>
 
     <!-- 一键写入：写到新开终端会自动读取的位置 -->
     <section class="block">
       <div class="block-head">
-        <span class="block-title">一键写入</span>
+        <span class="block-title">{{ $t('keysUi.cliAutoTitle') }}</span>
         <span class="muted">
           {{
             isWindows
-              ? '写入 Windows 用户环境变量，PowerShell、cmd 新开的窗口都能用'
-              : '写入终端启动文件（zsh / bash / fish），新开的终端窗口都能用'
+              ? $t('keysUi.cliAutoDescWindows')
+              : $t('keysUi.cliAutoDescUnix')
           }}
         </span>
       </div>
@@ -160,12 +169,16 @@ function openDoc(): void {
       <div class="env-state">
         <template v-if="writtenThis">
           <CheckCircleFilled class="ok" />
-          <span>已写入这个 Key</span>
+          <span>{{ $t('keysUi.cliWrittenThis') }}</span>
         </template>
         <template v-else-if="writtenOther">
-          <span class="warn">当前写着另一个 Key：<span class="mono">{{ otherLabel }}</span></span>
+          <span class="warn">
+            <I18nT keypath="keysUi.cliWrittenOther">
+              <template #key><span class="mono">{{ otherLabel }}</span></template>
+            </I18nT>
+          </span>
         </template>
-        <span v-else class="muted">尚未写入</span>
+        <span v-else class="muted">{{ $t('keysUi.cliNotWritten') }}</span>
       </div>
       <div v-if="env?.locations.length" class="locations muted">
         <div v-for="loc in env.locations" :key="loc" class="mono">{{ loc }}</div>
@@ -179,7 +192,7 @@ function openDoc(): void {
           @click="writeEnv"
         >
           <template #icon><ThunderboltOutlined /></template>
-          {{ writtenOther ? '改为这个 Key' : '写入' }}
+          {{ writtenOther ? $t('keysUi.cliReplace') : $t('keysUi.cliWrite') }}
         </a-button>
         <a-button
           v-if="env?.managed"
@@ -189,31 +202,26 @@ function openDoc(): void {
           @click="removeEnv"
         >
           <template #icon><DeleteOutlined /></template>
-          移除
+          {{ $t('keysUi.cliRemove') }}
         </a-button>
       </a-space>
       <div class="hint muted">
-        已经开着的终端不会自动生效，要新开一个；
-        {{
-          isWindows
-            ? '从已运行的 VS Code 等编辑器里开的终端，要先重启编辑器。'
-            : '或者在当前终端执行 source ~/.zshrc（bash 为 ~/.bashrc）。'
-        }}
+        {{ isWindows ? $t('keysUi.cliReopenHintWindows') : $t('keysUi.cliReopenHintUnix') }}
       </div>
     </section>
 
     <!-- 手动设置：只在当前终端窗口生效，不改任何文件 -->
     <section class="block">
       <div class="block-head">
-        <span class="block-title">手动设置</span>
-        <span class="muted">复制到终端执行一次，以后新开的终端也都生效</span>
+        <span class="block-title">{{ $t('keysUi.cliManualTitle') }}</span>
+        <span class="muted">{{ $t('keysUi.cliManualDesc') }}</span>
       </div>
       <a-segmented
         v-model:value="shell"
         size="small"
         :options="[
-          { label: 'macOS（zsh）', value: 'zsh' },
-          { label: 'Linux（bash）', value: 'bash' },
+          { label: $t('keysUi.cliShellZsh'), value: 'zsh' },
+          { label: $t('keysUi.cliShellBash'), value: 'bash' },
           { label: 'PowerShell', value: 'powershell' },
           { label: 'cmd', value: 'cmd' }
         ]"
@@ -222,28 +230,34 @@ function openDoc(): void {
         <pre class="mono">{{ shown }}</pre>
         <a-button size="small" class="cmd-copy" @click="copyCommand">
           <template #icon><CopyOutlined /></template>
-          复制
+          {{ $t('common.copy') }}
         </a-button>
       </div>
       <div class="hint muted">{{ SHELL_HINT[shell] }}</div>
     </section>
 
     <ul class="notes muted">
-      <li>API Key 只支持非交互模式（<code>kiro-cli chat --no-interactive</code>），交互对话仍需浏览器登录</li>
       <li>
-        已经用 <code>kiro-cli login</code> 登录过时，CLI 优先用登录会话，不会用这个 Key；
-        可运行 <code>kiro-cli whoami</code> 查看当前生效的方式
+        <I18nT keypath="keysUi.cliNoteNonInteractive">
+          <template #cmd><code>kiro-cli chat --no-interactive</code></template>
+        </I18nT>
       </li>
-      <li>仅 Kiro Pro、Pro+、Pro Max、Power 订阅可用，消耗的是该订阅的积分</li>
-      <li>Key 以明文保存在上述位置，是长期有效的凭证，别提交到代码仓库；泄露后请到 Kiro 网页控制台撤销</li>
+      <li>
+        <I18nT keypath="keysUi.cliNoteLoggedIn">
+          <template #login><code>kiro-cli login</code></template>
+          <template #whoami><code>kiro-cli whoami</code></template>
+        </I18nT>
+      </li>
+      <li>{{ $t('keysUi.cliNotePlans') }}</li>
+      <li>{{ $t('keysUi.cliNotePlaintext') }}</li>
     </ul>
 
     <div class="footer">
       <a-button type="link" size="small" class="doc-link" @click="openDoc">
         <template #icon><ExportOutlined /></template>
-        查看 Kiro 官方文档
+        {{ $t('keysUi.cliViewDocs') }}
       </a-button>
-      <a-button @click="emit('update:open', false)">关闭</a-button>
+      <a-button @click="emit('update:open', false)">{{ $t('common.close') }}</a-button>
     </div>
   </a-modal>
 </template>

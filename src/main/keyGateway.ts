@@ -20,10 +20,14 @@ import {
   normalizeRetryStatuses,
   retryStatusLabel
 } from '../shared/retryPolicy'
-import { parseModelEffort } from '../shared/modelSchema'
-import type { BonusUsage, KeyModelInfo } from '../shared/types'
+import { keyRequestId, sharePendingQueries } from './keyRequests'
+import type { BonusUsage } from '../shared/types'
 import { clearRpmWindows, createUsageCollector, recordRequest, recordResponse } from './gatewayStats'
 import { recordOutbound } from './outboundLog'
+import { importOperation } from './cloud'
+import { gatewayConnection, httpRequest } from './net'
+import { getApiKeyPortalUsage } from './kiroApi'
+import { t } from './i18n'
 
 const HEALTH_PATH = '/__kiro_key_health'
 const HEALTH_MARKER = 'kiro-manager-key-ok'
@@ -195,6 +199,15 @@ function isChatPath(cleanPath: string): boolean {
   return isResponsesPath(cleanPath) || /generateAssistantResponse|SendMessage|converse/i.test(cleanPath)
 }
 
+/**
+ * Kiro 1.0.4xx 的对话改走 awsJson 1.0：路径固定是 POST /，操作名放在请求头
+ * x-amz-target: KiroRuntimeService.GenerateAssistantResponse（1.0.437 抓包实测）。
+ * 只看路径的话这类请求一律被当成辅助请求，自动续接和积分统计都不会生效。
+ */
+function isChatTarget(amzTarget: string): boolean {
+  return /\.(GenerateAssistantResponse|SendMessageStreaming|SendMessage|Converse)$/i.test(amzTarget)
+}
+
 /** CreateResponse 的路径：kiro-agent 用 new URL('/v1/responses', krsEndpoint) 拼出，不带查询串 */
 function isResponsesPath(cleanPath: string): boolean {
   return /^\/v1\/responses\/?$/i.test(cleanPath)
@@ -293,13 +306,16 @@ function injectAuthHeaders(
 }
 
 // ---------------------------------------------------------------------------
-// 直连 API 调用（测活 / 拉模型 / 查用量）
+// 网关 CPS 只将模型请求送往云端，用量请求保持原有直连。
+// API Key 页自己的用量同步与模型列表走 net.ts（见 fetchUsageRaw / listApiKeyModels）。
 // ---------------------------------------------------------------------------
 interface ApiResponse {
   statusCode: number
   body: string
 }
-function apiGet(base: string, urlPath: string, key: string): Promise<ApiResponse> {
+const queryCps = sharePendingQueries<ApiResponse>()
+
+function apiGet(base: string, urlPath: string, key: string, operation?: 'models'): Promise<ApiResponse> {
   return new Promise((resolve, reject) => {
     let target: URL
     try {
@@ -312,6 +328,7 @@ function apiGet(base: string, urlPath: string, key: string): Promise<ApiResponse
       {
         method: 'GET',
         hostname: target.hostname,
+        createConnection: gatewayConnection(target.hostname, operation),
         port: 443,
         path: target.pathname + target.search,
         headers: {
@@ -335,43 +352,88 @@ function apiGet(base: string, urlPath: string, key: string): Promise<ApiResponse
   })
 }
 
-interface FetchedModels {
-  defaultModel: string
-  models: KeyModelInfo[]
+// ---------------------------------------------------------------------------
+// API Key 用量查询（API Key 页的同步、自动刷新）
+//
+// 日常用量查询跟随本机网络代理。添加和导入时使用对应的验证链路。
+// 三个接口实测都认 ksk_，返回同一份用量（设置 → API Key 刷新 → 用量接口）：
+//   management  管理面 Get-Usage-Limits，Kiro IDE 的 API Key 模式用的就是它（默认）
+//   rest        Amazon Q getUsageLimits：必须带 tokentype: API_KEY，且只能打 Key 所在区域
+//   cbor        网页门户 GetUserUsageAndLimits：与账号的 CBOR 用量接口同一个
+// REST / CBOR 遇到 400 / 401 / 403 时回退管理面再查一次：否则换个接口就可能把正常的 Key
+// 判成凭证失效，而凭证失效的 Key 在全量与自动刷新里会被跳过，不手动刷新就一直停着。
+// ---------------------------------------------------------------------------
+
+/** isEmailRequired=true 时上游会在 userInfo.email 里带上该 Key 绑定的注册邮箱 */
+const USAGE_QUERY = 'origin=AI_EDITOR&resourceType=AGENTIC_REQUEST&isEmailRequired=true'
+
+let keyUsageApiType: 'management' | 'rest' | 'cbor' = 'management'
+export function getKeyUsageApiType(): typeof keyUsageApiType {
+  return keyUsageApiType
 }
-export async function fetchModels(region: string, key: string): Promise<FetchedModels> {
-  const res = await apiGet(managementBase(region), '/List-Available-Models?origin=AI_EDITOR&maxResults=200', key)
-  if (res.statusCode < 200 || res.statusCode >= 300) {
-    throw new Error('HTTP ' + res.statusCode + ': ' + res.body.slice(0, 200))
-  }
-  const data = JSON.parse(res.body)
-  const rawModels = Array.isArray(data.models) ? [...data.models] : []
-  const defaultModel = data?.defaultModel
-  if (defaultModel?.modelId && !rawModels.some((model) => model?.modelId === defaultModel.modelId)) {
-    rawModels.unshift(defaultModel)
-  }
-  return {
-    defaultModel: defaultModel?.modelId || '',
-    models: rawModels.map((m: Record<string, unknown>) => ({
-      id: m.modelId as string,
-      name: m.modelName as string,
-      rate: m.rateMultiplier as number,
-      // 推理档位藏在这份 JSON Schema 里，路径与枚举按模型不同，见 shared/modelSchema
-      effort: parseModelEffort(m.additionalModelRequestFieldsSchema)
-    }))
-  }
+export function setKeyUsageApiType(type: 'management' | 'rest' | 'cbor'): void {
+  keyUsageApiType = type === 'rest' || type === 'cbor' ? type : 'management'
 }
+
+async function getUsageJson(url: string, headers: Record<string, string>): Promise<Record<string, unknown>> {
+  const res = await httpRequest(url, { cloud: importOperation(), headers, timeoutMs: 30_000 })
+  const body = await res.text()
+  if (!res.ok) throw new Error('HTTP ' + res.status + ': ' + body.slice(0, 200))
+  return JSON.parse(body)
+}
+
+function managementUsage(region: string, key: string): Promise<Record<string, unknown>> {
+  return getUsageJson(`${managementBase(region)}/Get-Usage-Limits?${USAGE_QUERY}`, {
+    Accept: 'application/json',
+    Authorization: 'Bearer ' + key,
+    tokentype: 'API_KEY',
+    'x-amzn-kiro-agent-mode': 'vibe',
+    'user-agent': kiroUserAgent()
+  })
+}
+
+function restUsage(region: string, key: string): Promise<Record<string, unknown>> {
+  return getUsageJson(`https://q.${region}.amazonaws.com/getUsageLimits?${USAGE_QUERY}`, {
+    Accept: 'application/json',
+    Authorization: 'Bearer ' + key,
+    tokentype: 'API_KEY',
+    'User-Agent': kiroUserAgent(),
+    'x-amz-user-agent': kiroAmzUserAgent()
+  })
+}
+
+/** CBOR 解出来的时间是 Date 对象，转成与 JSON 接口相同的秒级时间戳，后面的解析逻辑就能共用 */
+function datesToEpochSeconds(value: unknown): unknown {
+  if (value instanceof Date) return value.getTime() / 1000
+  if (Array.isArray(value)) return value.map(datesToEpochSeconds)
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, datesToEpochSeconds(v)]))
+  }
+  return value
+}
+
+async function cborUsage(key: string): Promise<Record<string, unknown>> {
+  const data = datesToEpochSeconds(await getApiKeyPortalUsage(key)) as Record<string, unknown>
+  // 门户比 JSON 接口多一条 SANDBOX_RUNTIME（单位是秒），合计积分时会被一起累加，只留积分那条
+  if (Array.isArray(data.usageBreakdownList)) {
+    data.usageBreakdownList = (data.usageBreakdownList as Record<string, unknown>[]).filter(
+      (b) => !b?.resourceType || b.resourceType === 'CREDIT'
+    )
+  }
+  return data
+}
+
 async function fetchUsageRaw(region: string, key: string): Promise<Record<string, unknown>> {
-  const res = await apiGet(
-    managementBase(region),
-    // isEmailRequired=true 时上游会在 userInfo.email 里带上该 Key 绑定的注册邮箱
-    '/Get-Usage-Limits?origin=AI_EDITOR&resourceType=AGENTIC_REQUEST&isEmailRequired=true',
-    key
-  )
-  if (res.statusCode < 200 || res.statusCode >= 300) {
-    throw new Error('HTTP ' + res.statusCode + ': ' + res.body.slice(0, 200))
+  const type = keyUsageApiType
+  if (type === 'management') return managementUsage(region, key)
+  try {
+    return type === 'rest' ? await restUsage(region, key) : await cborUsage(key)
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e)
+    if (!/^HTTP (400|401|403)\b/.test(msg)) throw e
+    log('warn', `[KeyGateway] ${type.toUpperCase()} 用量接口失败（${msg.slice(0, 120)}），改用管理接口：${maskKey(key)}`)
+    return managementUsage(region, key)
   }
-  return JSON.parse(res.body)
 }
 
 function pickNum(obj: Record<string, unknown> | null, keys: string[]): number | null {
@@ -590,7 +652,11 @@ function forwardGeneric(
     if (bodyBuf.length) headers['content-length'] = String(Buffer.byteLength(bodyBuf))
     const keyTag = 'key (' + maskKey(credential.key) + ')'
     const cleanPath = (req.url || '').split('?')[0]
-    const chat = isChatPath(cleanPath)
+    const amzTarget = String(req.headers['x-amz-target'] || '')
+    const chat = isChatPath(cleanPath) || isChatTarget(amzTarget)
+    const models = /\/list-?available-?models\/?$/i.test(cleanPath) || /\.ListAvailableModels$/i.test(amzTarget)
+    // awsJson 请求的路径都是 /，日志里换成操作名才看得出是哪个接口
+    const opLabel = cleanPath === '/' && amzTarget ? `${cleanPath} ${amzTarget}` : cleanPath
 
     /*
      * IDE 中途取消（关掉对话、切走）时要把上游请求一起断掉：
@@ -618,8 +684,8 @@ function forwardGeneric(
       const startedAt = Date.now()
       log(
         'info',
-        `[KeyGateway] -> [${label}] ${keyTag} ${req.method} ${cleanPath} region=${region}` +
-          (n > 1 ? ` (第 ${n} 次尝试)` : '')
+        `[KeyGateway] -> [${label}] ${keyTag} ${req.method} ${opLabel} region=${region}` +
+          (n > 1 ? ` (第 ${n} 次尝试)` : '') // i18n-ignore：日志续行
       )
 
       // 到这里凭证已经注入即将发往上游，记录本次真实转发使用的不可变快照。
@@ -630,6 +696,7 @@ function forwardGeneric(
         {
           method: req.method,
           hostname: target.hostname,
+          createConnection: gatewayConnection(target.hostname, chat ? 'chat' : models ? 'models' : undefined),
           port: 443,
           path: target.pathname + target.search,
           headers,
@@ -657,8 +724,8 @@ function forwardGeneric(
                 if (mayRetry && isRetryableResponse(status, reason) && n < maxAttempts) {
                   log(
                     'warn',
-                    `[KeyGateway] <- [${label}] ${keyTag} ${cleanPath} ${tag}，` +
-                      `${retryDelayMs}ms 后重试（${n}/${maxAttempts}）` +
+                    `[KeyGateway] <- [${label}] ${keyTag} ${opLabel} ${tag}，` +
+                      `${retryDelayMs}ms 后重试（${n}/${maxAttempts}）` + // i18n-ignore：日志续行
                       (detail ? ` — ${detail}` : '')
                   )
                   // 这次尝试确实失败了，要计入统计：否则 recordRequest 已经把
@@ -671,8 +738,8 @@ function forwardGeneric(
 
                 log(
                   'warn',
-                  `[KeyGateway] <- [${label}] ${keyTag} ${cleanPath} ${tag}` +
-                    (mayRetry && n > 1 ? `，已重试 ${n - 1} 次仍失败` : '') +
+                  `[KeyGateway] <- [${label}] ${keyTag} ${opLabel} ${tag}` +
+                    (mayRetry && n > 1 ? `，已重试 ${n - 1} 次仍失败` : '') + // i18n-ignore：日志续行
                     (detail ? ` — ${detail}` : '')
                 )
                 // 透传缓冲下来的响应体：content-length 需与实际长度一致
@@ -784,7 +851,7 @@ function preflight(
     return null
   }
   const credential = getCredential()
-  if (!credential) sendMessage(res, 401, 'Key 网关：未配置 API Key')
+  if (!credential) sendMessage(res, 401, t('kiro.gatewayNoApiKey'))
   return credential
 }
 
@@ -824,7 +891,10 @@ function makeCpsHandler(getCredential: KeyProvider, getRegion: RegionProvider): 
         : '/Get-Usage-Limits?origin=AI_EDITOR&resourceType=AGENTIC_REQUEST'
       const label = isModels ? 'ListAvailableModels' : 'GetUsageLimits'
       recordForwarded(credential)
-      apiGet(managementBase(region), upPath, credential.key)
+      // IDE 短时间内可能从多个入口并发读取同一列表。CPS 与应用内查询的参数、网络路径不同，单独合并。
+      queryCps(keyRequestId(credential.key, region, upPath), () =>
+        apiGet(managementBase(region), upPath, credential.key, isModels ? 'models' : undefined)
+      )
         .then((r) => {
           const okStatus = r.statusCode >= 200 && r.statusCode < 300
           log('info', `[KeyGateway] <- [CPS] ${label} HTTP ${r.statusCode}`)
@@ -863,8 +933,8 @@ class ProxyServer {
           /* ignore */
         }
         const detail = error.code === 'EADDRINUSE'
-          ? `端口 ${this.port} 已被其它程序或本地网关占用`
-          : `${this.label} 监听失败：${error.message}`
+          ? t('kiro.gatewayPortInUse', { port: this.port })
+          : t('kiro.gatewayListenFailed', { label: this.label, error: error.message })
         log('error', `[KeyGateway] ${detail}`)
         reject(new Error(detail))
       }
@@ -887,13 +957,15 @@ class ProxyServer {
   }
 
   stop(): void {
-    if (!this.server) return
-    try {
-      this.server.close()
-    } catch {
-      /* ignore */
-    }
+    const server = this.server
+    if (!server) return
     this.server = null
+    // 停止接收新连接，让已发送的请求正常完成。
+    try {
+      server.close()
+    } catch {
+      log('warn', '[KeyGateway] Server close failed')
+    }
   }
 }
 
@@ -914,7 +986,7 @@ export async function startGateway(
   getRegion: RegionProvider,
   onObservationChanged?: ObservationChanged
 ): Promise<void> {
-  if (krsPort === cpsPort) throw new Error('KRS 与 CPS 端口不能相同')
+  if (krsPort === cpsPort) throw new Error(t('kiro.portsMustDiffer'))
   if (gatewayRunning() && krsServer?.port === krsPort && cpsServer?.port === cpsPort) return
   stopGateway()
   clearObservation()
