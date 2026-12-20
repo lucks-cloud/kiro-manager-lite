@@ -6,6 +6,7 @@
 import { errorMessage } from '../shared/errors'
 import { groupIdsOf, isTrashed, type Groupable, type Trashable } from '../shared/itemGroups'
 import { jsonOf, takeFrames } from './eventStream'
+import { decodeChatEvent, KiroChatRefusal, type KiroRefusalCode } from './kiroChatEvent'
 import {
   apiKeyChatEndpoint,
   apiKeyHeaders,
@@ -95,7 +96,8 @@ interface UpstreamResult {
 class UpstreamError extends Error {
   constructor(
     message: string,
-    readonly status?: number
+    readonly status?: number,
+    readonly code?: KiroRefusalCode
   ) {
     super(message)
   }
@@ -537,15 +539,13 @@ async function parseStream(
     buffer = rest
 
     for (const frame of frames) {
-      const data = jsonOf(frame.payload)
-      const messageType = frame.headers[':message-type']
+      const raw = jsonOf(frame.payload)
+      const data = decodeChatEvent(frame, raw)
       const eventType = frame.headers[':event-type']
 
-      if (messageType === 'exception' || frame.headers[':exception-type']) {
-        const kind = frame.headers[':exception-type'] || 'Exception'
-        const detail = typeof data.message === 'string' ? data.message : ''
+      if (data instanceof Error) {
         await reader.cancel().catch(() => undefined)
-        throw new UpstreamError(`${kind}${detail ? `: ${detail}` : ''}`)
+        throw data
       }
 
       // 以最后一次回报为准：同一个请求里各事件报的应当一致，这样即使只有个别事件带它也能拿到
@@ -558,14 +558,12 @@ async function parseStream(
             callbacks.onText(data.content)
           }
           break
-        case 'reasoningContentEvent': {
-          const holder = (data.reasoningContentEvent ?? data) as { text?: unknown }
-          if (typeof holder.text === 'string' && holder.text) {
+        case 'reasoningContentEvent':
+          if (typeof data.text === 'string' && data.text) {
             sawOutput = true
-            callbacks.onThinking(holder.text)
+            callbacks.onThinking(data.text)
           }
           break
-        }
         case 'toolUseEvent':
           assembler.push(data)
           break
@@ -590,6 +588,7 @@ async function parseStream(
     }
   }
 
+  if (buffer.length) throw new UpstreamError(t('kiro.chatInvalidStream'))
   assembler.flushAll()
   return {
     stopReason,
@@ -824,11 +823,15 @@ async function attemptOnce(
         options.onEndpoint?.(new URL(endpoint.url).host)
         const outcome = await parseStream(res.body, options.modelId, options.toolNameMap, callbacks)
         if (!outcome.sawOutput) {
-          throw new UpstreamError(t('proxy.upstreamEmptyResponse'))
+          throw new UpstreamError(t('kiro.chatEmptyResponse'))
         }
         return { ok: true, endpoint: endpoint.name, outcome }
       } catch (error) {
         if (aborted(options.signal)) throw new UpstreamError(t('proxy.clientDisconnected'), 499)
+        // 直接结束整次请求，避免把模型限制当成凭据失效并轮换端点、profileArn 或账号。
+        if (error instanceof KiroChatRefusal) {
+          throw new UpstreamError(error.message, error.code === 'model_temporarily_restricted' ? 403 : 400, error.code)
+        }
         const err = error instanceof UpstreamError ? error : new UpstreamError(errorMessage(error))
         // 已经写给客户端了，任何重试都会让回复错乱
         if (!options.canRetry()) throw err

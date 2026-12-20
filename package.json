@@ -1,16 +1,17 @@
 {
   "name": "kiro-account-lite",
-  "version": "1.0.54",
+  "version": "1.0.55",
   "description": "Kiro Manager Lite - Kiro 多账号管理器轻量版",
   "main": "./out/main/index.js",
   "author": "kiro-account-lite",
   "license": "AGPL-3.0",
   "private": true,
   "scripts": {
-    "predev": "node -e \"process.platform==='darwin'&&require('child_process').spawnSync('sh',['scripts/dev-register-kiro-scheme.sh'],{stdio:'inherit'})\"",
+    "predev": "install-electron && node -e \"process.platform==='darwin'&&require('child_process').spawnSync('sh',['scripts/dev-register-kiro-scheme.sh'],{stdio:'inherit'})\"",
     "dev": "electron-vite dev",
     "check:renderer": "node scripts/check-renderer.mjs",
     "check:imports": "node scripts/check-imports.mjs",
+    "prestart": "install-electron",
     "start": "electron-vite preview",
     "build": "npm run check:renderer && npm run typecheck && electron-vite build",
     "docs:screenshots": "electron scripts/docs-screenshots.cjs",
@@ -43,18 +44,18 @@
     "clsx": "2.1.1",
     "dayjs": "1.11.23",
     "dompurify": "3.5.1",
-    "electron": "44.12.2",
+    "electron": "45.8.2",
     "electron-builder": "26.18.1",
     "electron-store": "12.0.0",
     "electron-vite": "6.0.0",
-    "marked": "18.4.1",
+    "marked": "18.4.2",
     "mobx": "7.1.8",
     "mobx-react-lite": "5.1.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-router": "7.18.8",
     "typescript": "6.0.3",
-    "vite": "8.4.2"
+    "vite": "8.4.4"
   },
   "engines": {
     "node": ">=22.19.0"

@@ -30,9 +30,10 @@ export default {
   chatAllArnRejected: 'All profileArn candidates were rejected',
   rawBodyTruncated: '{body}… (truncated)',
   chatThinkingOnly: 'Only {count} characters of thinking were returned, with no answer text',
-  chatEmptyResponse: 'The API returned an empty response. The account may not have access to this model',
-  chatKeyEmptyResponse:
-    'The API returned an empty response. The Key may not have access to this model, or its quota is used up',
+  chatEmptyResponse: 'Kiro returned no text, reasoning, or tool calls',
+  chatInvalidStream: 'The upstream event stream was incomplete or malformed',
+  chatModelRestricted: 'Kiro has temporarily restricted this account’s access to this model due to too many content refusals. Try again later.',
+  chatContentFiltered: 'Kiro blocked this request under its content policy. Check your input and conversation history.',
   chatTestFailed: 'Chat test failed',
   chatApiKeyInvalid: 'Invalid API Key format',
 

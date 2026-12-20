@@ -41,8 +41,10 @@ export default {
   rawBodyTruncated: '{body}…（已截断）',
   /** count 是思考内容的字数 */
   chatThinkingOnly: '只返回了 {count} 字思考内容，没有正文',
-  chatEmptyResponse: '接口返回了空响应，账号可能没有该模型的调用权限',
-  chatKeyEmptyResponse: '接口返回了空响应，Key 可能没有该模型的调用权限或额度已用尽',
+  chatEmptyResponse: 'Kiro 未返回正文、推理或工具调用',
+  chatInvalidStream: '上游返回的事件流不完整或格式异常',
+  chatModelRestricted: '由于内容拒绝次数过多，Kiro 已暂时限制此账号使用该模型。请稍后再试',
+  chatContentFiltered: 'Kiro 的内容过滤规则阻止了本次请求，请检查输入内容和会话历史',
   chatTestFailed: '对话测试失败',
   chatApiKeyInvalid: 'API Key 格式无效',
 

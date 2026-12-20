@@ -14,8 +14,8 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.0.54-6c5ce7" alt="version">
-  <img src="https://img.shields.io/badge/updated-2026--12--19-2f9e44" alt="updated">
+  <img src="https://img.shields.io/badge/version-1.0.55-6c5ce7" alt="version">
+  <img src="https://img.shields.io/badge/updated-2026--12--20-2f9e44" alt="updated">
   <img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="license">
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey" alt="platform">
   <img src="https://img.shields.io/badge/React-19.3.1-149ECA" alt="React 19.3.1">
@@ -213,14 +213,14 @@ Hiệu quả kết nối của 12 client xem tại **[Ảnh chụp thử nghiệ
 
 <p align="center">
   <a href="https://github.com/lucks-cloud/kiro-manager-lite/releases/latest">
-    <img src="https://img.shields.io/badge/⬇%20Tải%20bản%20mới%20nhất-v1.0.54-6c5ce7?style=for-the-badge" alt="Tải bản mới nhất">
+    <img src="https://img.shields.io/badge/⬇%20Tải%20bản%20mới%20nhất-v1.0.55-6c5ce7?style=for-the-badge" alt="Tải bản mới nhất">
   </a>
   <a href="https://github.com/lucks-cloud/kiro-manager-lite/releases">
     <img src="https://img.shields.io/badge/Tất%20cả%20phiên%20bản-Releases-24292f?style=for-the-badge&logo=github" alt="Tất cả phiên bản">
   </a>
 </p>
 
-**Phiên bản mới nhất: v1.0.54** (2026-12-19) · Chi tiết thay đổi xem tại [CHANGELOG.md](../../CHANGELOG.md) (tiếng Trung)
+**Phiên bản mới nhất: v1.0.55** (2026-12-20) · Chi tiết thay đổi xem tại [CHANGELOG.md](../../CHANGELOG.md) (tiếng Trung)
 
 ### Chọn gói cài đặt phù hợp
 
@@ -228,10 +228,10 @@ Hiệu quả kết nối của 12 client xem tại **[Ảnh chụp thử nghiệ
 
 | Nền tảng | Tệp | Thiết bị phù hợp | Tải nhanh |
 | --- | --- | --- | --- |
-| macOS (Apple Silicon) | `*-mac-arm64.pkg` (khuyên dùng) hoặc `*-mac-arm64.dmg` | Chip Apple dòng M | [Gói cài đặt .pkg (khuyên dùng)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.54/kiro-account-lite-1.0.54-mac-arm64.pkg) · [Ảnh đĩa .dmg](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.54/kiro-account-lite-1.0.54-mac-arm64.dmg) |
-| macOS (Intel) | `*-mac-x64.pkg` (khuyên dùng) hoặc `*-mac-x64.dmg` | Chip Intel | [Gói cài đặt .pkg (khuyên dùng)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.54/kiro-account-lite-1.0.54-mac-x64.pkg) · [Ảnh đĩa .dmg](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.54/kiro-account-lite-1.0.54-mac-x64.dmg) |
-| Windows | `*-win-x64-setup.exe` | Windows 64 bit | [Gói cài đặt .exe](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.54/kiro-account-lite-1.0.54-win-x64-setup.exe) |
-| Linux | `*-linux-x86_64.AppImage` | Linux x86 64 bit | [.AppImage](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.54/kiro-account-lite-1.0.54-linux-x86_64.AppImage) |
+| macOS (Apple Silicon) | `*-mac-arm64.pkg` (khuyên dùng) hoặc `*-mac-arm64.dmg` | Chip Apple dòng M | [Gói cài đặt .pkg (khuyên dùng)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.55/kiro-account-lite-1.0.55-mac-arm64.pkg) · [Ảnh đĩa .dmg](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.55/kiro-account-lite-1.0.55-mac-arm64.dmg) |
+| macOS (Intel) | `*-mac-x64.pkg` (khuyên dùng) hoặc `*-mac-x64.dmg` | Chip Intel | [Gói cài đặt .pkg (khuyên dùng)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.55/kiro-account-lite-1.0.55-mac-x64.pkg) · [Ảnh đĩa .dmg](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.55/kiro-account-lite-1.0.55-mac-x64.dmg) |
+| Windows | `*-win-x64-setup.exe` | Windows 64 bit | [Gói cài đặt .exe](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.55/kiro-account-lite-1.0.55-win-x64-setup.exe) |
+| Linux | `*-linux-x86_64.AppImage` | Linux x86 64 bit | [.AppImage](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.55/kiro-account-lite-1.0.55-linux-x86_64.AppImage) |
 
 Không chắc máy Mac dùng chip nào: mở **menu Apple → Giới thiệu về máy Mac này** và xem mục "Chip".
 
@@ -247,7 +247,7 @@ Trên macOS nên dùng `.pkg`: nhấp đúp rồi cài theo trình hướng dẫ
 | Windows | Windows 10 | Chỉ x64 |
 | Linux | Các bản phân phối phổ biến (các phiên bản Ubuntu / Debian / Fedora v.v. còn được bảo trì) | Chỉ x64 |
 
-Ngưỡng phiên bản tuân theo [phạm vi nền tảng được hỗ trợ](https://github.com/electron/electron#platform-support) của Electron 44 (Chromium 152).
+Ngưỡng phiên bản tuân theo [phạm vi nền tảng được hỗ trợ](https://github.com/electron/electron#platform-support) của Electron 45 (Chromium 156).
 **Từ v1.0.38, phiên bản macOS tối thiểu được nâng từ 11 Big Sur lên 13 Ventura** (Chromium đã ngừng hỗ trợ macOS 12 trở về trước);
 người dùng vẫn đang ở macOS 11 / 12 vui lòng tiếp tục dùng [v1.0.37](https://github.com/lucks-cloud/kiro-manager-lite/releases/tag/v1.0.37).
 Windows và Linux tạm thời chưa có gói arm64: phụ thuộc native `cbor-extract` không có bản dựng sẵn tương ứng,
@@ -339,11 +339,11 @@ Gặp tình trạng bị hệ thống chặn, chọn sai kiến trúc, lỗi khi
 | Tầng | Lựa chọn |
 | --- | --- |
 | Framework frontend | React 19.3.1 + TypeScript 6.0.3 |
-| Framework desktop | Electron 44.12.2 |
+| Framework desktop | Electron 45.8.2 |
 | Quản lý trạng thái | MobX 7.1.8 + mobx-react-lite 5.1.4 |
 | Định tuyến | React Router 7.18.8 |
 | Thành phần UI | Ant Design for React 6.7.4 |
-| Công cụ build | Vite 8.4.2 + electron-vite 6.0.0 |
+| Công cụ build | Vite 8.4.4 + electron-vite 6.0.0 |
 | Tầng mạng | undici (fetch thống nhất + proxy) |
 | Lưu trữ lâu dài | electron-store (lưu trữ mã hóa + sao lưu JSON định kỳ) |
 | Tuần tự hóa | cbor-x (API CBOR của cổng web Kiro) |
@@ -544,7 +544,7 @@ src/
 
 ## 🔖 Nhật ký thay đổi
 
-Lịch sử thay đổi của từng phiên bản xem tại [CHANGELOG.md](../../CHANGELOG.md) (tiếng Trung); phiên bản hiện tại là v1.0.54, cập nhật lần cuối ngày 2026-12-19.
+Lịch sử thay đổi của từng phiên bản xem tại [CHANGELOG.md](../../CHANGELOG.md) (tiếng Trung); phiên bản hiện tại là v1.0.55, cập nhật lần cuối ngày 2026-12-20.
 
 ---
 

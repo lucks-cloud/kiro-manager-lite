@@ -29,9 +29,10 @@ export default {
   chatAllArnRejected: '모든 profileArn 후보가 거부되었습니다',
   rawBodyTruncated: '{body}… (잘림)',
   chatThinkingOnly: '사고 내용 {count}자만 반환되었고 본문이 없습니다',
-  chatEmptyResponse: 'API가 빈 응답을 반환했습니다. 계정에 이 모델의 호출 권한이 없을 수 있습니다',
-  chatKeyEmptyResponse:
-    'API가 빈 응답을 반환했습니다. Key에 이 모델의 호출 권한이 없거나 한도를 모두 사용했을 수 있습니다',
+  chatEmptyResponse: 'Kiro에서 본문, 추론 또는 도구 호출을 반환하지 않았습니다',
+  chatInvalidStream: '업스트림 이벤트 스트림이 불완전하거나 형식이 올바르지 않습니다',
+  chatModelRestricted: '콘텐츠 거부 횟수가 많아 Kiro가 이 계정의 해당 모델 사용을 일시적으로 제한했습니다. 나중에 다시 시도하세요',
+  chatContentFiltered: 'Kiro의 콘텐츠 필터가 요청을 차단했습니다. 입력 내용과 대화 기록을 확인하세요',
   chatTestFailed: '대화 테스트 실패',
   chatApiKeyInvalid: 'API Key 형식이 올바르지 않습니다',
 

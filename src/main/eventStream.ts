@@ -79,7 +79,10 @@ export function takeFrames(buffer: Buffer): { frames: EventFrame[]; rest: Buffer
 
 export function jsonOf(payload: Buffer): Record<string, unknown> {
   try {
-    return JSON.parse(payload.toString('utf8')) as Record<string, unknown>
+    const value: unknown = JSON.parse(payload.toString('utf8'))
+    return value && typeof value === 'object' && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : {}
   } catch {
     return {}
   }

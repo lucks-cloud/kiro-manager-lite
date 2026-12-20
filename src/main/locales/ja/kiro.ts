@@ -30,10 +30,10 @@ export default {
   chatAllArnRejected: 'すべての profileArn 候補が拒否されました',
   rawBodyTruncated: '{body}…（以降省略）',
   chatThinkingOnly: '思考内容 {count} 文字のみが返され、本文がありません',
-  chatEmptyResponse:
-    'API が空のレスポンスを返しました。アカウントにこのモデルの利用権限がない可能性があります',
-  chatKeyEmptyResponse:
-    'API が空のレスポンスを返しました。Key にこのモデルの利用権限がないか、上限に達している可能性があります',
+  chatEmptyResponse: 'Kiro から本文、推論、ツール呼び出しが返されませんでした',
+  chatInvalidStream: '上流のイベントストリームが不完全か、形式が正しくありません',
+  chatModelRestricted: 'コンテンツの拒否回数が多いため、Kiro はこのアカウントでの当該モデルの利用を一時的に制限しています。しばらくしてからお試しください',
+  chatContentFiltered: 'Kiro のコンテンツフィルターによってリクエストがブロックされました。入力内容と会話履歴をご確認ください',
   chatTestFailed: 'チャットテストに失敗しました',
   chatApiKeyInvalid: 'API Key の形式が無効です',
 

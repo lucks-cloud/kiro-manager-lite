@@ -1384,7 +1384,7 @@ export default observer(function AccountsView() {
                     },
                     label: (
                       <>
-                        <EditOutlined />
+                        <EditOutlined />{' '}
                         {t('accounts.batchNote')}
                       </>
                     )
@@ -1396,7 +1396,7 @@ export default observer(function AccountsView() {
                     },
                     label: (
                       <>
-                        <AppstoreOutlined />
+                        <AppstoreOutlined />{' '}
                         {t('accounts.batchGroup')}
                       </>
                     )
@@ -1408,7 +1408,7 @@ export default observer(function AccountsView() {
                     },
                     label: (
                       <>
-                        <KeyOutlined />
+                        <KeyOutlined />{' '}
                         {t('accounts.batchApiKey')}
                       </>
                     )
@@ -1420,7 +1420,7 @@ export default observer(function AccountsView() {
                     },
                     label: (
                       <>
-                        <CrownOutlined />
+                        <CrownOutlined />{' '}
                         {t('accounts.batchSubscription')}
                       </>
                     )
@@ -1432,7 +1432,7 @@ export default observer(function AccountsView() {
                     },
                     label: (
                       <>
-                        <BranchesOutlined />
+                        <BranchesOutlined />{' '}
                         {t('accounts.batchModels')}
                       </>
                     )

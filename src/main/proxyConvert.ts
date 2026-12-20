@@ -2,6 +2,8 @@
 import { createHash, randomUUID } from 'crypto'
 import type { ServerResponse } from 'http'
 import { estimateTokens } from '../shared/proxyModels'
+import type { ProxyProtocol } from '../shared/types'
+import type { KiroRefusalCode } from './kiroChatEvent'
 import { log } from './logger'
 import { anthropicSessionHint, dropBillingHeader, openAiSessionHint } from './proxySession'
 import { localDate } from './utils'
@@ -1159,6 +1161,31 @@ export interface ServerSearchBlock {
   }[]
 }
 
+/** 统一 HTTP 错误和流中途拒绝的错误分类，让客户端能区分模型受限与临时故障。 */
+export function proxyErrorBody(
+  protocol: ProxyProtocol,
+  status: number,
+  message: string,
+  code?: KiroRefusalCode
+): Record<string, unknown> {
+  if (protocol === 'gemini') {
+    const names: Record<number, string> = {
+      400: 'INVALID_ARGUMENT',
+      401: 'UNAUTHENTICATED',
+      403: 'PERMISSION_DENIED',
+      429: 'RESOURCE_EXHAUSTED'
+    }
+    return { error: { code: status, message, status: names[status] ?? 'INTERNAL' } }
+  }
+  const refusal = code === 'model_temporarily_restricted' ? 'permission_error' : 'invalid_request_error'
+  if (protocol === 'anthropic') {
+    const type = code ? refusal : status === 401 ? 'authentication_error' : 'api_error'
+    return { type: 'error', error: { type, message } }
+  }
+  const type = code ? refusal : status === 401 ? 'invalid_request_error' : 'server_error'
+  return { error: { message, type, code: code ?? null } }
+}
+
 /** SSE 写入的公共部分 */
 abstract class SseWriter {
   protected started = false
@@ -1198,7 +1225,7 @@ abstract class SseWriter {
   abstract toolCall(call: StreamToolCall): void
   abstract finish(stopReason: string, usage: StreamUsage): void
   /** 已开始输出后才失败：只能在流里补一个错误事件 */
-  abstract error(message: string): void
+  abstract error(message: string, status?: number, code?: KiroRefusalCode): void
 }
 
 /** Anthropic Messages 的 SSE：message_start → content_block_* → message_delta → message_stop */
@@ -1332,8 +1359,8 @@ export class AnthropicSseWriter extends SseWriter {
     this.writeEvent('message_stop', { type: 'message_stop' })
   }
 
-  error(message: string): void {
-    this.writeEvent('error', { type: 'error', error: { type: 'api_error', message } })
+  error(message: string, status = 500, code?: KiroRefusalCode): void {
+    this.writeEvent('error', proxyErrorBody('anthropic', status, message, code))
   }
 }
 
@@ -1394,8 +1421,8 @@ export class OpenAiSseWriter extends SseWriter {
     this.writeEvent(null, '[DONE]')
   }
 
-  error(message: string): void {
-    this.writeEvent(null, { error: { message, type: 'server_error' } })
+  error(message: string, status = 500, code?: KiroRefusalCode): void {
+    this.writeEvent(null, proxyErrorBody('openai', status, message, code))
   }
 }
 
@@ -1934,11 +1961,11 @@ export class ResponsesSseWriter extends SseWriter {
    * code 决定 Codex 要不要重连：server_error 会被当成临时故障重连 5 次，
    * 额度用尽这种重试一百次也没用的错误要给 insufficient_quota，Codex 才会立刻停下。
    */
-  error(message: string, status?: number): void {
+  error(message: string, status?: number, code?: KiroRefusalCode): void {
     this.emit('response.failed', {
       response: {
         ...this.snapshot('failed'),
-        error: { code: responsesErrorCode(message, status), message }
+        error: { code: code ?? responsesErrorCode(message, status), message }
       }
     })
   }
@@ -2159,8 +2186,8 @@ export class GeminiSseWriter extends SseWriter {
     })
   }
 
-  error(message: string): void {
-    this.writeEvent(null, { error: { code: 500, message, status: 'INTERNAL' } })
+  error(message: string, status = 500): void {
+    this.writeEvent(null, proxyErrorBody('gemini', status, message))
   }
 }
 

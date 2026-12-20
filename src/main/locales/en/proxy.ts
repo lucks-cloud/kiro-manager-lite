@@ -38,8 +38,6 @@ export default {
   noAvailableEndpoint: 'No available endpoints',
   clientDisconnected: 'Client disconnected',
   noResponseBody: 'no response body',
-  upstreamEmptyResponse:
-    'The upstream returned an empty response. The account may not have access to this model, or its quota is used up',
   refreshCredentialsFailed: 'Failed to refresh credentials: {error}',
   retryRefreshFailed: '{email}: failed to refresh credentials, switching to the next account',
   retryNextMember: '{email}: {reason}, switching to the next account',

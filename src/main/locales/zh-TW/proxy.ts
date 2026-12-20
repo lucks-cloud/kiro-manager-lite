@@ -38,7 +38,6 @@ export default {
   noAvailableEndpoint: '沒有可用的端點',
   clientDisconnected: '用戶端已中斷連線',
   noResponseBody: '沒有回應主體',
-  upstreamEmptyResponse: '上游傳回了空回應，帳號可能沒有此模型的權限或額度已用盡',
   refreshCredentialsFailed: '重新整理憑證失敗：{error}',
   retryRefreshFailed: '{email}：重新整理憑證失敗，改用下一個帳號',
   retryNextMember: '{email}：{reason}，改用下一個帳號',

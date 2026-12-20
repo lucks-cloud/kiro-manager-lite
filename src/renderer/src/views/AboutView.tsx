@@ -1,5 +1,4 @@
-import { version as reactVersion } from 'react'
-import { Space, Button, Card, Descriptions, Avatar, Modal, Spin, version as antdVersion } from 'antd'
+import { Space, Button, Card, Descriptions, Avatar, Modal, Spin } from 'antd'
 import { useDerived, useCell } from '@/state/hooks'
 import { observer } from 'mobx-react-lite'
 import './AboutView.css'
@@ -241,7 +240,7 @@ export default observer(function AboutView() {
           <Descriptions.Item label="Node">{info.value?.node || '-'}</Descriptions.Item>
           <Descriptions.Item label={t('app.aboutTechStack')}>
             <span className="tech-stack">
-              <span>React {reactVersion}</span>&nbsp;· TypeScript&nbsp;· <span>Ant Design {antdVersion}</span>&nbsp;·{' '}
+              React&nbsp;· TypeScript&nbsp;· <span>Ant Design</span>&nbsp;·{' '}
               <span>React Router</span>&nbsp;· MobX&nbsp;· Vite&nbsp;· Electron
             </span>
           </Descriptions.Item>

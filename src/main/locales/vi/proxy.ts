@@ -38,8 +38,6 @@ export default {
   noAvailableEndpoint: 'Không có endpoint khả dụng',
   clientDisconnected: 'Client đã ngắt kết nối',
   noResponseBody: 'không có nội dung phản hồi',
-  upstreamEmptyResponse:
-    'Upstream trả về phản hồi trống, có thể tài khoản không có quyền dùng mô hình này hoặc đã hết hạn mức',
   refreshCredentialsFailed: 'Làm mới thông tin xác thực thất bại: {error}',
   retryRefreshFailed: '{email}: làm mới thông tin xác thực thất bại, chuyển sang tài khoản tiếp theo',
   retryNextMember: '{email}: {reason}, chuyển sang tài khoản tiếp theo',

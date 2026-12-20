@@ -18,6 +18,7 @@ import {
 import { httpRequest, httpStream } from './net'
 import { t } from './i18n'
 import { jsonOf, takeFrames, type EventFrame } from './eventStream'
+import { decodeChatEvent, KiroChatRefusal } from './kiroChatEvent'
 import { parseModelEffort } from '../shared/modelSchema'
 import type { ChatRawAttempt, ChatRawTrace, ChatTestInput, KiroModelInfo } from '../shared/types'
 import type { HttpHeaders } from './net'
@@ -454,14 +455,13 @@ async function readChatStream(
 
     for (const frame of frames) {
       const eventType = frame.headers[':event-type']
-      const data = jsonOf(frame.payload)
-      recorder.add(frame, data)
+      const raw = jsonOf(frame.payload)
+      recorder.add(frame, raw)
+      const data = decodeChatEvent(frame, raw)
 
-      if (frame.headers[':message-type'] === 'exception' || frame.headers[':exception-type']) {
-        const kind = frame.headers[':exception-type'] || 'Exception'
-        const msg = typeof data.message === 'string' ? data.message : ''
+      if (data instanceof Error) {
         await reader.cancel().catch(() => undefined)
-        throw new Error(`${kind}${msg ? `: ${msg}` : ''}`)
+        throw data
       }
 
       // 后端只在点名模型时回 modelId，抓到就用于界面回显
@@ -474,12 +474,12 @@ async function readChatStream(
       }
 
       // 推理型模型（opus-5 等）会先推一段 thinking，只计数不混进正文
-      if (eventType === 'reasoningContentEvent') {
-        const reasoning = (data.reasoningContentEvent ?? data) as { text?: unknown }
-        if (typeof reasoning.text === 'string') out.thinkingChars += reasoning.text.length
+      if (eventType === 'reasoningContentEvent' && typeof data.text === 'string') {
+        out.thinkingChars += data.text.length
       }
     }
   }
+  if (buffer.length) throw new Error(t('kiro.chatInvalidStream'))
   return out
 }
 
@@ -549,8 +549,8 @@ async function streamWithArn(
       }
       // 网络错误、超时、异常帧：前面没 finish 过的在这里补上原因
       if (!recorder.raw.error) recorder.finish('error', lastError)
-      // 已经出过字：只能就此报错，换端点重发会让界面出现两段拼起来的回复
-      if (emitted) throw e
+      // 已经有输出或上游明确拒绝的请求不再换端点。
+      if (emitted || e instanceof KiroChatRefusal) throw e
       // 授权错误交给上层切换 profileArn。
       const status = (e as { status?: number }).status
       if (status !== undefined && (isAuthStatus(status) || isTerminalStatus(status))) throw e
@@ -661,7 +661,7 @@ export async function streamApiKeyChat(
       throw new Error(
         read.thinkingChars
           ? t('kiro.chatThinkingOnly', { count: read.thinkingChars })
-          : t('kiro.chatKeyEmptyResponse')
+          : t('kiro.chatEmptyResponse')
       )
     }
 

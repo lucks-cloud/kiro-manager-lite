@@ -38,8 +38,6 @@ export default {
   noAvailableEndpoint: '利用できるエンドポイントがありません',
   clientDisconnected: 'クライアントが切断されました',
   noResponseBody: 'レスポンスボディなし',
-  upstreamEmptyResponse:
-    'アップストリームが空のレスポンスを返しました。アカウントにこのモデルの権限がないか、上限に達している可能性があります',
   refreshCredentialsFailed: '認証情報の更新に失敗しました：{error}',
   retryRefreshFailed: '{email}：認証情報の更新に失敗したため、次のアカウントに切り替えます',
   retryNextMember: '{email}：{reason}。次のアカウントに切り替えます',

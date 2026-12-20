@@ -30,6 +30,7 @@ import {
   normalizeResponsesRequest,
   normalizeGeminiRequest,
   normalizeStopReason,
+  proxyErrorBody,
   webSearchToolSpec,
   type ServerSearchBlock,
   MAX_WEB_SEARCH_ROUNDS,
@@ -341,30 +342,14 @@ function sendJsonText(res: http.ServerResponse, status: number, text: string | B
   res.end(text)
 }
 
-/** 两家的错误体形状不同，客户端会按自己那套解析 */
 function sendError(
   res: http.ServerResponse,
   protocol: ProxyProtocol,
   status: number,
-  message: string
+  message: string,
+  code?: UpstreamError['code']
 ): void {
-  if (protocol === 'anthropic') {
-    sendJson(res, status, {
-      type: 'error',
-      error: { type: status === 401 ? 'authentication_error' : 'api_error', message }
-    })
-    return
-  }
-  if (protocol === 'gemini') {
-    // Google 的错误体：{ error: { code, message, status } }，SDK 按 status 字符串判断错误类型
-    const statusText =
-      status === 401 ? 'UNAUTHENTICATED' : status === 429 ? 'RESOURCE_EXHAUSTED' : status === 400 ? 'INVALID_ARGUMENT' : 'INTERNAL'
-    sendJson(res, status, { error: { code: status, message, status: statusText } })
-    return
-  }
-  sendJson(res, status, {
-    error: { message, type: status === 401 ? 'invalid_request_error' : 'server_error', code: null }
-  })
+  sendJson(res, status, proxyErrorBody(protocol, status, message, code))
 }
 
 function startSse(res: http.ServerResponse): void {
@@ -1211,6 +1196,7 @@ async function handleChat(ctx: HandleContext): Promise<void> {
     logStreamSummary(true)
   } catch (error) {
     const status = error instanceof UpstreamError ? (error.status ?? 500) : 500
+    const code = error instanceof UpstreamError ? error.code : undefined
     const message = errorMessage(error)
 
     stats.failed++
@@ -1235,10 +1221,10 @@ async function handleChat(ctx: HandleContext): Promise<void> {
     pushStatus()
     logStreamSummary(false)
 
+    if (code && !res.headersSent) res.setHeader('x-should-retry', 'false')
     // 已经开始写 SSE：只能在流里补一个 error 事件，HTTP 状态码改不了了
     if (writer?.flushed) {
-      if (writer instanceof ResponsesSseWriter) writer.error(message, status)
-      else writer.error(message)
+      writer.error(message, status, code)
       res.end()
       return
     }
@@ -1250,11 +1236,11 @@ async function handleChat(ctx: HandleContext): Promise<void> {
     if (writer instanceof ResponsesSseWriter && !res.headersSent) {
       startSse(res)
       writer.start()
-      writer.error(message, status)
+      writer.error(message, status, code)
       res.end()
       return
     }
-    if (!res.headersSent) sendError(res, protocol, status === 499 ? 499 : status, message)
+    if (!res.headersSent) sendError(res, protocol, status, message, code)
     else res.end()
   } finally {
     if (heartbeat) clearInterval(heartbeat)

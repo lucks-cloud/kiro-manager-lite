@@ -63,7 +63,7 @@ export default observer(function DisplayModeSelect(input: Props) {
           },
           label: (
             <>
-              <CardIconView icon={item.icon} />
+              <CardIconView icon={item.icon} />{' '}
               {item.label}
             </>
           )

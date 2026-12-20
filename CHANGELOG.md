@@ -3,6 +3,26 @@
 本文件记录 Kiro Manager Lite 的版本变更。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.0.55] - 2026-12-20
+
+修复 DeepSeek Harness 桌面版等客户端通过本地反代调用 Claude 时，部分请求被误报为「空响应」并反复重试的问题。
+
+### 修复
+
+- 本地反代、账号测活和 API Key 测活会区分内容被过滤、模型临时受限和响应为空三种情况。Kiro 明确拒绝请求时，本地反代停止重试，也不会切换端点或账号。临时网络故障仍按设置重试。
+- 本地反代兼容嵌套格式的对话事件，正确读取正文、推理内容和工具调用。响应流中途被截断时，提示数据不完整。
+- OpenAI、Anthropic 和 Gemini 接口按各自的协议返回拒绝原因。即使已经开始输出，客户端也能收到对应的错误事件。
+
+### 界面
+
+- 调整账号和 API Key 管理页中「批量操作」及显示模式菜单的图标与文字间距。
+- 「关于」页的技术栈隐藏 React 和 Ant Design 的版本号，保留应用、Electron、Chromium 和 Node.js 的版本信息。
+
+### 依赖与构建
+
+- 升级 Electron 至 45.8.2、Vite 至 8.4.4、marked 至 18.4.2，并为兼容的 `semver` 依赖安装安全补丁。
+- 开发和预览启动前自动检查并补齐 Electron 运行文件，修复全新安装依赖后首次启动提示 `Electron uninstall` 的问题。
+
 ## [1.0.54] - 2026-12-19
 
 桌面界面全面迁移到 React 19.3.1 和 Ant Design 6.7.4，重点优化大量账号和 API Key 的浏览、筛选与批量刷新。

@@ -14,8 +14,8 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.0.54-6c5ce7" alt="version">
-  <img src="https://img.shields.io/badge/updated-2026--12--19-2f9e44" alt="updated">
+  <img src="https://img.shields.io/badge/version-1.0.55-6c5ce7" alt="version">
+  <img src="https://img.shields.io/badge/updated-2026--12--20-2f9e44" alt="updated">
   <img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="license">
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey" alt="platform">
   <img src="https://img.shields.io/badge/React-19.3.1-149ECA" alt="React 19.3.1">
@@ -213,14 +213,14 @@
 
 <p align="center">
   <a href="https://github.com/lucks-cloud/kiro-manager-lite/releases/latest">
-    <img src="https://img.shields.io/badge/⬇%20최신%20버전%20다운로드-v1.0.54-6c5ce7?style=for-the-badge" alt="최신 버전 다운로드">
+    <img src="https://img.shields.io/badge/⬇%20최신%20버전%20다운로드-v1.0.55-6c5ce7?style=for-the-badge" alt="최신 버전 다운로드">
   </a>
   <a href="https://github.com/lucks-cloud/kiro-manager-lite/releases">
     <img src="https://img.shields.io/badge/전체%20버전-Releases-24292f?style=for-the-badge&logo=github" alt="전체 버전">
   </a>
 </p>
 
-**최신 버전: v1.0.54** (2026-12-19) · 변경 사항은 [CHANGELOG.md](../../CHANGELOG.md) (중국어)를 참고하세요
+**최신 버전: v1.0.55** (2026-12-20) · 변경 사항은 [CHANGELOG.md](../../CHANGELOG.md) (중국어)를 참고하세요
 
 ### 설치 파일 선택
 
@@ -228,10 +228,10 @@
 
 | 플랫폼 | 파일 | 대상 기기 | 빠른 다운로드 |
 | --- | --- | --- | --- |
-| macOS (Apple Silicon) | `*-mac-arm64.pkg`(권장) 또는 `*-mac-arm64.dmg` | Apple M 시리즈 칩 | [.pkg 설치 파일(권장)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.54/kiro-account-lite-1.0.54-mac-arm64.pkg) · [.dmg 이미지](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.54/kiro-account-lite-1.0.54-mac-arm64.dmg) |
-| macOS (Intel) | `*-mac-x64.pkg`(권장) 또는 `*-mac-x64.dmg` | Intel 칩 | [.pkg 설치 파일(권장)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.54/kiro-account-lite-1.0.54-mac-x64.pkg) · [.dmg 이미지](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.54/kiro-account-lite-1.0.54-mac-x64.dmg) |
-| Windows | `*-win-x64-setup.exe` | 64비트 Windows | [.exe 설치 파일](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.54/kiro-account-lite-1.0.54-win-x64-setup.exe) |
-| Linux | `*-linux-x86_64.AppImage` | 64비트 x86 Linux | [.AppImage](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.54/kiro-account-lite-1.0.54-linux-x86_64.AppImage) |
+| macOS (Apple Silicon) | `*-mac-arm64.pkg`(권장) 또는 `*-mac-arm64.dmg` | Apple M 시리즈 칩 | [.pkg 설치 파일(권장)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.55/kiro-account-lite-1.0.55-mac-arm64.pkg) · [.dmg 이미지](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.55/kiro-account-lite-1.0.55-mac-arm64.dmg) |
+| macOS (Intel) | `*-mac-x64.pkg`(권장) 또는 `*-mac-x64.dmg` | Intel 칩 | [.pkg 설치 파일(권장)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.55/kiro-account-lite-1.0.55-mac-x64.pkg) · [.dmg 이미지](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.55/kiro-account-lite-1.0.55-mac-x64.dmg) |
+| Windows | `*-win-x64-setup.exe` | 64비트 Windows | [.exe 설치 파일](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.55/kiro-account-lite-1.0.55-win-x64-setup.exe) |
+| Linux | `*-linux-x86_64.AppImage` | 64비트 x86 Linux | [.AppImage](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.55/kiro-account-lite-1.0.55-linux-x86_64.AppImage) |
 
 Mac의 칩 종류를 모르겠다면 **Apple 메뉴 → 이 Mac에 관하여**에서 "칩" 항목을 확인하세요.
 
@@ -247,7 +247,7 @@ macOS에서는 `.pkg`를 권장합니다. 더블 클릭해 안내에 따라 설�
 | Windows | Windows 10 | x64만 |
 | Linux | 주요 배포판(Ubuntu / Debian / Fedora 등 아직 지원 중인 버전) | x64만 |
 
-버전 기준은 Electron 44(Chromium 152)의 [플랫폼 지원 범위](https://github.com/electron/electron#platform-support)를 따릅니다.
+버전 기준은 Electron 45(Chromium 156)의 [플랫폼 지원 범위](https://github.com/electron/electron#platform-support)를 따릅니다.
 **v1.0.38부터 macOS 최소 버전이 11 Big Sur에서 13 Ventura로 올라갔습니다**(Chromium이 macOS 12 이하 지원을 중단함).
 macOS 11 / 12 사용자는 [v1.0.37](https://github.com/lucks-cloud/kiro-manager-lite/releases/tag/v1.0.37)을 계속 사용하세요.
 Windows와 Linux용 arm64 패키지는 아직 제공하지 않습니다. 네이티브 의존성 `cbor-extract`에 해당 사전 빌드 바이너리가 없어서,
@@ -339,11 +339,11 @@ CI에서 크로스 컴파일하면 반드시 실패하기 때문입니다. 설�
 | 계층 | 선택 |
 | --- | --- |
 | 프런트엔드 프레임워크 | React 19.3.1 + TypeScript 6.0.3 |
-| 데스크톱 프레임워크 | Electron 44.12.2 |
+| 데스크톱 프레임워크 | Electron 45.8.2 |
 | 상태 관리 | MobX 7.1.8 + mobx-react-lite 5.1.4 |
 | 라우팅 | React Router 7.18.8 |
 | UI 컴포넌트 | Ant Design for React 6.7.4 |
-| 빌드 도구 | Vite 8.4.2 + electron-vite 6.0.0 |
+| 빌드 도구 | Vite 8.4.4 + electron-vite 6.0.0 |
 | 네트워크 계층 | undici(통합 fetch + 프록시) |
 | 영속화 | electron-store(암호화 저장 + 예약 JSON 백업) |
 | 직렬화 | cbor-x(Kiro 웹 포털의 CBOR API) |
@@ -544,7 +544,7 @@ src/
 
 ## 🔖 변경 로그
 
-버전별 변경 내역은 [CHANGELOG.md](../../CHANGELOG.md) (중국어)를 참고하세요. 현재 버전은 v1.0.54이며, 마지막 업데이트는 2026-12-19입니다.
+버전별 변경 내역은 [CHANGELOG.md](../../CHANGELOG.md) (중국어)를 참고하세요. 현재 버전은 v1.0.55이며, 마지막 업데이트는 2026-12-20입니다.
 
 ---
 

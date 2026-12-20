@@ -1558,7 +1558,7 @@ export default observer(function KeysView() {
                     },
                     label: (
                       <>
-                        <ThunderboltOutlined />
+                        <ThunderboltOutlined />{' '}
                         {t('keys.batchTest')}
                       </>
                     )
@@ -1570,7 +1570,7 @@ export default observer(function KeysView() {
                     },
                     label: (
                       <>
-                        <BranchesOutlined />
+                        <BranchesOutlined />{' '}
                         {t('keys.batchModels')}
                       </>
                     )
@@ -1582,7 +1582,7 @@ export default observer(function KeysView() {
                     },
                     label: (
                       <>
-                        <EditOutlined />
+                        <EditOutlined />{' '}
                         {t('keys.batchNote')}
                       </>
                     )
@@ -1594,7 +1594,7 @@ export default observer(function KeysView() {
                     },
                     label: (
                       <>
-                        <AppstoreOutlined />
+                        <AppstoreOutlined />{' '}
                         {t('keys.batchGroup')}
                       </>
                     )

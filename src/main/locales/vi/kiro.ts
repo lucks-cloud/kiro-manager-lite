@@ -30,8 +30,10 @@ export default {
   chatAllArnRejected: 'Tất cả ứng viên profileArn đều bị từ chối',
   rawBodyTruncated: '{body}… (đã cắt bớt)',
   chatThinkingOnly: 'Chỉ trả về {count} ký tự nội dung suy nghĩ, không có nội dung chính',
-  chatEmptyResponse: 'API trả về phản hồi trống, có thể tài khoản không có quyền gọi mô hình này',
-  chatKeyEmptyResponse: 'API trả về phản hồi trống, có thể Key không có quyền gọi mô hình này hoặc đã hết hạn mức',
+  chatEmptyResponse: 'Kiro không trả về nội dung, suy luận hoặc lệnh gọi công cụ',
+  chatInvalidStream: 'Luồng sự kiện từ máy chủ không đầy đủ hoặc sai định dạng',
+  chatModelRestricted: 'Kiro đã tạm thời hạn chế tài khoản này sử dụng mô hình do có quá nhiều lần từ chối nội dung. Vui lòng thử lại sau.',
+  chatContentFiltered: 'Kiro đã chặn yêu cầu theo chính sách nội dung. Hãy kiểm tra thông tin đầu vào và lịch sử trò chuyện.',
   chatTestFailed: 'Kiểm tra hội thoại thất bại',
   chatApiKeyInvalid: 'API Key không đúng định dạng',
 

@@ -38,8 +38,6 @@ export default {
   noAvailableEndpoint: '사용 가능한 엔드포인트가 없습니다',
   clientDisconnected: '클라이언트 연결이 끊어졌습니다',
   noResponseBody: '응답 본문 없음',
-  upstreamEmptyResponse:
-    '업스트림이 빈 응답을 반환했습니다. 계정에 이 모델의 권한이 없거나 한도를 모두 사용했을 수 있습니다',
   refreshCredentialsFailed: '자격 증명 갱신 실패: {error}',
   retryRefreshFailed: '{email}: 자격 증명 갱신에 실패해 다음 계정으로 전환합니다',
   retryNextMember: '{email}: {reason}, 다음 계정으로 전환합니다',

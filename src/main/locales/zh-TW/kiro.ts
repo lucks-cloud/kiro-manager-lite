@@ -29,8 +29,10 @@ export default {
   chatAllArnRejected: '所有 profileArn 候選都被拒絕',
   rawBodyTruncated: '{body}…（已截斷）',
   chatThinkingOnly: '只傳回了 {count} 字的思考內容，沒有正文',
-  chatEmptyResponse: '介面傳回了空回應，帳號可能沒有呼叫此模型的權限',
-  chatKeyEmptyResponse: '介面傳回了空回應，Key 可能沒有呼叫此模型的權限，或額度已用盡',
+  chatEmptyResponse: 'Kiro 未傳回正文、推理或工具呼叫',
+  chatInvalidStream: '上游傳回的事件串流不完整或格式異常',
+  chatModelRestricted: '由於內容遭拒次數過多，Kiro 已暫時限制此帳號使用該模型。請稍後再試',
+  chatContentFiltered: 'Kiro 的內容篩選規則已阻擋此次請求，請檢查輸入內容和對話記錄',
   chatTestFailed: '對話測試失敗',
   chatApiKeyInvalid: 'API Key 格式無效',
 

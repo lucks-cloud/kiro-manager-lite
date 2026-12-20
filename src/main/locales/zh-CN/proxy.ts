@@ -49,7 +49,6 @@ export default {
   clientDisconnected: '客户端已断开',
   /** 接在「HTTP 状态码: 」后面，上游没返回响应体时显示 */
   noResponseBody: '没有响应体',
-  upstreamEmptyResponse: '上游返回了空响应，账号可能没有该模型的权限或额度已用尽',
   /** error 是刷新失败的原因 */
   refreshCredentialsFailed: '刷新凭证失败：{error}',
   // 以下是请求日志详情里的重试记录；email 是账号邮箱或 Key 名称，reason 是简短的错误信息

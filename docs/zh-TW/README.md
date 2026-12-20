@@ -14,8 +14,8 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.0.54-6c5ce7" alt="version">
-  <img src="https://img.shields.io/badge/updated-2026--12--19-2f9e44" alt="updated">
+  <img src="https://img.shields.io/badge/version-1.0.55-6c5ce7" alt="version">
+  <img src="https://img.shields.io/badge/updated-2026--12--20-2f9e44" alt="updated">
   <img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="license">
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey" alt="platform">
   <img src="https://img.shields.io/badge/React-19.3.1-149ECA" alt="React 19.3.1">
@@ -213,14 +213,14 @@
 
 <p align="center">
   <a href="https://github.com/lucks-cloud/kiro-manager-lite/releases/latest">
-    <img src="https://img.shields.io/badge/⬇%20下載最新版-v1.0.54-6c5ce7?style=for-the-badge" alt="下載最新版">
+    <img src="https://img.shields.io/badge/⬇%20下載最新版-v1.0.55-6c5ce7?style=for-the-badge" alt="下載最新版">
   </a>
   <a href="https://github.com/lucks-cloud/kiro-manager-lite/releases">
     <img src="https://img.shields.io/badge/全部版本-Releases-24292f?style=for-the-badge&logo=github" alt="全部版本">
   </a>
 </p>
 
-**最新版本：v1.0.54**（2026-12-19） · 變更詳情見 [CHANGELOG.md](../../CHANGELOG.md)（簡體中文）
+**最新版本：v1.0.55**（2026-12-20） · 變更詳情見 [CHANGELOG.md](../../CHANGELOG.md)（簡體中文）
 
 ### 選擇對應的安裝檔
 
@@ -228,10 +228,10 @@
 
 | 平台 | 檔案 | 適用裝置 | 快速下載 |
 | --- | --- | --- | --- |
-| macOS (Apple Silicon) | `*-mac-arm64.pkg`（推薦）或 `*-mac-arm64.dmg` | Apple M 系列晶片 | [.pkg 安裝檔（推薦）](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.54/kiro-account-lite-1.0.54-mac-arm64.pkg) · [.dmg 映像檔](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.54/kiro-account-lite-1.0.54-mac-arm64.dmg) |
-| macOS (Intel) | `*-mac-x64.pkg`（推薦）或 `*-mac-x64.dmg` | Intel 晶片 | [.pkg 安裝檔（推薦）](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.54/kiro-account-lite-1.0.54-mac-x64.pkg) · [.dmg 映像檔](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.54/kiro-account-lite-1.0.54-mac-x64.dmg) |
-| Windows | `*-win-x64-setup.exe` | 64 位元 Windows | [.exe 安裝檔](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.54/kiro-account-lite-1.0.54-win-x64-setup.exe) |
-| Linux | `*-linux-x86_64.AppImage` | 64 位元 x86 Linux | [.AppImage](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.54/kiro-account-lite-1.0.54-linux-x86_64.AppImage) |
+| macOS (Apple Silicon) | `*-mac-arm64.pkg`（推薦）或 `*-mac-arm64.dmg` | Apple M 系列晶片 | [.pkg 安裝檔（推薦）](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.55/kiro-account-lite-1.0.55-mac-arm64.pkg) · [.dmg 映像檔](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.55/kiro-account-lite-1.0.55-mac-arm64.dmg) |
+| macOS (Intel) | `*-mac-x64.pkg`（推薦）或 `*-mac-x64.dmg` | Intel 晶片 | [.pkg 安裝檔（推薦）](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.55/kiro-account-lite-1.0.55-mac-x64.pkg) · [.dmg 映像檔](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.55/kiro-account-lite-1.0.55-mac-x64.dmg) |
+| Windows | `*-win-x64-setup.exe` | 64 位元 Windows | [.exe 安裝檔](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.55/kiro-account-lite-1.0.55-win-x64-setup.exe) |
+| Linux | `*-linux-x86_64.AppImage` | 64 位元 x86 Linux | [.AppImage](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.55/kiro-account-lite-1.0.55-linux-x86_64.AppImage) |
 
 不確定 Mac 是哪種晶片：**蘋果選單 → 關於這台 Mac**，看「晶片」一欄。
 
@@ -247,7 +247,7 @@ macOS 推薦用 `.pkg`：按兩下後依照精靈安裝，裝好後開啟應用�
 | Windows | Windows 10 | 僅 x64 |
 | Linux | 主流發行版（Ubuntu / Debian / Fedora 等仍在維護的版本） | 僅 x64 |
 
-版本門檻跟隨 Electron 44（Chromium 152）的[平台支援範圍](https://github.com/electron/electron#platform-support)。
+版本門檻跟隨 Electron 45（Chromium 156）的[平台支援範圍](https://github.com/electron/electron#platform-support)。
 **macOS 最低版本自 v1.0.38 起從 11 Big Sur 提高到 13 Ventura**（Chromium 已停止支援 macOS 12 及更早的版本）；
 仍在使用 macOS 11 / 12 的使用者請繼續使用 [v1.0.37](https://github.com/lucks-cloud/kiro-manager-lite/releases/tag/v1.0.37)。
 Windows 與 Linux 暫不提供 arm64 套件：原生相依套件 `cbor-extract` 沒有對應的預先編譯產物，
@@ -339,11 +339,11 @@ Windows 與 Linux 暫不提供 arm64 套件：原生相依套件 `cbor-extract` 
 | 層 | 選用技術 |
 | --- | --- |
 | 前端框架 | React 19.3.1 + TypeScript 6.0.3 |
-| 桌面框架 | Electron 44.12.2 |
+| 桌面框架 | Electron 45.8.2 |
 | 狀態管理 | MobX 7.1.8 + mobx-react-lite 5.1.4 |
 | 頁面路由 | React Router 7.18.8 |
 | UI 元件 | Ant Design for React 6.7.4 |
-| 建置工具 | Vite 8.4.2 + electron-vite 6.0.0 |
+| 建置工具 | Vite 8.4.4 + electron-vite 6.0.0 |
 | 網路層 | undici（統一 fetch + 代理） |
 | 持久化 | electron-store（加密儲存 + 定時 JSON 備份） |
 | 序列化 | cbor-x（Kiro 網頁入口網站的 CBOR 介面） |
@@ -544,7 +544,7 @@ src/
 
 ## 🔖 更新日誌
 
-各版本的變更紀錄見 [CHANGELOG.md](../../CHANGELOG.md)（簡體中文），目前版本 v1.0.54，最後更新於 2026-12-19。
+各版本的變更紀錄見 [CHANGELOG.md](../../CHANGELOG.md)（簡體中文），目前版本 v1.0.55，最後更新於 2026-12-20。
 
 ---
 
