@@ -31,7 +31,7 @@
     min-height: 0;
     overflow: auto;
     border: 1px solid var(--kal-border);
-    border-radius: 8px;
+    border-radius: var(--kal-radius, 8px);
   }
 
   .key-text {
@@ -86,7 +86,7 @@
     min-width: 0;
     padding: 8px 10px;
     border: 1px solid var(--kal-border);
-    border-radius: 8px;
+    border-radius: var(--kal-radius, 8px);
     background: var(--kal-code-bg);
     font-size: 12px;
     line-height: 1.6;

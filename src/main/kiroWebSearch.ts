@@ -2,7 +2,7 @@
 import { randomUUID } from 'crypto'
 import { qEndpoint } from './kiroEndpoints'
 import { apiKeyHeaders, authHeaders } from './kiroChat'
-import { httpRequest } from './net'
+import { httpStream } from './net'
 import { log } from './logger'
 import { localDate } from './utils'
 import { t } from './i18n'
@@ -42,7 +42,8 @@ function mcpRequestId(): string {
  */
 export async function kiroWebSearch(
   query: string,
-  credentials: WebSearchCredentials
+  credentials: WebSearchCredentials,
+  signal?: AbortSignal
 ): Promise<WebSearchResult[]> {
   const text = query.trim()
   if (!text) throw new Error(t('kiro.searchQueryEmpty'))
@@ -64,11 +65,11 @@ export async function kiroWebSearch(
     params: { name: 'web_search', arguments: { query: text } }
   }
 
-  const res = await httpRequest(endpoint, {
+  const res = await httpStream(endpoint, {
     method: 'POST',
     headers,
     body: JSON.stringify(body),
-    timeoutMs: 30_000
+    signal
   })
   const raw = await res.text()
   if (!res.ok) throw new Error(`MCP HTTP ${res.status}: ${raw.slice(0, 300) || t('kiro.noResponseBody')}`)
@@ -111,24 +112,20 @@ export async function kiroWebSearch(
   return results
 }
 
-/**
- * 搜索结果压成给模型看的文本；截断 snippet，避免一次灌进去太多 token。
- * 开头注明搜索日期：模型据此判断哪些结果是旧闻，搜到的都偏旧时会换个词再搜。
- */
+// 网页字段独立编码，保留搜索日期，避免标题或摘要中的换行改变字段边界。
 export function formatSearchResults(query: string, results: WebSearchResult[]): string {
-  const today = localDate()
-  if (!results.length) return `No results found for "${query}" (searched on ${today}).`
-  const lines = results.map((r, i) => {
-    const snippet = (r.snippet ?? '').trim()
-    const clipped = snippet.length > 300 ? `${snippet.slice(0, 300)}…` : snippet
-    const date = r.publishedDate ? ` (${new Date(r.publishedDate).toISOString().slice(0, 10)})` : ''
-    return [`${i + 1}. ${r.title}${date}`, clipped && `   ${clipped}`, `   ${r.url}`]
-      .filter(Boolean)
-      .join('\n')
+  return JSON.stringify({
+    query,
+    searchedOn: localDate(),
+    results: results.map(({ title, url, snippet, publishedDate }) => {
+      const text = snippet?.trim() ?? ''
+      const date = publishedDate ? new Date(publishedDate) : undefined
+      return {
+        title,
+        url,
+        snippet: text.length > 300 ? text.slice(0, 300) + '…' : text,
+        date: date && Number.isFinite(date.getTime()) ? date.toISOString().slice(0, 10) : undefined
+      }
+    })
   })
-  return (
-    `Search results for "${query}" (searched on ${today}; ` +
-    `if these look outdated for a question about recent events, search again with the current year):\n\n` +
-    lines.join('\n\n')
-  )
 }

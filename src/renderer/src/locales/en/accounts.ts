@@ -195,7 +195,7 @@ export default {
   cardRefreshKey: 'Refresh token',
   cardRefreshUsage: 'Refresh usage & credits',
   cardCopyToken: 'Copy credentials JSON',
-  cardTest: 'Health check (sends one real chat request)',
+  cardTest: 'Account health check',
   cardApiKey: 'API Keys',
   cardPortal: 'Open the Kiro.dev website',
   cardNote: 'Note: {note}',

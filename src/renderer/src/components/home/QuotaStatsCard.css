@@ -50,7 +50,7 @@
   }
   .tile {
     padding: 10px 12px;
-    border-radius: 10px;
+    border-radius: var(--kal-radius, 10px);
     background: var(--kal-code-bg);
   }
   .tile-head {

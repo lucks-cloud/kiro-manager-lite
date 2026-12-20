@@ -26,7 +26,7 @@
   .ungrouped {
     padding: 7px 10px;
     border: 1px dashed var(--kal-border);
-    border-radius: 8px;
+    border-radius: var(--kal-radius, 8px);
     background: transparent;
     font-size: 13px;
     text-align: left;

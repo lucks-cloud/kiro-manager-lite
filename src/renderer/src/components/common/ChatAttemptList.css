@@ -9,7 +9,7 @@
     width: 100%;
     padding: 6px 10px;
     border: 1px solid #ffccc7;
-    border-radius: 8px;
+    border-radius: var(--kal-radius, 8px);
     background: #fff2f0;
     color: inherit;
     text-align: left;

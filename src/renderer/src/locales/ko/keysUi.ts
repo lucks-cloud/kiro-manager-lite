@@ -163,7 +163,7 @@ export default {
   cardSuccessRateTip: '전체 요청 중 2xx 응답 비율입니다. 클릭하여 성공률 그래프 보기',
   cardRpmTip: '최근 1분 동안 게이트웨이를 통해 보낸 요청 수(재시작 시 다시 계산). 클릭하여 요청량 그래프 보기',
   cardSyncTip: '사용량 및 크레딧 새로 고침',
-  cardTestTip: '상태 확인(실제 대화 1회 전송)',
+  cardTestTip: 'API Key 상태 확인',
   cardCopyTip: '전체 API Key 복사',
   cardCliTip: '이 API Key로 Kiro CLI 연결',
 

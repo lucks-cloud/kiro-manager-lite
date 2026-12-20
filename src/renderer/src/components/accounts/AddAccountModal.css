@@ -75,7 +75,7 @@
     width: 100%;
     padding: 13px 14px;
     border: 1px solid var(--kal-border);
-    border-radius: 14px;
+    border-radius: var(--kal-radius-lg, 14px);
     background: var(--kal-code-bg);
     cursor: pointer;
     text-align: left;
@@ -125,7 +125,7 @@
     gap: 10px;
     padding: 10px 14px;
     margin-bottom: 12px;
-    border-radius: 12px;
+    border-radius: var(--kal-radius-lg, 12px);
     background: var(--kal-code-bg);
     font-size: 13px;
   }
@@ -177,7 +177,7 @@
     gap: 8px;
     margin-top: 14px;
     padding: 12px;
-    border-radius: 12px;
+    border-radius: var(--kal-radius-lg, 12px);
     background: var(--kal-code-bg);
   }
 

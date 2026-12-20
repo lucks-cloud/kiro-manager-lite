@@ -8,7 +8,7 @@
     height: 100%;
     padding: 16px 16px 8px;
     border: 1px solid var(--kal-border);
-    border-radius: 16px;
+    border-radius: var(--kal-radius-lg, 16px);
     background: var(--kal-card-bg);
     cursor: pointer;
     user-select: none;
@@ -80,7 +80,7 @@
     column-gap: 8px;
     row-gap: 8px;
     padding: 12px;
-    border-radius: 12px;
+    border-radius: var(--kal-radius-lg, 12px);
     background: var(--kal-block-bg);
   }
   .usage-bars {
@@ -130,7 +130,7 @@
     line-height: 18px;
     color: #ff4d4f;
     background: rgba(255, 77, 79, 0.08);
-    border-radius: 8px;
+    border-radius: var(--kal-radius, 8px);
     padding: 5px 8px;
     overflow: hidden;
     text-overflow: ellipsis;

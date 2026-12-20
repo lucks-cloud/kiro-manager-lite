@@ -60,7 +60,7 @@
     min-height: 0;
     overflow: auto;
     border: 1px solid var(--kal-border);
-    border-radius: 8px;
+    border-radius: var(--kal-radius, 8px);
   }
 
   .key-name {
@@ -106,7 +106,7 @@
     justify-content: space-between;
     gap: 12px;
     padding: 8px 12px;
-    border-radius: 10px;
+    border-radius: var(--kal-radius, 10px);
     background: var(--kal-block-bg);
   }
 
@@ -122,7 +122,7 @@
     gap: 2px;
     padding: 10px 12px;
     border: 1px solid var(--kal-border);
-    border-radius: 10px;
+    border-radius: var(--kal-radius, 10px);
     font-size: 12px;
   }
   .stat-card strong {
@@ -173,7 +173,7 @@
   .chart-box {
     position: relative;
     padding: 4px 0;
-    border-radius: 12px;
+    border-radius: var(--kal-radius-lg, 12px);
     background: var(--kal-block-bg);
   }
   .chart {
@@ -207,7 +207,7 @@
     pointer-events: none;
     padding: 6px 10px;
     border: 1px solid var(--kal-border);
-    border-radius: 8px;
+    border-radius: var(--kal-radius, 8px);
     background: var(--kal-card-bg);
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
     font-size: 12px;

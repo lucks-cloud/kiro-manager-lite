@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.0.55-6c5ce7" alt="version">
+  <img src="https://img.shields.io/badge/version-1.0.56-6c5ce7" alt="version">
   <img src="https://img.shields.io/badge/updated-2026--12--20-2f9e44" alt="updated">
   <img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="license">
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey" alt="platform">
@@ -213,14 +213,14 @@
 
 <p align="center">
   <a href="https://github.com/lucks-cloud/kiro-manager-lite/releases/latest">
-    <img src="https://img.shields.io/badge/⬇%20최신%20버전%20다운로드-v1.0.55-6c5ce7?style=for-the-badge" alt="최신 버전 다운로드">
+    <img src="https://img.shields.io/badge/⬇%20최신%20버전%20다운로드-v1.0.56-6c5ce7?style=for-the-badge" alt="최신 버전 다운로드">
   </a>
   <a href="https://github.com/lucks-cloud/kiro-manager-lite/releases">
     <img src="https://img.shields.io/badge/전체%20버전-Releases-24292f?style=for-the-badge&logo=github" alt="전체 버전">
   </a>
 </p>
 
-**최신 버전: v1.0.55** (2026-12-20) · 변경 사항은 [CHANGELOG.md](../../CHANGELOG.md) (중국어)를 참고하세요
+**최신 버전: v1.0.56** (2026-12-20) · 변경 사항은 [CHANGELOG.md](../../CHANGELOG.md) (중국어)를 참고하세요
 
 ### 설치 파일 선택
 
@@ -228,10 +228,10 @@
 
 | 플랫폼 | 파일 | 대상 기기 | 빠른 다운로드 |
 | --- | --- | --- | --- |
-| macOS (Apple Silicon) | `*-mac-arm64.pkg`(권장) 또는 `*-mac-arm64.dmg` | Apple M 시리즈 칩 | [.pkg 설치 파일(권장)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.55/kiro-account-lite-1.0.55-mac-arm64.pkg) · [.dmg 이미지](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.55/kiro-account-lite-1.0.55-mac-arm64.dmg) |
-| macOS (Intel) | `*-mac-x64.pkg`(권장) 또는 `*-mac-x64.dmg` | Intel 칩 | [.pkg 설치 파일(권장)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.55/kiro-account-lite-1.0.55-mac-x64.pkg) · [.dmg 이미지](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.55/kiro-account-lite-1.0.55-mac-x64.dmg) |
-| Windows | `*-win-x64-setup.exe` | 64비트 Windows | [.exe 설치 파일](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.55/kiro-account-lite-1.0.55-win-x64-setup.exe) |
-| Linux | `*-linux-x86_64.AppImage` | 64비트 x86 Linux | [.AppImage](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.55/kiro-account-lite-1.0.55-linux-x86_64.AppImage) |
+| macOS (Apple Silicon) | `*-mac-arm64.pkg`(권장) 또는 `*-mac-arm64.dmg` | Apple M 시리즈 칩 | [.pkg 설치 파일(권장)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.56/kiro-account-lite-1.0.56-mac-arm64.pkg) · [.dmg 이미지](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.56/kiro-account-lite-1.0.56-mac-arm64.dmg) |
+| macOS (Intel) | `*-mac-x64.pkg`(권장) 또는 `*-mac-x64.dmg` | Intel 칩 | [.pkg 설치 파일(권장)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.56/kiro-account-lite-1.0.56-mac-x64.pkg) · [.dmg 이미지](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.56/kiro-account-lite-1.0.56-mac-x64.dmg) |
+| Windows | `*-win-x64-setup.exe` | 64비트 Windows | [.exe 설치 파일](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.56/kiro-account-lite-1.0.56-win-x64-setup.exe) |
+| Linux | `*-linux-x86_64.AppImage` | 64비트 x86 Linux | [.AppImage](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.56/kiro-account-lite-1.0.56-linux-x86_64.AppImage) |
 
 Mac의 칩 종류를 모르겠다면 **Apple 메뉴 → 이 Mac에 관하여**에서 "칩" 항목을 확인하세요.
 
@@ -544,7 +544,7 @@ src/
 
 ## 🔖 변경 로그
 
-버전별 변경 내역은 [CHANGELOG.md](../../CHANGELOG.md) (중국어)를 참고하세요. 현재 버전은 v1.0.55이며, 마지막 업데이트는 2026-12-20입니다.
+버전별 변경 내역은 [CHANGELOG.md](../../CHANGELOG.md) (중국어)를 참고하세요. 현재 버전은 v1.0.56이며, 마지막 업데이트는 2026-12-20입니다.
 
 ---
 

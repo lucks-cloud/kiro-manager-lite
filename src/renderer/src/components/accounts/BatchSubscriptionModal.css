@@ -18,7 +18,7 @@
     margin: 0;
     padding: 6px 10px;
     border: 1px solid var(--kal-border);
-    border-radius: 6px;
+    border-radius: var(--kal-radius-sm, 6px);
     transition:
       border-color 0.2s,
       background 0.2s;

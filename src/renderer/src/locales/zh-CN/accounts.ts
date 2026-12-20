@@ -225,7 +225,7 @@ export default {
   cardRefreshKey: '刷新密钥',
   cardRefreshUsage: '刷新用量与积分',
   cardCopyToken: '复制凭证 JSON',
-  cardTest: '测活（发一次真实对话）',
+  cardTest: '账号测活',
   cardApiKey: 'API Key 管理',
   cardPortal: '前往Kiro.dev官网',
   /** note 是备注（隐私模式下打码），没有时为 - */

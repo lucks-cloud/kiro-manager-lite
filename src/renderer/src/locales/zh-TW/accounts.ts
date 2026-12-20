@@ -192,7 +192,7 @@ export default {
   cardRefreshKey: '重新整理金鑰',
   cardRefreshUsage: '重新整理用量與點數',
   cardCopyToken: '複製憑證 JSON',
-  cardTest: '健康檢查（發送一次真實對話）',
+  cardTest: '帳號健康檢查',
   cardApiKey: 'API Key 管理',
   cardPortal: '前往 Kiro.dev 官網',
   cardNote: '備註：{note}',

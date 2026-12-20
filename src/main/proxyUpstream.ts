@@ -5,7 +5,7 @@
 // 所以调用方传进来的 canRetry() 必须如实反映「有没有 flush 过」。
 import { errorMessage } from '../shared/errors'
 import { groupIdsOf, isTrashed, type Groupable, type Trashable } from '../shared/itemGroups'
-import { jsonOf, takeFrames } from './eventStream'
+import { readEventStream, jsonOf } from './eventStream'
 import { decodeChatEvent, KiroChatRefusal, type KiroRefusalCode } from './kiroChatEvent'
 import {
   apiKeyChatEndpoint,
@@ -510,8 +510,6 @@ async function parseStream(
   toolNameMap: Map<string, string>,
   callbacks: UpstreamCallbacks
 ): Promise<ParseOutcome> {
-  const reader = body.getReader()
-  let buffer: Buffer = Buffer.alloc(0)
   let stopReason = ''
   let credits = 0
   let contextPercent = 0
@@ -529,66 +527,50 @@ async function parseStream(
     }
   )
 
-  for (;;) {
-    const { done, value } = await reader.read()
-    if (done) break
-    // 零拷贝视图：fetch 每次读出的块都独占自己的 ArrayBuffer，之后不会被改写；缓冲为空时直接用它，免去两次复制
-    const chunk = Buffer.from(value.buffer, value.byteOffset, value.byteLength)
-    buffer = buffer.length ? Buffer.concat([buffer, chunk]) : chunk
-    const { frames, rest } = takeFrames(buffer)
-    buffer = rest
+  await readEventStream(body, () => new UpstreamError(t('kiro.chatInvalidStream')), (frame) => {
+    const raw = jsonOf(frame.payload)
+    const data = decodeChatEvent(frame, raw)
+    const eventType = frame.headers[':event-type']
 
-    for (const frame of frames) {
-      const raw = jsonOf(frame.payload)
-      const data = decodeChatEvent(frame, raw)
-      const eventType = frame.headers[':event-type']
+    if (data instanceof Error) throw data
 
-      if (data instanceof Error) {
-        await reader.cancel().catch(() => undefined)
-        throw data
-      }
+    // 采用最近一次携带模型信息的事件。
+    reportedModel = findReportedModel(data) ?? reportedModel
 
-      // 以最后一次回报为准：同一个请求里各事件报的应当一致，这样即使只有个别事件带它也能拿到
-      reportedModel = findReportedModel(data) ?? reportedModel
-
-      switch (eventType) {
-        case 'assistantResponseEvent':
-          if (typeof data.content === 'string' && data.content) {
-            sawOutput = true
-            callbacks.onText(data.content)
-          }
-          break
-        case 'reasoningContentEvent':
-          if (typeof data.text === 'string' && data.text) {
-            sawOutput = true
-            callbacks.onThinking(data.text)
-          }
-          break
-        case 'toolUseEvent':
-          assembler.push(data)
-          break
-        case 'meteringEvent':
-          if (typeof data.usage === 'number') credits += data.usage
-          break
-        case 'contextUsageEvent':
-          if (typeof data.contextUsagePercentage === 'number') {
-            contextPercent = data.contextUsagePercentage
-          }
-          break
-        case 'metadataEvent':
-        case 'messageMetadataEvent':
-          // stopReason 藏在 metadataEvent 里，没有独立的事件类型
-          if (typeof data.stopReason === 'string' && data.stopReason) stopReason = data.stopReason
-          // 有的 metadataEvent 只带 stopReason；带了 tokenUsage 的以最后一次为准
-          tokenUsage = tokenUsageOf(data) ?? tokenUsage
-          break
-        default:
-          break
-      }
+    switch (eventType) {
+      case 'assistantResponseEvent':
+        if (typeof data.content === 'string' && data.content) {
+          sawOutput = true
+          callbacks.onText(data.content)
+        }
+        break
+      case 'reasoningContentEvent':
+        if (typeof data.text === 'string' && data.text) {
+          sawOutput = true
+          callbacks.onThinking(data.text)
+        }
+        break
+      case 'toolUseEvent':
+        assembler.push(data)
+        break
+      case 'meteringEvent':
+        if (typeof data.usage === 'number') credits += data.usage
+        break
+      case 'contextUsageEvent':
+        if (typeof data.contextUsagePercentage === 'number') {
+          contextPercent = data.contextUsagePercentage
+        }
+        break
+      case 'metadataEvent':
+      case 'messageMetadataEvent':
+        if (typeof data.stopReason === 'string' && data.stopReason) stopReason = data.stopReason
+        // 部分元数据事件只提供 stopReason。
+        tokenUsage = tokenUsageOf(data) ?? tokenUsage
+        break
+      default:
+        break
     }
-  }
-
-  if (buffer.length) throw new UpstreamError(t('kiro.chatInvalidStream'))
+  })
   assembler.flushAll()
   return {
     stopReason,
@@ -616,6 +598,7 @@ async function parseStream(
 
 export interface CallOptions {
   payload: Record<string, unknown>
+  serializedPayload?: string
   modelId: string
   toolNameMap: Map<string, string>
   endpoint: ProxyEndpoint
@@ -655,18 +638,11 @@ function withProfileArn(payload: Record<string, unknown>, arn?: string): Record<
   return next
 }
 
-/**
- * 生成「按 profileArn 序列化请求体」的函数，一次上游调用内的各账号、各候选、各次重试共用。
- *
- * 载荷可能有几 MB，不带 profileArn 的部分只序列化一次（首次用到时）。withProfileArn 把
- * profileArn 追加成最后一个键，所以直接拼在结尾的 } 前面，结果与整份重新序列化逐字节相同。
- * payload 自带 profileArn 键（位置不在末尾）、或序列化结果是空对象时，退回整份序列化。
- */
-function profileArnBodies(payload: Record<string, unknown>): (arn?: string) => string {
+// 复用大小检查生成的 JSON。候选账号和重试只替换根级 profileArn。
+function profileArnBodies(payload: Record<string, unknown>, base?: string): (arn?: string) => string {
   if ('profileArn' in payload) return (arn) => JSON.stringify(withProfileArn(payload, arn))
-  let base: string | undefined
   return (arn) => {
-    base ??= JSON.stringify(withProfileArn(payload))
+    base ??= JSON.stringify(payload)
     if (!arn) return base
     if (base === '{}' || !base.startsWith('{') || !base.endsWith('}')) {
       return JSON.stringify(withProfileArn(payload, arn))
@@ -835,6 +811,15 @@ async function attemptOnce(
         const err = error instanceof UpstreamError ? error : new UpstreamError(errorMessage(error))
         // 已经写给客户端了，任何重试都会让回复错乱
         if (!options.canRetry()) throw err
+        // 部分端点以 400 返回账号额度错误，直接交给账号池处理。
+        if (err.status === 400 && /monthly_request_count|quota|suspend/i.test(err.message)) {
+          return { ok: false, error: err }
+        }
+        // 请求参数或大小错误无需遍历其余 ARN、端点和账号。
+        if ((err.status === 400 && !/profile[ _-]?arn/i.test(err.message)) || err.status === 413 || err.status === 422) {
+          throw err
+        }
+        if (!isAuthStatus(err.status) && isAccountUnusable(err)) return { ok: false, error: err }
         lastError = err
         // 授权类错误换端点没意义，换下一个 profileArn 候选
         if (isAuthStatus(err.status)) break
@@ -876,7 +861,7 @@ export async function callUpstream(
   let attempts = 0
   let lastError: UpstreamError = new UpstreamError(t('proxy.noAvailableAccount'), 503)
   // 请求体只序列化一次，各账号、各 profileArn 候选、各次重试共用
-  const bodyFor = profileArnBodies(options.payload)
+  const bodyFor = profileArnBodies(options.payload, options.serializedPayload)
 
   for (const [index, member] of members.slice(0, MEMBER_CAP).entries()) {
     if (aborted(options.signal)) throw new UpstreamError(t('proxy.clientDisconnected'), 499)
@@ -924,9 +909,6 @@ export async function callUpstream(
       const err = result.error
       lastError = err
       const brief = err.message.slice(0, 120)
-
-      // 请求本身不合法，换账号也是同样结果
-      if (err.status === 400 && !/profilearn/i.test(err.message)) throw err
 
       if (isAccountUnusable(err) || isAuthStatus(err.status)) {
         // 缓存的 profileArn 候选可能已经不对了，下次用这个号时重新问

@@ -21,6 +21,7 @@ import './KeyCard.css'
 import { LoadingOutlined } from '@ant-design/icons'
 import { usageBarStyle } from '@/components/common/usageBar'
 import CardError from '@/components/common/CardError'
+import CardTipButton from '@/components/common/CardTipButton'
 import { getKeysStore } from '@/stores/keys'
 import { getCardDisplay } from '@/utils/cardDisplay'
 import CardGroupTags from '@/components/common/CardGroupTags'
@@ -304,8 +305,8 @@ export default observer(function KeyCard(props: Props) {
           {subscription || t('keysUi.cardTierUnknown')}
         </Tag>
         <CardGroupTags source={store} item={props.entry} hidden={fields.group} hint="keysUi.cardGroupTitle" />
-        <button
-          type="button"
+        <CardTipButton
+          itemId={props.entry.id}
           title={t('keysUi.cardRegionTip', {
             region: regionLabel(props.entry.region)
           })}
@@ -316,7 +317,7 @@ export default observer(function KeyCard(props: Props) {
           }}
         >
           <CardIconView icon={GlobalOutlined} /> {props.entry.region}
-        </button>
+        </CardTipButton>
       </div>
       <div
         title={t('keysUi.cardUsageTip')}
@@ -457,9 +458,9 @@ export default observer(function KeyCard(props: Props) {
           }}
         >
           {actions.value.map(([event, label, icon]) => (
-            <button
+            <CardTipButton
               key={event}
-              type="button"
+              itemId={props.entry.id}
               aria-label={label}
               title={label}
               disabled={event === 'sync' && props.syncing}
@@ -472,7 +473,7 @@ export default observer(function KeyCard(props: Props) {
               }}
             >
               {event === 'sync' && props.syncing ? <LoadingOutlined /> : <CardIconView icon={icon} />}
-            </button>
+            </CardTipButton>
           ))}
         </div>
       </div>

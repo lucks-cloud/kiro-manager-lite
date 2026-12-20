@@ -37,8 +37,12 @@ function reject(socket, status, headers = '') {
 export const stoppedHeader = 'X-Kiro-Service: stopped\r\n'
 
 async function connect(host, proxy, dial, signal) {
-  if (proxy) return dialProxy(proxy, host, signal)
-  const socket = dial({ host, port: 443 })
+  if (proxy) {
+    const socket = await dialProxy(proxy, host, signal)
+    socket.setNoDelay(true)
+    return socket
+  }
+  const socket = dial({ host, port: 443, noDelay: true })
   try {
     await once(socket, 'connect', { signal })
     return socket
@@ -109,18 +113,26 @@ export function createRelay(dial = createConnection, admin = null) {
       remote?.destroy()
       const up = ready ? Math.max(0, client.bytesRead - readBase) : 0
       const down = ready ? Math.max(0, client.bytesWritten - writtenBase) : 0
-      if (!client.destroyed && !ready) reject(client, '502 Bad Gateway')
+      if (!client.destroyed && !ready && !client.readableEnded) reject(client, '502 Bad Gateway')
       else client.destroy()
       try { record?.end(status, up, down) } catch { log.error('连接记录写入失败') }
     }
     tunnels.add(end)
     client.once('close', () => end(ready ? 'done' : 'interrupted'))
+    client.once('end', () => { if (!ready) end('interrupted') })
     connect(host, proxy, dial, controller.signal).then(socket => {
       if (done) return socket.destroy()
       clearTimeout(timer)
       remote = socket
       remote.once('error', () => end('failed'))
-      remote.once('close', () => end('done'))
+      remote.once('close', hadError => {
+        if (done) return
+        if (hadError || !remote.readableEnded) return end('failed')
+        if (client.destroyed || client.writableFinished) return end('done')
+        // pipe 会结束写端。慢速下游仍可能有待发送字节，等最后一段写完再释放。
+        client.once('finish', () => end('done'))
+        client.setTimeout(300_000, () => end('timeout'))
+      })
       remote.setTimeout(300_000, () => end('timeout'))
       record?.ready()
       ready = true

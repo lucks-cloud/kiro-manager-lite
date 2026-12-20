@@ -69,7 +69,7 @@ export function convertIdeRequest(
     const content: object[] = []
     for (const result of user.userInputMessageContext?.toolResults ?? []) {
       const id = result.toolUseId
-      const output = result.content.map(part => part.text ?? JSON.stringify(part)).join('\n')
+      const output = result.content.map(part => 'text' in part ? part.text : JSON.stringify(part)).join('\n')
       if (anthropic) content.push({ type: 'tool_result', tool_use_id: id, content: output, is_error: result.status === 'error' })
       else if (responses) messages.push({ type: 'function_call_output', call_id: id, output })
       else messages.push({ role: 'tool', tool_call_id: id, content: output })

@@ -10,7 +10,7 @@
     margin-bottom: 6px;
   }
   :scope.raw-frames {
-    border-radius: 8px;
+    border-radius: var(--kal-radius, 8px);
     background: var(--kal-block-bg);
     padding: 6px 10px;
     font-size: 12px;
@@ -52,7 +52,7 @@
   :scope.raw-pre {
     margin: 0;
     padding: 8px 10px;
-    border-radius: 8px;
+    border-radius: var(--kal-radius, 8px);
     background: var(--kal-block-bg);
     font-size: 12px;
     line-height: 1.7;

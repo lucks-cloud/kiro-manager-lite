@@ -22,7 +22,7 @@
     flex-direction: column;
     gap: 2px;
     padding: 8px 10px;
-    border-radius: 10px;
+    border-radius: var(--kal-radius, 10px);
     background: var(--kal-block-bg);
     font-size: 12px;
   }
@@ -71,7 +71,7 @@
     position: absolute;
     z-index: 2;
     padding: 6px 9px;
-    border-radius: 8px;
+    border-radius: var(--kal-radius, 8px);
     background: var(--kal-tip-bg, rgba(0, 0, 0, 0.82));
     color: #fff;
     font-size: 12px;

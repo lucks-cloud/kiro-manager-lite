@@ -27,6 +27,10 @@ export default {
   layoutTop: 'トップバー',
   layoutModeHint:
     'サイドバーはナビゲーションを左側に、トップバーはウィンドウ上部に配置し、コンテンツ領域が広くなります',
+  fontMode: 'フォント',
+  fontSans: 'ゴシック体',
+  fontSerif: '明朝体',
+  radiusMode: '角の丸み',
   componentSize: 'コントロールサイズ',
   sizeDefault: '標準',
   sizeLarge: '大',

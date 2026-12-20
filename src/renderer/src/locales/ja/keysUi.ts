@@ -166,7 +166,7 @@ export default {
   cardRpmTip:
     '直近 1 分間にゲートウェイ経由で送信したリクエスト数（再起動でリセット）。クリックしてリクエスト数のグラフを表示',
   cardSyncTip: '使用量とクレジットを更新',
-  cardTestTip: '疎通テスト（実際の会話を 1 回送信）',
+  cardTestTip: 'API Key 疎通テスト',
   cardCopyTip: '完全な API Key をコピー',
   cardCliTip: 'この API Key で Kiro CLI に接続',
 

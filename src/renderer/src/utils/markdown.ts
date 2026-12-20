@@ -1,26 +1,47 @@
-// 版本更新说明和本地更新日志共用渲染器，按需动态加载。
-
-type Renderer = (source: string, breaks: boolean) => string
+type MarkdownOptions = { breaks?: boolean; reply?: boolean }
+type Renderer = (source: string, options: MarkdownOptions) => string
 
 let rendererPromise: Promise<Renderer> | null = null
 
+// 模型回复只允许文本排版和网页链接。HTML 作为示例代码显示，图片只保留替代文字。
+const replyProfile = {
+  ALLOWED_TAGS: [
+    'p', 'br', 'strong', 'em', 'del', 'a', 'code', 'pre', 'blockquote', 'hr',
+    'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'li',
+    'table', 'thead', 'tbody', 'tr', 'th', 'td'
+  ],
+  ALLOWED_ATTR: ['href', 'title', 'start', 'align'],
+  ALLOWED_URI_REGEXP: /^https?:\/\//i,
+  ADD_URI_SAFE_ATTR: ['start', 'align'],
+  ALLOW_DATA_ATTR: false,
+  ALLOW_ARIA_ATTR: false
+}
+
+function literal({ text }: { text: string }): string {
+  return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+}
+
 function loadRenderer(): Promise<Renderer> {
   rendererPromise ??= Promise.all([import('marked'), import('dompurify')]).then(
-    ([{ marked }, { default: DOMPurify }]) => (text, breaks) =>
-      DOMPurify.sanitize(marked.parse(text, { async: false, gfm: true, breaks }), { USE_PROFILES: { html: true } })
+    ([{ Marked }, { default: DOMPurify }]) => {
+      const documentParser = new Marked()
+      const replyParser = new Marked({
+        renderer: { html: literal, image: literal, checkbox: ({ checked }) => (checked ? '☑ ' : '☐ ') }
+      })
+      return (text, { breaks = true, reply = false }) => {
+        const html = (reply ? replyParser : documentParser).parse(text, { async: false, gfm: true, breaks })
+        return DOMPurify.sanitize(html, reply ? replyProfile : { USE_PROFILES: { html: true } })
+      }
+    }
   )
   return rendererPromise
 }
 
-/**
- * 将 Markdown 渲染并清理为可嵌入正文的 HTML。
- * 内容来自 GitHub 接口，属于外部输入，必须过一遍 DOMPurify，
- * 否则 Release 正文里的 <script>、onerror、javascript: 都会在渲染进程里生效。
- */
-export async function renderMarkdown(source: string, { breaks = true } = {}): Promise<string> {
-  const text = (source || '').trim()
+/** 更新说明、日志与测活回复按需加载解析器，清理后再嵌入正文。 */
+export async function renderMarkdown(source: string, options: MarkdownOptions = {}): Promise<string> {
+  const text = options.reply ? source : (source || '').trim()
   if (!text) return ''
-  return (await loadRenderer())(text, breaks)
+  return (await loadRenderer())(text, options)
 }
 
 /**

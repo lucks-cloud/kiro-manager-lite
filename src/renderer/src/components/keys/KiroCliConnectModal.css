@@ -5,7 +5,7 @@
   }
   code {
     padding: 0 4px;
-    border-radius: 4px;
+    border-radius: var(--kal-radius-sm, 4px);
     background: var(--kal-block-bg);
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     font-size: 12px;
@@ -14,7 +14,7 @@
     margin-bottom: 14px;
     padding: 12px 14px;
     border: 1px solid var(--kal-border, rgba(0, 0, 0, 0.08));
-    border-radius: 10px;
+    border-radius: var(--kal-radius, 10px);
   }
   .block-head {
     display: flex;
@@ -58,7 +58,7 @@
     position: relative;
     margin-top: 10px;
     padding: 12px 84px 12px 12px;
-    border-radius: 8px;
+    border-radius: var(--kal-radius, 8px);
     background: var(--kal-block-bg);
   }
   .cmd-box pre {

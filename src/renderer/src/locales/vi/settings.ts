@@ -27,6 +27,10 @@ export default {
   layoutTop: 'Thanh trên',
   layoutModeHint:
     'Thanh bên đặt điều hướng ở bên trái, Thanh trên đưa điều hướng lên đầu cửa sổ để vùng nội dung rộng hơn',
+  fontMode: 'Phông chữ',
+  fontSans: 'Không chân',
+  fontSerif: 'Có chân',
+  radiusMode: 'Bo góc',
   componentSize: 'Cỡ điều khiển',
   sizeDefault: 'Mặc định',
   sizeLarge: 'Lớn',

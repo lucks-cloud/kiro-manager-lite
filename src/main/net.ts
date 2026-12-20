@@ -1,7 +1,7 @@
 // 网络层：统一 fetch + 可选代理
 import type { Agent, Dispatcher, RequestInit as UndiciRequestInit, fetch as undiciFetch } from 'undici'
 import type { ClientRequestArgs } from 'node:http'
-import { CLOUD_PRESETS, type CloudMode, cloudMode, cloudOrigin } from '../shared/cloud'
+import { CLOUD_PRESETS, CLOUD_PROTOCOL, DIRECT_PROTOCOL, type CloudMode, cloudMode, cloudOrigin } from '../shared/cloud'
 import { CloudConnectionError, type CloudInfo, cloudConnector, type CloudOperation } from './cloud'
 import { DIRECT_RENEWED_HEADER, acceptDirectRenewal, directSessionHeaders } from './directRenewal'
 import { parseServerKey } from './directChannel'
@@ -166,40 +166,88 @@ export function setCloudConfig(enabled: boolean, url: string, mode?: CloudMode):
   cloudModeHint = next ? mode : undefined
 }
 
-/**
- * 地址模式缓存。模式与直连公钥对某地址是稳定的，按地址缓存一段时间即可，
- * 不随代理等网络配置变化失效（代理只影响可达性，不影响模式）。
- */
+// 一个云端地址只缓存公开的模式与公钥。切换网络后不加入旧出口的在途探测。
 const infoCache = new Map<string, { info: CloudInfo; at: number }>()
 const INFO_TTL = 3_600_000
 
-/** 通过 /v1/mode 查询模式。直连读取会话协商公钥，接口返回 404 时按中继处理。 */
-async function fetchMode(origin: string): Promise<CloudInfo> {
+function cachedCloudInfo(origin: string): CloudInfo | undefined {
+  const entry = infoCache.get(origin)
+  if (!entry) return
+  if (Date.now() - entry.at < INFO_TTL) return entry.info
+  infoCache.delete(origin)
+  return undefined
+}
+
+interface ModeProbe {
+  transport: Dispatcher
+  controller: AbortController
+  waiters: number
+  promise: Promise<CloudInfo>
+}
+const modeProbes = new Map<string, ModeProbe>()
+
+async function fetchMode(origin: string, transport: Dispatcher, signal: AbortSignal): Promise<CloudInfo> {
   const res = await undici().fetch(origin + '/v1/mode', {
-    dispatcher: currentAgent(), method: 'GET', redirect: 'error', signal: AbortSignal.timeout(12_000)
+    dispatcher: transport, method: 'GET', redirect: 'error',
+    signal: AbortSignal.any([signal, AbortSignal.timeout(12_000)])
   })
   if (!res.ok) {
     await res.body?.cancel().catch(() => undefined)
-    return { mode: 'relay' }
+    // 不提供模式接口的 v1 中继由 101 握手继续校验。限流或故障不能缓存为中继。
+    if (res.status === 404) return { mode: 'relay' }
+    throw new Error('Cloud mode HTTP ' + res.status)
   }
-  const data = (await res.json()) as { mode?: string; key?: string }
-  return data?.mode === 'direct' ? { mode: 'direct', key: parseServerKey(data.key) } : { mode: 'relay' }
+  const data = (await res.json()) as { ok?: unknown; mode?: unknown; protocol?: unknown; key?: unknown }
+  const mode = data?.mode ?? (data?.protocol === CLOUD_PROTOCOL ? 'relay' : undefined)
+  if (!data || data.ok === false || (mode !== 'direct' && mode !== 'relay') ||
+      (data.protocol !== undefined && data.protocol !== (mode === 'direct' ? DIRECT_PROTOCOL : CLOUD_PROTOCOL))) {
+    throw new Error('Unsupported cloud protocol')
+  }
+  return mode === 'direct' ? { mode, key: parseServerKey(data.key) } : { mode }
 }
 
-/** 显式探测（新增 / 测试连接时）。网络不可达或公钥非法会抛出，交由调用方转成失败提示。 */
-async function probeCloudMode(origin: string): Promise<CloudInfo> {
-  const cached = infoCache.get(origin)
-  if (cached && Date.now() - cached.at < INFO_TTL) return cached.info
-  const info = await fetchMode(origin)
-  infoCache.set(origin, { info, at: Date.now() })
-  return info
+/** 同一地址的并发请求共享探测。取消只退出当前调用，最后一个等待者离开时终止探测。 */
+async function probeCloudMode(origin: string, transport: Dispatcher, signal?: AbortSignal, refresh = false): Promise<CloudInfo> {
+  signal?.throwIfAborted()
+  const cached = cachedCloudInfo(origin)
+  if (cached && !refresh) return cached
+  if (refresh) infoCache.delete(origin)
+  let probe = modeProbes.get(origin)
+  if (!probe || probe.transport !== transport || probe.controller.signal.aborted) {
+    const controller = new AbortController()
+    const promise = fetchMode(origin, transport, controller.signal).then(info => {
+      if (!controller.signal.aborted && modeProbes.get(origin)?.controller === controller) {
+        if (infoCache.size >= 24) infoCache.delete(infoCache.keys().next().value!)
+        infoCache.set(origin, { info, at: Date.now() })
+      }
+      return info
+    }).finally(() => {
+      if (modeProbes.get(origin)?.controller === controller) modeProbes.delete(origin)
+    })
+    probe = { transport, controller, promise, waiters: 0 }
+    modeProbes.set(origin, probe)
+  }
+  const { promise } = probe
+  probe.waiters++
+  let abort: (() => void) | undefined
+  try {
+    if (!signal) return await promise
+    return await new Promise<CloudInfo>((resolve, reject) => {
+      abort = () => reject(signal.reason)
+      signal.addEventListener('abort', abort, { once: true })
+      promise.then(resolve, reject)
+    })
+  } finally {
+    if (abort) signal?.removeEventListener('abort', abort)
+    if (--probe.waiters === 0 && signal?.aborted) probe.controller.abort()
+  }
 }
 
 /** 供设置层在新增 / 启用自定义地址时探测并记录模式，用于界面标注与风险提示。 */
 export async function cloudModeOf(url: string): Promise<CloudMode> {
   const origin = cloudOrigin(url)
   if (!origin) throw new Error('Invalid HTTPS origin')
-  return (await probeCloudMode(origin)).mode
+  return (await probeCloudMode(origin, currentAgent())).mode
 }
 
 function hintedMode(origin: string): CloudMode | undefined {
@@ -213,14 +261,16 @@ export function directRenewalActive(): boolean {
   return !!cloudUrl && hintedMode(cloudUrl) === 'direct'
 }
 
-/** 连接前解析模式。中继无需联网；直连需要公钥，缺失时才请求 /v1/mode。 */
-async function resolveCloudInfo(origin: string): Promise<CloudInfo> {
-  const cached = infoCache.get(origin)
-  if (cached && Date.now() - cached.at < INFO_TTL) return cached.info
-  // 已知为中继（预设或持久化的自定义模式）时直接返回，不额外探测。
-  if (hintedMode(origin) !== 'direct') return { mode: 'relay' }
-  const info = await fetchMode(origin)
-  if (info.mode === 'direct') infoCache.set(origin, { info, at: Date.now() })
+async function resolveCloudInfo(origin: string, transport: Dispatcher, signal?: AbortSignal): Promise<CloudInfo> {
+  const expected = hintedMode(origin)
+  if (expected === 'relay') return { mode: 'relay' }
+  if (!expected) return cachedCloudInfo(origin) ?? { mode: 'relay' }
+  const info = await probeCloudMode(origin, transport, signal)
+  if (info.mode !== expected) {
+    // 直连地址暂时返回 404 时，不让旧中继的兼容判定占用一小时缓存。
+    if (infoCache.get(origin)?.info === info) infoCache.delete(origin)
+    throw new Error('Unexpected cloud mode')
+  }
   return info
 }
 
@@ -228,8 +278,9 @@ async function resolveCloudInfo(origin: string): Promise<CloudInfo> {
 export async function testCloud(url: string): Promise<number> {
   const origin = cloudOrigin(url)
   if (!origin) throw new Error('Invalid HTTPS origin')
-  const info = await probeCloudMode(origin)
-  const connect = cloudConnector(origin, currentAgent(), 'test', info)
+  const transport = currentAgent()
+  const info = await probeCloudMode(origin, transport, undefined, true)
+  const connect = cloudConnector(origin, transport, 'test', info)
   const start = Date.now()
   return new Promise((resolve, reject) => {
     connect({ hostname: 'management.us-east-1.kiro.dev', port: '443', protocol: 'https:' }, (err, socket) => {
@@ -245,8 +296,9 @@ export function gatewayConnection(hostname: string, operation?: 'models'): Clien
   const origin = cloudUrl
   if (!origin || operation !== 'models') return undefined
   return (_options, done) => {
-    resolveCloudInfo(origin)
-      .then(info => cloudConnector(origin, currentAgent(), operation, info)(
+    const transport = currentAgent()
+    resolveCloudInfo(origin, transport)
+      .then(info => cloudConnector(origin, transport, operation, info)(
         { hostname, port: '443', protocol: 'https:' }, (err, socket) => done(err, socket!)
       ))
       .catch(error => done(error as Error, null as never))
@@ -309,17 +361,20 @@ async function sendRequest(
   let lastError: unknown
   for (const origin of candidates) {
     // 公钥获取或模式解析失败同样视为「连不上」，统一走容灾切换。
+    signal.throwIfAborted()
     let info: CloudInfo
     try {
-      info = await resolveCloudInfo(origin)
+      info = await resolveCloudInfo(origin, transport, signal)
     } catch (cause) {
+      signal.throwIfAborted()
       lastError = new CloudConnectionError(t('app.cloudUnavailable', { origin }), { cause })
-      cloudDownUntil.set(origin, Date.now() + DOWN_COOLDOWN_MS)
+      if (CLOUD_PRESETS.includes(origin)) cloudDownUntil.set(origin, Date.now() + DOWN_COOLDOWN_MS)
       continue
     }
+    signal.throwIfAborted()
     // 一个请求对应一条加密隧道，避免连接池保活或复用导致记录跨越多次操作。
     const cloudAgent = new Agent({
-      allowH2: false, pipelining: 0, connect: cloudConnector(origin, transport, cloud, info)
+      allowH2: false, pipelining: 0, connect: cloudConnector(origin, transport, cloud, info, signal)
     })
     // 只有直连后端能读取并摘除刷新凭据；中继会把请求头原样交给 Kiro，不能附带。
     const direct = info.mode === 'direct' && (cloud === 'models' || cloud === 'chat')
@@ -334,11 +389,12 @@ async function sendRequest(
       return res
     } catch (error) {
       void cloudAgent.close().catch(() => undefined)
+      signal.throwIfAborted()
       const conn = connectionError(error)
       // 业务错误或已开始读流的失败不切换，直接抛出。
       if (!conn) throw error
       lastError = conn
-      cloudDownUntil.set(origin, Date.now() + DOWN_COOLDOWN_MS)
+      if (CLOUD_PRESETS.includes(origin)) cloudDownUntil.set(origin, Date.now() + DOWN_COOLDOWN_MS)
     }
   }
   // 候选全部连接失败：保留可操作的云端地址提示。

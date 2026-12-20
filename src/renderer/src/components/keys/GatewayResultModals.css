@@ -19,7 +19,7 @@
   }
   .conflict-endpoint {
     padding: 3px 8px;
-    border-radius: 6px;
+    border-radius: var(--kal-radius-sm, 6px);
     background: var(--kal-block-bg);
     font-size: 12px;
   }

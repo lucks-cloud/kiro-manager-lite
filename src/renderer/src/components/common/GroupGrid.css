@@ -46,7 +46,7 @@
     min-width: 0;
     padding: 7px 8px 7px 6px;
     border: 1px solid var(--kal-border);
-    border-radius: 8px;
+    border-radius: var(--kal-radius, 8px);
     background: transparent;
     cursor: pointer;
     /* 长按拖动会选中文字，禁掉更像在拖一个块 */
@@ -110,7 +110,7 @@
     place-items: center;
     width: 20px;
     height: 20px;
-    border-radius: 5px;
+    border-radius: var(--kal-radius-sm, 5px);
     color: var(--kal-muted);
   }
 

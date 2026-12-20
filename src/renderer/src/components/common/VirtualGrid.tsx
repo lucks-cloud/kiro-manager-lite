@@ -22,9 +22,11 @@ export interface GridHandle {
   reveal(index: number): void
 }
 
+export type GridHeightEstimate = number | ((contentWidth: number) => number)
+
 type Props<T> = {
   items: readonly T[]
-  estimatedHeight?: number
+  estimatedHeight?: GridHeightEstimate
   minColumnWidth?: number
   singleColumn?: boolean
   gap?: number
@@ -39,7 +41,7 @@ type Props<T> = {
 
 function VirtualGrid<T>({
   items,
-  estimatedHeight = 320,
+  estimatedHeight: estimate = 320,
   minColumnWidth = 320,
   singleColumn,
   gap = 14,
@@ -52,6 +54,7 @@ function VirtualGrid<T>({
 }: Props<T>) {
   const viewport = useRef<HTMLDivElement>(null)
   const [{ width, height }, setSize] = useState({ width: 0, height: 0 })
+  const estimatedHeight = typeof estimate === 'function' ? estimate(width) : estimate
   const top = useCell(0)
   const revision = useCell(0)
   const columns = !width ? 0 : singleColumn ? 1 : Math.max(1, Math.floor((width + gap) / (minColumnWidth + gap)))
@@ -80,6 +83,31 @@ function VirtualGrid<T>({
       return (measured ?? estimatedHeight + (extras?.[i] ?? 0)) + gap
     })
   }, [rowIds, extras, sizes, estimatedHeight, gap, measurementReset])
+
+  // 宽度改变时按首行及行内进度恢复阅读位置，避免重新估算行高后跳到其他条目。
+  const lastSize = useRef<{ width: number; height: number; rowIds: string[]; offsets: RowOffsets }>(undefined)
+  const atBottom = useRef(false)
+  useLayoutEffect(() => {
+    const prev = lastSize.current
+    lastSize.current = typeof estimate === 'function' ? { width, height, rowIds, offsets } : undefined
+    const el = viewport.current
+    if (!el || !prev || prev.width === width || prev.rowIds !== rowIds) return
+    const y = top.value
+    if (!y) return
+    // 末行距视口底部不足一个行间距时贴底，容纳可见行测量前的取整误差。
+    const end = prev.offsets.offset(rowIds.length) - gap
+    if (atBottom.current || end - y - prev.height <= gap) {
+      el.scrollTop = el.scrollHeight
+    } else {
+      const row = prev.offsets.rowAt(y)
+      const start = prev.offsets.offset(row)
+      const progress = (y - start) / (prev.offsets.offset(row + 1) - start)
+      const next = offsets.offset(row)
+      el.scrollTop = next + progress * (offsets.offset(row + 1) - next)
+    }
+    top.value = el.scrollTop
+  }, [estimate, width, height, rowIds, offsets, gap, top])
+
   const rowStyle = useMemo(
     () => ({ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, columnGap: gap }),
     [columns, gap]
@@ -260,6 +288,12 @@ function VirtualGrid<T>({
       if (!entry) return
       const { width, height: h } = entry.contentRect
       const height = Math.round(h)
+      // 容器变宽时浏览器可能已将滚动位置限制在新的底部。行高由新布局重新测量。
+      if (lastWidth !== width && lastSize.current) {
+        atBottom.current = el.scrollHeight - el.clientHeight - el.scrollTop <= 1
+        cancelAnimationFrame(frame.current)
+        frame.current = 0
+      }
       cancelAnimationFrame(resizeFrame)
       resizeFrame = requestAnimationFrame(() => {
         if (lastWidth !== width && sizes.size) {

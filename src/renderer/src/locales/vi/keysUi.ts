@@ -167,7 +167,7 @@ export default {
   cardRpmTip:
     'Số yêu cầu gửi qua Gateway trong một phút gần nhất (tính lại sau khi khởi động lại), nhấp để xem biểu đồ lượng yêu cầu',
   cardSyncTip: 'Làm mới mức sử dụng và Credits',
-  cardTestTip: 'Kiểm tra hoạt động (gửi một cuộc hội thoại thật)',
+  cardTestTip: 'Kiểm tra hoạt động API Key',
   cardCopyTip: 'Sao chép API Key đầy đủ',
   cardCliTip: 'Kết nối Kiro CLI bằng API Key này',
 

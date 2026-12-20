@@ -10,7 +10,7 @@
   justify-content: space-between;
   gap: 12px;
   padding: 10px 14px;
-  border-radius: 8px;
+  border-radius: var(--kal-radius, 8px);
   background: var(--kal-block-bg);
   overflow-wrap: anywhere;
 }

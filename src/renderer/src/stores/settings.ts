@@ -9,6 +9,7 @@ import {
 } from '@shared/types'
 import { resolveLanguageSetting, type LanguageCode } from '@shared/i18n'
 import { locale, setLocale } from '@/i18n'
+import { radiusPixels, uiFonts } from '@/utils/appearance'
 
 export const getSettingsStore = singleton(() => {
   const settings = snapshot<AppSettings>({ ...DEFAULT_SETTINGS })
@@ -28,12 +29,15 @@ export const getSettingsStore = singleton(() => {
   )
 
   const primaryColor = derive(() => settings.value.primaryColor)
+  const fontMode = derive(() => settings.value.fontMode)
+  const radiusMode = derive(() => settings.value.radiusMode)
 
   const themeConfig = derive(() => ({
     algorithm: isDark.value ? theme.darkAlgorithm : theme.defaultAlgorithm,
     token: {
       colorPrimary: primaryColor.value,
-      borderRadius: 8
+      borderRadius: radiusPixels(radiusMode.value),
+      ...(fontMode.value === 'auto' ? {} : { fontFamily: uiFonts[fontMode.value] })
     }
   }))
 
@@ -65,14 +69,19 @@ export const getSettingsStore = singleton(() => {
    */
   const confirmWidth = derive(() => (settings.value.componentSize === 'large' ? 520 : 416))
 
-  /** 主题色同时写入 CSS 变量，供 antd 之外的自定义样式使用 */
+  /** 自绘控件与 Ant Design 共用主题，自动圆角保留各控件的默认值。 */
   function applyTheme(): void {
     const root = document.documentElement
     root.classList.toggle('dark', isDark.value)
     root.style.setProperty('--kal-primary', primaryColor.value)
+    root.style.setProperty('--kal-font', uiFonts[fontMode.value])
+    const tokens = radiusMode.value === 'auto' ? null : theme.getDesignToken(themeConfig.value)
+    root.style.setProperty('--kal-radius', tokens ? tokens.borderRadius + 'px' : '')
+    root.style.setProperty('--kal-radius-sm', tokens ? tokens.borderRadiusSM + 'px' : '')
+    root.style.setProperty('--kal-radius-lg', tokens ? tokens.borderRadiusLG + 'px' : '')
   }
 
-  reaction(() => [isDark.value, primaryColor.value], applyTheme)
+  reaction(() => [isDark.value, primaryColor.value, fontMode.value, radiusMode.value], applyTheme)
 
   /** 实际生效的界面语言：跟随系统时看主进程读到的系统语言（见 AppInfo.systemLanguage） */
   const language = derive<LanguageCode>(() =>

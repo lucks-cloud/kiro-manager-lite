@@ -32,7 +32,7 @@
     max-width: 100%;
     padding: 3px 4px 3px 10px;
     border: 1px solid var(--kal-border);
-    border-radius: 8px;
+    border-radius: var(--kal-radius, 8px);
     background: var(--kal-block-bg);
     font-size: 12px;
   }

@@ -1,7 +1,7 @@
 // 网关按 Key 汇总请求、成功率和积分。转发层记录状态，响应事件提供用量。
 // RPM 是进程内的滚动窗口，不写入持久化统计。
 import { StringDecoder } from 'string_decoder'
-import { jsonOf, takeFrames, type EventFrame } from './eventStream'
+import { EventStreamDecoder, jsonOf, type EventFrame } from './eventStream'
 import { log } from './logger'
 import { applyMetering, discardedKeys, logCollected, type MeteringReading } from './gatewayCounter'
 export { recordRequest, recordResponse, clearRpmWindows, discardGatewayStats, discardGatewayStatsBatch } from './gatewayCounter'
@@ -163,7 +163,7 @@ export function createUsageCollector(
   format: ChatStreamFormat = 'event-stream'
 ): UsageCollector {
   if (format === 'sse') return createSseCollector(keyId, label, startedAt)
-  let buffer: Buffer = Buffer.alloc(0)
+  let decoder = new EventStreamDecoder()
   let hit = false
   let frameCount = 0
   let byteCount = 0
@@ -179,9 +179,7 @@ export function createUsageCollector(
       if (discardedKeys.has(keyId)) return
       try {
         byteCount += chunk.length
-        buffer = buffer.length ? Buffer.concat([buffer, chunk]) : chunk
-        const { frames, rest } = takeFrames(buffer)
-        buffer = rest
+        const frames = decoder.push(chunk)
         if (!frames.length) return
         frameCount += frames.length
         const readings: MeteringReading[] = []
@@ -198,7 +196,7 @@ export function createUsageCollector(
         }
       } catch {
         // 解析失败绝不能影响转发：统计是附加功能，丢一帧无所谓
-        buffer = Buffer.alloc(0)
+        decoder = new EventStreamDecoder()
       }
     },
     finish(): void {

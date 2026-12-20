@@ -11,9 +11,7 @@ body,
 }
 
 body {
-  font-family:
-    -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
-    'Microsoft YaHei', sans-serif;
+  font-family: var(--kal-font, system-ui, sans-serif);
   overflow: hidden;
 }
 
@@ -192,7 +190,7 @@ body {
 
 .token-box {
   padding: 8px 10px;
-  border-radius: 6px;
+  border-radius: var(--kal-radius-sm, 6px);
   background: var(--kal-code-bg);
   max-height: 96px;
   overflow: auto;
@@ -420,7 +418,7 @@ body {
   padding: 12px 14px;
   text-align: left;
   cursor: pointer;
-  border-radius: 10px;
+  border-radius: var(--kal-radius, 10px);
   border: 2px solid var(--kal-border);
   background: transparent;
   transition: border-color 0.15s ease, background 0.15s ease;
@@ -449,7 +447,7 @@ body {
 .kal-export-credential {
   margin-top: 14px;
   padding: 10px 12px;
-  border-radius: 10px;
+  border-radius: var(--kal-radius, 10px);
   background: var(--kal-block-bg);
 }
 
@@ -540,7 +538,21 @@ body {
   mask: url('./usage-segment.svg') left center / var(--step) 100% repeat-x;
 }
 
-/* 原生图标按钮复用浏览器的提示和键盘处理，避免为每张卡片创建多套弹层监听。 */
+/* 卡片提示定位在整个控件上，不改变图标与标签的尺寸。 */
+.card-action-icon, .subscription-tag, .region-chip {
+  position: relative;
+}
+.card-tip-anchor {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.account-card button.subscription-tag {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  font: inherit;
+}
 .card-action-icon {
   display: inline-flex;
   align-items: center;
@@ -572,7 +584,7 @@ body {
   width: 16px;
   height: 16px;
   cursor: inherit;
-  border-radius: 4px;
+  border-radius: var(--kal-radius-sm, 4px);
   background: var(--kal-card-bg);
   border: 1px solid color-mix(in srgb, currentColor 23%, transparent);
   color: inherit;

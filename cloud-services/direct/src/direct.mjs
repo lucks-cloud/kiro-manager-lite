@@ -71,7 +71,8 @@ export function createDirectService(base, hostList, deps) {
     const controller = new AbortController()
     const readBase = client.bytesRead
     let writtenBase = 0
-    let channel, record, sampler
+    let channel, record, sampler, probe
+    let upgraded = false
     let ready = false
     let done = false
     const debugId = operation !== 'test' ? req.headers['x-kiro-debug-id'] : undefined
@@ -87,54 +88,64 @@ export function createDirectService(base, hostList, deps) {
       clearInterval(sampler)
       tunnels.delete(end)
       controller.abort()
+      probe?.destroy()
       channel?.close()
       const up = ready ? Math.max(0, client.bytesRead - readBase) : 0
       const down = ready ? Math.max(0, client.bytesWritten - writtenBase) : 0
-      if (!client.destroyed && !ready) reject(client, '502 Bad Gateway')
+      if (!client.destroyed && !upgraded && !client.readableEnded) reject(client, '502 Bad Gateway')
       else client.destroy()
       try { record?.end(status, up, down) } catch { log.error('连接记录写入失败') }
     }
     tunnels.add(end)
     client.once('close', () => end(ready ? 'done' : 'interrupted'))
+    client.once('end', () => { if (!ready) end('interrupted') })
 
-    // 101 之后进入密钥协商：客户端先发 32 字节临时公钥，双方协商出 AES-256-GCM 会话密钥。
-    // 握手阶段不含任何业务字节，业务请求只在加密通道建立后以密文发送。
-    client.write('HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: ' +
-      tunnelProtocol + '\r\nX-Kiro-Cloud-Mode: ' + mode + '\r\n\r\n')
-    writtenBase = client.bytesWritten
+    function onReady() {
+      if (done) return
+      clearTimeout(timer)
+      // 隧道内可能先后连接业务主机与刷新端点，连接寿命以客户端为准。
+      client.setTimeout(300_000, () => end('timeout'))
+      record?.ready()
+      ready = true
+      if (record) {
+        let up = 0, down = 0, changed = Date.now(), idle = false
+        sampler = setInterval(() => {
+          const sent = client.bytesRead - readBase
+          const received = client.bytesWritten - writtenBase
+          if (sent !== up || received !== down) {
+            up = sent; down = received; changed = Date.now(); idle = false
+          } else if (!idle && Date.now() - changed >= 3000) {
+            idle = true
+          } else return
+          try { record.progress(idle, up, down) } catch { log.error('连接记录写入失败') }
+        }, 1000).unref()
+      }
+    }
 
-    forward(client, {
-      privateKey: keys.privateKey,
-      signal: controller.signal,
-      host,
-      resolveHost: target,
-      connectUpstream: (name, signal) => makeUpstream(name, proxy, signal),
-      onReady() {
-        if (done) return
-        clearTimeout(timer)
-        // 隧道内可能先后连接业务主机与刷新端点，连接寿命以客户端为准。
-        client.setTimeout(300_000, () => end('timeout'))
-        record?.ready()
-        ready = true
-        if (record) {
-          let up = 0, down = 0, changed = Date.now(), idle = false
-          sampler = setInterval(() => {
-            const sent = client.bytesRead - readBase
-            const received = client.bytesWritten - writtenBase
-            if (sent !== up || received !== down) {
-              up = sent; down = received; changed = Date.now(); idle = false
-            } else if (!idle && Date.now() - changed >= 3000) {
-              idle = true
-            } else return
-            try { record.progress(idle, up, down) } catch { log.error('连接记录写入失败') }
-          }, 1000).unref()
-        }
-      },
-      onPrincipal(value) { try { record?.principal(value) } catch { /* 记录失败不影响转发 */ } }
-    }).then(result => {
-      channel = result
-      if (done) result.close()
-    }).catch(() => end('failed'))
+    async function start() {
+      // v1 客户端收到 101 就视为测试成功。先完成上游 TLS，再复用该连接处理握手。
+      if (operation === 'test') {
+        probe = await makeUpstream(host, proxy, controller.signal)
+        if (done) return probe.destroy()
+      }
+      upgraded = true
+      client.write('HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: ' +
+        tunnelProtocol + '\r\nX-Kiro-Cloud-Mode: ' + mode + '\r\n\r\n')
+      writtenBase = client.bytesWritten
+
+      channel = await forward(client, {
+        privateKey: keys.privateKey,
+        preconnected: probe,
+        signal: controller.signal,
+        host,
+        resolveHost: target,
+        connectUpstream: (name, signal) => makeUpstream(name, proxy, signal),
+        onReady,
+        onPrincipal(value) { try { record?.principal(value) } catch { /* 记录失败不影响转发 */ } }
+      })
+      if (done) channel.close()
+    }
+    start().catch(() => end('failed'))
   })
 
   server.interrupt = () => { for (const end of tunnels) end('interrupted') }
@@ -149,8 +160,9 @@ async function connectUpstream(host, proxy, dial, dialProxy, signal) {
   let raw
   if (proxy) {
     raw = await dialProxy(proxy, host, signal)
+    raw.setNoDelay(true)
   } else {
-    raw = dial({ host, port: 443 })
+    raw = dial({ host, port: 443, noDelay: true })
     try {
       await once(raw, 'connect', { signal })
     } catch (error) {

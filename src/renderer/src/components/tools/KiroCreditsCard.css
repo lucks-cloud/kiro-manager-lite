@@ -145,7 +145,7 @@
   .upgrade-note {
     margin: 14px 0;
     padding: 10px 14px;
-    border-radius: 8px;
+    border-radius: var(--kal-radius, 8px);
     background: color-mix(in srgb, var(--kal-primary) 8%, var(--kal-card-bg));
     font-size: 13px;
     line-height: 1.7;

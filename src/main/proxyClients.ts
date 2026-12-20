@@ -2158,25 +2158,15 @@ function kiroDisplayName(id: string): string {
     .replace(/\b([a-z])/g, (c) => c.toUpperCase())
 }
 
-/** 模型出自哪家：Kiro 列表里既有 Claude，也有 GPT、DeepSeek、Qwen 等 */
-function vendorOf(id: string): string {
-  if (id.startsWith('claude')) return 'an Anthropic Claude model'
-  if (id.startsWith('gpt')) return 'an OpenAI GPT model'
-  if (id === 'auto') return 'automatically selected by Kiro'
-  return 'a model'
-}
-
-/**
- * 把系统提示里的「based on GPT-x」换成真实模型。
- * 不换的话模型会照着系统提示自称 GPT / o1，用户问「你是什么模型」时得到错误答案。
- */
-function rewriteIdentity(text: unknown, id: string, name: string): unknown {
-  if (typeof text !== 'string') return text
-  // 版本号按「数字段 + 可选后缀」匹配，不能用 [\w.-]+：那样会吞掉句末的句号
-  return text.replace(
-    /based on GPT-\d+(?:\.\d+)*(?:-[A-Za-z]+)?/g,
-    `powered by ${name} (${vendorOf(id)}, served through Kiro)`
-  )
+// 模型 ID 只用来选择固定描述。供应商的显示名、ID 和备注均不拼入 Codex 指令。
+function codexIdentity(id: string, relay: boolean): string {
+  if (id === 'auto' && !relay) return 'a model automatically selected by Kiro'
+  if (/^claude-/i.test(id)) return 'an Anthropic Claude model'
+  if (/^gpt-/i.test(id)) return 'an OpenAI GPT model'
+  if (/^gemini-/i.test(id)) return 'a Google Gemini model'
+  if (/^deepseek-/i.test(id)) return 'a DeepSeek model'
+  if (/^qwen-/i.test(id)) return 'a Qwen model'
+  return relay ? 'the configured model' : 'a model served through Kiro'
 }
 
 /** Codex 档位菜单里每一档的说明 */
@@ -2224,15 +2214,6 @@ function codexEffort(
   }
 }
 
-/**
- * 接供应商时的系统提示改写：同样把「based on GPT-x」换成真实模型，但不提 Kiro
- * （供应商的模型和 Kiro 没有关系）。
- */
-function rewriteRelayIdentity(text: unknown, name: string): unknown {
-  if (typeof text !== 'string') return text
-  return text.replace(/based on GPT-\d+(?:\.\d+)*(?:-[A-Za-z]+)?/g, `powered by ${name}`)
-}
-
 /** 接供应商时目录的不同之处：不写 Kiro 的身份与积分说明，档位只写用户选了的，见 buildCodexCatalog */
 interface CodexCatalogOptions {
   relay?: { providerName: string }
@@ -2249,8 +2230,10 @@ export function buildCodexCatalog(
   const models = list.map((model, index) => {
     const effort = codexEffort(model, defaults)
     const id = model.modelId
-    const name = relay ? (model.modelName || id).trim() : model.modelName || kiroDisplayName(id)
-    const identity = (text: unknown): unknown => (relay ? rewriteRelayIdentity(text, name) : rewriteIdentity(text, id, name))
+    const description = 'powered by ' + codexIdentity(id, !!relay)
+    const identity = (text: unknown): unknown => typeof text === 'string'
+      ? text.replace(/based on GPT-\d+(?:\.\d+)*(?:-[A-Za-z]+)?/g, description)
+      : text
     const messages =
       template.model_messages && typeof template.model_messages === 'object'
         ? { ...(template.model_messages as Record<string, unknown>) }
@@ -2277,7 +2260,7 @@ export function buildCodexCatalog(
     return {
       ...template,
       slug: id,
-      display_name: relay ? relayDisplayName(id, name) : kiroLabel(model),
+      display_name: relay ? relayDisplayName(id, model.modelName) : kiroLabel(model),
       description: relay
         ? `via ${relay.providerName}`
         : id === 'auto'

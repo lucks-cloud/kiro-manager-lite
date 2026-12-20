@@ -17,7 +17,7 @@ import {
 } from './kiroEndpoints'
 import { httpRequest, httpStream } from './net'
 import { t } from './i18n'
-import { jsonOf, takeFrames, type EventFrame } from './eventStream'
+import { readEventStream, jsonOf, type EventFrame } from './eventStream'
 import { decodeChatEvent, KiroChatRefusal } from './kiroChatEvent'
 import { parseModelEffort } from '../shared/modelSchema'
 import type { ChatRawAttempt, ChatRawTrace, ChatTestInput, KiroModelInfo } from '../shared/types'
@@ -442,44 +442,30 @@ async function readChatStream(
   startedAt: number,
   onDelta: (text: string) => void
 ): Promise<ChatStreamRead> {
-  const reader = body.getReader()
   const out: ChatStreamRead = { text: '', firstByteMs: 0, thinkingChars: 0 }
-  let buffer: Buffer = Buffer.alloc(0)
 
-  for (;;) {
-    const { done, value } = await reader.read()
-    if (done) break
-    buffer = Buffer.concat([buffer, Buffer.from(value)])
-    const { frames, rest } = takeFrames(buffer)
-    buffer = rest
+  await readEventStream(body, () => new Error(t('kiro.chatInvalidStream')), (frame) => {
+    const eventType = frame.headers[':event-type']
+    const raw = jsonOf(frame.payload)
+    recorder.add(frame, raw)
+    const data = decodeChatEvent(frame, raw)
 
-    for (const frame of frames) {
-      const eventType = frame.headers[':event-type']
-      const raw = jsonOf(frame.payload)
-      recorder.add(frame, raw)
-      const data = decodeChatEvent(frame, raw)
+    if (data instanceof Error) throw data
 
-      if (data instanceof Error) {
-        await reader.cancel().catch(() => undefined)
-        throw data
-      }
+    // 后端只在点名模型时回 modelId，抓到就用于界面回显
+    if (typeof data.modelId === 'string' && data.modelId) out.modelId = data.modelId
 
-      // 后端只在点名模型时回 modelId，抓到就用于界面回显
-      if (typeof data.modelId === 'string' && data.modelId) out.modelId = data.modelId
-
-      if (eventType === 'assistantResponseEvent' && typeof data.content === 'string') {
-        if (!out.firstByteMs) out.firstByteMs = Date.now() - startedAt
-        out.text += data.content
-        onDelta(data.content)
-      }
-
-      // 推理型模型（opus-5 等）会先推一段 thinking，只计数不混进正文
-      if (eventType === 'reasoningContentEvent' && typeof data.text === 'string') {
-        out.thinkingChars += data.text.length
-      }
+    if (eventType === 'assistantResponseEvent' && typeof data.content === 'string') {
+      if (!out.firstByteMs) out.firstByteMs = Date.now() - startedAt
+      out.text += data.content
+      onDelta(data.content)
     }
-  }
-  if (buffer.length) throw new Error(t('kiro.chatInvalidStream'))
+
+    // 推理型模型（opus-5 等）会先推一段 thinking，只计数不混进正文
+    if (eventType === 'reasoningContentEvent' && typeof data.text === 'string') {
+      out.thinkingChars += data.text.length
+    }
+  })
   return out
 }
 

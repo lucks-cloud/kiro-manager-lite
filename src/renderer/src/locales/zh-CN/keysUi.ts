@@ -193,7 +193,7 @@ export default {
   cardSuccessRateTip: '2xx 响应占全部请求的比例，点击查看成功率曲线',
   cardRpmTip: '最近一分钟经网关发出的请求数（重启后重新计算），点击查看请求量曲线',
   cardSyncTip: '刷新用量与积分',
-  cardTestTip: '测活（发一次真实对话）',
+  cardTestTip: 'API Key测活',
   cardCopyTip: '复制完整 API Key',
   cardCliTip: '使用此 API Key 连接 Kiro CLI',
 

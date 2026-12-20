@@ -32,7 +32,7 @@ import { getPrivacy } from '@/utils/privacy'
 import { confirmDelete, confirmUseApiKey } from '@/utils/ui'
 import { displayKey as maskedKey, displayNote as maskedNote } from '@/utils/display'
 import { keyUsageSkipReason } from '@shared/refreshPolicy'
-import VirtualGrid from '@/components/common/VirtualGrid'
+import VirtualGrid, { type GridHeightEstimate } from '@/components/common/VirtualGrid'
 import SortMenu from '@/components/common/SortMenu'
 import { RECENT_SORT_FIELDS, SORT_FIELDS, sortList, useSortKey, type ListOrder, type SortField } from '@/utils/listSort'
 import DisplayModeSelect from '@/components/common/DisplayModeSelect'
@@ -119,6 +119,18 @@ type BusyAction = 'select' | 'sync'
 
 /** 只作用于单个条目的菜单项：多选时也只查右键的那一个，文案不带数量 */
 const SINGLE_ONLY = new Set(['models'])
+
+const estimatedHeight = {
+  card: 320,
+  compact: 219,
+  // 与 KeyCard.css 的容器断点对应，挂载后使用实测行高。
+  list: (width) => {
+    if (width > 1343) return 90
+    if (width > 1153) return 120
+    if (width > 745) return 122
+    return 223
+  }
+} satisfies Record<AccountDisplayMode, GridHeightEstimate>
 
 /** 搜索与批量查询共用的小写文本，各搜索范围对应的字段；取值与缓存见 createScopedSearchText */
 const searchText = createScopedSearchText<KeyEntry, SearchScope>({
@@ -353,13 +365,6 @@ export default observer(function KeysView() {
       savingNote.value = false
     }
   }
-
-  // 行高只用于估算屏外空间，已挂载的行会根据内容重新测量。
-  const estimatedHeight = {
-    card: 320,
-    compact: 219,
-    list: 120
-  } satisfies Record<AccountDisplayMode, number>
 
   /**
    * 一张带报错的卡片比同类卡片高出多少像素 = 报错行本身 + 它上面那道间距。

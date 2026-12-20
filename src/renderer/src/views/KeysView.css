@@ -7,10 +7,15 @@
     height: 100%;
     min-height: 0;
   }
-  .gateway-card {
+  /*
+   * 无边框 Card 默认带一层阴影（antd 选择器 .ant-card:not(.ant-card-bordered)，两个类的优先级），
+   * 这里去掉，只保留描边。必须写成 .ant-card.xxx：@scope 不增加优先级，只写一个类会被 antd 覆盖。
+   */
+  .ant-card.gateway-card {
     flex: 0 0 auto;
     border: 1px solid color-mix(in srgb, var(--kal-primary) 35%, var(--kal-border));
     background: color-mix(in srgb, var(--kal-primary) 5%, transparent);
+    box-shadow: none;
   }
   .gateway-row {
     display: flex;

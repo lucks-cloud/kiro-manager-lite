@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.0.55-6c5ce7" alt="version">
+  <img src="https://img.shields.io/badge/version-1.0.56-6c5ce7" alt="version">
   <img src="https://img.shields.io/badge/updated-2026--12--20-2f9e44" alt="updated">
   <img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="license">
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey" alt="platform">
@@ -214,14 +214,14 @@ See how 12 clients work after setup in **[One-click setup screenshots](proxy-cli
 
 <p align="center">
   <a href="https://github.com/lucks-cloud/kiro-manager-lite/releases/latest">
-    <img src="https://img.shields.io/badge/⬇%20Download%20latest-v1.0.55-6c5ce7?style=for-the-badge" alt="Download latest">
+    <img src="https://img.shields.io/badge/⬇%20Download%20latest-v1.0.56-6c5ce7?style=for-the-badge" alt="Download latest">
   </a>
   <a href="https://github.com/lucks-cloud/kiro-manager-lite/releases">
     <img src="https://img.shields.io/badge/All%20versions-Releases-24292f?style=for-the-badge&logo=github" alt="All versions">
   </a>
 </p>
 
-**Latest version: v1.0.55** (2026-12-20) · See [CHANGELOG.md](../../CHANGELOG.md) (Chinese) for what changed
+**Latest version: v1.0.56** (2026-12-20) · See [CHANGELOG.md](../../CHANGELOG.md) (Chinese) for what changed
 
 ### Choose the right installer
 
@@ -229,10 +229,10 @@ See how 12 clients work after setup in **[One-click setup screenshots](proxy-cli
 
 | Platform | File | For | Quick download |
 | --- | --- | --- | --- |
-| macOS (Apple Silicon) | `*-mac-arm64.pkg` (recommended) or `*-mac-arm64.dmg` | Apple M-series chips | [.pkg installer (recommended)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.55/kiro-account-lite-1.0.55-mac-arm64.pkg) · [.dmg image](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.55/kiro-account-lite-1.0.55-mac-arm64.dmg) |
-| macOS (Intel) | `*-mac-x64.pkg` (recommended) or `*-mac-x64.dmg` | Intel chips | [.pkg installer (recommended)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.55/kiro-account-lite-1.0.55-mac-x64.pkg) · [.dmg image](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.55/kiro-account-lite-1.0.55-mac-x64.dmg) |
-| Windows | `*-win-x64-setup.exe` | 64-bit Windows | [.exe installer](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.55/kiro-account-lite-1.0.55-win-x64-setup.exe) |
-| Linux | `*-linux-x86_64.AppImage` | 64-bit x86 Linux | [.AppImage](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.55/kiro-account-lite-1.0.55-linux-x86_64.AppImage) |
+| macOS (Apple Silicon) | `*-mac-arm64.pkg` (recommended) or `*-mac-arm64.dmg` | Apple M-series chips | [.pkg installer (recommended)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.56/kiro-account-lite-1.0.56-mac-arm64.pkg) · [.dmg image](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.56/kiro-account-lite-1.0.56-mac-arm64.dmg) |
+| macOS (Intel) | `*-mac-x64.pkg` (recommended) or `*-mac-x64.dmg` | Intel chips | [.pkg installer (recommended)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.56/kiro-account-lite-1.0.56-mac-x64.pkg) · [.dmg image](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.56/kiro-account-lite-1.0.56-mac-x64.dmg) |
+| Windows | `*-win-x64-setup.exe` | 64-bit Windows | [.exe installer](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.56/kiro-account-lite-1.0.56-win-x64-setup.exe) |
+| Linux | `*-linux-x86_64.AppImage` | 64-bit x86 Linux | [.AppImage](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.56/kiro-account-lite-1.0.56-linux-x86_64.AppImage) |
 
 Not sure which chip your Mac has? Open **Apple menu → About This Mac** and check the "Chip" field.
 
@@ -545,7 +545,7 @@ src/
 
 ## 🔖 Changelog
 
-See [CHANGELOG.md](../../CHANGELOG.md) (Chinese) for the changes in each version. The current version is v1.0.55, last updated on 2026-12-20.
+See [CHANGELOG.md](../../CHANGELOG.md) (Chinese) for the changes in each version. The current version is v1.0.56, last updated on 2026-12-20.
 
 ---
 

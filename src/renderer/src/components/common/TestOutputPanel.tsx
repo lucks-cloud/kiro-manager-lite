@@ -1,14 +1,25 @@
-import { message, Button, Modal, Collapse, Alert, Tooltip, Space } from 'antd'
-import { useRef } from 'react'
-import { useCell, useDerived, useChange } from '@/state/hooks'
+import { message, Button, Modal, Collapse, Alert, Tooltip, Space, BorderBeam, type BorderBeamItem } from 'antd'
+import { useRef, useState } from 'react'
+import { useCell, useDerived, useChange, useTaskEffect } from '@/state/hooks'
 import { observer } from 'mobx-react-lite'
 import './TestOutputPanel.css'
 import { CopyOutlined, FileSearchOutlined } from '@ant-design/icons'
 import ChatAttemptHeader from './ChatAttemptHeader'
 import ChatFrameList, { type FrameView } from './ChatFrameList'
 import ChatAttemptList from './ChatAttemptList'
+import { handleMarkdownClick, renderMarkdown } from '@/utils/markdown'
 import { t } from '@/i18n'
 import type { ChatRawAttempt, ChatRawTrace } from '@shared/types'
+
+const streamBeam: BorderBeamItem[] = [
+  {
+    color: [
+      { color: '#1677ff', percent: 0 },
+      { color: '#36cfc9', percent: 52 },
+      { color: '#95de64', percent: 100 }
+    ]
+  }
+]
 
 type Props = {
   /** 已收到的回复文本 */
@@ -24,9 +35,37 @@ type Props = {
   raw?: ChatRawTrace | null
 }
 
-// 逐帧订阅正文，不让整块面板和原始响应弹窗随每个片段重绘。
-const OutputText = observer(function OutputText({ output }: Pick<Props, 'output'>) {
-  return <div className="output-text">{output.value}</div>
+// 流式接收时只更新文本节点，结束后对整段回复排版一次。
+const OutputText = observer(function OutputText({ output, running }: Pick<Props, 'output' | 'running'>) {
+  const text = output.value
+  const finished = running ? '' : text
+  const [rendered, setRendered] = useState<{ source: string; html: string }>()
+  useTaskEffect(() => {
+    if (!finished) return
+    let active = true
+    void renderMarkdown(finished, { reply: true })
+      .then((html) => {
+        if (active && html) setRendered({ source: finished, html })
+      })
+      .catch(() => {
+        // 加载或解析失败时保留可复制的纯文本。
+      })
+    return () => {
+      active = false
+    }
+  }, [finished])
+
+  if (rendered?.source !== finished) return <div className="output-text">{text}</div>
+  return (
+    <div
+      className="output-text markdown"
+      onClick={handleMarkdownClick}
+      onAuxClick={(event) => {
+        if (event.button === 1) handleMarkdownClick(event)
+      }}
+      dangerouslySetInnerHTML={{ __html: rendered.html }}
+    />
+  )
 })
 
 export default observer(function TestOutputPanel(props: Props) {
@@ -152,34 +191,36 @@ export default observer(function TestOutputPanel(props: Props) {
   }
   return (
     <>
-      <div className="test-output-panel panel">
-        <div className="panel-head">
-          <span className="panel-title">{t('components.testPanelTitle')}</span>
-          {attempts.value.length && !props.running ? (
-            <Button
-              type="link"
-              size="small"
-              icon={<FileSearchOutlined />}
-              className="panel-action"
-              onClick={() => {
-                open.value = true
-              }}
-            >
-              {t('components.testViewRaw')}
-            </Button>
-          ) : null}
+      <BorderBeam items={props.running ? streamBeam : []} duration={4}>
+        <div className="test-output-panel panel">
+          <div className="panel-head">
+            <span className="panel-title">{t('components.testPanelTitle')}</span>
+            {attempts.value.length && !props.running ? (
+              <Button
+                type="link"
+                size="small"
+                icon={<FileSearchOutlined />}
+                className="panel-action"
+                onClick={() => {
+                  open.value = true
+                }}
+              >
+                {t('components.testViewRaw')}
+              </Button>
+            ) : null}
+          </div>
+          <div className="panel-body">
+            {hasOutput.value ? (
+              <OutputText output={props.output} running={props.running} />
+            ) : showAttempts.value ? (
+              <ChatAttemptList attempts={attempts.value} onSelect={showAttempt} />
+            ) : (
+              <div className="muted">{props.hint}</div>
+            )}
+            {props.running ? <span className="cursor" /> : null}
+          </div>
         </div>
-        <div className="panel-body">
-          {hasOutput.value ? (
-            <OutputText output={props.output} />
-          ) : showAttempts.value ? (
-            <ChatAttemptList attempts={attempts.value} onSelect={showAttempt} />
-          ) : (
-            <div className="muted">{props.hint}</div>
-          )}
-          {props.running ? <span className="cursor" /> : null}
-        </div>
-      </div>
+      </BorderBeam>
       <Modal
         className="test-output-panel-dialog"
         open={open.value}

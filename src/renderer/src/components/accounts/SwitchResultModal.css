@@ -33,7 +33,7 @@
   .notes {
     margin: 0 0 10px;
     padding: 8px 12px 8px 26px;
-    border-radius: 8px;
+    border-radius: var(--kal-radius, 8px);
     background: var(--kal-block-bg);
     color: var(--kal-muted);
     font-size: 12px;

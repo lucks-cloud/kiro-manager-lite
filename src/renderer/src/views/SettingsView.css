@@ -28,7 +28,7 @@
     padding: 0;
     /* --kal-border 只有 8% 不透明度，做卡片轮廓太淡，按正文色调一档 */
     border: 1.5px solid color-mix(in srgb, currentColor 16%, transparent);
-    border-radius: 10px;
+    border-radius: var(--kal-radius, 10px);
     background: transparent;
     color: inherit;
     font: inherit;
@@ -70,6 +70,80 @@
 
   .choice-card.selected .choice-label {
     font-weight: 600;
+  }
+
+  .appearance-choices {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 10px;
+    width: min(100%, 506px);
+  }
+
+  .appearance-option {
+    position: relative;
+    display: grid;
+    gap: 8px;
+    text-align: center;
+    cursor: pointer;
+  }
+
+  .appearance-option input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    margin: 0;
+    cursor: pointer;
+  }
+
+  .appearance-preview {
+    position: relative;
+    display: grid;
+    place-items: center;
+    height: 48px;
+    border: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+    border-radius: var(--kal-radius-lg, 10px);
+    pointer-events: none;
+    transition: border-color 0.15s;
+  }
+
+  .appearance-option:hover .appearance-preview,
+  .appearance-option input:checked + .appearance-preview {
+    border-color: var(--kal-primary);
+  }
+
+  .appearance-option input:focus-visible + .appearance-preview {
+    outline: 2px solid var(--kal-primary);
+    outline-offset: 2px;
+  }
+
+  .appearance-option input:checked ~ .choice-label {
+    color: var(--kal-primary);
+    font-weight: 600;
+  }
+
+  .appearance-check {
+    position: absolute;
+    right: -6px;
+    top: -6px;
+    font-size: 16px;
+    color: var(--kal-primary);
+    background: var(--kal-card-bg);
+    border-radius: 50%;
+    box-shadow: 0 0 0 2px var(--kal-card-bg);
+  }
+
+  .font-sample {
+    font-size: 21px;
+    font-weight: 600;
+    line-height: 1;
+  }
+
+  .radius-sample {
+    width: 21px;
+    height: 21px;
+    border-top: 2px solid;
+    border-left: 2px solid;
   }
 
   .swatch {
@@ -140,7 +214,7 @@
   .tips {
     margin: 0;
     padding: 10px 12px 10px 26px;
-    border-radius: 8px;
+    border-radius: var(--kal-radius, 8px);
     background: var(--kal-block-bg);
     color: var(--kal-muted);
     font-size: 12px;

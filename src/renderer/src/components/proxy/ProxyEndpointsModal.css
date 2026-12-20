@@ -34,7 +34,7 @@
     gap: 8px;
     padding: 6px 8px;
     border: 1px solid transparent;
-    border-radius: 8px;
+    border-radius: var(--kal-radius, 8px);
     cursor: pointer;
   }
   .row:hover,
@@ -97,7 +97,7 @@
     min-height: 0;
     padding: 12px;
     border: 1px solid var(--kal-border);
-    border-radius: 10px;
+    border-radius: var(--kal-radius, 10px);
   }
   .placeholder {
     display: flex;
@@ -154,7 +154,7 @@
     flex: 1;
     min-height: 120px;
     overflow: auto;
-    border-radius: 8px;
+    border-radius: var(--kal-radius, 8px);
     background: var(--kal-code-bg, var(--kal-block-bg));
   }
   .resp-body {

@@ -25,6 +25,7 @@ import './AccountCard.css'
 import { LoadingOutlined } from '@ant-design/icons'
 import { usageBarStyle } from '@/components/common/usageBar'
 import CardError from '@/components/common/CardError'
+import CardTipButton from '@/components/common/CardTipButton'
 import { getAccountsStore } from '@/stores/accounts'
 import { getCardDisplay } from '@/utils/cardDisplay'
 import CardGroupTags from '@/components/common/CardGroupTags'
@@ -486,7 +487,8 @@ export default observer(function AccountCard(props: Props) {
         </span>
       </div>
       <div className="tag-row">
-        <span
+        <CardTipButton
+          itemId={props.account.id}
           title={manageTip.value}
           className="subscription-tag"
           onClick={(event) => {
@@ -498,7 +500,7 @@ export default observer(function AccountCard(props: Props) {
             {badges.value.subscriptionText}{' '}
             <CardIconView icon={InfoCircleOutlined} className="subscription-hint" />
           </Tag>
-        </span>
+        </CardTipButton>
         <Tag color={badges.value.idp.color} variant="filled">
           {badges.value.idp.text}
         </Tag>
@@ -660,8 +662,8 @@ export default observer(function AccountCard(props: Props) {
                   ) : null}
                 </button>
               ) : (
-                <button
-                  type="button"
+                <CardTipButton
+                  itemId={props.account.id}
                   aria-label={item.title}
                   title={item.title}
                   disabled={busy}
@@ -673,7 +675,7 @@ export default observer(function AccountCard(props: Props) {
                   }}
                 >
                   {isLoading(item) ? <LoadingOutlined /> : <CardIconView icon={item.icon} />}
-                </button>
+                </CardTipButton>
               )}
             </Fragment>
           ))}

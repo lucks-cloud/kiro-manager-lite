@@ -1,6 +1,8 @@
 // 供应商转发服务仅监听本机回环地址，校验客户端专用 Key 后转发。未授权请求返回 401。
 import { ideListening, pauseIde, routeIde } from './kiroIde'
 import * as http from 'http'
+import { readProxyBody } from './proxyHttp'
+import { RelaySse } from './relaySse'
 import { httpStream, type HttpStreamResponse } from './net'
 import { log } from './logger'
 import { t } from './i18n'
@@ -18,7 +20,7 @@ type Notifier = (event: 'status' | 'log', payload: unknown) => void
 
 /** 请求体上限：长对话带几张图也就十来 MB，留足余量 */
 const MAX_BODY_BYTES = 64 * 1024 * 1024
-/** 解析非流式响应用量时最多看多少字节：再大的 JSON 不读用量，照样原样转发 */
+/** 单条 SSE 事件或非流式响应的用量解析上限，超限后原样转发 */
 const MAX_PARSE_BYTES = 8 * 1024 * 1024
 /**
  * 等供应商响应头的时限。非流式请求要等模型写完才回头，长回答几分钟很正常，
@@ -159,24 +161,6 @@ function upstreamHeaders(req: http.IncomingMessage, auth: ClientAuth, providerKe
   return headers
 }
 
-function readBody(req: http.IncomingMessage): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    const chunks: Buffer[] = []
-    let size = 0
-    req.on('data', (chunk: Buffer) => {
-      size += chunk.length
-      if (size > MAX_BODY_BYTES) {
-        reject(new Error(t('relay.forwardBodyTooLarge', { mb: MAX_BODY_BYTES / 1024 / 1024 })))
-        req.destroy()
-        return
-      }
-      chunks.push(chunk)
-    })
-    req.on('end', () => resolve(Buffer.concat(chunks)))
-    req.on('error', reject)
-  })
-}
-
 function parseJson(text: string): Record<string, unknown> | null {
   try {
     const value = JSON.parse(text) as unknown
@@ -285,24 +269,15 @@ function absorbEvent(protocol: RelayLogProtocol, tally: UsageTally, data: Record
 
 /** SSE 的一个事件：返回 data 拼起来的文本（多行 data 按规范用换行连接） */
 function eventData(raw: string): string {
+  if (raw.startsWith('data:')) {
+    const data = raw.slice(5).trim()
+    if (!data.includes('\n')) return data
+  }
   const lines: string[] = []
   for (const line of raw.split(/\r?\n/)) {
     if (line.startsWith('data:')) lines.push(line.slice(5).replace(/^ /, ''))
   }
   return lines.join('\n')
-}
-
-/** 按空行切 SSE 事件，返回切出的完整事件（含结尾的空行）与剩下的半截 */
-function splitEvents(buffer: string): { events: string[]; rest: string } {
-  const events: string[] = []
-  const boundary = /\r?\n\r?\n/g
-  let start = 0
-  let match: RegExpExecArray | null
-  while ((match = boundary.exec(buffer))) {
-    events.push(buffer.slice(start, match.index + match[0].length))
-    start = match.index + match[0].length
-  }
-  return { events, rest: buffer.slice(start) }
 }
 
 /** 我们替客户端补的 include_usage 多出来的那个块：choices 为空、只带 usage */
@@ -354,9 +329,8 @@ function mask(text: string, secrets: string[]): string {
 }
 
 /** 写一块给客户端；客户端读得慢时等它腾出缓冲再继续，免得在内存里越积越多 */
-function writeChunk(res: http.ServerResponse, chunk: Uint8Array | string): Promise<void> {
-  if (res.destroyed || res.writableEnded) return Promise.resolve()
-  if (res.write(chunk)) return Promise.resolve()
+function writeChunk(res: http.ServerResponse, chunk: Uint8Array): Promise<void> | void {
+  if (res.destroyed || res.writableEnded || res.write(chunk)) return
   return new Promise((resolve) => {
     const done = (): void => {
       res.off('drain', done)
@@ -481,7 +455,9 @@ async function forward(req: http.IncomingMessage, res: http.ServerResponse, url:
   let filterUsageChunk = false
   try {
     if (method !== 'GET' && method !== 'HEAD') {
-      body = await readBody(req)
+      body = await readProxyBody(req, MAX_BODY_BYTES, () =>
+        t('relay.forwardBodyTooLarge', { mb: MAX_BODY_BYTES / 1024 / 1024 })
+      )
       entry.requestBytes = body.length
       const parsed = body.length ? parseJson(body.toString('utf8')) : null
       if (parsed) {
@@ -545,10 +521,14 @@ async function forward(req: http.IncomingMessage, res: http.ServerResponse, url:
   res.writeHead(upstream.status, headers)
 
   const tally: UsageTally = {}
-  const decoder = new TextDecoder()
-  let sseBuffer = ''
+  const sse = isSse ? new RelaySse(filterUsageChunk, MAX_PARSE_BYTES, (raw) => {
+    const text = eventData(raw)
+    const data = text && text !== '[DONE]' ? parseJson(text) : null
+    if (data) absorbEvent(protocol, tally, data)
+    return filterUsageChunk && isInjectedUsageChunk(data)
+  }) : undefined
+  const decoder = sse ? undefined : new TextDecoder()
   let parseBuffer = ''
-  let parseOverflow = false
   let responseBytes = 0
   const failed = upstream.status >= 400
 
@@ -562,37 +542,24 @@ async function forward(req: http.IncomingMessage, res: http.ServerResponse, url:
         const { done, value } = await reader.read()
         if (done) break
         responseBytes += value.byteLength
-        if (isSse) {
-          sseBuffer += decoder.decode(value, { stream: true })
-          const { events, rest } = splitEvents(sseBuffer)
-          sseBuffer = rest
-          if (!filterUsageChunk) await writeChunk(res, value)
-          for (const raw of events) {
-            const text = eventData(raw)
-            const data = text && text !== '[DONE]' ? parseJson(text) : null
-            if (data) absorbEvent(protocol, tally, data)
-            // 补出来的用量块不回给客户端，其余事件原样回
-            if (filterUsageChunk && !isInjectedUsageChunk(data)) await writeChunk(res, raw)
+        if (sse) {
+          for (const chunk of sse.push(value)) {
+            const drain = writeChunk(res, chunk)
+            if (drain) await drain
           }
         } else {
-          await writeChunk(res, value)
-          if (!parseOverflow) {
-            parseBuffer += decoder.decode(value, { stream: true })
-            if (parseBuffer.length > MAX_PARSE_BYTES) {
-              parseOverflow = true
-              parseBuffer = ''
-            }
-          }
+          const drain = writeChunk(res, value)
+          if (drain) await drain
+          if (decoder && responseBytes <= MAX_PARSE_BYTES) parseBuffer += decoder.decode(value, { stream: true })
+          else parseBuffer = ''
         }
       }
     }
-    if (isSse) {
-      sseBuffer += decoder.decode()
-      if (filterUsageChunk && sseBuffer) await writeChunk(res, sseBuffer)
-      const tail = eventData(sseBuffer)
-      const data = tail && tail !== '[DONE]' ? parseJson(tail) : null
-      if (data) absorbEvent(protocol, tally, data)
-    } else if (!parseOverflow) {
+    if (sse) {
+      const tail = sse.finish()
+      const drain = tail && writeChunk(res, tail)
+      if (drain) await drain
+    } else if (decoder && responseBytes <= MAX_PARSE_BYTES) {
       parseBuffer += decoder.decode()
       const data = parseJson(parseBuffer)
       if (data) absorbEvent(protocol, tally, data)
@@ -601,6 +568,7 @@ async function forward(req: http.IncomingMessage, res: http.ServerResponse, url:
     res.end()
   } catch (error) {
     entry.responseBytes = responseBytes
+    void bodyReader?.cancel().catch(() => undefined)
     if (clientGone) {
       entry.status = 499
       finishEntry(ctx, false, tally, t('relay.forwardClientClosed'))
@@ -609,6 +577,9 @@ async function forward(req: http.IncomingMessage, res: http.ServerResponse, url:
       finishEntry(ctx, false, tally, mask(errorMessage(error), secrets))
     }
     return
+  } finally {
+    bodyReader?.releaseLock()
+    bodyReader = null
   }
 
   entry.responseBytes = responseBytes

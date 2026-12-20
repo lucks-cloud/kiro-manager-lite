@@ -583,17 +583,49 @@ async function measureGridHeap() {
   console.log('GRID_HEAP ' + JSON.stringify(result))
 }
 
-async function verifyAccountActions() {
+async function verifyCardActions(name) {
   const move = (x, y) => win.webContents.debugger.sendCommand('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y })
-  const button = '.account-card.is-active .menu-button'
-  const popup = '.ant-dropdown:not(.ant-dropdown-hidden) .ant-dropdown-menu-item'
-  const visible = 'Array.from(document.querySelectorAll(' + JSON.stringify(popup) + ')).filter(el => el.offsetWidth)'
-  const menu = visible + '.map(el => el.textContent.trim())'
   const hover = async (css, index = 0) => {
     const rect = await run(selector(css, index) + '.getBoundingClientRect().toJSON()')
     assert.ok(rect.width && rect.height)
     await move(rect.x + rect.width / 2, rect.y + rect.height / 2)
   }
+  const actions = '.action-row button:not(.menu-button)'
+  const tag = name === 'account' ? '.subscription-tag' : '.region-chip'
+  const tips = 'Array.from(document.querySelectorAll(".ant-tooltip:not(.ant-tooltip-hidden)"))' +
+    '.filter(el => el.offsetWidth && getComputedStyle(el).opacity === "1").map(el => el.textContent)'
+  const checkTip = async (css, index = 0) => {
+    const el = selector(css, index)
+    const title = await run(el + '.title')
+    assert.ok(title)
+    await hover(css, index)
+    await until(tips + '.includes(' + JSON.stringify(title) + ')', 2000)
+    assert.deepEqual(await run(tips), [title])
+    assert.equal(await run(el + '.title'), '', 'Native and Ant Design tooltips must not overlap')
+  }
+  await checkTip(tag)
+  for (let i = 0; i < 6; i++) await checkTip(actions, i)
+  // Keyboard focus and pointer hover can be on different controls.
+  for (const type of ['keyDown', 'keyUp']) {
+    await win.webContents.debugger.sendCommand('Input.dispatchKeyEvent', {
+      type, key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9
+    })
+  }
+  const first = selector(actions)
+  const label = await run(first + '.getAttribute("aria-label")')
+  await run(first + '.focus()')
+  await until(tips + '.includes(' + JSON.stringify(label) + ')')
+  assert.deepEqual(await run(tips), [label])
+  await checkTip(actions, 1)
+  await run(first + '.blur()')
+  await move(1, 1)
+  await until(tips + '.length === 0')
+  if (name !== 'account') return
+
+  const button = '.account-card.is-active .menu-button'
+  const popup = '.ant-dropdown:not(.ant-dropdown-hidden) .ant-dropdown-menu-item'
+  const visible = 'Array.from(document.querySelectorAll(' + JSON.stringify(popup) + ')).filter(el => el.offsetWidth)'
+  const menu = visible + '.map(el => el.textContent.trim())'
   await until(selector(button) + '?.offsetWidth')
   await hover(button)
   await until(visible + '.length === 2', 2500)
@@ -632,12 +664,21 @@ async function verifyAccountActions() {
   await until(selector(button) + '?.querySelector(".anticon-logout")')
 }
 
+function keyListPosition() {
+  const grid = document.querySelector('.vg-viewport')
+  const top = grid.getBoundingClientRect().top + parseFloat(getComputedStyle(grid).paddingTop)
+  const first = [...grid.querySelectorAll('.vg-row')].find(row => row.getBoundingClientRect().bottom > top)
+  return { first: Number(first?.dataset.index), remaining: grid.scrollHeight - grid.clientHeight - grid.scrollTop }
+}
+
 async function measureGrid() {
   for (const mode of ['card', 'compact', 'list']) for (const name of ['account', 'apikey']) {
     const initialReads = gatewayStatsReads
-    await render('zh-CN', name, mode)
+    // The wide key list puts all sections on one line. Cover the sidebar layout in the second pass.
+    const keyList = name === 'apikey' && mode === 'list'
+    await render('zh-CN', name, mode, keyList ? 'top' : undefined)
     const result = await run('(' + exercise.toString() + ')()')
-    if (name === 'account') await verifyAccountActions()
+    await verifyCardActions(name)
     const expected = Number(name === 'apikey' && mode === 'card')
     assert.equal(gatewayStatsReads - initialReads, expected, name + ' ' + mode + ' statistics reads')
     const { index, original, smaller, recovered, empty, peak, p50, p95 } = result
@@ -652,6 +693,16 @@ async function measureGrid() {
     await run('document.querySelector(".vg-viewport").scrollTop = 0')
     for (const lang of ['zh-CN', 'en']) {
       if (lang !== 'zh-CN') await render(lang, name, mode)
+      // Check both a partially visible row and the end of the list across container breakpoints.
+      const atEnd = lang === 'en'
+      const position = () => run('(' + keyListPosition.toString() + ')()')
+      let anchor
+      if (keyList) {
+        const grid = selector('.vg-viewport')
+        await run(grid + '.scrollTop = ' + grid + '.scrollHeight * ' + (atEnd ? 1 : 0.48))
+        await wait(125)
+        anchor = await position()
+      }
       // Exercise all list breakpoints, including growing back to a wide window.
       for (const width of [1850, 1600, 1310, 975, 1670]) {
         await win.webContents.debugger.sendCommand('Emulation.setDeviceMetricsOverride', {
@@ -660,6 +711,11 @@ async function measureGrid() {
         await wait(125)
         const issue = await run('(' + checkCardLayout.toString() + ')(' + JSON.stringify(mode) + ')')
         assert.equal(issue, null, [lang, name, mode, width, issue].join(' '))
+        if (anchor) {
+          const { first, remaining } = await position()
+          if (atEnd) assert(remaining <= 3, 'Key list left the bottom at width ' + width + ' by ' + remaining + 'px')
+          else assert(Math.abs(first - anchor.first) <= 1, 'Key list lost its visible row at width ' + width)
+        }
       }
     }
   }
@@ -820,12 +876,14 @@ async function verifyActivity(feeds) {
 
 async function verifySearchScope() {
   for (const [page, themeMode, componentSize, height, scopes] of [
-    ['account','light','default',32,['all','email','nickname','note']],
-    ['apikey','dark','large',40,['all','key','email','note']]
+    ['account','light','default',32,['Smart search','Email','Nickname','Note']],
+    ['apikey','dark','large',40,['Smart search','API Key','Email','Note']]
   ]) {
     await render('en', page, 'card', 'side', {themeMode,componentSize})
-    const select = selector('.search-group select')
-    const input = selector('.search-group input')
+    const select = selector('.search-group .ant-select.scope-select')
+    const combo = selector('.search-group [role="combobox"]')
+    const input = selector('.search-group .search-input input')
+    const option = '.ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option'
     const visible = 'document.querySelectorAll(".account-card,.key-card").length'
     const dimensions = await run(`(function(select,box){
       const a = select.getBoundingClientRect(), b = box.getBoundingClientRect()
@@ -834,28 +892,31 @@ async function verifySearchScope() {
         gap:b.left-a.right, dark:document.documentElement.classList.contains('dark'),
         background:style.backgroundColor, color:style.color }
     })(${select}, ${selector('.search-group .search-input')})`)
-    assert.equal(dimensions.width,112)
+    assert.equal(dimensions.width,148)
     assert.equal(dimensions.height,height)
     assert.equal(dimensions.align,true)
     assert.equal(dimensions.gap,-1)
     assert.equal(dimensions.dark,themeMode === 'dark')
     assert.notEqual(dimensions.background, dimensions.color)
-    assert.deepEqual(await run('Array.from('+select+'.options,o=>o.value)'),scopes)
     const initial = await run(input+'.placeholder')
-    assert.ok(initial && await run(select+'.getAttribute("aria-label")'))
-    await run(select+'.focus()')
-    assert.ok(await run('document.activeElement === '+select))
-    await win.webContents.debugger.sendCommand('Input.dispatchKeyEvent',{type:'char',key:'e',text:'e'})
-    await until(select+'.value === "email"')
+    assert.ok(initial && await run(combo+'.getAttribute("aria-label")'))
+    const open = async () => {
+      await run(select+'.dispatchEvent(new MouseEvent("mousedown",{bubbles:true,button:0}))')
+      await until(selector(option)+'?.offsetWidth')
+    }
+    await open()
+    assert.deepEqual(await run('Array.from(document.querySelectorAll('+JSON.stringify(option)+'),o=>o.textContent)'),scopes)
+    await click(option, scopes.indexOf('Email'))
     await until(input+'.placeholder !== '+JSON.stringify(initial))
     await typeInto(input, 'USER103@example.invalid')
     await until(visible+' === 1')
-    await run('((el)=>{el.value="note";el.dispatchEvent(new Event("change",{bubbles:true}))})('+select+')')
+    await open()
+    await click(option, scopes.indexOf('Note'))
     await until(visible+' === 0')
     await click('.search-group .ant-input-clear-icon')
     await until(visible+' > 1')
     assert.equal(await run(input+'.value'),'')
-    assert.equal(await run(select+'.value'),'note')
+    assert.equal(await run(select+'.textContent'),'Note')
   }
 }
 
@@ -1255,7 +1316,7 @@ const taskMocks = Object.create(null)
 // 只勾选筛选结果。恢复全表后滚动并刷新勾选项，检查实际请求范围和可见行的用量。
 async function verifyBatch() {
   const trigger = `[...document.querySelectorAll('.app-content button')].find(b => b.querySelector('.anticon-sync') && !b.closest('.vg-cell') && /刷新/.test(b.innerText))`
-  const input = selector('.search-group input')
+  const input = selector('.search-group .search-input input')
   const waitForCount = count => until(
     `Number(${selector('.app-content .meta-bar .count-text')}?.innerText.replace(/[^0-9]/g, '')) === ${count}`
   )
@@ -1817,6 +1878,63 @@ async function verifyToolTransitions() {
   }
 }
 
+async function verifyChatOutput() {
+  const text = '模型：**demo**\n时区：`UTC`\n\n![alt](https://example.invalid/img) <em>literal</em>'
+  const area = '.test-output-panel .output-text'
+  const beam = selector('.test-output-panel > .ant-border-beam')
+  const beamCount = () => run('document.querySelectorAll(".ant-border-beam").length')
+  for (const [name, card, channel] of [['account', 'account', 'kiro'], ['apikey', 'key', 'keys']]) {
+    await render('zh-CN', name, 'compact', 'top', { themeMode: name === 'account' ? 'light' : 'dark' })
+    data['keys:models'] = [{ id: 'demo', name: 'Demo' }]
+    let requestId
+    const finished = Promise.withResolvers()
+    rendererMocks[channel + ':chat-test'] = async id => {
+      requestId = id
+      await finished.promise
+      const frames = [{ type: 'assistantResponseEvent', payload: text }]
+      const raw = { attempts: [{ url: 'https://example.invalid/', status: 200, headers: {}, frames, outcome: 'success' }] }
+      return { success: true, data: { ...data['kiro:chat-test'], text, raw } }
+    }
+    await click('.' + card + '-card .action-row .anticon-thunderbolt')
+    assert.equal(await beamCount(), 0)
+    await click(modal + ' .ant-btn-primary')
+    await until(beam + '?.offsetWidth')
+    assert.equal(await run(selector(area) + ' == null'), true)
+    assert.equal(await run(beam + '.offsetParent === document.querySelector(".test-output-panel")'), true)
+    await until(() => !!requestId)
+    win.webContents.send(channel + ':chat-chunk', { requestId, delta: text.slice(0, 5) })
+    await until(selector(area) + '?.offsetWidth')
+    assert.equal(await beamCount(), 1)
+    win.webContents.send(channel + ':chat-chunk', { requestId, delta: text.slice(5) })
+    finished.resolve()
+    await until(selector(area + ' strong') + '?.offsetWidth')
+    assert.equal(await beamCount(), 0)
+    assert.equal(await run(selector(area + ' strong') + '.textContent'), 'demo')
+    assert.equal(await run(selector(area + ' code') + '.textContent'), 'UTC')
+    assert.ok(await run(selector(area + ' br') + ' != null'))
+    assert.equal(await run(selector(area) + '.querySelectorAll("img, em").length'), 0)
+    assert.match(await run(selector(area) + '.textContent'), /alt <em>literal<\/em>/)
+    await click('.test-output-panel .panel-action')
+    await until(selector('.chat-frame-list .raw-text') + '?.offsetWidth')
+    assert.equal(await run(selector('.chat-frame-list .raw-text') + '.textContent'), text)
+    await click('.test-output-panel-dialog .ant-btn-primary')
+
+    // 让请求保持挂起，确认点击停止无需等待主进程返回。
+    const pending = Promise.withResolvers()
+    rendererMocks[channel + ':chat-test'] = () => pending.promise
+    await click(modal + ' .ant-btn-primary')
+    await until(beam + '?.offsetWidth')
+    if (name === 'account') {
+      await click(modal + ' .ant-btn-dangerous')
+      assert.equal(await beamCount(), 0)
+    }
+    pending.resolve({ success: false, error: 'Synthetic failure' })
+    await until(selector('.test-output-panel + .ant-alert-error') + '?.offsetWidth')
+    assert.equal(await beamCount(), 0)
+    delete rendererMocks[channel + ':chat-test']
+  }
+}
+
 async function verifyRenderer() {
   await verifyWindowDialogs()
   await render('zh-CN', 'setting', undefined, 'side', { componentSize: 'default' })
@@ -1829,6 +1947,26 @@ async function verifyRenderer() {
   await until('document.documentElement.classList.contains("dark")')
   await choose(2, 1)
   await until(selector('.app-shell.layout-top') + '?.offsetWidth')
+  const appearance = async (name, value) => {
+    const radio = selector('.appearance-choices input[name="' + name + '"][value="' + value + '"]')
+    await run(radio + '.click()')
+    await until(radio + '.checked')
+    await until(() => data['settings:get'][name] === value)
+  }
+  await appearance('fontMode', 'serif')
+  await appearance('radiusMode', '0')
+  await until('getComputedStyle(document.body).fontFamily.includes("Georgia")')
+  await until('getComputedStyle(document.querySelector(".settings-view .ant-card")).borderRadius === "0px"')
+  await run(selector('input[name="radiusMode"]:checked') + '.focus()')
+  for (const type of ['keyDown', 'keyUp']) {
+    await win.webContents.debugger.sendCommand('Input.dispatchKeyEvent', {
+      type, key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39
+    })
+  }
+  await until(() => data['settings:get'].radiusMode === '0.3')
+  await appearance('fontMode', 'auto')
+  await appearance('radiusMode', 'auto')
+  await until('!document.documentElement.style.getPropertyValue("--kal-radius")')
   await click('.settings-view .ant-radio-wrapper', 1)
   assert.equal(data['settings:get'].componentSize, 'large')
 
@@ -1872,6 +2010,7 @@ async function verifyRenderer() {
   await until(selector('.tool-grid') + '?.offsetWidth')
   await verifyRouteTransitions()
   await verifyChartHover()
+  await verifyChatOutput()
   assert.deepEqual(errors, [])
-  console.log('Theme, layout, controls, six languages, navigation, tool transitions, credit calculator and chart hover passed')
+  console.log('Theme, layout, controls, six languages, navigation, tool transitions, credit calculator, chart hover and chat output passed')
 }

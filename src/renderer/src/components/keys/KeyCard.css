@@ -184,7 +184,7 @@
   .usage-block {
     padding: 10px 12px;
     box-sizing: border-box;
-    border-radius: 12px;
+    border-radius: var(--kal-radius-lg, 12px);
     background: var(--kal-block-bg);
     cursor: pointer;
     transition: background 0.16s ease;
@@ -251,7 +251,7 @@
   .stat-cell {
     flex: 1 1 0;
     padding: 7px 2px 6px;
-    border-radius: 10px;
+    border-radius: var(--kal-radius, 10px);
     background: var(--kal-block-bg);
   }
   .stat-cell.clickable {
@@ -295,7 +295,7 @@
     padding: 3px 8px;
     overflow: hidden;
     color: #ff4d4f;
-    border-radius: 8px;
+    border-radius: var(--kal-radius, 8px);
     background: rgba(255, 77, 79, 0.08);
     font-size: 11.5px;
     line-height: 18px;

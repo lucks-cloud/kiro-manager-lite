@@ -79,7 +79,7 @@
     gap: 2px;
     padding: 8px 12px 7px;
     border: none;
-    border-radius: 12px;
+    border-radius: var(--kal-radius-lg, 12px);
     background: var(--kal-primary);
     color: #fff;
     cursor: pointer;
@@ -110,7 +110,7 @@
     min-height: 0;
     display: flex;
     border: 1px solid var(--kal-border);
-    border-radius: 10px;
+    border-radius: var(--kal-radius, 10px);
     background: var(--kal-code-bg);
     overflow: hidden;
   }

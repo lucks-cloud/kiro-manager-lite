@@ -70,7 +70,7 @@
     align-items: center;
     gap: 10px;
     padding: 8px 10px;
-    border-radius: 10px;
+    border-radius: var(--kal-radius, 10px);
     background: var(--kal-block-bg);
   }
 

@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.0.55-6c5ce7" alt="version">
+  <img src="https://img.shields.io/badge/version-1.0.56-6c5ce7" alt="version">
   <img src="https://img.shields.io/badge/updated-2026--12--20-2f9e44" alt="updated">
   <img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="license">
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey" alt="platform">
@@ -213,14 +213,14 @@ Hiệu quả kết nối của 12 client xem tại **[Ảnh chụp thử nghiệ
 
 <p align="center">
   <a href="https://github.com/lucks-cloud/kiro-manager-lite/releases/latest">
-    <img src="https://img.shields.io/badge/⬇%20Tải%20bản%20mới%20nhất-v1.0.55-6c5ce7?style=for-the-badge" alt="Tải bản mới nhất">
+    <img src="https://img.shields.io/badge/⬇%20Tải%20bản%20mới%20nhất-v1.0.56-6c5ce7?style=for-the-badge" alt="Tải bản mới nhất">
   </a>
   <a href="https://github.com/lucks-cloud/kiro-manager-lite/releases">
     <img src="https://img.shields.io/badge/Tất%20cả%20phiên%20bản-Releases-24292f?style=for-the-badge&logo=github" alt="Tất cả phiên bản">
   </a>
 </p>
 
-**Phiên bản mới nhất: v1.0.55** (2026-12-20) · Chi tiết thay đổi xem tại [CHANGELOG.md](../../CHANGELOG.md) (tiếng Trung)
+**Phiên bản mới nhất: v1.0.56** (2026-12-20) · Chi tiết thay đổi xem tại [CHANGELOG.md](../../CHANGELOG.md) (tiếng Trung)
 
 ### Chọn gói cài đặt phù hợp
 
@@ -228,10 +228,10 @@ Hiệu quả kết nối của 12 client xem tại **[Ảnh chụp thử nghiệ
 
 | Nền tảng | Tệp | Thiết bị phù hợp | Tải nhanh |
 | --- | --- | --- | --- |
-| macOS (Apple Silicon) | `*-mac-arm64.pkg` (khuyên dùng) hoặc `*-mac-arm64.dmg` | Chip Apple dòng M | [Gói cài đặt .pkg (khuyên dùng)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.55/kiro-account-lite-1.0.55-mac-arm64.pkg) · [Ảnh đĩa .dmg](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.55/kiro-account-lite-1.0.55-mac-arm64.dmg) |
-| macOS (Intel) | `*-mac-x64.pkg` (khuyên dùng) hoặc `*-mac-x64.dmg` | Chip Intel | [Gói cài đặt .pkg (khuyên dùng)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.55/kiro-account-lite-1.0.55-mac-x64.pkg) · [Ảnh đĩa .dmg](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.55/kiro-account-lite-1.0.55-mac-x64.dmg) |
-| Windows | `*-win-x64-setup.exe` | Windows 64 bit | [Gói cài đặt .exe](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.55/kiro-account-lite-1.0.55-win-x64-setup.exe) |
-| Linux | `*-linux-x86_64.AppImage` | Linux x86 64 bit | [.AppImage](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.55/kiro-account-lite-1.0.55-linux-x86_64.AppImage) |
+| macOS (Apple Silicon) | `*-mac-arm64.pkg` (khuyên dùng) hoặc `*-mac-arm64.dmg` | Chip Apple dòng M | [Gói cài đặt .pkg (khuyên dùng)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.56/kiro-account-lite-1.0.56-mac-arm64.pkg) · [Ảnh đĩa .dmg](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.56/kiro-account-lite-1.0.56-mac-arm64.dmg) |
+| macOS (Intel) | `*-mac-x64.pkg` (khuyên dùng) hoặc `*-mac-x64.dmg` | Chip Intel | [Gói cài đặt .pkg (khuyên dùng)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.56/kiro-account-lite-1.0.56-mac-x64.pkg) · [Ảnh đĩa .dmg](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.56/kiro-account-lite-1.0.56-mac-x64.dmg) |
+| Windows | `*-win-x64-setup.exe` | Windows 64 bit | [Gói cài đặt .exe](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.56/kiro-account-lite-1.0.56-win-x64-setup.exe) |
+| Linux | `*-linux-x86_64.AppImage` | Linux x86 64 bit | [.AppImage](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.56/kiro-account-lite-1.0.56-linux-x86_64.AppImage) |
 
 Không chắc máy Mac dùng chip nào: mở **menu Apple → Giới thiệu về máy Mac này** và xem mục "Chip".
 
@@ -544,7 +544,7 @@ src/
 
 ## 🔖 Nhật ký thay đổi
 
-Lịch sử thay đổi của từng phiên bản xem tại [CHANGELOG.md](../../CHANGELOG.md) (tiếng Trung); phiên bản hiện tại là v1.0.55, cập nhật lần cuối ngày 2026-12-20.
+Lịch sử thay đổi của từng phiên bản xem tại [CHANGELOG.md](../../CHANGELOG.md) (tiếng Trung); phiên bản hiện tại là v1.0.56, cập nhật lần cuối ngày 2026-12-20.
 
 ---
 

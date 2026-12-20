@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { once } from 'node:events'
+import { PassThrough } from 'node:stream'
+import { setImmediate as tick, setTimeout as delay } from 'node:timers/promises'
 import { createServer as createHttpServer, request } from 'node:http'
 import { connect } from 'node:net'
 import { createCipheriv, createDecipheriv, createPublicKey, diffieHellman, generateKeyPairSync, hkdfSync } from 'node:crypto'
@@ -146,6 +148,132 @@ test('a stopped service refuses tunnels with 503 and closes open ones, while hea
   assert.equal(stops.size, 0)
 })
 
+test('a v1 connection test waits for the target and opens it only once', { timeout: 5000 }, async t => {
+  const keys = keyPair()
+  const relay = createRelayStub()
+  const started = Promise.withResolvers()
+  const handshake = Promise.withResolvers()
+  const ready = Promise.withResolvers()
+  const targetSocket = new PassThrough()
+  let dials = 0
+  const service = createDirectService(relay, 'direct.example.org', {
+    target, keys, admin: { begin: () => ({ ready: ready.resolve, end() {} }) },
+    async makeUpstream() {
+      dials++
+      if (dials === 1) {
+        started.resolve('dial')
+        return handshake.promise
+      }
+      return targetSocket
+    }
+  })
+  const port = await listen(service)
+  t.after(() => { service.interrupt(); service.close() })
+
+  const result = upgradeStatus(port, 'direct.example.org', 'test')
+  assert.equal(await Promise.race([started.promise, result]), 'dial')
+  handshake.reject(new Error('upstream unavailable'))
+  assert.equal(await result, 502)
+  const socket = await upgrade(port, 'direct.example.org', 'test')
+  t.after(() => socket.destroy())
+  assert.equal(dials, 2)
+  socket.write(clientChannel(keys.raw).ephRaw)
+  await ready.promise
+  assert.equal(dials, 2)
+  assert.equal(targetSocket.readableLength, 0)
+  const closed = once(targetSocket, 'close')
+  socket.destroy()
+  await closed
+})
+
+test('closing the client cancels an upstream handshake even with a queued request', { timeout: 5000 }, async t => {
+  const keys = keyPair()
+  const started = Promise.withResolvers()
+  const service = createDirectService(createRelayStub(), 'direct.example.org', {
+    target, keys,
+    async makeUpstream(_host, _proxy, signal) {
+      started.resolve(signal)
+      await once(signal, 'abort')
+      signal.throwIfAborted()
+    }
+  })
+  const port = await listen(service)
+  t.after(() => { service.interrupt(); service.close() })
+  const socket = await upgrade(port, 'direct.example.org', 'models')
+  t.after(() => socket.destroy())
+  const client = clientChannel(keys.raw)
+  socket.write(Buffer.concat([client.ephRaw, client.seal(Buffer.from('GET /fixture HTTP/1.1\r\nHost: example.org\r\n\r\n'))]))
+  const signal = await started.promise
+  const aborted = once(signal, 'abort')
+  socket.destroy()
+  await aborted
+})
+
+test('a split key, a split length and coalesced v1 frames preserve the body', { timeout: 5000 }, async t => {
+  const { port, upstream, keys } = await setup(t)
+  const client = clientChannel(keys.raw)
+  const socket = await upgrade(port, 'direct.example.org', 'import')
+  t.after(() => socket.destroy())
+  const body = '0123456789ABCDEF'.repeat(4096)
+  const header = client.seal(Buffer.from('POST /echo HTTP/1.1\r\nHost: example.org\r\nContent-Length: ' + body.length + '\r\n\r\n'))
+  const packet = Buffer.concat([client.ephRaw, header, client.seal(Buffer.from(body))])
+  let offset = 0
+  for (const next of [7, 34, 35, 620, 16384, packet.length - 1, packet.length]) {
+    socket.write(packet.subarray(offset, next))
+    offset = next
+    await tick()
+  }
+  let reply = ''
+  for await (const chunk of socket) {
+    reply += client.open(chunk)
+    if (reply.endsWith('\r\n\r\nok')) break
+  }
+  assert.match(reply, /^HTTP\/1\.1 200/)
+  assert.equal(upstream.calls.length, 1)
+  assert.equal(upstream.calls[0].body, body)
+})
+
+test('a length-delimited v1 reply allows a slow client to drain, then releases a silent client', { timeout: 5000 }, async t => {
+  const { port, keys } = await setup(t)
+  const client = clientChannel(keys.raw)
+  const socket = await upgrade(port, 'direct.example.org', 'models')
+  t.after(() => socket.destroy())
+  const received = Promise.withResolvers()
+  const closed = once(socket, 'close')
+  let reply = ''
+  socket.on('data', chunk => {
+    reply += client.open(chunk)
+    if (reply.endsWith('\r\n\r\nok')) received.resolve()
+  })
+  socket.write(client.ephRaw)
+  socket.write(client.seal(Buffer.from('GET /echo HTTP/1.1\r\nHost: example.org\r\nConnection: close\r\n\r\n')))
+  await received.promise
+  await delay(20)
+  assert.equal(socket.readableEnded, false)
+  await closed
+})
+
+test('an interrupted upstream body closes the downstream without replay', { timeout: 5000 }, async t => {
+  const { port, upstream, keys } = await setup(t)
+  const client = clientChannel(keys.raw)
+  const socket = await upgrade(port, 'direct.example.org', 'chat')
+  t.after(() => socket.destroy())
+  socket.write(client.ephRaw)
+  socket.write(client.seal(Buffer.from('GET /partial HTTP/1.1\r\nHost: example.org\r\n\r\n')))
+  const closed = once(socket, 'close')
+  const first = Promise.withResolvers()
+  let reply = ''
+  socket.on('data', chunk => {
+    reply += client.open(chunk)
+    if (reply.endsWith('first')) first.resolve()
+  })
+  await first.promise
+  assert.match(reply, /^HTTP\/1\.1 200/)
+  upstream.interrupt()
+  await closed
+  assert.equal(upstream.calls.length, 1)
+})
+
 test('handles a request sent over the encrypted channel, forwards it upstream and records the key fingerprint', async t => {
   const { port, seen, upstream } = await setup(t)
   const reply = await roundTrip(port, 'models', '/v1/tunnel/management/us-east-1', [
@@ -169,6 +297,18 @@ test('handles a request sent over the encrypted channel, forwards it upstream an
 
 const idcRefresh = { refreshToken: 'rt-old', clientId: 'cid', clientSecret: 'secret', region: 'us-east-1', authMethod: 'IdC' }
 const encode = value => Buffer.from(JSON.stringify(value)).toString('base64url')
+
+test('rejections larger than the inspection limit are returned intact without replay', async t => {
+  const { port, upstream } = await setup(t)
+  const reply = await roundTrip(port, 'models', '/v1/tunnel/management/us-east-1', [
+    'GET /large-rejection HTTP/1.1',
+    'Host: management.us-east-1.kiro.dev',
+    REFRESH_HEADER + ': ' + encode(idcRefresh)
+  ])
+  assert.equal(reply.status, 403)
+  assert.equal(reply.body, 'x'.repeat(96 * 1024))
+  assert.equal(upstream.calls.length, 1)
+})
 
 test('refreshes once when the token is rejected, retries the same request and returns the new tokens', async t => {
   const { port, seen, upstream } = await setup(t)
@@ -263,13 +403,20 @@ test('refresh credentials and rejection patterns are strictly validated', () => 
 // 假上游：按 Host 分发，模拟业务接口与两个刷新端点。所有连接都打到同一个本地 HTTP 服务。
 async function setup(t) {
   const calls = []
+  let interrupt
   const upstream = createHttpServer(async (req, res) => {
     const chunks = []
     for await (const chunk of req) chunks.push(chunk)
     const body = Buffer.concat(chunks).toString()
     const host = req.headers.host
     calls.push({ host, method: req.method, url: req.url, headers: req.headers, body })
+    if (req.url === '/partial') {
+      interrupt = () => res.destroy()
+      res.writeHead(200, { 'Content-Length': 1024 }).write('first')
+      return
+    }
     const reply = (status, text) => res.writeHead(status, { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(text) }).end(text)
+    if (req.url === '/large-rejection') return reply(403, 'x'.repeat(96 * 1024))
     if (host.startsWith('oidc.') && req.url === '/token') {
       const { refreshToken } = JSON.parse(body)
       return refreshToken === 'rt-old'
@@ -299,7 +446,7 @@ async function setup(t) {
     upstream.closeAllConnections()
     upstream.close()
   })
-  return { port, seen, upstream: { calls } }
+  return { port, seen, keys, upstream: { calls, interrupt: () => interrupt() } }
 }
 
 // 经加密隧道发送一个原始 HTTP 请求，返回解密后解析出的响应。

@@ -5,7 +5,7 @@
     align-items: center;
     justify-content: center;
     gap: 10px;
-    border-radius: 10px;
+    border-radius: var(--kal-radius, 10px);
     background: var(--kal-block-bg);
     color: var(--kal-muted);
   }

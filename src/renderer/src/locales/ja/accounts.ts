@@ -199,7 +199,7 @@ export default {
   cardRefreshKey: 'トークン更新',
   cardRefreshUsage: '使用量とクレジットを更新',
   cardCopyToken: '認証情報の JSON をコピー',
-  cardTest: '疎通テスト（実際の会話を 1 回送信）',
+  cardTest: 'アカウント疎通テスト',
   cardApiKey: 'API Key 管理',
   cardPortal: 'Kiro.dev 公式サイトへ',
   cardNote: 'メモ：{note}',

@@ -108,7 +108,7 @@
     margin-bottom: 16px;
     padding: 40px 24px 36px;
     border: 1px solid var(--kal-border);
-    border-radius: 12px;
+    border-radius: var(--kal-radius-lg, 12px);
     background: var(--kal-card-bg);
     text-align: center;
   }
@@ -269,7 +269,7 @@
     align-items: center;
     gap: 6px;
     padding: 10px;
-    border-radius: 10px;
+    border-radius: var(--kal-radius, 10px);
     background: var(--kal-block-bg);
   }
 

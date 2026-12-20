@@ -11,7 +11,7 @@ import {
 } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { createServer, request as sendHttp } from 'node:http'
-import { Duplex, Transform } from 'node:stream'
+import { Duplex, Readable, Transform } from 'node:stream'
 
 // 客户端随模型、对话请求附带的刷新凭据，以及服务端刷新成功后回传的新令牌。
 // 两个头都只在加密通道内出现：前者转发前摘除，后者由客户端读取后过滤。
@@ -20,6 +20,7 @@ export const RENEWED_HEADER = 'x-kiro-direct-renewed'
 const MAX_BODY = 32 * 1024 * 1024
 const MAX_SMALL_BODY = 64 * 1024
 const UPSTREAM_IDLE_MS = 300_000
+const PEER_CLOSE_GRACE_MS = 2000
 const DEFAULT_EXPIRES_IN = 3600
 const HOP_BY_HOP = new Set([
   'connection', 'keep-alive', 'proxy-connection', 'te', 'trailer', 'transfer-encoding', 'upgrade',
@@ -77,13 +78,9 @@ class Encryptor extends Transform {
       for (let offset = 0; offset < chunk.length || (offset === 0 && chunk.length === 0); offset += 65536) {
         const slice = chunk.subarray(offset, offset + 65536)
         const cipher = createCipheriv('aes-256-gcm', this.key, nonce(this.counter++))
-        const body = Buffer.concat([cipher.update(slice), cipher.final()])
-        const tag = cipher.getAuthTag()
-        const out = Buffer.allocUnsafe(4 + body.length + 16)
-        out.writeUInt32BE(body.length + 16, 0)
-        body.copy(out, 4)
-        tag.copy(out, 4 + body.length)
-        this.push(out)
+        const header = Buffer.allocUnsafe(4)
+        header.writeUInt32BE(slice.length + 16)
+        this.push(Buffer.concat([header, cipher.update(slice), cipher.final(), cipher.getAuthTag()]))
         if (chunk.length === 0) break
       }
       done()
@@ -92,24 +89,47 @@ class Encryptor extends Transform {
 }
 
 // 解密：分帧密文 → 通道内的 HTTP 字节。按 GCM 标签校验完整性，计数器与发送端保持同步。
-class Decryptor extends Transform {
-  constructor(key) { super(); this.key = key; this.counter = 0n; this.pending = Buffer.alloc(0) }
-  _transform(chunk, _enc, done) {
-    this.pending = this.pending.length ? Buffer.concat([this.pending, chunk]) : chunk
+function decryptStream(client, key) {
+  let counter = 0n
+  let frameLength = 0
+  let reading = false
+  const output = new Readable({
+    read() {
+      reading = true
+      pump()
+    }
+  })
+  // 由下游拉取完整帧。半帧留在 socket 读队列，避免反复拼接已收到的分片。
+  function pump() {
     try {
-      while (this.pending.length >= 4) {
-        const length = this.pending.readUInt32BE(0)
-        if (length < 16 || length > maxFrame) throw new Error('Bad frame length')
-        if (this.pending.length < 4 + length) break
-        const frame = this.pending.subarray(4, 4 + length)
-        const decipher = createDecipheriv('aes-256-gcm', this.key, nonce(this.counter++))
-        decipher.setAuthTag(frame.subarray(length - 16))
-        this.push(Buffer.concat([decipher.update(frame.subarray(0, length - 16)), decipher.final()]))
-        this.pending = this.pending.subarray(4 + length)
+      while (reading && !output.destroyed) {
+        if (!frameLength) {
+          const header = client.read(4)
+          if (!header) return
+          if (header.length !== 4) throw new Error('Truncated frame header')
+          frameLength = header.readUInt32BE(0)
+          if (frameLength < 16 || frameLength > maxFrame) throw new Error('Bad frame length')
+        }
+        const frame = client.read(frameLength)
+        if (!frame) return
+        if (frame.length !== frameLength) throw new Error('Truncated frame')
+        const decipher = createDecipheriv('aes-256-gcm', key, nonce(counter++))
+        decipher.setAuthTag(frame.subarray(-16))
+        const body = decipher.update(frame.subarray(0, -16))
+        const tail = decipher.final()
+        frameLength = 0
+        reading = output.push(tail.length ? Buffer.concat([body, tail]) : body)
       }
-      done()
-    } catch (error) { done(error) }
+    } catch (error) {
+      output.destroy(error)
+    }
   }
+  client.on('readable', pump)
+  client.once('end', () => {
+    if (frameLength) output.destroy(new Error('Truncated frame'))
+    else output.push(null)
+  })
+  return output
 }
 
 // 从请求头提取来源指纹，供记录定位账户 / API Key，不外发也不存原文。
@@ -149,20 +169,23 @@ export function tokenRejected(status, body) {
   return /expired|invalid[ _-]?token|token[^.]{0,40}invalid|bearer token/i.test(body)
 }
 
-function readLimited(stream, limit) {
-  return new Promise((resolve, reject) => {
-    const chunks = []
-    let size = 0
-    stream.on('data', chunk => {
-      size += chunk.length
-      if (size > limit) {
-        stream.destroy()
-        reject(Object.assign(new Error('Body too large'), { status: 413 }))
-      } else chunks.push(chunk)
-    })
-    stream.once('end', () => resolve(Buffer.concat(chunks)))
-    stream.once('error', reject)
-  })
+async function readLimited(stream, limit, onOverflow) {
+  const chunks = []
+  let size = 0
+  for await (const chunk of stream.iterator({ destroyOnReturn: false })) {
+    size += chunk.length
+    chunks.push(chunk)
+    if (size > limit) {
+      if (onOverflow) break
+      stream.destroy()
+      throw Object.assign(new Error('Body too large'), { status: 413 })
+    }
+  }
+  const data = chunks.length === 1 ? chunks[0] : Buffer.concat(chunks, size)
+  if (size <= limit) return data
+  // 分块响应超过检查上限后，先送出已读部分，再流式转发余下字节。
+  onOverflow(data)
+  return null
 }
 
 // 按原始大小写保留客户端请求头，替换 Host 与需要改写的字段，摘除逐跳头和刷新凭据。
@@ -217,24 +240,34 @@ export async function forward(client, options) {
 
   const upstreams = new Set()
   const track = socket => {
+    if (signal?.aborted) {
+      socket.destroy()
+      signal.throwIfAborted()
+    }
     upstreams.add(socket)
     socket.once('close', () => upstreams.delete(socket))
     socket.setTimeout?.(UPSTREAM_IDLE_MS, () => socket.destroy())
     return socket
   }
-  // 先连好目标主机：连接测试只需握手成功，首个请求也能省去一次建连。
-  let spare = track(await connectUpstream(host, signal))
-  onReady()
+  // 上游握手与接收首个请求并行。首个请求等同一条连接，断开时立即取消仍在进行的拨号。
+  const initial = Promise.resolve(options.preconnected ?? connectUpstream(host, signal)).then(socket => {
+    track(socket)
+    onReady()
+    return socket
+  })
+  let spare = initial
   const take = async target => {
-    if (target === host && spare && !spare.destroyed) {
-      const socket = spare
+    signal?.throwIfAborted()
+    if (target === host && spare) {
+      const first = spare
       spare = null
-      return socket
+      const socket = await first
+      if (!socket.destroyed) return socket
     }
     return track(await connectUpstream(target, signal))
   }
 
-  const decryptor = new Decryptor(c2s)
+  const decryptor = decryptStream(client, c2s)
   const encryptor = new Encryptor(s2c)
   const inner = Duplex.from({ readable: decryptor, writable: encryptor })
   const close = () => {
@@ -242,8 +275,34 @@ export async function forward(client, options) {
     inner.destroy()
   }
   for (const stream of [decryptor, encryptor, inner]) stream.once('error', () => { close(); client.destroy() })
-  client.pipe(decryptor)
-  encryptor.pipe(client)
+  // v1 客户端可能在外层 socket 关闭时丢弃尚未消费的响应。对有明确边界的 HTTP
+  // 响应，允许客户端读完后主动断开。依赖 EOF 的响应直接关闭写端。
+  let framedResponse = false
+  encryptor.pipe(client, { end: false })
+  encryptor.once('end', () => {
+    if (client.destroyed) return
+    if (!framedResponse || client.readableEnded) return client.end()
+    function finish() {
+      clearTimeout(timer)
+      client.off('end', finish)
+      client.end(() => client.destroy())
+    }
+    const timer = setTimeout(finish, PEER_CLOSE_GRACE_MS).unref()
+    client.once('end', finish)
+    client.once('close', () => clearTimeout(timer))
+  })
+
+  // 保持流式转发。上游中断时关闭内层 HTTP 连接，让客户端收到失败而非等待空闲超时。
+  function pipeResponse(up, res, extra, prefix) {
+    const fail = () => res.destroy(new Error('Upstream response interrupted'))
+    up.once('error', fail)
+    up.once('aborted', fail)
+    res.once('close', () => { if (!up.complete) up.destroy() })
+    res.writeHead(up.statusCode, responseHeaders(up.rawHeaders, extra))
+    framedResponse = up.headers['content-length'] !== undefined || res.chunkedEncoding
+    if (prefix && !res.write(prefix)) res.once('drain', () => up.pipe(res))
+    else up.pipe(res)
+  }
 
   async function renew(creds) {
     const social = creds.authMethod === 'social'
@@ -267,6 +326,7 @@ export async function forward(client, options) {
   }
 
   async function handle(req, res) {
+    framedResponse = false
     if (!req.url.startsWith('/')) return res.writeHead(400, { 'Content-Length': 0 }).end()
     const principal = fingerprint(req.headers.authorization, req.headers.tokentype)
     if (principal) onPrincipal(principal)
@@ -275,22 +335,21 @@ export async function forward(client, options) {
       // 未携带刷新凭据：按流转发，不缓冲请求与响应。
       const extra = req.headers['content-length'] ? { 'Content-Length': req.headers['content-length'] } : {}
       const up = await exchange(await take(host), req.method, req.url, requestHeaders(req.rawHeaders, host, extra), req)
-      res.writeHead(up.statusCode, responseHeaders(up.rawHeaders))
-      return up.pipe(res)
+      return pipeResponse(up, res)
     }
     // 需要失败后重发，先缓冲请求体。
     const body = await readLimited(req, MAX_BODY)
     const sized = body.length || req.headers['content-length'] ? { 'Content-Length': body.length } : {}
     const first = await exchange(await take(host), req.method, req.url, requestHeaders(req.rawHeaders, host, sized), body)
-    if (![400, 401, 403].includes(first.statusCode)) {
-      res.writeHead(first.statusCode, responseHeaders(first.rawHeaders))
-      return first.pipe(res)
+    if (![400, 401, 403].includes(first.statusCode) || Number(first.headers['content-length']) > MAX_SMALL_BODY) {
+      return pipeResponse(first, res)
     }
-    const error = await readLimited(first, MAX_SMALL_BODY).catch(() => null)
+    const error = await readLimited(first, MAX_SMALL_BODY, prefix => pipeResponse(first, res, undefined, prefix))
+    if (error === null) return
     const replyFirst = () => res
-      .writeHead(first.statusCode, responseHeaders(first.rawHeaders, { 'Content-Length': error?.length ?? 0 }, ['content-length']))
-      .end(error ?? undefined)
-    if (!error || !tokenRejected(first.statusCode, error.toString('utf8'))) return replyFirst()
+      .writeHead(first.statusCode, responseHeaders(first.rawHeaders, { 'Content-Length': error.length }, ['content-length']))
+      .end(error)
+    if (!tokenRejected(first.statusCode, error.toString('utf8'))) return replyFirst()
     const renewed = await renew(creds).catch(() => null)
     if (!renewed) return replyFirst()
     const next = fingerprint('Bearer ' + renewed.accessToken)
@@ -298,10 +357,9 @@ export async function forward(client, options) {
     const retry = await exchange(await take(host), req.method, req.url, requestHeaders(req.rawHeaders, host, {
       ...sized, Authorization: 'Bearer ' + renewed.accessToken
     }), body)
-    res.writeHead(retry.statusCode, responseHeaders(retry.rawHeaders, {
+    pipeResponse(retry, res, {
       [RENEWED_HEADER]: Buffer.from(JSON.stringify(renewed)).toString('base64url')
-    }))
-    retry.pipe(res)
+    })
   }
 
   const http = createServer({ maxHeaderSize: 65536, headersTimeout: 15000, requestTimeout: 120000 }, (req, res) => {
@@ -312,26 +370,24 @@ export async function forward(client, options) {
   })
   http.on('clientError', (_error, socket) => socket.destroy())
   http.emit('connection', inner)
-  return { close }
+  try {
+    await initial
+    return { close }
+  } catch (error) {
+    close()
+    throw error
+  }
 }
 
-// 从客户端读取定长握手字节。多余字节留回流中由后续分帧解析。
+// 只读取握手字节。同包到达的后续帧保留在 socket 的读取队列。
 function readExactly(socket, size, signal) {
   return new Promise((resolve, reject) => {
-    const chunks = []
-    let total = 0
     const onReadable = () => {
-      let chunk
-      while ((chunk = socket.read()) !== null) {
-        chunks.push(chunk)
-        total += chunk.length
-        if (total >= size) {
-          const all = Buffer.concat(chunks)
-          cleanup()
-          if (all.length > size) socket.unshift(all.subarray(size))
-          return resolve(all.subarray(0, size))
-        }
-      }
+      const peer = socket.read(size)
+      if (peer === null) return
+      if (peer.length !== size) return onEnd()
+      cleanup()
+      resolve(peer)
     }
     const onEnd = () => { cleanup(); reject(new Error('Handshake closed')) }
     const onAbort = () => { cleanup(); reject(new Error('aborted')) }

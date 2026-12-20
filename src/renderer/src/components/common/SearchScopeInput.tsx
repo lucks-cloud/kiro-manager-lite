@@ -1,8 +1,7 @@
-import { theme, Input } from 'antd'
-import { useDerived } from '@/state/hooks'
+import { Input, Select, Space } from 'antd'
 import { observer } from 'mobx-react-lite'
 import './SearchScopeInput.css'
-import { DownOutlined, SearchOutlined } from '@ant-design/icons'
+import { SearchOutlined } from '@ant-design/icons'
 import { getSettingsStore } from '@/stores/settings'
 import { t } from '@/i18n'
 
@@ -26,56 +25,27 @@ type Props<T extends string> = {
 
 function SearchScopeInput<T extends string>(props: Props<T>) {
   const settingsStore = getSettingsStore()
-  const { token } = theme.useToken()
-  const scopeStyle = useDerived(() => {
-    const large = settingsStore.compactSize === 'large'
-    const colors = token
-    const radius = large ? colors.borderRadiusLG : colors.borderRadius
-    return {
-      '--scope-border': colors.colorBorder,
-      '--scope-hover': colors.colorPrimaryHover,
-      '--scope-focus': colors.controlOutline,
-      '--scope-arrow': colors.colorTextQuaternary,
-      '--scope-bg': colors.colorBgContainer,
-      color: colors.colorText,
-      fontSize: (large ? colors.fontSizeLG : colors.fontSize) + 'px',
-      borderRadius: radius + 'px 0 0 ' + radius + 'px'
-    }
-  }, [token])
-  const placeholder = useDerived(
-    () => props.options.find((item) => item.value === props.scope)?.placeholder ?? t('common.search'),
-    [props.options, props.scope]
-  )
+  const placeholder = props.options.find((option) => option.value === props.scope)?.placeholder ?? t('common.search')
   return (
-    <div className="search-group">
-      <span className="scope-control" style={scopeStyle.value}>
-        <select
-          value={props.scope}
-          aria-label={placeholder.value}
-          className="scope-select"
-          onChange={(event) => {
-            const option = props.options.find((item) => item.value === event.target.value)
-            if (option) props.onScopeChange(option.value)
-          }}
-        >
-          {props.options.map((item) => (
-            <option key={item.value} value={item.value}>
-              {item.label}
-            </option>
-          ))}
-        </select>
-        <DownOutlined aria-hidden="true" className="scope-arrow" />
-      </span>
+    <Space.Compact block size={settingsStore.compactSize} className="search-group">
+      <Select<T, SearchScopeOption<T>>
+        aria-label={placeholder}
+        className="scope-select"
+        value={props.scope}
+        options={props.options}
+        virtual={false}
+        onChange={props.onScopeChange}
+      />
       <Input
-        size={settingsStore.compactSize}
+        aria-label={placeholder}
         value={props.value}
         allowClear
-        placeholder={placeholder.value}
+        placeholder={placeholder}
         prefix={<SearchOutlined />}
         className="search-input"
         onChange={(event) => props.onValueChange(event.target.value)}
       />
-    </div>
+    </Space.Compact>
   )
 }
 export default observer(SearchScopeInput) as typeof SearchScopeInput

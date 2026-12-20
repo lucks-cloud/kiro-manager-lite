@@ -29,7 +29,7 @@
     height: 100%;
     padding: 22px 18px 20px;
     border: 1px solid var(--kal-border);
-    border-radius: 12px;
+    border-radius: var(--kal-radius-lg, 12px);
     background: var(--kal-card-bg);
     color: inherit;
     font: inherit;

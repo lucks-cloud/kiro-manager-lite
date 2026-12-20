@@ -45,32 +45,44 @@ export function createClientChannel(tunnel: Socket, serverRaw: Buffer): Duplex {
 
   let sendCounter = 0n
   let recvCounter = 0n
-  let pending: Buffer = Buffer.alloc(0)
+  let frameLength = 0
+  let reading = false
 
   const channel = new Duplex({
     write(chunk: Buffer, _enc, callback) {
-      try {
-        let flushed = true
-        for (let offset = 0; offset < chunk.length || (offset === 0 && chunk.length === 0); offset += 65536) {
-          const slice = chunk.subarray(offset, offset + 65536)
-          const cipher = createCipheriv('aes-256-gcm', c2s, nonce(sendCounter++))
-          const body = Buffer.concat([cipher.update(slice), cipher.final()])
-          const tag = cipher.getAuthTag()
-          const frame = Buffer.allocUnsafe(4 + body.length + 16)
-          frame.writeUInt32BE(body.length + 16, 0)
-          body.copy(frame, 4)
-          tag.copy(frame, 4 + body.length)
-          flushed = tunnel.write(frame)
-          if (chunk.length === 0) break
-        }
-        if (flushed) callback()
-        else tunnel.once('drain', () => callback())
-      } catch (error) {
-        callback(error as Error)
+      let offset = 0
+      function closed(): void {
+        tunnel.off('drain', send)
+        callback(new Error('Direct tunnel closed while writing'))
       }
+      function send(): void {
+        tunnel.off('close', closed)
+        try {
+          while (offset < chunk.length) {
+            const slice = chunk.subarray(offset, offset + 65536)
+            offset += slice.length
+            const cipher = createCipheriv('aes-256-gcm', c2s, nonce(sendCounter++))
+            const header = Buffer.allocUnsafe(4)
+            header.writeUInt32BE(slice.length + 16)
+            const frame = Buffer.concat([header, cipher.update(slice), cipher.final(), cipher.getAuthTag()])
+            // 底层写队列满时暂停分帧，避免大请求一次性占满内存。
+            if (!tunnel.write(frame)) {
+              tunnel.once('drain', send)
+              tunnel.once('close', closed)
+              return
+            }
+          }
+        } catch (error) {
+          callback(error as Error)
+          return
+        }
+        callback()
+      }
+      send()
     },
     read() {
-      tunnel.resume()
+      reading = true
+      pump()
     },
     final(callback) {
       tunnel.end()
@@ -82,27 +94,40 @@ export function createClientChannel(tunnel: Socket, serverRaw: Buffer): Duplex {
     }
   }) as Duplex & Record<string, unknown>
 
-  tunnel.on('data', (chunk: Buffer) => {
-    pending = pending.length ? Buffer.concat([pending, chunk]) : chunk
+  // 直接按帧从 socket 的读队列取数据，分片到达时不重复拼接已有内容。
+  function pump(): void {
     try {
-      while (pending.length >= 4) {
-        const length = pending.readUInt32BE(0)
-        if (length < 16 || length > MAX_FRAME) throw new Error('Bad frame length')
-        if (pending.length < 4 + length) break
-        const frame = pending.subarray(4, 4 + length)
+      while (reading && !channel.destroyed) {
+        if (!frameLength) {
+          const header: Buffer | null = tunnel.read(4)
+          if (!header) return
+          if (header.length !== 4) throw new Error('Truncated frame header')
+          frameLength = header.readUInt32BE(0)
+          if (frameLength < 16 || frameLength > MAX_FRAME) throw new Error('Bad frame length')
+        }
+        const frame: Buffer | null = tunnel.read(frameLength)
+        if (!frame) return
+        if (frame.length !== frameLength) throw new Error('Truncated frame')
         const decipher = createDecipheriv('aes-256-gcm', s2c, nonce(recvCounter++))
-        decipher.setAuthTag(frame.subarray(length - 16))
-        const plain = Buffer.concat([decipher.update(frame.subarray(0, length - 16)), decipher.final()])
-        pending = pending.subarray(4 + length)
-        if (!channel.push(plain)) tunnel.pause()
+        decipher.setAuthTag(frame.subarray(-16))
+        const body = decipher.update(frame.subarray(0, -16))
+        const tail = decipher.final()
+        frameLength = 0
+        reading = channel.push(tail.length ? Buffer.concat([body, tail]) : body)
       }
     } catch (error) {
       channel.destroy(error as Error)
     }
+  }
+  tunnel.on('readable', pump)
+  tunnel.once('end', () => {
+    if (frameLength) channel.destroy(new Error('Truncated frame'))
+    else channel.push(null)
   })
-  tunnel.once('end', () => channel.push(null))
   tunnel.once('error', (error: Error) => channel.destroy(error))
-  tunnel.once('close', () => { if (!channel.destroyed) channel.destroy() })
+  tunnel.once('close', () => {
+    if (!channel.destroyed && !tunnel.readableEnded) channel.destroy(new Error('Direct tunnel closed'))
+  })
 
   // undici / node https 期望 socket 具备这些方法；全部代理给底层隧道。
   channel.setTimeout = (ms: number, fn?: () => void) => { tunnel.setTimeout(ms, fn); return channel }

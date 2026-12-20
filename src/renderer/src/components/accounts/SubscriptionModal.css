@@ -63,7 +63,7 @@
     gap: 8px;
     padding: 14px;
     border: 1px solid var(--kal-border);
-    border-radius: 12px;
+    border-radius: var(--kal-radius-lg, 12px);
     background: var(--kal-card-bg);
   }
 

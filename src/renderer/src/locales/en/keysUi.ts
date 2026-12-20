@@ -168,7 +168,7 @@ export default {
   cardRpmTip:
     'Requests sent through the gateway in the last minute (resets on restart). Click to view the request chart',
   cardSyncTip: 'Refresh usage and credits',
-  cardTestTip: 'Health check (sends one real chat request)',
+  cardTestTip: 'API Key health check',
   cardCopyTip: 'Copy full API Key',
   cardCliTip: 'Connect Kiro CLI with this API Key',
 

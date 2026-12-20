@@ -4,8 +4,11 @@
     flex-direction: column;
     gap: 16px;
   }
-  /* 无边框 Card 默认带一层阴影，这里去掉，只保留描边 */
-  .tool-card {
+  /*
+   * 无边框 Card 默认带一层阴影（antd 选择器 .ant-card:not(.ant-card-bordered)，两个类的优先级），
+   * 这里去掉，只保留描边。必须写成 .ant-card.tool-card：@scope 不增加优先级，只写一个类会被 antd 覆盖。
+   */
+  .ant-card.tool-card {
     border: 1px solid var(--kal-border);
     box-shadow: none;
   }
@@ -51,7 +54,7 @@
   /* 在页面顶层，间距交给 .proxy-page 的 gap */
   /* 和下面卡片的间距不单独设，统一用 .proxy-page 的 gap，与卡片之间一致 */
   .risk-alert {
-    border-radius: 10px;
+    border-radius: var(--kal-radius, 10px);
   }
   .risk-alert .ant-alert-action {
     margin-left: 12px;
@@ -112,7 +115,7 @@
     display: flex;
     flex-direction: column;
     padding: 8px 10px;
-    border-radius: 10px;
+    border-radius: var(--kal-radius, 10px);
     background: var(--kal-block-bg);
     font-size: 12px;
   }
@@ -296,7 +299,7 @@
     margin: 0;
     padding: 3px 12px;
     border: 1px solid var(--kal-border);
-    border-radius: 6px;
+    border-radius: var(--kal-radius-sm, 6px);
     transition:
       border-color 0.2s,
       background 0.2s;
@@ -343,7 +346,7 @@
 
   .retry-list {
     padding: 8px 12px;
-    border-radius: 8px;
+    border-radius: var(--kal-radius, 8px);
     background: var(--kal-block-bg);
   }
   .detail-line {

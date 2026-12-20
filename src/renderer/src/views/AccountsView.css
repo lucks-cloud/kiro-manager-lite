@@ -57,7 +57,7 @@
     padding: 20px;
     cursor: pointer;
     border: 1px dashed var(--kal-border);
-    border-radius: 16px;
+    border-radius: var(--kal-radius-lg, 16px);
     /* 和账号卡片同一个底色，只用虚线边框区分 */
     background: var(--kal-card-bg);
     color: inherit;
@@ -73,7 +73,7 @@
     flex-direction: row;
     gap: 8px;
     padding: 10px;
-    border-radius: 12px;
+    border-radius: var(--kal-radius-lg, 12px);
   }
 
   .add-card-row .add-card-icon {

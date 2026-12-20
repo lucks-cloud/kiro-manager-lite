@@ -7,7 +7,7 @@
   .ip-box {
     margin-top: 16px;
     padding: 12px 14px;
-    border-radius: 10px;
+    border-radius: var(--kal-radius, 10px);
     background: var(--kal-block-bg);
   }
   .ip-main {
@@ -57,7 +57,7 @@
     gap: 2px;
     padding: 12px 8px 10px;
     border: 1px solid var(--kal-border);
-    border-radius: 10px;
+    border-radius: var(--kal-radius, 10px);
     background: transparent;
     color: inherit;
     cursor: pointer;

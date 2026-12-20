@@ -1828,6 +1828,13 @@ export type ThemeMode = 'auto' | 'light' | 'dark'
 /** 布局风格：side 左侧导航栏，top 顶部导航栏 */
 export type LayoutMode = 'side' | 'top'
 
+export const FONT_MODES = ['auto', 'sans', 'serif'] as const
+export type FontMode = (typeof FONT_MODES)[number]
+
+/** 自定义圆角按 rem 标注，auto 使用各组件的默认值。 */
+export const RADIUS_MODES = ['auto', '0', '0.3', '0.5', '0.75', '1.0'] as const
+export type RadiusMode = (typeof RADIUS_MODES)[number]
+
 /** 默认主题色：紫罗兰 */
 export const DEFAULT_PRIMARY_COLOR = '#7c3aed'
 
@@ -1840,6 +1847,8 @@ export interface AppSettings {
   themeMode: ThemeMode
   /** 布局风格：左右（导航在左侧）或上下（导航在顶部） */
   layoutMode: LayoutMode
+  fontMode: FontMode
+  radiusMode: RadiusMode
   /**
    * 全局控件尺寸。
    * large 是本应用的默认观感（按钮、输入框都偏大，信息密度低但好点）；
@@ -1987,6 +1996,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   primaryColor: DEFAULT_PRIMARY_COLOR,
   themeMode: 'auto',
   layoutMode: 'side',
+  fontMode: 'auto',
+  radiusMode: 'auto',
   componentSize: 'large',
   accountDisplayMode: 'card',
   keyDisplayMode: 'card',

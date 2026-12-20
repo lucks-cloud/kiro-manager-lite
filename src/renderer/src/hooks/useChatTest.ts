@@ -60,10 +60,10 @@ function createChatSession(options: ChatTestOptions) {
   const ready = derive(() => !modelsLoading.value && !modelsError.value && models.value.length > 0)
 
   /** 记录被取消的 requestId。准备阶段可能正在续期，真正发起请求前需再检查取消状态。 */
-  let cancelledId = ''
+  const cancelledId = cell('')
 
   function isCancelled(id: string): boolean {
-    return !!id && id === cancelledId
+    return !!id && id === cancelledId.value
   }
 
   // 每帧只发布一次。窗口隐藏时仍按原顺序收字，恢复、结束或中止无需等下一帧。
@@ -186,7 +186,7 @@ function createChatSession(options: ChatTestOptions) {
     if (!requestId.value || isCancelled(requestId.value)) return
     publish()
     outputId = ''
-    cancelledId = requestId.value
+    cancelledId.value = requestId.value
     options.cancelRequest(requestId.value)
   }
 

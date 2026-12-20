@@ -5,8 +5,11 @@
     flex-direction: column;
     gap: 16px;
   }
-  /* 无边框 Card 默认带一层阴影，这里去掉，只保留描边 */
-  .tool-card {
+  /*
+   * 无边框 Card 默认带一层阴影（antd 选择器 .ant-card:not(.ant-card-bordered)，两个类的优先级），
+   * 这里去掉，只保留描边。必须写成 .ant-card.tool-card：@scope 不增加优先级，只写一个类会被 antd 覆盖。
+   */
+  .ant-card.tool-card {
     border: 1px solid var(--kal-border);
     box-shadow: none;
   }
@@ -63,7 +66,7 @@
     gap: 12px;
     padding: 15px 16px 12px;
     border: 1px solid var(--kal-border);
-    border-radius: 16px;
+    border-radius: var(--kal-radius-lg, 16px);
     background: var(--kal-card-bg);
     cursor: pointer;
     user-select: none;

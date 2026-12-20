@@ -5,7 +5,7 @@
     gap: 12px;
     padding: 16px 16px 8px;
     border: 1px solid var(--kal-border);
-    border-radius: 16px;
+    border-radius: var(--kal-radius-lg, 16px);
     background: var(--kal-card-bg);
     /* 整卡可点选 */
     cursor: pointer;
@@ -122,7 +122,7 @@
   .tag-row {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px 0;
+    gap: 6px;
     min-width: 0;
   }
 
@@ -163,7 +163,7 @@
     flex-direction: column;
     gap: 4px;
     padding: 12px;
-    border-radius: 12px;
+    border-radius: var(--kal-radius-lg, 12px);
     background: var(--kal-block-bg);
     cursor: pointer;
     transition: background 0.16s ease;
@@ -238,7 +238,7 @@
     flex-direction: column;
     gap: 6px;
     padding: 10px 12px;
-    border-radius: 12px;
+    border-radius: var(--kal-radius-lg, 12px);
     background: var(--kal-block-bg);
   }
 
@@ -289,7 +289,7 @@
     line-height: 18px;
     color: #ff4d4f;
     background: rgba(255, 77, 79, 0.08);
-    border-radius: 8px;
+    border-radius: var(--kal-radius, 8px);
     padding: 5px 8px;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -437,7 +437,7 @@
     column-gap: 18px;
     row-gap: 8px;
     padding: 8px 14px;
-    border-radius: 12px;
+    border-radius: var(--kal-radius-lg, 12px);
   }
 
   /*
@@ -548,7 +548,7 @@
     min-width: 0;
     gap: 10px;
     padding: 6px 10px;
-    border-radius: 10px;
+    border-radius: var(--kal-radius, 10px);
   }
 
   /*

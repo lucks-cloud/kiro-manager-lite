@@ -153,7 +153,7 @@ export default {
   cardSuccessRateTip: '2xx 回應佔全部請求的比例，點擊查看成功率曲線',
   cardRpmTip: '最近一分鐘經閘道發出的請求數（重新啟動後重新計算），點擊查看請求量曲線',
   cardSyncTip: '重新整理用量與點數',
-  cardTestTip: '健康檢查（發送一次真實對話）',
+  cardTestTip: 'API Key 健康檢查',
   cardCopyTip: '複製完整 API Key',
   cardCliTip: '使用此 API Key 連線 Kiro CLI',
 

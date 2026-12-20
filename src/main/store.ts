@@ -19,6 +19,8 @@ import {
   DEFAULT_KEY_GATEWAY_DATA,
   DEFAULT_PRIMARY_COLOR,
   DEFAULT_SETTINGS,
+  FONT_MODES,
+  RADIUS_MODES,
   type AccountStoreData,
   type AppSettings,
   DEFAULT_PROXY_CONFIG,
@@ -769,10 +771,16 @@ export async function deleteAccountData(
   return { accounts, removed }
 }
 
+function normalizeAppearance(settings: AppSettings): void {
+  if (!FONT_MODES.includes(settings.fontMode)) settings.fontMode = DEFAULT_SETTINGS.fontMode
+  if (!RADIUS_MODES.includes(settings.radiusMode)) settings.radiusMode = DEFAULT_SETTINGS.radiusMode
+}
+
 export function getSettings(): AppSettings {
   const raw = (read('settings') ?? {}) as Partial<Schema['settings']> & { darkMode?: unknown }
   const { darkMode, cloudConsent, ...rest } = raw
   const merged: AppSettings = { ...DEFAULT_SETTINGS, ...rest }
+  normalizeAppearance(merged)
   /* 缺少 themeMode 时从 darkMode 推导，保留明确的明暗偏好。 */
   if (rest.themeMode === undefined && typeof darkMode === 'boolean') {
     merged.themeMode = darkMode ? 'dark' : 'light'
@@ -835,6 +843,7 @@ async function verifyCustomCloud(url: string, testCloud: CloudTest): Promise<voi
 function saveSettingsPatch(patch: Partial<AppSettings>, confirmed?: CloudConfirmation): AppSettings {
   const current = getSettings()
   const merged = { ...current, ...patch }
+  normalizeAppearance(merged)
   if (confirmed) {
     checkCloudChoice(confirmed, current)
     merged.cloudUrl = confirmed.origin

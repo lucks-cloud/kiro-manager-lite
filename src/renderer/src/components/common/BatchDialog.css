@@ -19,7 +19,7 @@
   .row {
     display: flex;
     padding: 10px 12px;
-    border-radius: 10px;
+    border-radius: var(--kal-radius, 10px);
     background: var(--kal-block-bg);
     border: 1px solid transparent;
     transition:

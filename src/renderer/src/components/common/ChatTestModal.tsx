@@ -170,7 +170,7 @@ export default observer(function ChatTestModal(props: Props) {
           </Form>
           <TestOutputPanel
             output={output}
-            running={running.value}
+            running={running.value && !isCancelled(requestId.value)}
             raw={rawTrace.value}
             hint={
               props.refreshingToken

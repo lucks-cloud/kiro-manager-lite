@@ -198,7 +198,7 @@ export default {
   cardRefreshKey: '토큰 갱신',
   cardRefreshUsage: '사용량 및 크레딧 갱신',
   cardCopyToken: '자격 증명 JSON 복사',
-  cardTest: '상태 확인(실제 대화 1회 전송)',
+  cardTest: '계정 상태 확인',
   cardApiKey: 'API Key 관리',
   cardPortal: 'Kiro.dev 공식 사이트로 이동',
   cardNote: '메모: {note}',

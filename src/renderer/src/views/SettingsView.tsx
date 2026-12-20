@@ -1,12 +1,13 @@
 import NumberField from '@/components/common/NumberField'
 import { message, Card, Form, Select, Radio, Button, InputNumber, Space, Input } from 'antd'
-import { useEffect, createElement } from 'react'
+import { useEffect, createElement, type ReactNode } from 'react'
 import { useDerived, useCell, useChange, useTaskEffect } from '@/state/hooks'
 import { observer } from 'mobx-react-lite'
 import clsx from 'clsx'
 import I18nT from '@/i18n/I18nT'
 import './SettingsView.css'
 import {
+  CheckCircleFilled,
   CloudUploadOutlined,
   UploadOutlined,
   FolderOpenOutlined,
@@ -28,6 +29,8 @@ import {
 } from '@shared/backupSchedule'
 import {
   DEFAULT_SETTINGS,
+  FONT_MODES,
+  RADIUS_MODES,
   type AppSettings,
   type BackupScheduleStatus,
   type DataBackupSummary,
@@ -53,6 +56,47 @@ import { getKeysStore } from '@/stores/keys'
 import { formatCheckedAt } from '@/utils/format'
 import { now, useClock } from '@/utils/now'
 import { bodyPopupContainer, confirmDanger } from '@/utils/ui'
+import { radiusPixels, uiFonts } from '@/utils/appearance'
+
+const FONT_LABELS = {
+  auto: 'settings.themeAuto',
+  sans: 'settings.fontSans',
+  serif: 'settings.fontSerif'
+} as const
+
+function AppearanceChoices<T extends string>({ field, title, modes, selected, label, preview, onChange }: {
+  field: 'fontMode' | 'radiusMode'
+  title: string
+  modes: readonly T[]
+  selected: T
+  label: (mode: T) => string
+  preview: (mode: T) => ReactNode
+  onChange: (mode: T) => void
+}) {
+  return (
+    <Form.Item label={title}>
+      <div role="radiogroup" aria-label={title} className="appearance-choices">
+        {modes.map((mode) => (
+          <label className="appearance-option" key={mode}>
+            <input
+              type="radio"
+              name={field}
+              value={mode}
+              checked={selected === mode}
+              onChange={() => onChange(mode)}
+            />
+            <span className="appearance-preview" aria-hidden="true">
+              {preview(mode)}
+              {selected === mode && <CheckCircleFilled className="appearance-check" />}
+            </span>
+            <span className="choice-label">{label(mode)}</span>
+          </label>
+        ))}
+      </div>
+    </Form.Item>
+  )
+}
+
 /** 云端两种模式的介绍与私有部署入口，对应仓库里的 cloud-services/README.md */
 const CLOUD_GUIDE_URL = 'https://github.com/lucks-cloud/kiro-manager-lite/blob/main/cloud-services/README.md'
 
@@ -771,6 +815,24 @@ export default observer(function SettingsView() {
             </div>
             <div className="choice-hint">{t('settings.layoutModeHint')}</div>
           </Form.Item>
+          <AppearanceChoices
+            field="fontMode"
+            title={t('settings.fontMode')}
+            modes={FONT_MODES}
+            selected={settings.value.fontMode}
+            label={(mode) => t(FONT_LABELS[mode])}
+            preview={(mode) => <span className="font-sample" style={{ fontFamily: uiFonts[mode] }}>Aa</span>}
+            onChange={(fontMode) => update({ fontMode })}
+          />
+          <AppearanceChoices
+            field="radiusMode"
+            title={t('settings.radiusMode')}
+            modes={RADIUS_MODES}
+            selected={settings.value.radiusMode}
+            label={(mode) => mode === 'auto' ? t('settings.themeAuto') : mode}
+            preview={(mode) => <span className="radius-sample" style={{ borderTopLeftRadius: radiusPixels(mode) }} />}
+            onChange={(radiusMode) => update({ radiusMode })}
+          />
           <Form.Item label={t('settings.componentSize')}>
             <Radio.Group
               value={settings.value.componentSize}

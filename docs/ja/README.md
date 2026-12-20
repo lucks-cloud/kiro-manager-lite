@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.0.55-6c5ce7" alt="version">
+  <img src="https://img.shields.io/badge/version-1.0.56-6c5ce7" alt="version">
   <img src="https://img.shields.io/badge/updated-2026--12--20-2f9e44" alt="updated">
   <img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="license">
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey" alt="platform">
@@ -213,14 +213,14 @@
 
 <p align="center">
   <a href="https://github.com/lucks-cloud/kiro-manager-lite/releases/latest">
-    <img src="https://img.shields.io/badge/⬇%20最新版をダウンロード-v1.0.55-6c5ce7?style=for-the-badge" alt="最新版をダウンロード">
+    <img src="https://img.shields.io/badge/⬇%20最新版をダウンロード-v1.0.56-6c5ce7?style=for-the-badge" alt="最新版をダウンロード">
   </a>
   <a href="https://github.com/lucks-cloud/kiro-manager-lite/releases">
     <img src="https://img.shields.io/badge/すべてのバージョン-Releases-24292f?style=for-the-badge&logo=github" alt="すべてのバージョン">
   </a>
 </p>
 
-**最新バージョン：v1.0.55**（2026-12-20） · 変更点の詳細は [CHANGELOG.md](../../CHANGELOG.md)（中国語）をご覧ください
+**最新バージョン：v1.0.56**（2026-12-20） · 変更点の詳細は [CHANGELOG.md](../../CHANGELOG.md)（中国語）をご覧ください
 
 ### インストーラーの選び方
 
@@ -228,10 +228,10 @@
 
 | プラットフォーム | ファイル | 対象デバイス | クイックダウンロード |
 | --- | --- | --- | --- |
-| macOS (Apple Silicon) | `*-mac-arm64.pkg`（推奨）または `*-mac-arm64.dmg` | Apple M シリーズチップ | [.pkg インストーラー（推奨）](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.55/kiro-account-lite-1.0.55-mac-arm64.pkg) · [.dmg イメージ](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.55/kiro-account-lite-1.0.55-mac-arm64.dmg) |
-| macOS (Intel) | `*-mac-x64.pkg`（推奨）または `*-mac-x64.dmg` | Intel チップ | [.pkg インストーラー（推奨）](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.55/kiro-account-lite-1.0.55-mac-x64.pkg) · [.dmg イメージ](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.55/kiro-account-lite-1.0.55-mac-x64.dmg) |
-| Windows | `*-win-x64-setup.exe` | 64 ビット Windows | [.exe インストーラー](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.55/kiro-account-lite-1.0.55-win-x64-setup.exe) |
-| Linux | `*-linux-x86_64.AppImage` | 64 ビット x86 Linux | [.AppImage](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.55/kiro-account-lite-1.0.55-linux-x86_64.AppImage) |
+| macOS (Apple Silicon) | `*-mac-arm64.pkg`（推奨）または `*-mac-arm64.dmg` | Apple M シリーズチップ | [.pkg インストーラー（推奨）](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.56/kiro-account-lite-1.0.56-mac-arm64.pkg) · [.dmg イメージ](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.56/kiro-account-lite-1.0.56-mac-arm64.dmg) |
+| macOS (Intel) | `*-mac-x64.pkg`（推奨）または `*-mac-x64.dmg` | Intel チップ | [.pkg インストーラー（推奨）](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.56/kiro-account-lite-1.0.56-mac-x64.pkg) · [.dmg イメージ](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.56/kiro-account-lite-1.0.56-mac-x64.dmg) |
+| Windows | `*-win-x64-setup.exe` | 64 ビット Windows | [.exe インストーラー](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.56/kiro-account-lite-1.0.56-win-x64-setup.exe) |
+| Linux | `*-linux-x86_64.AppImage` | 64 ビット x86 Linux | [.AppImage](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.56/kiro-account-lite-1.0.56-linux-x86_64.AppImage) |
 
 Mac のチップがわからない場合は、**Apple メニュー → この Mac について** を開き、「チップ」の欄を確認してください。
 
@@ -544,7 +544,7 @@ src/
 
 ## 🔖 更新履歴
 
-各バージョンの変更履歴は [CHANGELOG.md](../../CHANGELOG.md)（中国語）をご覧ください。現在のバージョンは v1.0.55、最終更新日は 2026-12-20 です。
+各バージョンの変更履歴は [CHANGELOG.md](../../CHANGELOG.md)（中国語）をご覧ください。現在のバージョンは v1.0.56、最終更新日は 2026-12-20 です。
 
 ---
 

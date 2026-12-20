@@ -198,7 +198,7 @@ export default {
   cardRefreshKey: 'Làm mới token',
   cardRefreshUsage: 'Làm mới mức sử dụng và credits',
   cardCopyToken: 'Sao chép JSON thông tin xác thực',
-  cardTest: 'Kiểm tra hoạt động (gửi một cuộc hội thoại thật)',
+  cardTest: 'Kiểm tra hoạt động tài khoản',
   cardApiKey: 'Quản lý API Key',
   cardPortal: 'Đến trang chủ Kiro.dev',
   cardNote: 'Ghi chú: {note}',

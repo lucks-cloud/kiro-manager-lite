@@ -27,6 +27,10 @@ export default {
   layoutTop: 'Top bar',
   layoutModeHint:
     'Sidebar puts navigation on the left; Top bar moves it to the top of the window for a wider content area',
+  fontMode: 'Font',
+  fontSans: 'Sans',
+  fontSerif: 'Serif',
+  radiusMode: 'Corner radius',
   componentSize: 'Control size',
   sizeDefault: 'Default',
   sizeLarge: 'Large',

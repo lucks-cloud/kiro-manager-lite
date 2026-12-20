@@ -28,16 +28,14 @@ const entries = new Map<string, { at: number; tokens: number }>()
 
 /** 边界指纹累积整段前缀，任意位置的修改都会影响其后的匹配结果。 */
 export function promptPrefixes(request: Pick<NormalizedRequest, 'system' | 'tools' | 'messages'>): PromptPrefixes {
-  const blocks = [
-    `${request.system}\n${JSON.stringify(request.tools ?? [])}`,
-    ...request.messages.map((m) => JSON.stringify(m))
-  ]
   const hashes: string[] = []
   let hash = ''
-  for (const block of blocks) {
+  const append = (block: string): void => {
     hash = createHash('sha1').update(hash).update('\u0000').update(block).digest('hex')
     hashes.push(hash)
   }
+  append(request.system + '\n' + JSON.stringify(request.tools))
+  for (const message of request.messages) append(JSON.stringify(message))
   return { hashes }
 }
 

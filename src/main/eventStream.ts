@@ -1,8 +1,4 @@
-// AWS event-stream 帧解析
-//
-// generateAssistantResponse 的响应是 AWS event-stream：一串二进制帧，
-// 每帧带 headers（:event-type / :message-type 等）与 JSON 负载。
-// 对话测活与网关用量统计都要解析它，所以抽到这里共用。
+// 对话测活、本地反代与网关统计共用 AWS event-stream 二进制帧解析。
 
 /** 头部值的字节长度，用于跳过我们不关心的类型 */
 function headerValueSize(buf: Buffer, offset: number, type: number): number {
@@ -53,28 +49,80 @@ export interface EventFrame {
   payload: Buffer
 }
 
-/**
- * 从累积缓冲里切出完整帧，剩余的不完整字节由调用方留到下一次。
- * 帧结构：4B 总长 + 4B 头部长 + 4B prelude CRC + 头部 + 负载 + 4B 消息 CRC。
- * CRC 不校验：真出错的话 JSON 解析会失败，没必要为此引入依赖。
- */
-export function takeFrames(buffer: Buffer): { frames: EventFrame[]; rest: Buffer } {
-  const frames: EventFrame[] = []
-  let offset = 0
-  while (buffer.length - offset >= 16) {
-    const total = buffer.readUInt32BE(offset)
-    if (total < 16 || buffer.length - offset < total) break
-    const headersLen = buffer.readUInt32BE(offset + 4)
-    const headersStart = offset + 12
-    const payloadStart = headersStart + headersLen
-    const payloadEnd = offset + total - 4
-    frames.push({
-      headers: parseHeaders(buffer.subarray(headersStart, payloadStart)),
-      payload: buffer.subarray(payloadStart, payloadEnd)
-    })
-    offset += total
+const EMPTY_BUFFER = Buffer.alloc(0)
+
+/** 整帧直接读网络块，跨块帧按已收到的字节扩容，不按远端声明的帧长预分配。 */
+export class EventStreamDecoder {
+  private buffer: Buffer = EMPTY_BUFFER
+  private size = 0
+
+  constructor(private readonly invalid: () => Error = () => new Error('Invalid event stream')) {}
+
+  get incomplete(): boolean {
+    return this.size !== 0
   }
-  return { frames, rest: buffer.subarray(offset) }
+
+  push(chunk: Uint8Array): EventFrame[] {
+    const size = this.size + chunk.byteLength
+    let bytes: Buffer
+    if (!this.size) {
+      bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk.buffer, chunk.byteOffset, chunk.byteLength)
+    } else {
+      bytes = this.buffer
+      if (size > bytes.length) {
+        bytes = Buffer.allocUnsafe(Math.max(256, size, this.size * 2))
+        this.buffer.copy(bytes, 0, 0, this.size)
+      }
+      bytes.set(chunk, this.size)
+    }
+
+    // 总长、头部长、前导 CRC 各占 4 字节，尾部为 4 字节消息 CRC。
+    const frames: EventFrame[] = []
+    let offset = 0
+    while (size - offset >= 16) {
+      const total = bytes.readUInt32BE(offset)
+      if (total < 16) throw this.invalid()
+      const headersLen = bytes.readUInt32BE(offset + 4)
+      if (headersLen > total - 16) throw this.invalid()
+      if (size - offset < total) break
+      const headersStart = offset + 12
+      const payloadStart = headersStart + headersLen
+      const payloadEnd = offset + total - 4
+      frames.push({
+        headers: headersLen ? parseHeaders(bytes.subarray(headersStart, payloadStart)) : {},
+        payload: bytes.subarray(payloadStart, payloadEnd)
+      })
+      offset += total
+    }
+
+    // 已交给调用方的帧持有字节视图，后续写入不能覆盖。
+    this.size = size - offset
+    this.buffer = !this.size ? EMPTY_BUFFER : offset ? bytes.subarray(offset, size) : bytes
+    return frames
+  }
+}
+
+/** 按网络块读取，逐帧同步分发。解码或业务回调失败时取消上游读取。 */
+export async function readEventStream(
+  body: ReadableStream<Uint8Array>,
+  invalid: () => Error,
+  onFrame: (frame: EventFrame) => void
+): Promise<void> {
+  const reader = body.getReader()
+  const decoder = new EventStreamDecoder(invalid)
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      for (const frame of decoder.push(value)) onFrame(frame)
+    }
+    if (decoder.incomplete) throw invalid()
+  } catch (error) {
+    await reader.cancel().catch(() => undefined)
+    throw error
+  } finally {
+    reader.releaseLock()
+  }
 }
 
 export function jsonOf(payload: Buffer): Record<string, unknown> {

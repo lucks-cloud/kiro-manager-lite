@@ -5,6 +5,7 @@
 // 这里做协议转换，账号调度与重试交给 proxyUpstream。
 import { ideListening, pauseIde, routeIde } from './kiroIde'
 import * as http from 'http'
+import { readProxyBody } from './proxyHttp'
 import {
   estimateTokens,
   mapProxyModel,
@@ -31,9 +32,8 @@ import {
   normalizeGeminiRequest,
   normalizeStopReason,
   proxyErrorBody,
-  webSearchToolSpec,
+  applyToolPolicy,
   type ServerSearchBlock,
-  MAX_WEB_SEARCH_ROUNDS,
   WEB_SEARCH_TOOL,
   type CollectedResult,
   type NormalizedRequest,
@@ -91,7 +91,7 @@ import {
   PAYLOAD_LIMIT_MIN_KB
 } from '../shared/types'
 import { setKeepAlive } from './net'
-import { rememberSearch, restoreSearchResults, searchMarker } from './searchMemory'
+import { quoteSearchSources, rememberSearch, restoreSearchResults, searchMarker, searchScope } from './searchMemory'
 import { resolveSession } from './proxySession'
 import { meterPromptCache, promptPrefixes } from './proxyCacheMeter'
 
@@ -312,21 +312,7 @@ export async function refreshProxyModels(): Promise<ProxyModelCache> {
 // HTTP 基础
 
 function readBody(req: http.IncomingMessage): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    const chunks: Buffer[] = []
-    let size = 0
-    req.on('data', (chunk: Buffer) => {
-      size += chunk.length
-      if (size > MAX_BODY_BYTES) {
-        reject(new Error(t('proxy.requestBodyTooLarge')))
-        req.destroy()
-        return
-      }
-      chunks.push(chunk)
-    })
-    req.on('end', () => resolve(Buffer.concat(chunks)))
-    req.on('error', reject)
-  })
+  return readProxyBody(req, MAX_BODY_BYTES, () => t('proxy.requestBodyTooLarge'))
 }
 
 function sendJson(res: http.ServerResponse, status: number, body: unknown): void {
@@ -413,7 +399,9 @@ function adminAuthorized(req: http.IncomingMessage): boolean {
  * 它失败不该把用户配的 maxRetries 吃掉。最多试 5 个账号，池子里有几百个号时
  * 不至于一个个全试一遍。
  */
-async function searchWithPool(query: string): Promise<WebSearchResult[]> {
+async function searchWithPool(query: string, signal: AbortSignal): Promise<WebSearchResult[]> {
+  if (!query.trim()) throw new Error(t('kiro.searchQueryEmpty'))
+  signal.throwIfAborted()
   const members = poolMembers(poolOptionsFrom(config))
   if (!members.length) throw new Error(t('proxy.noAvailableAccount'))
 
@@ -426,15 +414,17 @@ async function searchWithPool(query: string): Promise<WebSearchResult[]> {
           accessToken: member.key.key,
           region: member.key.region,
           apiKey: true
-        })
+        }, signal)
       }
       const ready = await ensureProxyToken(member.account)
+      signal.throwIfAborted()
       return await kiroWebSearch(query, {
         accessToken: ready.credentials.accessToken,
         profileArn: ready.profileArn || ready.credentials.profileArn,
         region: ready.credentials.region
-      })
+      }, signal)
     } catch (error) {
+      signal.throwIfAborted()
       lastError = error instanceof Error ? error : new Error(String(error))
       log('warn', `[WebSearch] ${member.email} 搜索失败：${lastError.message}`)
     }
@@ -655,14 +645,23 @@ async function handleServerSearch(ctx: HandleContext, query: string): Promise<vo
   let block: ServerSearchBlock
   let summary: string
   try {
-    const results = await searchWithPool(query)
+    const results = await searchWithPool(query, ctx.signal)
     block = toServerSearchBlock(query, results)
     summary = formatSearchResults(query, results)
   } catch (error) {
-    // 搜失败也按正常回复给：结果块为空、摘要里写明原因，主对话的模型能看到并自己决定怎么办
+    if (ctx.signal.aborted) {
+      stats.failed++
+      entry.state = 'error'
+      entry.httpStatus = 499
+      entry.durationMs = Date.now() - startedAtMs
+      touchLog(entry, true)
+      pushStatus()
+      return
+    }
+    // 搜索失败时保留协议要求的空结果块。
     log('warn', `[WebSearch] "${query}" 失败：${errorMessage(error)}`)
     block = toServerSearchBlock(query, [])
-    summary = `Web search failed: ${errorMessage(error)}`
+    summary = 'Web search failed.'
   }
   const lead = `I'll search for "${query}".`
   const usage = {
@@ -731,15 +730,10 @@ async function handleServerSearch(ctx: HandleContext, query: string): Promise<vo
   }
 }
 
-/**
- * 流式响应的心跳：静默超过参数里设的间隔（默认 15 秒）才发，检查频率取间隔的三分之一。
- * 默认 15 秒：和 Anthropic 官方接口的 ping 频率同一量级，远低于常见客户端与中间层的空闲超时，
- * 又不会在正常出字时多发一条。
- */
-
 async function handleChat(ctx: HandleContext): Promise<void> {
-  const { request, res, protocol } = ctx
-  if (protocol === 'anthropic' && request.serverSearchQuery && !config.disableTools) {
+  const { res, protocol } = ctx
+  const request = applyToolPolicy(ctx.request, config)
+  if (protocol === 'anthropic' && request.webSearch && request.serverSearchQuery) {
     return handleServerSearch(ctx, request.serverSearchQuery)
   }
   const known = cachedModelIds()
@@ -760,42 +754,6 @@ async function handleChat(ctx: HandleContext): Promise<void> {
     isDefaultModel: mapped.modelId === config.defaultModel
   })
   const requestFields = buildModelRequestFields(schema, effort)
-  // 缓存估算用的前缀指纹：后面的联网搜索循环会往 messages 里追加，必须趁原样时取（见 proxyCacheMeter）
-  const promptCache = promptPrefixes(request)
-
-  /* 由本地反代执行托管搜索，避免向客户端返回无法执行的工具调用。 */
-  if (config.disableTools) {
-    /*
-     * 禁用工具调用：连客户端自己声明的工具一起去掉，模型只能纯文本作答。
-     * 历史里已经发生过的工具轮次会被 buildKiroPayload 压成文本叙述，
-     * 不会留下没有配对的 toolUse（那会让 Kiro 直接 400）。
-     */
-    request.tools = []
-    request.webSearch = undefined
-    request.toolsDisabled = true
-  } else if (config.managedToolExecution) {
-    /*
-     * 客户端自己带了搜索工具（Claude Code 的 WebSearch）就不注入：它的 WebSearch 走上面的子请求，
-     * 已经能真搜。再多挂一个 web_search，模型面前就有两个搜索工具，
-     * 实测会先用 WebSearch、再换 web_search 把同样的词搜一遍，白花一轮。
-     */
-    // 名字以 websearch / web_search 结尾的都算（VS Code 扩展的工具名形如 xxx_webSearch）
-    const clientSearch = request.tools.some(
-      (tool) => !tool.managed && /(^|[_\-.])web_?search$/i.test(tool.name)
-    )
-    if (!clientSearch && !request.tools.some((tool) => tool.managed)) {
-      request.tools.push(webSearchToolSpec())
-    }
-    /*
-     * 客户端自己声明了同名 web_search（DeepSeek Harness 等，参数形如 queries 数组）时，
-     * 这是客户端执行的普通工具，反代不拦截，调用原样交回客户端。
-     */
-    const clientOwnsName = request.tools.some((tool) => !tool.managed && tool.name === WEB_SEARCH_TOOL)
-    request.webSearch = clientOwnsName ? undefined : { maxUses: MAX_WEB_SEARCH_ROUNDS }
-  } else {
-    // 纯客户端执行：反代不注入、不拦截任何工具，模型发出的调用原样交给客户端
-    request.webSearch = undefined
-  }
 
   /* 使用未补入搜索结果的首条用户消息计算指纹，稳定 conversationId 和会话粘连选择的账号。 */
   const firstUser = request.messages.find((m) => m.role === 'user')
@@ -806,13 +764,13 @@ async function handleChat(ctx: HandleContext): Promise<void> {
   })
   const sessionKey = config.sessionAffinity ? session.key : undefined
 
-  // 按 searchMemory 补回对话历史中的搜索结果。
-  const restoredSearches = restoreSearchResults(request.messages)
-  if (restoredSearches) log('debug', `[Proxy] 已为历史补回 ${restoredSearches} 次联网搜索的结果`)
+  const scope = request.webSearch ? searchScope(ctx, session) : undefined
+  if (request.webSearch) request.messages = restoreSearchResults(request.messages, scope)
+  else if (protocol === 'anthropic') request.messages = quoteSearchSources(request.messages)
 
   const payloadLimit = payloadLimitBytes()
   const sessionIds = { conversationId: session.conversationId, agentContinuationId: session.agentContinuationId }
-  const { payload, toolNameMap, estimatedInputTokens } = buildKiroPayload(
+  const firstRound = buildKiroPayload(
     request,
     mapped.modelId,
     undefined,
@@ -820,6 +778,7 @@ async function handleChat(ctx: HandleContext): Promise<void> {
     payloadLimit,
     sessionIds
   )
+  const { estimatedInputTokens } = firstRound
 
   const entry = newLog({
     protocol,
@@ -919,6 +878,8 @@ async function handleChat(ctx: HandleContext): Promise<void> {
     !!request.webSearch && name === WEB_SEARCH_TOOL
   let searchRounds = 0
   let searchesDone = 0
+  let roundStart = 0
+  const searchResults = new Map<string, string>()
 
   // 心跳：流开始后静默超过设定间隔就补一条保活，原因见 SseWriter.heartbeat；参数里可关
   const idleMs = heartbeatIdleMs()
@@ -970,13 +931,11 @@ async function handleChat(ctx: HandleContext): Promise<void> {
   }
 
   /** 每轮的公共参数；配置在调用时现读，与逐次手写一致 */
-  const baseOptions = (
-    roundPayload: Record<string, unknown>,
-    roundToolNameMap: Map<string, string>
-  ): CallOptions => ({
-    payload: roundPayload,
+  const baseOptions = (round: ReturnType<typeof buildKiroPayload>): CallOptions => ({
+    payload: round.payload,
+    serializedPayload: round.serializedPayload,
     modelId: mapped.modelId,
-    toolNameMap: roundToolNameMap,
+    toolNameMap: round.toolNameMap,
     endpoint: config.endpoint,
     pool: poolOptionsFrom(config),
     // 搜索续轮与首轮是同一段对话，沿用同一个会话键，继续粘在同一个账号上
@@ -998,7 +957,7 @@ async function handleChat(ctx: HandleContext): Promise<void> {
   try {
     let result = await callUpstream(
       {
-        ...baseOptions(payload, toolNameMap),
+        ...baseOptions(firstRound),
         onRequestBytes: (bytes) => {
           entry.requestBytes = bytes
         },
@@ -1026,6 +985,7 @@ async function handleChat(ctx: HandleContext): Promise<void> {
       collected.toolCalls.length === 0 &&
       searchRounds < (request.webSearch?.maxUses ?? 0)
     ) {
+      const roundText = collected.text.slice(roundStart)
       const round = searchCalls.splice(0, searchCalls.length)
       searchRounds++
 
@@ -1033,16 +993,22 @@ async function handleChat(ctx: HandleContext): Promise<void> {
       const toolResults: NormToolResult[] = []
       for (const call of round) {
         const raw = call.input?.query
-        const query = typeof raw === 'string' ? raw : ''
+        const query = typeof raw === 'string' ? raw.trim() : ''
         toolUses.push({ toolUseId: call.toolUseId, name: WEB_SEARCH_TOOL, input: call.input })
+        // 相同查询只执行一次，每个调用 ID 仍有独立的结果。
+        const hit = searchResults.get(query)
+        if (hit) {
+          toolResults.push({ toolUseId: call.toolUseId, content: [{ text: hit }], status: 'success' })
+          continue
+        }
         let text: string
         let ok = true
         try {
-          const results = await searchWithPool(query)
+          const results = await searchWithPool(query, ctx.signal)
           searchesDone++
           text = formatSearchResults(query, results)
-          // 结果留给后续请求：模型搜完接着调客户端工具时，客户端历史里没有这些结果
-          rememberSearch(query, text)
+          searchResults.set(query, text)
+          rememberSearch(scope, query, text)
           /*
            * 客户端能认出原生搜索项的，把这次搜索按它的格式补上（其余客户端照旧只看到最终回答）：
            *  - Anthropic 且声明了服务端搜索（Claude 桌面版）：server_tool_use + web_search_tool_result，显示来源
@@ -1071,10 +1037,10 @@ async function handleChat(ctx: HandleContext): Promise<void> {
             writer?.text(marker)
           }
         } catch (error) {
-          // 搜失败就把失败原因作为工具结果交回模型，让它自己决定怎么办，
-          // 而不是整个请求报错——用户要的是回答，不是一个 502
+          if (ctx.signal.aborted) throw new UpstreamError(t('proxy.clientDisconnected'), 499)
+          // 保留错误状态，避免将服务商的任意报错文本传给模型。
           ok = false
-          text = `Web search failed: ${errorMessage(error)}`
+          text = 'Web search failed.'
           log('warn', `[Proxy] 联网搜索失败：${errorMessage(error)}`)
         }
         toolResults.push({
@@ -1084,19 +1050,17 @@ async function handleChat(ctx: HandleContext): Promise<void> {
         })
       }
 
-      // 把这一轮补进历史，再让模型接着说
-      request.messages.push({
-        role: 'assistant',
-        text: collected.text,
-        images: [],
-        toolUses,
-        toolResults: []
-      })
-      request.messages.push({ role: 'user', text: '', images: [], toolUses: [], toolResults })
+      // 客户端显示累计回复，上游只补入本轮正文和工具结果。保留原始请求供用量估算。
+      roundStart = collected.text.length
+      request.messages = [
+        ...request.messages,
+        { role: 'assistant', text: roundText, images: [], toolUses, toolResults: [] },
+        { role: 'user', text: '', images: [], toolUses: [], toolResults }
+      ]
 
       const next = buildKiroPayload(request, mapped.modelId, undefined, requestFields, payloadLimit, sessionIds)
       // 后续轮不传 onRequestBytes / onEndpoint / onTiming：日志里的请求体大小、端点与耗时只记首轮
-      result = await callUpstream(baseOptions(next.payload, next.toolNameMap), callbacks)
+      result = await callUpstream(baseOptions(next), callbacks)
     }
 
     if (searchesDone) {
@@ -1129,7 +1093,7 @@ async function handleChat(ctx: HandleContext): Promise<void> {
     } else {
       // 作用域：账号 + 实际模型（auto 拿不到实际模型时按 auto 算）
       const actualModel = result.reportedModel && result.reportedModel !== 'auto' ? result.reportedModel : mapped.modelId
-      cache = meterPromptCache(`${result.account.id}\u0000${actualModel}`, promptCache, collected.usage.inputTokens)
+      cache = meterPromptCache(`${result.account.id}\u0000${actualModel}`, promptPrefixes(ctx.request), collected.usage.inputTokens)
       cacheSource = 'estimated'
     }
 
@@ -1317,7 +1281,7 @@ const listener: http.RequestListener = (req, res) => {
           return
         }
         try {
-          const results = await searchWithPool(query)
+          const results = await searchWithPool(query, controller.signal)
           sendJson(res, 200, { query, count: results.length, results })
         } catch (error) {
           sendJson(res, 502, { query, error: errorMessage(error) })
@@ -1355,7 +1319,7 @@ const listener: http.RequestListener = (req, res) => {
         }
         const started = Date.now()
         try {
-          const results = await searchWithPool(query)
+          const results = await searchWithPool(query, controller.signal)
           if (config.logRequests) {
             log('info', `[WebSearch] Kimi Code 搜索「${query}」→ ${results.length} 条，${Date.now() - started}ms`)
           }
