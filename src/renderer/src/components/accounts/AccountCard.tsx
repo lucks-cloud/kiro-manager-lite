@@ -12,7 +12,6 @@ import {
   DeleteOutlined,
   EditOutlined,
   GlobalOutlined,
-  InfoCircleOutlined,
   KeyOutlined,
   LoginOutlined,
   LogoutOutlined,
@@ -29,6 +28,7 @@ import CardTipButton from '@/components/common/CardTipButton'
 import { getAccountsStore } from '@/stores/accounts'
 import { getCardDisplay } from '@/utils/cardDisplay'
 import CardGroupTags from '@/components/common/CardGroupTags'
+import CardModelCountTag from '@/components/common/CardModelCountTag'
 import {
   IDP_META,
   STATUS_META,
@@ -37,7 +37,6 @@ import {
   formatCreditsPair,
   formatDate,
   formatDateTime,
-  subscriptionLabel,
   tokenLife,
   usageColor,
   usagePercentText
@@ -177,6 +176,7 @@ type Props = {
   onRefreshUsage: (account: Account) => void
   onCopyToken: (account: Account) => void
   onTest: (account: Account) => void
+  onModels: (account: Account) => void
   /** 用该账号凭证生成一个新的 Kiro API Key */
   onCreateApiKey: (account: Account) => void
   /** 用该账号凭证打开官网后台 */
@@ -285,11 +285,13 @@ export default observer(function AccountCard(props: Props) {
   )
   const badges = useDerived(() => {
     const account = props.account
+    const subscription = subscriptionMeta(account.subscription.type)
+    const title = account.subscription.title?.trim().replace(/^kiro(?:[\s_-]+|$)/i, '')
     return {
       status: STATUS_META[account.status],
       idp: IDP_META[account.idp],
-      subscription: subscriptionMeta(account.subscription.type),
-      subscriptionText: subscriptionLabel(account.subscription)
+      subscription,
+      subscriptionText: title || subscription.text
     }
   }, [props.account])
 
@@ -497,13 +499,13 @@ export default observer(function AccountCard(props: Props) {
           }}
         >
           <Tag color={badges.value.subscription.color} variant="filled">
-            {badges.value.subscriptionText}{' '}
-            <CardIconView icon={InfoCircleOutlined} className="subscription-hint" />
+            {badges.value.subscriptionText}
           </Tag>
         </CardTipButton>
         <Tag color={badges.value.idp.color} variant="filled">
           {badges.value.idp.text}
         </Tag>
+        <CardModelCountTag item={props.account} onOpen={props.onModels} />
         <CardGroupTags
           source={accountsStore}
           item={props.account}

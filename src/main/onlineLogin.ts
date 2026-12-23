@@ -55,7 +55,6 @@ export function unregisterProtocol(): void {
 /** OIDC / auth service 的接口一律是 JSON POST，统一在这里拼请求 */
 function postJson(url: string, body: Record<string, unknown>): Promise<HttpResponse> {
   return httpRequest(url, {
-    cloud: 'login',
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body)

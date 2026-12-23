@@ -1,98 +1,70 @@
-import { SITE_URLS, IP_SOURCES } from './networkTargets'
-// 常用工具：出口 IP 查询与网站连通性测试
-//
-// 两者都走 net.ts 的统一请求层，自动套用设置里的代理，
-// 看到的就是 Kiro 请求实际经过的出口，而不是系统直连时的结果。
-import { httpRequest, httpStream } from './net'
+import { isIP } from 'node:net'
+import { IP_URLS, SITE_URLS } from './networkTargets'
+import { fetchViaSavedProxy, httpRequest, httpStream } from './net'
 import { t } from './i18n'
 import { errorMessage } from '../shared/errors'
-import type { IpInfo, SiteTestId, SiteTestResult } from '../shared/types'
+import { IP_SOURCES, type IpInfo, type IpSource, type ProxyIpResult, type SiteTestId, type SiteTestResult } from '../shared/types'
 
 const IP_TIMEOUT_MS = 6000
 const SITE_TIMEOUT_MS = 10_000
+const IP_HEADERS = { Accept: 'application/json', 'User-Agent': 'curl/8.0' }
 
 const str = (value: unknown): string | undefined =>
   typeof value === 'string' && value.trim() ? value.trim() : undefined
 
-/** 各家 IP 服务的字段命名不同，逐个适配成统一结构 */
-const IP_PROVIDERS: { source: string; url: string; parse: (d: Record<string, unknown>) => IpInfo | undefined }[] = [
-  {
-    ...IP_SOURCES[0],
-    parse: (d) => {
-      const ip = str(d.ip)
-      if (!ip) return undefined
-      return {
-        ip,
-        countryCode: str(d.country),
-        region: str(d.region),
-        city: str(d.city),
-        org: str(d.org),
-        timezone: str(d.timezone),
-        source: 'ipinfo.io'
-      }
-    }
-  },
-  {
-    ...IP_SOURCES[1],
-    parse: (d) => {
-      const ip = str(d.ip)
-      if (!ip || d.error) return undefined
-      const asn = str(d.asn)
-      const org = str(d.org)
-      return {
-        ip,
-        country: str(d.country_name),
-        countryCode: str(d.country_code),
-        region: str(d.region),
-        city: str(d.city),
-        org: asn && org ? `${asn} ${org}` : org,
-        timezone: str(d.timezone),
-        source: 'ipapi.co'
-      }
-    }
-  },
-  {
-    ...IP_SOURCES[2],
-    parse: (d) => {
-      const ip = str(d.ip)
-      if (!ip) return undefined
-      const asn = typeof d.asn === 'number' ? `AS${d.asn}` : undefined
-      const org = str(d.organization) ?? str(d.isp)
-      return {
-        ip,
-        country: str(d.country),
-        countryCode: str(d.country_code),
-        region: str(d.region),
-        city: str(d.city),
-        org: asn && org ? `${asn} ${org}` : org,
-        timezone: str(d.timezone),
-        source: 'ip.sb'
-      }
-    }
-  }
-]
+/** 网络检测和代理测试共用来源、字段映射与 IP 校验。 */
+function parseIpInfo(source: IpSource, data: unknown): IpInfo | undefined {
+  if (!data || typeof data !== 'object') return
+  const d = data as Record<string, unknown>
+  const ip = str(d.ip)
+  if (!ip || !isIP(ip) || d.error) return
+  const info = { source, ip, region: str(d.region), city: str(d.city), timezone: str(d.timezone) }
+  if (source === 'ipinfo.io') return { ...info, countryCode: str(d.country), org: str(d.org) }
 
-/** 按顺序尝试多个服务，单个服务限流或被墙时自动换下一个 */
+  const asn = source === 'ipapi.co' ? str(d.asn) : typeof d.asn === 'number' ? 'AS' + d.asn : undefined
+  const org = source === 'ipapi.co' ? str(d.org) : str(d.organization) ?? str(d.isp)
+  return {
+    ...info,
+    country: str(source === 'ipapi.co' ? d.country_name : d.country),
+    countryCode: str(d.country_code),
+    org: asn && org ? asn + ' ' + org : org
+  }
+}
+
+/** 常用工具按顺序尝试，拿到首个有效结果即停止。 */
 export async function getIpInfo(): Promise<IpInfo> {
   const errors: string[] = []
-  for (const provider of IP_PROVIDERS) {
+  for (const source of IP_SOURCES) {
     try {
-      const res = await httpRequest(provider.url, {
-        timeoutMs: IP_TIMEOUT_MS,
-        headers: { Accept: 'application/json', 'User-Agent': 'curl/8.0' }
-      })
+      const res = await httpRequest(IP_URLS[source], { timeoutMs: IP_TIMEOUT_MS, headers: IP_HEADERS })
       if (!res.ok) {
-        errors.push(`${provider.source} HTTP ${res.status}`)
+        errors.push(`${source} HTTP ${res.status}`)
         continue
       }
-      const info = provider.parse(await res.json<Record<string, unknown>>())
+      const info = parseIpInfo(source, await res.json())
       if (info) return info
-      errors.push(t('service.ipResponseUnrecognized', { source: provider.source }))
+      errors.push(t('service.ipResponseUnrecognized', { source }))
     } catch (error) {
-      errors.push(`${provider.source} ${errorMessage(error)}`)
+      errors.push(`${source} ${errorMessage(error)}`)
     }
   }
   throw new Error(t('service.ipQueryFailed', { errors: errors.join(t('service.errorSeparator')) }))
+}
+
+/** 每个来源独立检测，超时覆盖响应体。仅返回固定错误类型，避免回显代理认证信息。 */
+export async function testProxyIp(source: IpSource): Promise<ProxyIpResult> {
+  if (!IP_SOURCES.includes(source)) throw new Error(t('service.unknownSiteTarget'))
+  const signal = AbortSignal.timeout(IP_TIMEOUT_MS)
+  try {
+    const res = await fetchViaSavedProxy(IP_URLS[source], IP_HEADERS, signal)
+    if (!res.ok) {
+      await res.body?.cancel().catch(() => undefined)
+      return { error: 'http', status: res.status }
+    }
+    return parseIpInfo(source, await res.json()) ?? { error: 'failed' }
+  } catch {
+    return { error: signal.aborted ? 'timeout' : 'failed' }
+  }
 }
 
 /**

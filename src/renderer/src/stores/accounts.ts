@@ -42,7 +42,7 @@ import {
 } from '@/utils/groups'
 import { runBatchQuery, type BatchQueryResult } from '@/utils/batchQuery'
 import { renewCredentials } from '@/utils/credentials'
-import { daysInRange, filterList, inRange, selectionSet } from '@/utils/listFilter'
+import { daysInRange, FilterCounts, filterList, inRange, selectionSet } from '@/utils/listFilter'
 import { createScopedSearchText } from '@/utils/searchText'
 import {
   groupIdsOf,
@@ -90,6 +90,7 @@ function tokenStateOf(account: Account, at: number): TokenState {
 export interface AccountFilter {
   search: string
   statuses: AccountStatus[]
+  modelCounts: number[]
   subscriptions: SubscriptionType[]
   idps: IdpType[]
   /** Token 状态：按 accessToken 的过期时间判断有效 / 已过期 */
@@ -295,22 +296,13 @@ function accountRows() {
 const EXPIRING_SOON_DAYS = 7
 
 function countFilterOptions(scope: readonly Account[]) {
-  const bySubscription: Record<SubscriptionType, number> = {
-    Free: 0,
-    Pro: 0,
-    Pro_Plus: 0,
-    Pro_Max: 0,
-    Power: 0,
-    Teams: 0,
-    Student: 0
-  }
+  const counts = new FilterCounts()
   const byIdp: Record<IdpType, number> = { BuilderId: 0, Github: 0, Google: 0, Enterprise: 0 }
-  for (const { subscription, idp } of scope) {
-    const type = subscription.type
-    bySubscription[type] = (bySubscription[type] ?? 0) + 1
+  for (const { subscription, idp, modelCount } of scope) {
+    counts.add(subscription.type, modelCount)
     byIdp[idp] = (byIdp[idp] ?? 0) + 1
   }
-  return { bySubscription, byIdp }
+  return { bySubscription: counts.bySubscription, byModelCount: counts.byModelCount, byIdp }
 }
 
 /** 自动刷新密钥只处理这个时间窗内即将过期的账号 */
@@ -343,6 +335,7 @@ export const getAccountsStore = singleton(() => {
   const filter = cell<AccountFilter>({
     search: '',
     statuses: [],
+    modelCounts: [],
     subscriptions: [],
     idps: [],
     tokenStates: [],
@@ -595,6 +588,7 @@ export const getAccountsStore = singleton(() => {
     const {
       search,
       statuses,
+      modelCounts,
       subscriptions,
       idps,
       tokenStates,
@@ -612,6 +606,7 @@ export const getAccountsStore = singleton(() => {
       searchScope
     } = filter.value
     const statusSet = selectionSet(statuses)
+    const modelCountSet = selectionSet(modelCounts)
     const subscriptionSet = selectionSet(subscriptions)
     const idpSet = selectionSet(idps)
     const tokenStateSet = selectionSet(tokenStates)
@@ -626,7 +621,7 @@ export const getAccountsStore = singleton(() => {
     const keyword = search.trim().toLowerCase()
     const readText = keyword ? searchText[searchScope].value : null
     const queryMatched = batchQuery.value?.matched ?? null
-    if (!keyword && !groupSet && !queryMatched && !statusSet && !subscriptionSet &&
+    if (!keyword && !groupSet && !queryMatched && !statusSet && !modelCountSet && !subscriptionSet &&
         !idpSet && !tokenStateSet && !daysRemainingRanged &&
         !usageRanged && !creditRanged &&
         !remainingRanged && !createdRanged) {
@@ -644,6 +639,7 @@ export const getAccountsStore = singleton(() => {
       // 多分组：命中所选任一分组即可；分组都已被删除的账号视为未分组
       if (groupSet && !matchesGroupFilter(a, groupSet, groupExists)) return false
       if (statusSet && !statusSet.has(a.status)) return false
+      if (modelCountSet && !modelCountSet.has(a.modelCount ?? 0)) return false
       if (subscriptionSet && !subscriptionSet.has(a.subscription.type)) return false
       if (idpSet && !idpSet.has(a.idp)) return false
       if (tokenStateSet && !tokenStateSet.has(tokenStateOf(a, tokenAt))) return false
@@ -676,6 +672,7 @@ export const getAccountsStore = singleton(() => {
     filter.value = {
       search: '',
       statuses: [],
+      modelCounts: [],
       subscriptions: [],
       idps: [],
       tokenStates: [],
@@ -698,7 +695,7 @@ export const getAccountsStore = singleton(() => {
     }
   }
 
-  /** 工具栏只需状态和即将重置数量。打开筛选面板时再一起统计套餐与登录方式。 */
+  /** 工具栏只需状态和即将重置数量。订阅、登录方式和模型数按需一起统计。 */
   const stats = deriveSnapshot(sideAccounts, scope => {
     const byStatus: Record<AccountStatus, number> = {
       active: 0,
@@ -721,6 +718,7 @@ export const getAccountsStore = singleton(() => {
       total: scope.length,
       byStatus,
       get bySubscription() { return (options ??= countFilterOptions(scope)).bySubscription },
+      get byModelCount() { return (options ??= countFilterOptions(scope)).byModelCount },
       get byIdp() { return (options ??= countFilterOptions(scope)).byIdp },
       expiringSoon
     }
@@ -743,6 +741,7 @@ export const getAccountsStore = singleton(() => {
   /** 查重索引仅在本批导入期间存活。并行编辑替换账号表时重新读取已入库的身份。 */
   function importDuplicates() {
     const accepted = new Set<string>()
+    const acceptedUsers = new Set<string>()
     let indexed: Account[] | undefined
     const userIds = new Set<string>()
     const emailIdp = new Set<string>()
@@ -758,7 +757,9 @@ export const getAccountsStore = singleton(() => {
         }
       }
       const key = `${email}\u0000${idp}`
-      if ((userId && userIds.has(userId)) || (email && emailIdp.has(key)) || accepted.has(key)) return true
+      if ((userId && (userIds.has(userId) || acceptedUsers.has(userId))) ||
+          (email && emailIdp.has(key)) || accepted.has(key)) return true
+      if (userId) acceptedUsers.add(userId)
       accepted.add(key)
       return false
     }
@@ -835,7 +836,8 @@ export const getAccountsStore = singleton(() => {
     // 入库时记一条基线，之后的变化才有对比对象
     void window.api.recordUsagePoint(account.id, toPlain(account.usage))
     persist()
-    return { ok: true, account }
+    await loadInitialModels(account)
+    return { ok: true, account: get(account.id) ?? account }
   }
 
   /** 在线登录成功后拉取账号信息并入库 */
@@ -856,38 +858,90 @@ export const getAccountsStore = singleton(() => {
     })
   }
 
-  /** 请求期间可能重新登录、修改区域或更新 ARN，不能用旧结果覆盖新身份。 */
-  function sameProfile(current: Account, previous: Account): boolean {
-    return current.idp === previous.idp &&
-      current.credentials.accessToken === previous.credentials.accessToken &&
-      current.credentials.region === previous.credentials.region &&
-      (current.profileArn || current.credentials.profileArn) === (previous.profileArn || previous.credentials.profileArn)
+  /** 验证查询目标。续期只替换令牌，编辑凭据、切换区域或更新 ARN 则使在途结果失效。 */
+  function sameProfile(current: Account, previous: Account, allowRenewal = false): boolean {
+    if (current === previous) return true
+    const a = current.credentials
+    const b = previous.credentials
+    if (current.idp !== previous.idp || a.clientId !== b.clientId || a.clientSecret !== b.clientSecret ||
+        (a.region || DEFAULT_REGION) !== (b.region || DEFAULT_REGION) ||
+        (current.profileArn || a.profileArn) !== (previous.profileArn || b.profileArn)) return false
+    if (a.accessToken === b.accessToken) return a.refreshToken === b.refreshToken
+    // 直连查询可能在响应返回前完成续期。只接受同一账号且未被其他查询更新的结果。
+    const sameOwner = previous.userId ? current.userId === previous.userId : !!previous.email && current.email === previous.email
+    return allowRenewal && sameOwner && !!a.accessToken && (a.expiresAt ?? 0) > (b.expiresAt ?? 0) &&
+      current.modelCount === previous.modelCount
   }
 
-  /** 单个查询、批量查询和对话选模型共用此入口。只回填通过模型查询验证的企业 ARN。 */
-  async function listModels(row: Account) {
-    const account = get(row.id) ?? row
+  /**
+   * 已保存的账号按 id 由主进程读取刷新凭据。首次查询时账号可能尚未入库，
+   * 直接附带刚验证的刷新凭据，直连服务端同样可在令牌失效时代为刷新。
+   */
+  function queryModels(account: Account, initial: boolean) {
     const { credentials, idp } = account
     const profileArn = account.profileArn || credentials.profileArn
-    const res = await window.api.listKiroModels({
-      accountId: account.id,
+    return window.api.listKiroModels({
+      accountId: initial ? undefined : account.id,
+      refresh: initial && credentials.refreshToken
+        ? {
+            refreshToken: credentials.refreshToken,
+            clientId: credentials.clientId,
+            clientSecret: credentials.clientSecret,
+            provider: credentials.provider
+          }
+        : undefined,
       accessToken: credentials.accessToken ?? '',
       profileArn,
       region: credentials.region,
       idp,
       authMethod: credentials.authMethod
     })
+  }
+
+  type ModelResponse = Awaited<ReturnType<typeof queryModels>>
+
+  function modelChanges(account: Account, res: ModelResponse): Partial<Account> | undefined {
+    // 首次查询期间直连服务端代为刷新：必须写回轮换后的 refreshToken，旧的已失效。
+    const renewal = res.renewal
+    const renewed = renewal ? {
+      ...account.credentials,
+      accessToken: renewal.accessToken, refreshToken: renewal.refreshToken, expiresAt: renewal.expiresAt
+    } : undefined
+    if (!res.success || !Array.isArray(res.data)) return renewed && { credentials: renewed }
+    const { profileArn, credentials, idp } = account
+    const count = res.data.length
     const resolved = res.profileArn
-    if (idp === 'Enterprise' && res.success && res.data?.length && resolved && resolved !== profileArn) {
-      const current = get(row.id)
-      if (current && sameProfile(current, account)) {
-        updateAccount(row.id, {
-          profileArn: resolved,
-          credentials: { ...current.credentials, profileArn: resolved }
-        })
-      }
+    if (idp === 'Enterprise' && count && resolved && resolved !== (profileArn || credentials.profileArn)) {
+      return { modelCount: count, profileArn: resolved, credentials: { ...(renewed ?? credentials), profileArn: resolved } }
+    }
+    if (renewed) return { modelCount: count, credentials: renewed }
+    return account.modelCount === count ? undefined : { modelCount: count }
+  }
+
+  /** 单查、批查、测活选模型与导入共用回填规则。未入库的批次只修改本批新对象。 */
+  async function listModels(row: Account, initial = false) {
+    const account = initial ? row : get(row.id) ?? row
+    const res = await queryModels(account, initial)
+    const current = get(account.id)
+    if (current && sameProfile(current, account, true)) {
+      const patch = modelChanges(current, res)
+      if (patch) updateAccount(current.id, patch)
     }
     return res
+  }
+
+  async function loadInitialModels(account: Account, pending = false): Promise<void> {
+    if (!account.credentials.accessToken) return
+    try {
+      if (pending) {
+        const res = await queryModels(account, true)
+        Object.assign(account, modelChanges(account, res))
+      } else {
+        await listModels(account, true)
+      }
+    } catch {
+      // 模型服务不可用时保留已验证的账号，可从卡片重新查询。
+    }
   }
 
   function updateAccount(id: string, patch: Partial<Account>): void {
@@ -1046,6 +1100,7 @@ export const getAccountsStore = singleton(() => {
            * 倒序排列下用 total - index，让文件里靠前的排在列表更上方。
            */
           account.createdAt = baseTime + (total - index)
+          await loadInitialModels(account, true)
           created.push(account)
           report(index, { state: 'ok', email, tier: account.subscription?.title })
         } catch (e) {
@@ -1101,9 +1156,10 @@ export const getAccountsStore = singleton(() => {
     return map
   }
 
-  /** 恢复完整导出文件（保留用量、订阅等快照） */
-  function importFullData(data: AccountExportData, report: ImportReporter): void {
+  /** 恢复备份时先在本机检查凭据。离线时仍可恢复分组及用量快照。 */
+  async function importFullData(data: AccountExportData, report: ImportReporter): Promise<void> {
     const created: Account[] = []
+    const indices: number[] = []
     const duplicate = importDuplicates()
     const baseTime = importBaseTime()
     const list = data.accounts ?? []
@@ -1130,7 +1186,8 @@ export const getAccountsStore = singleton(() => {
         report(i, { state: 'fail', error: t('accountIo.noValidCredentials') })
         continue
       }
-      const idp = normalizeIdp(raw.idp)
+      const provider = raw.credentials.provider
+      const idp = normalizeIdp(raw.idp || (typeof provider === 'string' ? provider : undefined))
       const email = raw.email || ''
       if (duplicate(email, idp, raw.userId)) {
         report(i, { state: 'skipped', provider: idp })
@@ -1141,9 +1198,14 @@ export const getAccountsStore = singleton(() => {
         .map((id) => groupIdMap.get(id) ?? (existingGroups.has(id) ? id : undefined))
         .filter((id): id is string => !!id)
       // 导入的账号一律进正常列表，不保留备份里的回收站标记
-      const { trashedAt: _dropTrash, ...restRaw } = withGroupIds(raw, mappedGroupIds)
+      const { trashedAt: _dropTrash, modelCount: _dropCount, ...restRaw } = withGroupIds(raw, mappedGroupIds)
       created.push({
         ...restRaw,
+        credentials: {
+          ...raw.credentials,
+          provider: idp,
+          authMethod: raw.credentials.authMethod ?? authMethodOf(idp)
+        },
         email,
         id: raw.id || crypto.randomUUID(),
         idp,
@@ -1154,20 +1216,46 @@ export const getAccountsStore = singleton(() => {
         createdAt: baseTime + (total - i),
         lastUsedAt: raw.lastUsedAt ?? baseTime
       })
-      report(i, { state: 'ok', provider: idp })
+      indices.push(i)
     }
 
-    if (created.length) accounts.value = [...accounts.value, ...created]
+    if (created.length) {
+      tasks.value.import = {
+        ...idleTask('import-validation'),
+        running: true,
+        label: t('accounts.taskImportValidating'),
+        total: created.length
+      }
+      try {
+        const limit = settingsStore.settings.importConcurrency || DEFAULT_SETTINGS.importConcurrency
+        await runPool(created, limit, async (account, index) => {
+          const original = indices[index]!
+          report(original, { state: 'running', provider: account.idp })
+          try {
+            const res = await window.api.checkAccountStatus(toPlain(account))
+            if (res.success && res.data) {
+              Object.assign(account, snapshotChanges(account, account, res.data))
+              await loadInitialModels(account, true)
+            }
+          } catch {
+            // 备份恢复不依赖网络，验证失败时不向模型接口发送凭据。
+          } finally {
+            tasks.value.import.done++
+            report(original, { state: 'ok', email: account.email, tier: account.subscription.title })
+          }
+        })
+      } finally {
+        tasks.value.import.running = false
+      }
+      accounts.value = [...accounts.value, ...created]
+    }
     // 即使所有账号都跳过，也需要保存新增分组。
     if (created.length || groups.value.length !== groupsBefore) persist(true)
   }
 
   // 刷新 Token
 
-  function applySnapshot(previous: Account, snapshot: AccountSnapshot): void {
-    const { id } = previous
-    const account = get(id)
-    if (!account) return
+  function snapshotChanges(account: Account, previous: Account, snapshot: AccountSnapshot): Partial<Account> {
     const profileArn = snapshot.profileArn && sameProfile(account, previous)
       ? snapshot.profileArn
       : account.profileArn || account.credentials.profileArn
@@ -1178,9 +1266,7 @@ export const getAccountsStore = singleton(() => {
           expiresIn: snapshot.expiresIn ?? DEFAULT_EXPIRES_IN
         })
       : account.credentials
-    // 积分变化日志由主进程去重：没变化的刷新不会落记录
-    void window.api.recordUsagePoint(id, toPlain(snapshot.usage))
-    updateAccount(id, {
+    return {
       email: snapshot.email || account.email,
       userId: snapshot.userId ?? account.userId,
       // 记住主进程实测生效的 profileArn，下轮一次命中（Enterprise 免去重问 profile）
@@ -1191,7 +1277,14 @@ export const getAccountsStore = singleton(() => {
       lastError: undefined,
       lastCheckedAt: Date.now(),
       credentials: profileArn === credentials.profileArn ? credentials : { ...credentials, profileArn }
-    })
+    }
+  }
+
+  function applySnapshot(previous: Account, snapshot: AccountSnapshot): void {
+    const account = get(previous.id)
+    if (!account) return
+    void window.api.recordUsagePoint(account.id, toPlain(snapshot.usage))
+    updateAccount(account.id, snapshotChanges(account, previous, snapshot))
   }
 
   async function refreshToken(id: string): Promise<{ ok: boolean; error?: string; syncedToIde?: boolean }> {

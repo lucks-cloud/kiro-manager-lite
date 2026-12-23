@@ -408,22 +408,14 @@ export default observer(function ExportAccountsModal(props: Props) {
                   {
                     key: 'zip',
                     onClick: () => saveZip(),
-                    label: (
-                      <>
-                        <FileZipOutlined />
-                        {t('accountIo.exportAsZip')}
-                      </>
-                    )
+                    icon: <FileZipOutlined />,
+                    label: t('accountIo.exportAsZip')
                   },
                   {
                     key: 'split',
                     onClick: () => saveSplitZip(),
-                    label: (
-                      <>
-                        <SnippetsOutlined />
-                        {t('accountIo.splitExport')}
-                      </>
-                    )
+                    icon: <SnippetsOutlined />,
+                    label: t('accountIo.splitExport')
                   }
                 ]
               }}

@@ -38,6 +38,7 @@ import {
   type ThemeMode
 } from '@shared/types'
 import CloudSettings from '@/components/common/CloudSettings'
+import ProxyAddressField from '@/components/common/ProxyAddressField'
 import ThemeModeIcon from '@/components/common/ThemeModeIcon'
 import LayoutModeIcon from '@/components/common/LayoutModeIcon'
 import {
@@ -183,7 +184,6 @@ export default observer(function SettingsView() {
       : 'calendar'
   )
   const settings = useDerived(() => settingsStore.settings)
-  const proxyDraft = useCell(settingsStore.settings.proxyUrl)
 
   /**
    * 各设置卡片共用的表单栅格：左侧固定标签宽度，右侧自适应。
@@ -225,9 +225,6 @@ export default observer(function SettingsView() {
   const nextKeyRefreshText = useDerived(() => nextRefreshText(accountsStore.nextKeyRefreshAt))
   const nextUsageRefreshText = useDerived(() => nextRefreshText(accountsStore.nextUsageRefreshAt))
   const nextApiKeyUsageRefreshText = useDerived(() => nextRefreshText(keysStore.nextUsageRefreshAt))
-  useChange(settingsStore.settings.proxyUrl, (value) => {
-    if (value !== proxyDraft.value) proxyDraft.value = value
-  })
 
   /**
    * 界面语言选项：语言名一律用该语言自己的写法（English、日本語……），切错了也认得出来；
@@ -418,52 +415,41 @@ export default observer(function SettingsView() {
     void settingsStore.update(patch)
   }
 
-  function readIntDrafts(): Record<IntSettingKey, number | null> {
-    const draft = {} as Record<IntSettingKey, number | null>
-    for (const key of INT_KEYS) {
-      const value = settings.value[key]
-      draft[key] = typeof value === 'number' && Number.isFinite(value) ? value : DEFAULT_SETTINGS[key]
-    }
-    return draft
+  function readIntSetting(source: AppSettings, key: IntSettingKey): number {
+    return Number.isFinite(source[key]) ? source[key] : DEFAULT_SETTINGS[key]
   }
-  const intDraft = useCell<Record<IntSettingKey, number | null>>(readIntDrafts)
+  const intDraft = useCell(() => {
+    const draft = {} as Record<IntSettingKey, number | null>
+    for (const key of INT_KEYS) draft[key] = readIntSetting(settings.value, key)
+    return draft
+  })
 
-  // 设置在别处变了（恢复默认、导入配置）时同步草稿；正在编辑中清空的输入框（草稿为 null）不动
-  useChange(
-    INT_KEYS.map((key) => settings.value[key]),
-    () => {
-      const latest = readIntDrafts()
-      for (const key of INT_KEYS) {
-        if (intDraft.value[key] !== null) intDraft.value[key] = latest[key]
+  // 只同步设置快照中发生变化的字段，保留其他输入框正在编辑的草稿。
+  useChange(settings.value, (current, previous) => {
+    for (const key of INT_KEYS) {
+      if (current[key] !== previous?.[key] && intDraft.value[key] !== null) {
+        intDraft.value[key] = readIntSetting(current, key)
       }
     }
-  )
+  })
 
   /** 输入过程中只记草稿，不写设置 */
-  function onIntChange(key: IntSettingKey, value: unknown): void {
-    const num = Number(value)
-    intDraft.value[key] = value === null || value === '' || !Number.isFinite(num) ? null : num
+  function onIntChange(key: IntSettingKey, value: number | null): void {
+    intDraft.value[key] = Number.isFinite(value) ? value : null
   }
 
-  /** 失焦时取整、夹到范围内再写入；为空补最小值 */
   function onIntBlur(key: IntSettingKey): void {
-    const { min, max } = INT_RANGE[key]
-    const raw = intDraft.value[key]
-    const next = raw === null ? min : Math.max(min, Math.min(max, Math.round(raw)))
-    intDraft.value[key] = next
-    if (settings.value[key] !== next)
-      update({
-        [key]: next
-      })
+    // InputNumber 在失焦事件冒泡时校正越界值，等最终的 onChange 更新草稿再保存。
+    queueMicrotask(() => {
+      const { min, max } = INT_RANGE[key]
+      const raw = intDraft.value[key]
+      const next = raw === null ? min : Math.max(min, Math.min(max, Math.round(raw)))
+      intDraft.value[key] = next
+      if (settings.value[key] !== next) update({ [key]: next })
+    })
   }
   const taskLogOpen = useCell(false)
   const keyTaskLogOpen = useCell(false)
-  async function saveProxy(): Promise<void> {
-    await settingsStore.update({
-      proxyUrl: proxyDraft.value.trim()
-    })
-    message.success(t('settings.proxySaved'))
-  }
   function openPath(target: 'store' | 'backup'): void {
     void window.api.showPath(target)
   }
@@ -1149,19 +1135,7 @@ export default observer(function SettingsView() {
             <SettingSwitch field="proxyEnabled" />
           </Form.Item>
           <Form.Item label={t('settings.proxyUrl')}>
-            <Space.Compact>
-              <Input
-                value={proxyDraft.value}
-                placeholder="http://127.0.0.1:7890"
-                style={{ width: '300px' }}
-                onChange={(event) => {
-                  proxyDraft.value = event.target.value
-                }}
-              />
-              <Button type="primary" onClick={() => saveProxy()}>
-                {t('common.save')}
-              </Button>
-            </Space.Compact>
+            <ProxyAddressField />
           </Form.Item>
         </Form>
         <ul className="tips">

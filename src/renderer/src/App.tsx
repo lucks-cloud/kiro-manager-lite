@@ -27,6 +27,7 @@ export const AppTheme = observer(function AppTheme({ children }: PropsWithChildr
       theme={settings.themeConfig}
       locale={antdLocale.value}
       componentSize={settings.compactSize}
+      wave={{ disabled: true }}
       button={{ autoInsertSpace: false }}
     >
       {children}

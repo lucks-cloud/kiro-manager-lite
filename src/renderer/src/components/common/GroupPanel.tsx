@@ -33,7 +33,7 @@ export default observer(function GroupPanel(props: Props) {
   const counts = useDerived(() => props.api.counts, [props.api])
   const ungroupedCount = useDerived(() => counts.value[UNGROUPED] ?? 0, [props.api])
   return (
-    <div className="group-panel">
+    <div className={clsx('group-panel', { 'four-columns': groups.value.length > 10 })}>
       <div className="panel-head">
         <span className="panel-title">{t('components.groupPanelTitle')}</span>
         <Button

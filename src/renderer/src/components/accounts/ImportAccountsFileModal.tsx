@@ -41,10 +41,6 @@ export default observer(function ImportAccountsFileModal(props: Props) {
   const pendingCount = useDerived(() => entries.value.filter((e) => !e.error && !e.parsed).length)
   const totalCount = useDerived(() => usable.value.reduce((sum, e) => sum + entryCount(e), 0))
 
-  /** 是否存在需要联网校验的凭证条目 */
-  const hasCredentialItems = useDerived(() =>
-    usable.value.some((e) => !e.parsed?.fullData && (e.parsed?.items.length ?? 0) > 0)
-  )
   function entryCount(entry: Entry): number {
     const parsed = entry.parsed
     if (!parsed) return 0
@@ -217,7 +213,7 @@ export default observer(function ImportAccountsFileModal(props: Props) {
               ))}
             </div>
           ) : null}
-          {hasCredentialItems.value ? (
+          {totalCount.value > 0 ? (
             <div className="hint-line muted">
               {t('accountIo.fileCredentialHint', {
                 concurrency: importConcurrency.value

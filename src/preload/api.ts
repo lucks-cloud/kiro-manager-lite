@@ -1,5 +1,5 @@
 // 两个桌面端共用一份接口清单。底层只负责请求、订阅和同步打码。
-import type { ProxyActivityRequest, ProxyUsageRequest, RefreshDetailQuery } from '../shared/types'
+import type { ChatTestChunk, IpSource, ProxyActivityRequest, ProxyUsageRequest, RefreshDetailQuery } from '../shared/types'
 
 type Invoke = (channel: string, ...args: unknown[]) => Promise<unknown>
 type Subscribe = <T>(channel: string, handler: (payload: T) => void) => () => void
@@ -138,11 +138,11 @@ export function createApi(invoke: Invoke, subscribe: Subscribe, md5: (text: stri
     listKiroModels: (input: unknown) => invoke('kiro:list-models', input),
     chatTest: (requestId: string, input: unknown) => invoke('kiro:chat-test', requestId, input),
     cancelChatTest: (requestId: string) => invoke('kiro:chat-cancel', requestId),
-    onChatChunk: (handler: (payload: { requestId: string; delta: string }) => void) =>
+    onChatChunk: (handler: (payload: ChatTestChunk) => void) =>
       subscribe('kiro:chat-chunk', handler),
     keyChatTest: (requestId: string, input: unknown) => invoke('keys:chat-test', requestId, input),
     cancelKeyChatTest: (requestId: string) => invoke('keys:chat-cancel', requestId),
-    onKeyChatChunk: (handler: (payload: { requestId: string; delta: string }) => void) =>
+    onKeyChatChunk: (handler: (payload: ChatTestChunk) => void) =>
       subscribe('keys:chat-chunk', handler),
 
     // 在线登录
@@ -204,6 +204,7 @@ export function createApi(invoke: Invoke, subscribe: Subscribe, md5: (text: stri
 
     // 常用工具：网络检测
     getIpInfo: () => invoke('tools:ip-info'),
+    testProxyIp: (source: IpSource) => invoke('settings:test-proxy', source),
     testSite: (id: string) => invoke('tools:site-test', id),
     getOutboundDomains: () => invoke('tools:outbound-domains'),
     getOutboundEvents: (host?: string) => invoke('tools:outbound-events', host),

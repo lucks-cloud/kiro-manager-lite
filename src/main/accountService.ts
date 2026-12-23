@@ -12,7 +12,6 @@ import {
   type TokenRefreshResult,
   type UsageResponse
 } from './kiroApi'
-import { withCloudImport } from './cloud'
 import { mayRetryProfile, profileCandidates, type AccountIdentity } from './kiroProfileArn'
 import { errorMessage, isCredentialRejected } from '../shared/errors'
 import {
@@ -200,11 +199,7 @@ async function refreshWithRetry(
 
 // 校验凭证（添加账号用）
 
-export function verifyCredentials(input: VerifyCredentialsInput): Promise<AccountSnapshot> {
-  return withCloudImport(() => verifyImport(input))
-}
-
-async function verifyImport(input: VerifyCredentialsInput): Promise<AccountSnapshot> {
+export async function verifyCredentials(input: VerifyCredentialsInput): Promise<AccountSnapshot> {
   const { refreshToken, clientId = '', clientSecret = '', region = DEFAULT_REGION } = input
   const provider = input.provider || 'BuilderId'
   const authMethod = inferAuthMethod(provider, input.authMethod)

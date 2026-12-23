@@ -6,6 +6,7 @@ import { t } from '@/i18n'
 import clsx from 'clsx'
 import './HomeActiveCard.css'
 import { ClockCircleOutlined } from '@ant-design/icons'
+import CardModelCountTag from '@/components/common/CardModelCountTag'
 import { usageColor } from '@/utils/format'
 
 export interface HomeCardTag {
@@ -17,6 +18,8 @@ export interface HomeCardTag {
 }
 
 export interface HomeCardData {
+  id: string
+  modelCount?: number
   /** 第一行：邮箱或 Key */
   primary: string
   /** 第二行：昵称或邮箱，没有就不显示 */
@@ -25,8 +28,9 @@ export interface HomeCardData {
   note: string
   /** 右上角：使用中、状态 */
   headTags: HomeCardTag[]
-  /** 标签行：订阅、登录方式、分组 */
+  /** 订阅、登录方式或区域排在模型数量前，分组排在其后。 */
   tags: HomeCardTag[]
+  groupTags: HomeCardTag[]
   /** 0..1 */
   ratio: number
   /** 已用 / 总额 */
@@ -45,6 +49,8 @@ export interface HomeCardData {
   error?: string
 }
 
+export type HomeCardPanel = 'detail' | 'models'
+
 type Props = {
   /** 来源，如 Kiro IDE；空状态时显示，也用作悬停提示 */
   title: string
@@ -52,8 +58,16 @@ type Props = {
   empty: string
   emptyAction?: string
 
-  onOpen: () => void
+  onOpen: (panel: HomeCardPanel) => void
   onEmpty: () => void
+}
+
+function renderTag(tag: HomeCardTag, index: number) {
+  return (
+    <Tag key={index} color={tag.color} variant="filled" title={tag.title}>
+      {tag.text}
+    </Tag>
+  )
 }
 
 /*
@@ -103,9 +117,10 @@ export default observer(function HomeActiveCard(props: Props) {
   const filledBars = useDerived(() => Math.round(ratio.value * barCount.value), [props.data])
   const barColor = useDerived(() => usageColor(ratio.value), [props.data])
   function onKey(e: React.KeyboardEvent): void {
+    if (e.target !== e.currentTarget) return
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault()
-      props.onOpen()
+      props.onOpen('detail')
     }
   }
   return props.data ? (
@@ -119,9 +134,7 @@ export default observer(function HomeActiveCard(props: Props) {
       style={{
         borderColor: props.data.borderColor
       }}
-      onClick={() => {
-        props.onOpen()
-      }}
+      onClick={() => props.onOpen('detail')}
       onKeyDown={onKey}
     >
       <div className="card-head">
@@ -141,11 +154,9 @@ export default observer(function HomeActiveCard(props: Props) {
         ))}
       </div>
       <div className="tag-row">
-        {props.data.tags.map((t, i) => (
-          <Tag key={i} color={t.color} variant="filled" title={t.title}>
-            {t.text}
-          </Tag>
-        ))}
+        {props.data.tags.map(renderTag)}
+        <CardModelCountTag item={props.data} onOpen={() => props.onOpen('models')} />
+        {props.data.groupTags.map(renderTag)}
       </div>
       <div title={props.data.updatedTitle} className="usage-block">
         <div

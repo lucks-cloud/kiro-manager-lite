@@ -67,7 +67,7 @@ export default {
   updateInstallFailed: 'Không khởi động được trình cài đặt',
 
   // Lấy mô hình hàng loạt (BatchModelsModalBase)
-  batchModelsTitle: 'Lấy mô hình hàng loạt',
+  batchModelsTitle: 'Truy vấn hàng loạt mô hình khả dụng',
   batchConcurrency: 'Số luồng',
   noModelsReturned: 'Kiro không trả về mô hình khả dụng nào',
   batchModelsRetryFailed: 'Thử lại mục thất bại',
@@ -92,7 +92,7 @@ export default {
   batchModelsFilterFail: 'Lấy thất bại ({count})',
   batchModelsWaiting: 'Đang chờ',
   batchModelsRunning: 'Đang lấy',
-  batchModelsModelCount: '{count} mô hình',
+  availableModelCount: '{count} mô hình',
   batchModelsMoreFormats: 'Định dạng tải xuống khác',
   batchModelsDownloadTxt: 'Tải xuống txt ({count})',
   batchModelsDownloadXlsx: 'Tải xuống xlsx ({count})',
@@ -111,9 +111,13 @@ export default {
   testUnknownReason: 'Không rõ nguyên nhân',
   testCopied: 'Đã sao chép phản hồi đầy đủ (JSON)',
   testPanelTitle: 'Kết quả phản hồi',
+  testThinking: 'Đang suy nghĩ',
+  testThinkingDone: 'Đã suy nghĩ xong',
+  testThinkingInterrupted: 'Quá trình suy nghĩ bị gián đoạn',
   testViewRaw: 'Xem phản hồi đầy đủ',
   testRawTitle: 'Phản hồi đầy đủ từ Kiro',
   testRequestHeaders: 'Header yêu cầu',
+  testRequestParams: 'Tham số yêu cầu',
   testHideAuth: 'Ẩn Authorization',
   testShowAuth: 'Hiện đầy đủ Authorization',
   testNoResponseNote:

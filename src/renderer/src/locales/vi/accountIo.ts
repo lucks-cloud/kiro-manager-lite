@@ -35,7 +35,7 @@ export default {
   reading: 'Đang đọc…',
   skipTag: 'Bỏ qua',
   fileCredentialHint:
-    'Các mục thông tin xác thực sẽ được kiểm tra trực tuyến và lấy mức sử dụng khi nhập, số luồng đồng thời {concurrency} (có thể điều chỉnh trong Cài đặt)',
+    'Ứng dụng xác minh thông tin và mức sử dụng qua mạng cục bộ, sau đó truy vấn mô hình khả dụng theo cài đặt đám mây. Số luồng đồng thời là {concurrency} (có thể điều chỉnh trong Cài đặt).',
   startImportFiles: 'Bắt đầu nhập ({count} tệp)',
 
   // ImportAccountsTextModal
@@ -50,7 +50,7 @@ export default {
   detectedAs: 'Nhận dạng là {kind}',
   itemCount: 'Tổng {count} mục',
   textCredentialHint:
-    '· Khi nhập sẽ kiểm tra trực tuyến và lấy mức sử dụng, số luồng đồng thời {concurrency} (có thể điều chỉnh trong Cài đặt)',
+    '· Ứng dụng xác minh thông tin và mức sử dụng qua mạng cục bộ, sau đó truy vấn mô hình khả dụng theo cài đặt đám mây. Số luồng đồng thời là {concurrency} (có thể điều chỉnh trong Cài đặt).',
 
   // ExportAccountsModal
   exportTitle: 'Xuất tài khoản',

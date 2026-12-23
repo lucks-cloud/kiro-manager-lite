@@ -6,12 +6,10 @@ import { useInitialLoad, useRequestVersion } from '@/state/hooks'
 import { t } from '@/i18n'
 import type { CascaderModel } from '@/utils/models'
 import { errorMessage } from '@shared/errors'
-import type { ChatTestInput, ChatTestResponse } from '@shared/types'
+import type { ChatTestMessage, ChatTestResponse } from '@shared/types'
 import ModelCascader from './ModelCascader'
 import TestOutputPanel from './TestOutputPanel'
 import './ChatTestModal.css'
-
-type TestInput = Pick<ChatTestInput, 'modelId' | 'message' | 'additionalModelRequestFields'>
 
 interface Props {
   scope: 'accountTasks' | 'keysUi'
@@ -19,7 +17,7 @@ interface Props {
   requestPrefix: string
   refreshingToken?: boolean
   load: (useRecent: boolean, active: () => boolean) => Promise<CascaderModel[]>
-  send: (id: string, input: TestInput, cancelled: () => boolean) => Promise<ChatTestResponse>
+  send: (id: string, input: ChatTestMessage, cancelled: () => boolean) => Promise<ChatTestResponse>
   onResult?: (error?: string) => void
   onClose: () => void
 }
@@ -29,8 +27,8 @@ export default observer(function ChatTestModal(props: Props) {
   const { scope } = props
   const account = scope === 'accountTasks'
   const {
-    models, modelsLoading, modelsError, input, running, output, result, rawTrace, error, requestId,
-    selection, modelId, requestFields, ready, resultSummary, applyModels, beginRun, cancel, isCancelled
+    models, modelsLoading, modelsError, input, running, output, thinking, thinkingDone, result, rawTrace, error, requestId,
+    selection, modelId, selectedModel, requestFields, ready, resultSummary, applyModels, beginRun, cancel, isCancelled
   } = useChatTest({
     onChunk: account ? window.api.onChatChunk : window.api.onKeyChatChunk,
     cancelRequest: account ? window.api.cancelChatTest : window.api.cancelKeyChatTest,
@@ -67,6 +65,7 @@ export default observer(function ChatTestModal(props: Props) {
     try {
       const response = await props.send(id, {
         modelId: modelId.value,
+        modelName: selectedModel.value?.name,
         message: text,
         additionalModelRequestFields: requestFields.value
       }, () => requestId.value !== id || isCancelled(id))
@@ -170,6 +169,8 @@ export default observer(function ChatTestModal(props: Props) {
           </Form>
           <TestOutputPanel
             output={output}
+            thinking={thinking}
+            thinkingDone={thinkingDone.value}
             running={running.value && !isCancelled(requestId.value)}
             raw={rawTrace.value}
             hint={

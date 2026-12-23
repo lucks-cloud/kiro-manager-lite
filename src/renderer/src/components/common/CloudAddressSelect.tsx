@@ -133,7 +133,7 @@ export default observer(function CloudAddressSelect(props: Props) {
     } catch (error) {
       const reason =
         error instanceof Error && error.message === CLOUD_TEST_FAILED
-          ? t('settings.cloudFailed')
+          ? t('settings.cloudAddressCheckFailed')
           : action === 'delete'
             ? t('settings.cloudDeleteFailed')
             : t('settings.cloudSaveFailed')
@@ -236,7 +236,7 @@ export default observer(function CloudAddressSelect(props: Props) {
           }}
         />
         <Button disabled={props.disabled || saving.value} loading={testing.value} onClick={() => test()}>
-          {t('settings.cloudTest')}
+          {t('settings.testConnection')}
         </Button>
       </div>
       <Modal
@@ -285,6 +285,7 @@ export default observer(function CloudAddressSelect(props: Props) {
           <Form layout="vertical" component={false}>
             <Form.Item
               label={t('settings.cloudUrl')}
+              style={{ marginBottom: 0 }}
               validateStatus={inputError.value || saveError.value ? 'error' : undefined}
               help={
                 inputError.value ||

@@ -2,6 +2,7 @@ import { useLayoutEffect, useState } from 'react'
 import { reaction } from 'mobx'
 import { cell, snapshot, derive } from '@/state/cell'
 import { message } from 'antd'
+import { formatCredits } from '@/utils/format'
 import { withDefaultEffort, type CascaderModel } from '@/utils/models'
 import { uiVisible, visibleSubscription } from '@/utils/visibleInterval'
 import { buildModelRequestFields } from '@shared/modelSchema'
@@ -10,6 +11,17 @@ import { t } from '@/i18n'
 
 /** 默认提示词：按当前界面语言取，打开弹窗、换测试对象时填进输入框 */
 const defaultMessage = (): string => t('app.chatTestDefaultPrompt')
+
+/** 完成通知先于最后一批增量到达时，只从本次响应的可读文本帧补齐思考内容。 */
+function thinkingFromTrace(raw?: ChatRawTrace): string {
+  let text = ''
+  for (const { type, payload } of raw?.attempts.at(-1)?.frames ?? []) {
+    if (type !== 'reasoningContentEvent' || !payload || typeof payload !== 'object') continue
+    const data = 'reasoningContentEvent' in payload ? payload.reasoningContentEvent : payload
+    if (data && typeof data === 'object' && 'text' in data && typeof data.text === 'string') text += data.text
+  }
+  return text
+}
 
 interface ChatTestOptions {
   /** 订阅主进程按 requestId 推来的流式片段，返回退订函数 */
@@ -36,6 +48,8 @@ function createChatSession(options: ChatTestOptions) {
   const running = cell(false)
   // 传给面板的是稳定对象。只有正文读取 value，父弹窗不用跟着每次出字重绘。
   const output = cell('')
+  const thinking = cell('')
+  const thinkingDone = cell(false)
   const result = snapshot<ChatTestResult | null>(null)
   /** 官方原始返回：成功、失败、中止都有，和 result 分开存 */
   const rawTrace = snapshot<ChatRawTrace | null>(null)
@@ -45,16 +59,14 @@ function createChatSession(options: ChatTestOptions) {
   /** [模型 id] 或 [模型 id, 档位]；只选模型表示用上游默认档位 */
   const selection = snapshot<string[]>([])
   const modelId = derive(() => selection.value[0] ?? '')
+  const selectedModel = derive(() => models.value.find((m) => m.id === modelId.value))
   const effortLevel = derive(() => selection.value[1])
 
   /**
    * 按所选模型的 schema 拼出请求字段。
    * 没选档位就不带这个字段 —— 上游对「本无该选项的模型」带上它会直接 400。
    */
-  const requestFields = derive(() => {
-    const model = models.value.find((m) => m.id === modelId.value)
-    return buildModelRequestFields(model?.effort, effortLevel.value)
-  })
+  const requestFields = derive(() => buildModelRequestFields(selectedModel.value?.effort, effortLevel.value))
 
   /** 模型列表就绪后再开放表单。 */
   const ready = derive(() => !modelsLoading.value && !modelsError.value && models.value.length > 0)
@@ -69,6 +81,7 @@ function createChatSession(options: ChatTestOptions) {
   // 每帧只发布一次。窗口隐藏时仍按原顺序收字，恢复、结束或中止无需等下一帧。
   let outputId = ''
   let pending = ''
+  let pendingThinking = ''
   let frame: number | undefined
   function stopFrame(): void {
     if (frame !== undefined) cancelAnimationFrame(frame)
@@ -76,12 +89,23 @@ function createChatSession(options: ChatTestOptions) {
   }
   function publish(): void {
     stopFrame()
-    if (!pending) return
-    output.value += pending
-    pending = ''
+    if (pendingThinking) {
+      thinking.value += pendingThinking
+      pendingThinking = ''
+    }
+    if (pending) {
+      output.value += pending
+      pending = ''
+    }
+  }
+  function resetThinking(): void {
+    pendingThinking = ''
+    thinking.value = ''
+    thinkingDone.value = false
   }
   function resetOutput(id = ''): void {
     stopFrame()
+    resetThinking()
     pending = ''
     outputId = id
     output.value = ''
@@ -91,13 +115,43 @@ function createChatSession(options: ChatTestOptions) {
     const stop = reaction(
       () => running.value,
       (active) => {
-        if (!active) publish()
+        if (!active) {
+          publish()
+          const final = result.value
+          if (outputId && final) {
+            output.value = final.text
+            // 重试的重置通知也可能晚到，字数相同的两轮思考仍要以最终响应为准。
+            const retried = (final.raw?.attempts.length ?? 0) > 1
+            if (retried || thinking.value.length < (final.thinkingChars ?? 0)) {
+              const restored = thinkingFromTrace(final.raw)
+              if (restored.length === (final.thinkingChars ?? 0) || restored.length > thinking.value.length) {
+                thinking.value = restored
+              }
+            }
+          }
+          outputId = ''
+        }
       }
     )
 
-    const offChunk = options.onChunk(({ requestId: id, delta }) => {
-      if (!outputId || id !== outputId || !delta) return
-      pending += delta
+    const offChunk = options.onChunk((chunk) => {
+      if (!outputId || chunk.requestId !== outputId) return
+      if (!('delta' in chunk)) {
+        if (chunk.kind === 'thinkingReset') {
+          resetThinking()
+        } else {
+          publish()
+          thinkingDone.value = true
+        }
+        return
+      }
+      if (!chunk.delta) return
+      if (chunk.kind === 'thinking') {
+        thinkingDone.value = false
+        pendingThinking += chunk.delta
+      } else {
+        pending += chunk.delta
+      }
       if (frame !== undefined || !uiVisible()) return
       const scheduled = requestAnimationFrame(() => {
         if (frame !== scheduled) return
@@ -123,7 +177,7 @@ function createChatSession(options: ChatTestOptions) {
   function applyModels(list: CascaderModel[]): void {
     models.value = list
     // 保持已选模型，否则落到第一个候选（官方列表首项是 auto）
-    const kept = models.value.find((m) => m.id === modelId.value)
+    const kept = selectedModel.value
     if (!kept) {
       const first = models.value[0]
       // 首个候选同样要补上默认档位，保证「显示的」就是「发出去的」
@@ -150,8 +204,8 @@ function createChatSession(options: ChatTestOptions) {
    */
   function beginRun(requestPrefix: string): string | null {
     if (running.value) return null
-    const text = input.value.trim()
-    if (!text) {
+    const text = input.value
+    if (!text.trim()) {
       message.warning(t('app.chatTestInputRequired'))
       return null
     }
@@ -172,8 +226,9 @@ function createChatSession(options: ChatTestOptions) {
   const resultSummary = derive(() => {
     const r = result.value
     if (!r) return ''
+    const credits = r.credits != null && r.credits > 0 && r.credits < 0.01 ? '<0.01' : formatCredits(r.credits, true)
     const parts = [
-      t('app.labelValue', { label: options.okLabel, value: r.endpoint }),
+      t('app.labelValue', { label: options.okLabel, value: `${t('keysUi.creditsConsumed')} ${credits}` }),
       t('app.chatTestFirstByte', { ms: r.firstByteMs }),
       t('app.chatTestTotalTime', { ms: r.totalMs }),
       t('app.chatTestChars', { count: r.text.length })
@@ -198,12 +253,15 @@ function createChatSession(options: ChatTestOptions) {
     input,
     running,
     output,
+    thinking,
+    thinkingDone,
     result,
     rawTrace,
     error,
     requestId,
     selection,
     modelId,
+    selectedModel,
     requestFields,
     ready,
     resultSummary,

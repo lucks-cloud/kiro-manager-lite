@@ -112,13 +112,41 @@ body {
 }
 
 .app-titlebar {
-  height: 44px;
-  flex: 0 0 44px;
+  min-height: 44px;
+  flex: none;
+  container-type: inline-size;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--kal-border);
+}
+
+.app-titlebar > strong {
+  flex: none;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+/* 检测信息和按钮整体换行，超长的账号名或备注只占用剩余空间。 */
+.app-titlebar-status {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 0 16px;
-  border-bottom: 1px solid var(--kal-border);
+  margin-inline-start: auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.app-titlebar-status .ant-tag {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.app-titlebar-status .ant-btn {
+  flex: none;
 }
 
 .app-content {
@@ -126,6 +154,11 @@ body {
   min-height: 0;
   overflow: auto;
   padding: 20px 24px 28px;
+}
+
+/* 页头和工具栏多行时，让内容区接管溢出，给虚拟列表保留滚动空间。 */
+.app-content :is(.accounts-page, .keys-page) > .vg-viewport {
+  min-height: min(180px, 30vh);
 }
 
 /* 侧栏 */
@@ -196,16 +229,35 @@ body {
   overflow: auto;
 }
 
-.toolbar {
+.toolbar,
+.list-toolbar-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+
+.toolbar {
   margin-bottom: 14px;
 }
 
 .toolbar-spacer {
   flex: 1 1 auto;
+}
+
+.list-toolbar {
+  container-type: inline-size;
+}
+
+.list-toolbar-actions {
+  margin-inline-start: auto;
+}
+
+@container (width < 520px) {
+  .list-toolbar-actions .ant-btn.ant-btn-lg {
+    padding-inline: 6px;
+    gap: 4px;
+  }
 }
 
 /* 主题变量 */
@@ -263,10 +315,20 @@ body {
    选择器一律限定在 .filter-panel 之内，避免 .chip 这类通用类名污染全局。
    ============================================================ */
 
-/* 540：导入时间那行是「日期 + 时分秒」两段，460 下两个输入框会被挤到换行 */
+.ant-popover-container:has(.filter-panel) {
+  /* 为浮层箭头和窗口边缘留出间距。 */
+  max-height: calc(var(--kal-panel-space, 100vh) - 20px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.filter-panel,
+.group-panel {
+  max-width: calc(100vw - 56px);
+}
+
 .filter-panel {
-  width: 540px;
-  max-width: 70vw;
+  width: 720px;
 }
 
 .filter-panel .filter-row {
@@ -539,7 +601,7 @@ body {
 }
 
 /* 卡片提示定位在整个控件上，不改变图标与标签的尺寸。 */
-.card-action-icon, .subscription-tag, .region-chip {
+.card-action-icon, .subscription-tag, .region-chip, .card-model-count {
   position: relative;
 }
 .card-tip-anchor {
@@ -547,12 +609,21 @@ body {
   inset: 0;
   pointer-events: none;
 }
-.account-card button.subscription-tag {
+.account-card button.subscription-tag,
+.card-model-count {
   border: 0;
   padding: 0;
   background: transparent;
   font: inherit;
 }
+.card-model-count {
+  display: inline-flex;
+  flex: none;
+  cursor: pointer;
+  border-radius: var(--ant-border-radius-sm, 4px);
+}
+.card-model-count:hover { filter: brightness(.94); }
+.card-model-count:focus-visible { outline: 2px solid var(--kal-primary); }
 .card-action-icon {
   display: inline-flex;
   align-items: center;

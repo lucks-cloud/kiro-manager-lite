@@ -89,7 +89,7 @@ module.exports = function fixture(language, count = 28, mode = 'card') {
     'accounts:load': { version: 1, accounts, activeAccountId: 'a0' },
     'kiro:get-active-token': accounts[0].credentials, 'kiro:cli-active': accounts[1].credentials,
     'kiro:tools-install': { platform: process.platform, kiroCli: { installed: true, dbExists: true }, crew: { installed: false } },
-    'kiro:list-models': models, 'kiro:chat-test': { endpoint: 'codewhisperer.us-east-1.amazonaws.com',
+    'kiro:list-models': models, 'kiro:chat-test': { endpoint: 'codewhisperer.us-east-1.amazonaws.com', credits: 0.2316,
       text: 'Claude Sonnet 4.5', firstByteMs: 804, totalMs: 1186, modelId: models[0].modelId },
     'kiro:switch': { ...accounts[1].credentials, expiresIn: 3600, tokenPath: '~/.aws/sso/cache/kiro-auth-token.json', verified: true },
     'accounts:list-api-keys': { region, keys: keys.slice(0, 3).map((k, i) => ({

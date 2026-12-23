@@ -390,30 +390,18 @@ export default observer(function BatchSubscriptionModal(props: Props) {
                         items: [
                           {
                             key: 'copy',
-                            label: (
-                              <>
-                                <CopyOutlined />
-                                {t('accountForms.batchSubCopyLink')}
-                              </>
-                            )
+                            icon: <CopyOutlined />,
+                            label: t('accountForms.batchSubCopyLink')
                           },
                           {
                             key: 'app',
-                            label: (
-                              <>
-                                <GlobalOutlined />
-                                {t('accountForms.openInAppBrowser')}
-                              </>
-                            )
+                            icon: <GlobalOutlined />,
+                            label: t('accountForms.openInAppBrowser')
                           },
                           {
                             key: 'system',
-                            label: (
-                              <>
-                                <ExportOutlined />
-                                {t('accountForms.openInSystemBrowser')}
-                              </>
-                            )
+                            icon: <ExportOutlined />,
+                            label: t('accountForms.openInSystemBrowser')
                           }
                         ]
                       }}
@@ -479,25 +467,17 @@ export default observer(function BatchSubscriptionModal(props: Props) {
                   items: [
                     {
                       key: 'xlsx',
-                      label: (
-                        <>
-                          <FileExcelOutlined />{' '}
-                          {t('accountForms.batchSubDownloadXlsx', {
-                            count: stat.ok
-                          })}
-                        </>
-                      )
+                      icon: <FileExcelOutlined />,
+                      label: t('accountForms.batchSubDownloadXlsx', {
+                        count: stat.ok
+                      })
                     },
                     {
                       key: 'copy',
-                      label: (
-                        <>
-                          <CopyOutlined />{' '}
-                          {t('accountForms.batchSubCopyToClipboard', {
-                            count: stat.ok
-                          })}
-                        </>
-                      )
+                      icon: <CopyOutlined />,
+                      label: t('accountForms.batchSubCopyToClipboard', {
+                        count: stat.ok
+                      })
                     }
                   ]
                 }}

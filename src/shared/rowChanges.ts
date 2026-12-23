@@ -176,14 +176,20 @@ export function applyKeyChanges(current: KeyGatewayData, changes: KeyChanges): K
   return { ...current, keys, ...changes.fields }
 }
 
-const localKeyFields = [...editable, 'lastChatError', 'lastChatCheckedAt'] as const
+const localKeyFields = [...editable, 'lastChatError', 'lastChatCheckedAt', 'modelCount'] as const
 
 /** 刷新回复可能比备注、分组或测活回复晚到。只接收同一条记录的新用量。 */
-export function mergeKeyUsage(current: KeyEntry, entry: KeyEntry): KeyEntry {
-  if (current.id !== entry.id || current.key !== entry.key || current.region !== entry.region ||
-      (current.lastCheckedAt ?? 0) > (entry.lastCheckedAt ?? 0)) return current
+export function mergeKeyUsage(current: KeyEntry, entry: KeyEntry, importing = false): KeyEntry {
+  if (current.id !== entry.id || current.key !== entry.key || current.region !== entry.region) return current
+  // 导入查模型期间可能已完成下一轮用量刷新，两个结果独立合并。
+  const initialCount = importing && current.modelCount === undefined && entry.modelCount !== undefined
+  if ((current.lastCheckedAt ?? 0) > (entry.lastCheckedAt ?? 0)) {
+    return initialCount ? { ...current, modelCount: entry.modelCount } : current
+  }
   let next = entry
   for (const field of localKeyFields) {
+    // 只有首次校验会随用量返回模型数，之后的用量响应不能覆盖独立查询的结果。
+    if (field === 'modelCount' && initialCount) continue
     if (current[field] === entry[field]) continue
     if (next === entry) next = { ...entry }
     if (current[field] === undefined) Reflect.deleteProperty(next, field)

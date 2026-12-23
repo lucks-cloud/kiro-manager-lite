@@ -20,7 +20,7 @@ import { t } from './i18n'
 import { readEventStream, jsonOf, type EventFrame } from './eventStream'
 import { decodeChatEvent, KiroChatRefusal } from './kiroChatEvent'
 import { parseModelEffort } from '../shared/modelSchema'
-import type { ChatRawAttempt, ChatRawTrace, ChatTestInput, KiroModelInfo } from '../shared/types'
+import type { ChatRawAttempt, ChatRawTrace, ChatTestInput, ChatTestMessage, ChatTestResult, KiroModelInfo } from '../shared/types'
 import type { HttpHeaders } from './net'
 
 /**
@@ -260,8 +260,11 @@ export async function listKiroModels(input: ModelInput): Promise<KiroModelInfo[]
 
 // 对话测活
 
-interface ChatStreamCallbacks {
+export interface ChatStreamCallbacks {
   onDelta: (text: string) => void
+  onThinking?: (text: string) => void
+  onThinkingEnd?: () => void
+  onThinkingReset?: () => void
 }
 
 /** 原始返回最多留这么多帧 / 字节：长回答每个字都是一帧，不设上限会把内存和 IPC 撑大 */
@@ -270,7 +273,7 @@ const RAW_MAX_BYTES = 3 * 1024 * 1024
 /** 非 2xx 的响应体一般就是一句 JSON 报错，留 20KB 足够 */
 const RAW_MAX_BODY = 20 * 1024
 
-/** 跟踪每次尝试，包含超时、网络错误和取消。过滤请求头中的敏感字段，避免令牌进入渲染层。 */
+/** 记录每次测活的请求和响应，包含超时、网络错误和取消。 */
 class RawRecorder {
   readonly raw: ChatRawAttempt
   private bytes = 0
@@ -280,12 +283,14 @@ class RawRecorder {
     trace: ChatRawAttempt[],
     url: string,
     requestHeaders: Record<string, string>,
+    requestBody: ChatRawAttempt['requestBody'],
     profileArn?: string | null
   ) {
     this.raw = {
       url,
       ...(profileArn !== undefined ? { profileArn } : {}),
       requestHeaders: { ...requestHeaders },
+      requestBody,
       headers: {},
       frames: [],
       outcome: 'error',
@@ -359,59 +364,46 @@ export function chatTraceOf(error: unknown): ChatRawTrace | undefined {
   return error instanceof ChatTestError ? error.trace : undefined
 }
 
-interface ChatStreamResult {
-  /** 官方原始返回（全部尝试） */
-  raw?: ChatRawTrace
-  /** 实际用上的端点名，便于界面提示走的是哪条链路 */
-  endpoint: string
-  /** 完整回复文本 */
-  text: string
-  /** 首个字符到达耗时（毫秒） */
-  firstByteMs: number
-  totalMs: number
-  /** 后端在流里回报的模型。实测 Kiro 对 auto 不回具体模型（不回或原样回 "auto"），只有点名模型时才回那个模型 */
-  modelId?: string
-  /** 思考内容字数，走推理链路的模型才有 */
-  thinkingChars?: number
+/** 显示名只用于还原模型 ID 的大小写和分隔符，避免把目录中的额外指令带入系统提示。 */
+function chatTestModelName(modelId: string, modelName?: string): string {
+  if (!modelId || modelId === AUTO_MODEL_ID) return 'Auto (selected dynamically by Kiro, exact model unknown)'
+  if (!/^[a-z0-9][a-z0-9._:/+-]{0,127}$/i.test(modelId)) return 'Unknown'
+  const name = typeof modelName === 'string' ? modelName.trim() : ''
+  const canonical = (value: string): string => value.toLowerCase().replace(/[ _-]/g, '')
+  return name && /^[a-z0-9 ._+-]{1,128}$/i.test(name) && canonical(name) === canonical(modelId) ? name : modelId
 }
 
-/** 测活时注入模型和时间上下文，与 IDE 的提示内容保持一致。 */
-function contextPrefix(modelId: string): string {
-  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
-  const now = new Date()
-  const local = now.toLocaleString('zh-CN', { hour12: false })
-  const name = !modelId || modelId === AUTO_MODEL_ID ? 'auto（由 Kiro 按任务选择）' : modelId // i18n-ignore：拼进发给 Kiro 的提示词上下文，不随界面语言变化
+function chatTestSystemPrompt(modelId: string, modelName?: string): string {
+  const clock = new Intl.DateTimeFormat('sv-SE', {
+    year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23', timeZoneName: 'longOffset'
+  })
   return [
-    '<model_information>',
-    `Name: ${name}`,
-    '</model_information>',
-    '',
-    '<current_date_and_time>',
-    `Local: ${local} (${timeZone})`,
-    `ISO: ${now.toISOString()}`,
-    '</current_date_and_time>',
-    '',
-    ''
+    '# Additional Instructions',
+    `Current model: ${chatTestModelName(modelId, modelName)}`,
+    `Current local date and time: ${clock.format(new Date())} (${clock.resolvedOptions().timeZone})`
   ].join('\n')
 }
 
-function buildPayload(input: ChatTestInput, profileArn: string | undefined): Record<string, unknown> {
-  const userInputMessage: Record<string, unknown> = {
-    content: contextPrefix(input.modelId) + input.message,
+function buildPayload(input: ChatTestMessage, profileArn?: string): ChatRawAttempt['requestBody'] {
+  const modelId = normalizeModelId(input.modelId ?? '')
+  const messageFields = {
     origin: 'AI_EDITOR',
-    userInputMessageContext: {}
+    // Auto 由 Kiro 动态选模，请求中省略 modelId。
+    ...(modelId && modelId !== AUTO_MODEL_ID ? { modelId } : {})
   }
-  // auto 表示交给 Kiro 选模型，带上字面量 "auto" 后端会 400
-  if (input.modelId && input.modelId !== AUTO_MODEL_ID) {
-    userInputMessage.modelId = normalizeModelId(input.modelId)
-  }
-
+  const userInputMessage = { ...messageFields, content: input.message, userInputMessageContext: {} }
   const payload: Record<string, unknown> = {
     conversationState: {
       agentContinuationId: randomUUID(),
       agentTaskType: 'vibe',
       chatTriggerType: 'MANUAL',
       conversationId: randomUUID(),
+      // Amazon Q 不接受顶层 systemPrompt。按 IDE 的兼容格式将上下文和确认语放在独立的历史轮次。
+      history: [
+        { userInputMessage: { ...messageFields, content: chatTestSystemPrompt(modelId, input.modelName) } },
+        { assistantResponseMessage: { content: 'understood' } }
+      ],
       currentMessage: { userInputMessage }
     }
   }
@@ -424,25 +416,26 @@ function buildPayload(input: ChatTestInput, profileArn: string | undefined): Rec
 }
 
 /** 读完一次对话的事件流得到的结果 */
-interface ChatStreamRead {
-  text: string
-  firstByteMs: number
-  modelId?: string
-  thinkingChars: number
-}
+type ChatStreamRead = Omit<ChatTestResult, 'raw' | 'endpoint' | 'totalMs'>
 
 /**
- * 读完 generateAssistantResponse 的事件流：正文增量实时回调给界面，思考内容只计数，
- * 每一帧都记进 recorder。流里出现异常帧就取消读取并抛出上游给的原因。
+ * 正文和思考文本分别流式回传，每一帧都记入 recorder。
+ * 流里出现异常帧就取消读取并抛出上游给的原因。
  * 账号测活与 API Key 测活的响应格式完全一致，共用这一份。
  */
 async function readChatStream(
   body: ReadableStream<Uint8Array>,
   recorder: RawRecorder,
   startedAt: number,
-  onDelta: (text: string) => void
+  callbacks: ChatStreamCallbacks
 ): Promise<ChatStreamRead> {
-  const out: ChatStreamRead = { text: '', firstByteMs: 0, thinkingChars: 0 }
+  const out: ChatStreamRead = { text: '', firstByteMs: 0 }
+  let thinking = false
+  function endThinking(): void {
+    if (!thinking) return
+    thinking = false
+    callbacks.onThinkingEnd?.()
+  }
 
   await readEventStream(body, () => new Error(t('kiro.chatInvalidStream')), (frame) => {
     const eventType = frame.headers[':event-type']
@@ -455,17 +448,32 @@ async function readChatStream(
     // 后端只在点名模型时回 modelId，抓到就用于界面回显
     if (typeof data.modelId === 'string' && data.modelId) out.modelId = data.modelId
 
-    if (eventType === 'assistantResponseEvent' && typeof data.content === 'string') {
+    if (eventType === 'assistantResponseEvent' && typeof data.content === 'string' && data.content) {
       if (!out.firstByteMs) out.firstByteMs = Date.now() - startedAt
+      endThinking()
       out.text += data.content
-      onDelta(data.content)
+      callbacks.onDelta(data.content)
     }
 
-    // 推理型模型（opus-5 等）会先推一段 thinking，只计数不混进正文
-    if (eventType === 'reasoningContentEvent' && typeof data.text === 'string') {
-      out.thinkingChars += data.text.length
+    if (eventType === 'reasoningContentEvent') {
+      if (typeof data.text === 'string' && data.text) {
+        thinking = true
+        out.thinkingChars = (out.thinkingChars ?? 0) + data.text.length
+        callbacks.onThinking?.(data.text)
+      }
+      if (data.signature || data.stop === true) endThinking()
+    }
+
+    if (eventType === 'meteringEvent') {
+      const unit = data.unit ?? data.unitPlural
+      if (unit != null && (typeof unit !== 'string' || !/^credits?$/i.test(unit.trim()))) return
+      const usage = data.usage
+      if (typeof usage === 'number' && Number.isFinite(usage) && usage >= 0) {
+        out.credits = (out.credits ?? 0) + usage
+      }
     }
   })
+  endThinking()
   return out
 }
 
@@ -476,14 +484,16 @@ async function streamWithArn(
   callbacks: ChatStreamCallbacks,
   trace: ChatRawAttempt[],
   signal?: AbortSignal
-): Promise<ChatStreamResult> {
-  const body = JSON.stringify(buildPayload(input, profileArn))
+): Promise<ChatTestResult> {
+  const requestBody = buildPayload(input, profileArn)
+  const body = JSON.stringify(requestBody)
   const headers = authHeaders(input.accessToken)
 
   let lastError = ''
   for (const [index, url] of CHAT_ENDPOINTS.entries()) {
+    if (trace.length) callbacks.onThinkingReset?.()
     const startedAt = Date.now()
-    const recorder = new RawRecorder(trace, url, headers, profileArn ?? null)
+    const recorder = new RawRecorder(trace, url, headers, requestBody, profileArn ?? null)
     // 这个端点上是否已经往界面推过字：推过之后再失败不能换端点重发，否则回复会拼成两段
     let emitted = false
     try {
@@ -504,9 +514,12 @@ async function streamWithArn(
         continue
       }
 
-      const read = await readChatStream(res.body, recorder, startedAt, (delta) => {
-        emitted = true
-        callbacks.onDelta(delta)
+      const read = await readChatStream(res.body, recorder, startedAt, {
+        ...callbacks,
+        onDelta(delta) {
+          emitted = true
+          callbacks.onDelta(delta)
+        }
       })
 
       if (!read.text) {
@@ -520,12 +533,9 @@ async function streamWithArn(
 
       recorder.finish('success')
       return {
+        ...read,
         endpoint: new URL(url).host,
-        text: read.text,
-        firstByteMs: read.firstByteMs,
-        totalMs: Date.now() - startedAt,
-        modelId: read.modelId,
-        thinkingChars: read.thinkingChars || undefined
+        totalMs: Date.now() - startedAt
       }
     } catch (e) {
       lastError = errorMessage(e)
@@ -556,7 +566,7 @@ export async function streamKiroChat(
   input: ChatTestInput,
   callbacks: ChatStreamCallbacks,
   signal?: AbortSignal
-): Promise<ChatStreamResult> {
+): Promise<ChatTestResult> {
   const trace: ChatRawAttempt[] = []
   const fail = (e: unknown): ChatTestError => new ChatTestError(errorMessage(e), { attempts: trace })
 
@@ -569,6 +579,7 @@ export async function streamKiroChat(
         input,
         candidate,
         {
+          ...callbacks,
           onDelta: (delta) => {
             started = true
             callbacks.onDelta(delta)
@@ -600,30 +611,19 @@ export async function streamKiroChat(
 export async function streamApiKeyChat(
   apiKey: string,
   region: string,
-  input: {
-    modelId: string
-    message: string
-    additionalModelRequestFields?: Record<string, unknown>
-  },
+  input: ChatTestMessage,
   callbacks: ChatStreamCallbacks,
   signal?: AbortSignal
-): Promise<ChatStreamResult> {
+): Promise<ChatTestResult> {
   if (!apiKey.startsWith('ksk_')) throw new Error(t('kiro.chatApiKeyInvalid'))
-  const chatInput: ChatTestInput = {
-    accountId: 'api-key',
-    accessToken: '',
-    modelId: input.modelId,
-    message: input.message,
-    region,
-    additionalModelRequestFields: input.additionalModelRequestFields
-  }
-  const body = JSON.stringify(buildPayload(chatInput, undefined))
+  const requestBody = buildPayload(input)
+  const body = JSON.stringify(requestBody)
   const url = apiKeyChatEndpoint(region)
   const startedAt = Date.now()
   // API Key 只有一个端点、不带 profileArn，trace 里就这一次
   const trace: ChatRawAttempt[] = []
   const headers = apiKeyHeaders(apiKey)
-  const recorder = new RawRecorder(trace, url, headers)
+  const recorder = new RawRecorder(trace, url, headers, requestBody)
 
   try {
     const res = await httpStream(url, {
@@ -641,7 +641,7 @@ export async function streamApiKeyChat(
       throw new Error(`HTTP ${res.status}: ${raw.slice(0, 300) || t('kiro.noResponseBody')}`)
     }
 
-    const read = await readChatStream(res.body, recorder, startedAt, callbacks.onDelta)
+    const read = await readChatStream(res.body, recorder, startedAt, callbacks)
 
     if (!read.text) {
       throw new Error(
@@ -653,12 +653,9 @@ export async function streamApiKeyChat(
 
     recorder.finish('success')
     return {
+      ...read,
       endpoint: new URL(url).host,
-      text: read.text,
-      firstByteMs: read.firstByteMs,
       totalMs: Date.now() - startedAt,
-      modelId: read.modelId,
-      thinkingChars: read.thinkingChars || undefined,
       raw: { attempts: trace }
     }
   } catch (error) {

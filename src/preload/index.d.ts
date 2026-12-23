@@ -12,6 +12,7 @@ import type {
   AppInfo,
   AppSettings,
   AuthMethod,
+  IdpType,
   BackupScheduleStatus,
   DataBackupSummary,
   BrowserOpenInfo,
@@ -52,6 +53,8 @@ import type {
   RefreshTokenResult,
   RestartIdeResult,
   IpInfo,
+  IpSource,
+  ProxyIpResult,
   MachineIdActionResult,
   MachineIdField,
   MachineIdStatus,
@@ -271,14 +274,20 @@ export interface Api {
   clearUsageHistory: (accountId: string) => Promise<IpcResult<{ cleared: number }>>
 
   listKiroModels: (input: {
-    /** 主进程据此读取刷新凭据，供直连服务端在令牌失效时代为刷新 */
+    /** 已保存的账号：主进程据此读取刷新凭据，供直连服务端在令牌失效时代为刷新 */
     accountId?: string
+    /** 刚验证、尚未保存的新凭据：直接附带刷新凭据，用途同上 */
+    refresh?: { refreshToken: string; clientId?: string; clientSecret?: string; provider?: IdpType }
     accessToken: string
     profileArn?: string
     region?: string
     idp?: string
     authMethod?: AuthMethod
-  }) => Promise<IpcResult<KiroModelInfo[]> & { profileArn?: string }>
+  }) => Promise<IpcResult<KiroModelInfo[]> & {
+    profileArn?: string
+    /** 新凭据查询期间直连服务端代为刷新时回传的新令牌，调用方需写回账号 */
+    renewal?: { accessToken: string; refreshToken: string; expiresAt: number }
+  }>
   chatTest: (requestId: string, input: ChatTestInput) => Promise<ChatTestResponse>
   cancelChatTest: (requestId: string) => Promise<IpcResult>
   onChatChunk: (handler: (payload: ChatTestChunk) => void) => () => void
@@ -361,6 +370,8 @@ export interface Api {
   revealSsoCacheFile: (target: string) => Promise<IpcResult<void>>
   /** 当前出口 IP，走应用代理设置 */
   getIpInfo: () => Promise<IpcResult<IpInfo>>
+  /** 只通过已保存的代理检测指定来源。 */
+  testProxyIp: (source: IpSource) => Promise<IpcResult<ProxyIpResult>>
   /** 测试单个网站的连通性与延迟 */
   testSite: (id: SiteTestId) => Promise<IpcResult<SiteTestResult>>
   /** 出站域名统计：本应用对外请求过的域名（按完整主机名去重） */

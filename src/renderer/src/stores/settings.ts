@@ -11,6 +11,13 @@ import { resolveLanguageSetting, type LanguageCode } from '@shared/i18n'
 import { locale, setLocale } from '@/i18n'
 import { radiusPixels, uiFonts } from '@/utils/appearance'
 
+// 仅关闭边框外的光晕，保留主题的悬停、聚焦和校验边框色。
+const noFocusShadow = {
+  activeShadow: 'none',
+  errorActiveShadow: 'none',
+  warningActiveShadow: 'none'
+}
+
 export const getSettingsStore = singleton(() => {
   const settings = snapshot<AppSettings>({ ...DEFAULT_SETTINGS })
   const appInfo = snapshot<AppInfo | null>(null)
@@ -34,6 +41,13 @@ export const getSettingsStore = singleton(() => {
 
   const themeConfig = derive(() => ({
     algorithm: isDark.value ? theme.darkAlgorithm : theme.defaultAlgorithm,
+    components: {
+      Input: noFocusShadow,
+      InputNumber: noFocusShadow,
+      DatePicker: noFocusShadow,
+      Select: { controlOutlineWidth: 0 },
+      Dropdown: { marginXS: 4, fontSizeSM: 14 }
+    },
     token: {
       colorPrimary: primaryColor.value,
       borderRadius: radiusPixels(radiusMode.value),

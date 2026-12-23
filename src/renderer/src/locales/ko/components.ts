@@ -67,7 +67,7 @@ export default {
   updateInstallFailed: '설치 프로그램을 시작하지 못했습니다',
 
   // 모델 일괄 가져오기 (BatchModelsModalBase)
-  batchModelsTitle: '모델 일괄 가져오기',
+  batchModelsTitle: '사용 가능한 모델 일괄 조회',
   batchConcurrency: '동시 실행 수',
   noModelsReturned: '공식에서 사용 가능한 모델을 반환하지 않았습니다',
   batchModelsRetryFailed: '실패 항목 다시 시도',
@@ -92,7 +92,7 @@ export default {
   batchModelsFilterFail: '가져오기 실패 ({count})',
   batchModelsWaiting: '대기 중',
   batchModelsRunning: '가져오는 중',
-  batchModelsModelCount: '모델 {count}개',
+  availableModelCount: '모델 {count}개',
   batchModelsMoreFormats: '다른 다운로드 형식',
   batchModelsDownloadTxt: 'txt 다운로드 ({count})',
   batchModelsDownloadXlsx: 'xlsx 다운로드 ({count})',
@@ -111,9 +111,13 @@ export default {
   testUnknownReason: '알 수 없는 원인',
   testCopied: '전체 응답을 복사했습니다 (JSON)',
   testPanelTitle: '응답 결과',
+  testThinking: '생각 중',
+  testThinkingDone: '생각 완료',
+  testThinkingInterrupted: '생각 중단됨',
   testViewRaw: '전체 응답 보기',
   testRawTitle: '공식 전체 응답',
   testRequestHeaders: '요청 헤더',
+  testRequestParams: '요청 매개변수',
   testHideAuth: 'Authorization 숨기기',
   testShowAuth: 'Authorization 전체 표시',
   testNoResponseNote:

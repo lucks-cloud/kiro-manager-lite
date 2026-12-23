@@ -76,7 +76,7 @@ export default {
   restoreCount: 'ゴミ箱から復元（{count} 件）',
   batchActions: '一括操作（{count} 件）',
   batchTest: '一括疎通テスト',
-  batchModels: 'モデルを一括取得',
+  batchModels: '利用可能なモデルを一括照会',
   batchNote: 'メモを一括設定',
   batchGroup: 'グループを一括設定',
   removePermanentCount: '完全に削除（{count} 件）',

@@ -114,7 +114,8 @@ async function render(lang, name, mode, layout, settings = {}) {
   const [route, action] = tasks[name]
   keyReads = []
   accountReads = []
-  data = fixture(lang, benchmark ? benchmarkRows : checkDeferred && name === 'home' ? 256 : 28, mode)
+  const largeHome = (checkDeferred || checkImport) && name === 'home'
+  data = fixture(lang, benchmark ? benchmarkRows : largeHome ? 256 : 28, mode)
   Object.assign(data['settings:get'], settings)
   if (checkBatch) {
     const rows = name === 'apikey' ? data['keys:load'].keys : data['accounts:load'].accounts
@@ -133,8 +134,11 @@ async function render(lang, name, mode, layout, settings = {}) {
     table.activeAccountId = data['kiro:get-active-token'] = data['kiro:cli-active'] = null
     for (const row of table.accounts) row.isActive = row.isActiveCli = false
   }
-  if (checkDeferred && name === 'home' && layout === 'top') {
+  if (largeHome && layout === 'top') {
     data['keys:load'].enabled = data['key-gateway:status'].enabled = true
+    data['accounts:load'].accounts[0].modelCount = 3
+    data['accounts:load'].accounts[1].modelCount = 0
+    data['keys:load'].keys[0].modelCount = 3
   }
   if (checkDeferred && name === 'proxy') {
     const total = {requests:41,failed:0,credits:4.1,inputTokens:82,outputTokens:123}
@@ -170,6 +174,12 @@ async function render(lang, name, mode, layout, settings = {}) {
     ]
   }
   if (checkSort) {
+    const table = name === 'account' ? data['accounts:load'] : data['keys:load']
+    table.groups = Array.from({ length: name === 'account' ? 10 : 11 }, (_, i) => ({
+      id: 'group-' + i, name: 'Group ' + i, order: i
+    }))
+    const rows = name === 'account' ? data['accounts:load'].accounts : data['keys:load'].keys
+    for (const [i, count] of [24, 5, 11, 8, 5, 0].entries()) rows[i].modelCount = count
     for (const prefix of ['a', 'key:k']) {
       for (const i of [2, 3, 4]) data['usage:recent'][prefix + i] = { m30: 1, m60: i, h24: [9, 24, 12][i - 2] }
     }
@@ -236,7 +246,7 @@ async function main() {
     (_, finish) => finish({ cancel: true }))
   const preload = fs.readFileSync(path.join(root, 'src/preload/api.ts'), 'utf8')
   for (const channel of new Set([...preload.matchAll(/invoke\('([^']+)'/g)].map(m => m[1]))) {
-    ipcMain.handle(channel, (event, arg) => {
+    ipcMain.handle(channel, (event, arg, ...rest) => {
       if (checkDeferred && ['proxy:state', 'relay:logs', 'log:query'].includes(channel)) {
         snapshotReads++
         const required = {'proxy:state':'proxy:log','relay:logs':'relay:log','log:query':'log:appended'}[channel]
@@ -305,7 +315,7 @@ async function main() {
         return { success:true, revision:partial ? 42 : 41, partial,
           data:Object.fromEntries(visible.map(row => [row.id, stats])) }
       }
-      if (checkRenderer && rendererMocks[channel]) return rendererMocks[channel](arg)
+      if (checkRenderer && rendererMocks[channel]) return rendererMocks[channel](arg, ...rest)
       if (checkRenderer && channel === 'settings:save') {
         return { success: true, data: Object.assign(data['settings:get'], arg) }
       }
@@ -1217,6 +1227,17 @@ async function verifyHover(card, title) {
   await move(1, 1)
 }
 
+async function verifyDropdownSpacing(count) {
+  const rows = 'Array.from(document.querySelectorAll(".ant-dropdown-menu-item")).filter(row => row.offsetWidth)'
+  await until(rows + '.length === ' + count)
+  const gaps = await run(rows + `.map(row => {
+    const icon = row.querySelector(':scope > .ant-dropdown-menu-item-icon')
+    const label = row.querySelector(':scope > .ant-dropdown-menu-title-content')
+    return icon && label ? label.offsetLeft - icon.offsetLeft - icon.offsetWidth : null
+  })`)
+  assert.deepEqual(gaps, Array(count).fill(4), 'Dropdown icon-to-label spacing')
+}
+
 // Exercise the first popup with a real DOM node. A replacement button can
 // look identical but lose keyboard focus or anchor the portal to a comment.
 async function verifyToolbar() {
@@ -1235,7 +1256,7 @@ async function verifyToolbar() {
   const mode = 'document.querySelector(".meta-bar .ant-dropdown-trigger .anticon-appstore").closest("button")'
   const items = 'document.querySelectorAll(".ant-dropdown:not(.ant-dropdown-hidden) .ant-dropdown-menu-item")'
   await run(mode + '.dispatchEvent(new MouseEvent("mouseover",{bubbles:true}))')
-  await until(items + '.length === 3 && ' + items + '[0].offsetWidth')
+  await verifyDropdownSpacing(3)
   assert.ok(await run(mode + '.classList.contains("ant-dropdown-open")'))
   await run(mode + '.dispatchEvent(new MouseEvent("mouseout",{bubbles:true}))')
   // Ant retains the menu DOM and hides it when the transition finishes.
@@ -1245,6 +1266,10 @@ async function verifyToolbar() {
 async function verifySort() {
   for (const name of ['account', 'apikey']) {
     await render('zh-CN', name)
+    if (name === 'account') {
+      assert.equal(await run(selector('.account-card .subscription-tag') + '.textContent'), 'Pro')
+      assert(!await run(selector('.account-card .subscription-tag svg')))
+    }
     await verifyToolbar()
     const button = 'document.querySelector(".anticon-sort-descending").closest("button")'
     await run(button + '.dispatchEvent(new MouseEvent("mouseover",{bubbles:true}))')
@@ -1264,6 +1289,7 @@ async function verifySort() {
     const { x, y } = await run(parent + '.getBoundingClientRect().toJSON()')
     await win.webContents.debugger.sendCommand('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x + 12, y: y + 12 })
     await until('Array.from(document.querySelectorAll(".ant-dropdown-menu-item")).some(el => el.offsetWidth && el.textContent.includes("升序"))')
+    await verifyDropdownSpacing(2)
     await run('Array.from(document.querySelectorAll(".ant-dropdown-menu-item")).find(el => el.offsetWidth && el.textContent.includes("升序")).click()')
     await wait(200)
     const asc = await run('Array.from(document.querySelectorAll(".vg-row"), el => JSON.parse(el.dataset.row).slice(0,-1)).flat()')
@@ -1274,6 +1300,7 @@ async function verifySort() {
       await run(trigger + '.click()')
       await until(selector('.' + panel + '-panel') + '?.offsetWidth')
       if (panel === 'filter') {
+        assert.equal(await run(selector('.filter-panel') + '.offsetWidth'), 720)
         // Both fixtures have exactly one row at two days and six with a
         // 50-credit limit. The account grid also includes a synthetic add tile.
         const prefix = name === 'account' ? 'a' : 'k'
@@ -1282,6 +1309,18 @@ async function verifySort() {
           const field = selector('.filter-panel input[placeholder="max"]', index)
           await typeInto(field, value)
         }
+        const chips = '.filter-panel .model-count-chips .chip'
+        assert.deepEqual(await run('Array.from(document.querySelectorAll("' + chips + '"), el => el.textContent)'),
+          ['5 个(2)', '8 个(1)', '11 个(1)', '24 个(1)'])
+        await click(chips, 0)
+        assert.deepEqual(await run(visible + '.sort()'), [prefix + '1', prefix + '4'])
+        await click(chips, 2)
+        assert.deepEqual(await run(visible + '.sort()'), [prefix + '1', prefix + '2', prefix + '4'])
+        await setMax(1, '50')
+        await until(visible + '.length === 1')
+        assert.deepEqual(await run(visible), [prefix + '2'])
+        await click('.filter-footer button')
+        assert.equal(await run('document.querySelectorAll("' + chips + '.on").length'), 0)
         await setMax(3, '2')
         await until(visible + '.length === 1')
         assert.deepEqual(await run(visible), [prefix + '19'])
@@ -1292,6 +1331,10 @@ async function verifySort() {
         assert.deepEqual(await run(visible), [2, 7, 12, 17, 22, 27].map(i => prefix + i))
         await click('.filter-footer button')
         assert.deepEqual(await run(visible + '.slice(0,' + expected.length + ')'), expected)
+      } else {
+        const columns = await run('getComputedStyle(' + selector('.group-panel .group-grid') + ').gridTemplateColumns.split(" ").length')
+        assert.equal(columns, name === 'account' ? 3 : 4)
+        assert.equal(await run(selector('.group-panel') + '.offsetWidth'), name === 'account' ? 540 : 720)
       }
       await run(trigger + '.click()')
       await until('!' + selector('.' + panel + '-panel') + '?.offsetWidth')
@@ -1412,20 +1455,85 @@ async function verifyImport() {
   const trigger = 'Array.from(document.querySelectorAll(".toolbar button")).find(el => el.innerText.replace(/\\s+/g,"")==="导入")'
   const openAccount = async i => {
     await run(trigger + '.dispatchEvent(new MouseEvent("mouseover",{bubbles:true}))')
+    await verifyDropdownSpacing(2)
     await click('.ant-dropdown-menu-item', i)
+  }
+  const models = count => ({
+    success: true, data: Array.from({ length: count }, (_, i) => ({ modelId: 'example-model-' + i }))
+  })
+  const checkTag = async card => {
+    const tag = card + ' .card-model-count'
+    const modal = '.model-list-modal'
+    const total = 'document.querySelectorAll(".model-list-modal .model-card-grid .card").length'
+    const selected = 'document.querySelectorAll(".card-selection input:checked").length'
+    const label = selector(tag) + '?.textContent.trim()'
+    await until(label + ' === "3 个模型"')
+    const before = await run(selected)
+    await click(tag)
+    await until(total + ' === 4')
+    await until(label + ' === "4 个模型"')
+    assert(!await run(selector('.ant-drawer-open')))
+    await click(modal + ' .ant-modal-footer .ant-btn-primary')
+    await until(total + ' === 5')
+    await click(modal + ' .ant-modal-footer .ant-btn-default')
+    await until('!' + selector(modal))
+    assert.equal(await run(label), '5 个模型')
+    assert.equal(await run(selected), before)
+  }
+  const checkMenuQueries = async (card, channel) => {
+    const legacy = card + ':not(:has(.card-model-count))'
+    const queried = []
+    taskMocks[channel] = input => {
+      queried.push(typeof input === 'string' ? input : input.accountId)
+      return models(queried.length === 1 ? 6 : 7)
+    }
+    const pickMenu = async label => {
+      const item = '[...document.querySelectorAll(".ant-dropdown-menu-item")].find(el => el.offsetWidth && el.innerText.trim() === ' + JSON.stringify(label) + ')'
+      await until(item)
+      await run(item + '.click()')
+    }
+    await run(selector(legacy) + '.dispatchEvent(new MouseEvent("contextmenu",{bubbles:true, clientX:260, clientY:250}))')
+    await pickMenu('查询可用模型')
+    await until('document.querySelectorAll(".model-list-modal .model-card-grid .card").length === 6')
+    await click('.model-list-modal .ant-modal-footer .ant-btn-default')
+    const updated = card + ':has(.card-model-count)'
+    const countLabels = n => '[...document.querySelectorAll(".card-model-count")].filter(el => el.textContent.trim() === "' + n + ' 个模型").length'
+    await until(countLabels(6) + ' === 1')
+    await click(updated + ' .card-selection input')
+    await click(legacy + ' .card-selection input')
+    const batch = 'Array.from(document.querySelectorAll(".app-content button")).find(el => el.innerText.includes("批量操作（2个）"))'
+    await until(batch)
+    await run(batch + '.dispatchEvent(new MouseEvent("mouseover",{bubbles:true}))')
+    await pickMenu('批量查询可用模型')
+    await click('.batch-models-modal-base-dialog .kal-batch-footer .ant-btn-primary')
+    await until(countLabels(7) + ' === 2')
+    assert.equal(queried.length, 3)
+    assert(queried.every(Boolean) && queried[1] !== queried[2])
+    await click('.batch-models-modal-base-dialog .ant-modal-close')
+    await until('!' + selector('.batch-models-modal-base-dialog'))
   }
 
   // Hold one response so filtering during a batch is deterministic.
   const pending = Promise.withResolvers()
   let attempts = 0
+  const validated = []
+  let manual = 3
+  taskMocks['kiro:list-models'] = input => {
+    if (input.accountId) return models(++manual)
+    validated.push(input.accessToken)
+    assert(!input.refreshToken && !input.clientSecret)
+    return models(3)
+  }
   taskMocks['accounts:save'] = () => ({ success: true })
   taskMocks['accounts:verify'] = async input => {
     if (input.refreshToken === 'delay') await pending.promise
     if (input.refreshToken === 'retry' && !attempts++) return { success: false, error: 'Fixture timeout' }
     const base = data['accounts:load'].accounts[0]
-    return { success: true, data: { ...base, ...base.credentials, email: input.refreshToken + '@example.invalid' } }
+    return { success: true, data: { ...base, ...base.credentials, email: input.refreshToken + '@example.invalid',
+      userId: input.refreshToken, accessToken: 'verified-' + input.refreshToken, refreshToken: input.refreshToken } }
   }
   await render('zh-CN', 'account')
+  assert(!await run(selector('.card-model-count')))
   await openAccount(0)
   await until(selector('input[type=file]'))
   const files = [
@@ -1452,6 +1560,16 @@ async function verifyImport() {
   await finish()
   assert.deepEqual(await states(), ['ok', 'ok', 'fail', 'skipped'])
   await close()
+  assert.deepEqual(validated, ['verified-delay', 'verified-retry'])
+  await checkTag('.account-card')
+
+  await openAccount(1)
+  await type(JSON.stringify([{ refreshToken: 'text' }, { refreshToken: 'delay' }]))
+  await start()
+  await finish()
+  assert.deepEqual(await states(), ['ok', 'skipped'])
+  assert.deepEqual(validated, ['verified-delay', 'verified-retry', 'verified-text'])
+  await close()
 
   await openAccount(1)
   await type(JSON.stringify(Array(2000).fill(null)))
@@ -1463,6 +1581,7 @@ async function verifyImport() {
   await filter(3)
   assert.equal(await run(selector('.import-row .index') + '.innerText'), '1')
   await close()
+  await checkMenuQueries('.account-card', 'kiro:list-models')
 
   const calls = []
   const key = 'ksk_import_fixture_abcdefgh12345678'
@@ -1475,9 +1594,17 @@ async function verifyImport() {
   }
   taskMocks['keys:sync-entry'] = id => {
     calls.push(id)
-    return { success: true, data: calls.length === 1 ? { ok: false, error: 'Fixture timeout' } : { ok: true } }
+    const entry = data['keys:load'].keys.find(row => row.id === id)
+    return { success: true, data: calls.length === 1 ? { ok: false, error: 'Fixture timeout' } :
+      { ok: true, entry: { ...entry, lastCheckedAt: Date.now(), modelCount: 3 } } }
+  }
+  let keyCount = 3
+  taskMocks['keys:model-details'] = id => {
+    assert.equal(id, 'new')
+    return models(++keyCount)
   }
   await render('zh-CN', 'apikey')
+  assert(!await run(selector('.card-model-count')))
   await run(trigger + '.click()')
   await type([key, '', 'invalid', key].join('\n'))
   await start()
@@ -1488,8 +1615,32 @@ async function verifyImport() {
   await finish()
   assert.deepEqual(await states(), ['ok', 'fail', 'skipped'])
   assert.deepEqual(calls, ['new', 'new'])
+  await close()
+  await checkTag('.key-card')
+  await checkMenuQueries('.key-card', 'keys:model-details')
+
+  const homeQueries = []
+  const queryHome = id => {
+    homeQueries.push(id)
+    return models(3 + homeQueries.filter(queried => queried === id).length)
+  }
+  taskMocks['kiro:list-models'] = ({ accountId }) => queryHome(accountId)
+  taskMocks['keys:model-details'] = queryHome
+  await render('zh-CN', 'home', undefined, 'top')
+  assert.deepEqual(homeQueries, [])
+  assert.deepEqual(accountReads, ['overview'])
+  assert.deepEqual(keyReads, ['overview'])
+  assert.deepEqual(await run(`Array.from(document.querySelectorAll('.home-card .tag-row'), row => [
+    getComputedStyle(row).gap, row.querySelector('.card-model-count')?.textContent.trim() ?? ''
+  ])`), [['6px', '3 个模型'], ['6px', ''], ['6px', '3 个模型']])
+  await checkTag('.home-card:first-child')
+  assert.deepEqual(accountReads, ['overview', 'rows'])
+  assert.deepEqual(keyReads, ['overview'])
+  await checkTag('.home-card:last-child')
+  assert.deepEqual(keyReads, ['overview', 'rows'])
+  assert.deepEqual(homeQueries, ['a0', 'a0', 'k0', 'k0'])
   assert.deepEqual(errors, [])
-  console.log('File, text and API Key imports passed')
+  console.log('File, text and API Key imports, model tags, context menus, batch queries and reloads passed')
 }
 
 // npm run build && npm run docs:screenshots -- --check-changelog
@@ -1566,6 +1717,10 @@ async function verifyCloud() {
   }
 
   await render('zh-CN', 'setting', undefined, undefined, { cloudEnabled: false })
+  const page = await run('document.body.innerText')
+  assert.match(page, /云端查询可用模型与测活对话/)
+  assert.match(page, /在线登录、凭据校验、日常令牌刷新和用量查询均使用本机网络/)
+  assert.match(page, /外部客户端的对话始终走本机/)
   const pick = '.cloud-controls .ant-select'
   const input = selector('input.cloud-url-input')
   const submit = '.ant-modal-footer .ant-btn-primary'
@@ -1589,6 +1744,13 @@ async function verifyCloud() {
     await typeInto(input, value)
     await wait(100)
   }
+  const checkAddressError = async () => {
+    const error = selector('.ant-modal .ant-form-item-explain-error')
+    await until(error + '?.textContent.includes("正确部署云端中继或直连服务")')
+    const gap = await run(selector(submit) + '.getBoundingClientRect().top - ' +
+      selector('.ant-modal .ant-form-item-explain') + '.getBoundingClientRect().bottom')
+    assert.ok(gap >= 10, 'Cloud address hint too close to the buttons: ' + gap)
+  }
   const openConsent = async (origin, index) => {
     const count = confirmations.length
     const { cloudUrl: previous, cloudEnabled: wasEnabled } = data['settings:get']
@@ -1600,13 +1762,13 @@ async function verifyCloud() {
     await until(consent + '?.offsetWidth')
     assert.equal(await run(selector('.ant-modal-title') + '.textContent.trim()'), '温馨提示')
     const scope = await run(consent + '.innerText')
-    assert.match(scope, /在线登录、添加或导入账号和 API Key、获取模型及应用内测活对话/)
-    assert.match(scope, /外部客户端的对话始终使用本机网络/)
+    assert.match(scope, /仅获取可用模型和应用内测活弹窗的对话/)
+    assert.match(scope, /本机通过校验后，会自动查询可用模型/)
     assert.equal(await run(selector('.cloud-consent strong') + '.textContent'), origin)
     const direct = [mom, bar].includes(origin)
     assert.equal(await run(selector('.cloud-consent .ant-tag') + '.textContent.trim()'), direct ? '直连' : '中继')
     const description = await run(selector('.cloud-mode-description') + '.innerText')
-    assert.match(description, direct ? /AES-256-GCM 会话密钥/ : /双层 TLS/)
+    assert.match(description, direct ? /AES-256-GCM.*可以解密请求/ : /双层 TLS/)
     assert.match(description, /HTTPS/)
     assert.equal(await run(selector(submit) + '.textContent.trim()'), '确认启用')
     assert(await run(selector(submit) + '.classList.contains("ant-btn-dangerous")'))
@@ -1659,7 +1821,7 @@ async function verifyCloud() {
   assert(await run(input + '.disabled'))
   await check(life, false)
   firstAddition.resolve({ success: false, error: 'CLOUD_TEST_FAILED' })
-  await until(selector('.ant-modal .ant-form-item-explain-error') + '?.offsetWidth')
+  await checkAddressError()
   assert.deepEqual(data['settings:get'].cloudCustomUrls, [])
   await click(submit)
   await until('!' + input)
@@ -1711,7 +1873,7 @@ async function verifyCloud() {
   assert(await run(selector(submit) + '.disabled'))
   await set(replacement + '/')
   await click(submit)
-  await until(selector('.ant-modal .ant-form-item-explain-error') + '?.offsetWidth')
+  await checkAddressError()
   assert.deepEqual(data['settings:get'].cloudCustomUrls, [custom])
   await click(submit)
   await until('!' + input)
@@ -1879,36 +2041,111 @@ async function verifyToolTransitions() {
 }
 
 async function verifyChatOutput() {
-  const text = '模型：**demo**\n时区：`UTC`\n\n![alt](https://example.invalid/img) <em>literal</em>'
+  const start = '模型：**demo**\n时区：`UTC`\n\n![alt](https://example.invalid/img) <em>literal</em>'
+  const section = '\n\n### 示例\n\n| 项目 | 数量 |\n| --- | --- |\n| A | 1 |\n| B | 2 |'
+  const text = start + section.repeat(4)
   const area = '.test-output-panel .output-text'
+  const body = selector('.test-output-panel .panel-body')
+  const atBottom = '((el) => el.scrollTop > 0 && el.scrollHeight - el.clientHeight - el.scrollTop < 2)(' + body + ')'
+  const scrollTo = top => run('new Promise(resolve => { const el = ' + body +
+    '; el.addEventListener("scroll", () => resolve(true), { once: true }); el.scrollTop = ' + top + ' })')
+  const thinking = '.test-output-panel .thinking-text'
+  const toggle = '.test-output-panel .thinking-toggle'
+  const thought = '模拟思考片段 A\n模拟思考片段 B'
   const beam = selector('.test-output-panel > .ant-border-beam')
   const beamCount = () => run('document.querySelectorAll(".ant-border-beam").length')
   for (const [name, card, channel] of [['account', 'account', 'kiro'], ['apikey', 'key', 'keys']]) {
     await render('zh-CN', name, 'compact', 'top', { themeMode: name === 'account' ? 'light' : 'dark' })
-    data['keys:models'] = [{ id: 'demo', name: 'Demo' }]
-    let requestId
+    const modelId = 'claude-opus-5.5', modelName = 'Claude Opus 5.5'
+    const effort = { path: ['output_config', 'effort'], options: ['medium', 'high'], default: 'medium' }
+    const content = '  Hello\n<demo>  '
+    data['kiro:list-models'] = [{ modelId, modelName, rate: 2, effort }]
+    data['keys:models'] = [{ id: modelId, name: modelName, rate: 2, effort }]
+    const context = '# Additional Instructions\nCurrent model: ' + modelName + '\nCurrent local date and time: 2026-01-06 00:04:09 GMT+08:00 (Asia/Shanghai)'
+    const requestBody = {
+      conversationState: {
+        history: [
+          { userInputMessage: { origin: 'AI_EDITOR', modelId, content: context } },
+          { assistantResponseMessage: { content: 'understood' } }
+        ],
+        currentMessage: { userInputMessage: { origin: 'AI_EDITOR', modelId, content, userInputMessageContext: {} } }
+      },
+      additionalModelRequestFields: { output_config: { effort: 'medium' } },
+      ...(name === 'account' ? { profileArn: 'profile/demo' } : {})
+    }
+    const requestHeaders = { Authorization: 'Bearer fixture-only-1234' }
+    let requestId, submitted
     const finished = Promise.withResolvers()
-    rendererMocks[channel + ':chat-test'] = async id => {
+    rendererMocks[channel + ':chat-test'] = async (id, input) => {
       requestId = id
+      submitted = input
       await finished.promise
-      const frames = [{ type: 'assistantResponseEvent', payload: text }]
-      const raw = { attempts: [{ url: 'https://example.invalid/', status: 200, headers: {}, frames, outcome: 'success' }] }
-      return { success: true, data: { ...data['kiro:chat-test'], text, raw } }
+      const frames = [
+        { type: 'reasoningContentEvent', payload: { text: thought } },
+        { type: 'assistantResponseEvent', payload: text },
+        { type: 'meteringEvent', payload: { unit: 'credit', usage: data['kiro:chat-test'].credits } }
+      ]
+      const raw = { attempts: [{
+        url: 'https://example.invalid/', requestHeaders, requestBody, status: 200, headers: {}, frames,
+        outcome: 'success', durationMs: 100, truncated: false
+      }] }
+      return { success: true, data: { ...data['kiro:chat-test'], text, thinkingChars: thought.length, raw } }
     }
     await click('.' + card + '-card .action-row .anticon-thunderbolt')
     assert.equal(await beamCount(), 0)
+    await typeInto(selector(modal + ' textarea'), content)
     await click(modal + ' .ant-btn-primary')
     await until(beam + '?.offsetWidth')
     assert.equal(await run(selector(area) + ' == null'), true)
     assert.equal(await run(beam + '.offsetParent === document.querySelector(".test-output-panel")'), true)
     await until(() => !!requestId)
+    assert.equal(submitted.modelId, modelId)
+    assert.equal(submitted.modelName, modelName)
+    assert.equal(submitted.message, content)
+    assert.deepEqual(submitted.additionalModelRequestFields, requestBody.additionalModelRequestFields)
+    assert.ok(!Object.hasOwn(submitted, 'systemPrompt'))
+    const push = chunk => win.webContents.send(channel + ':chat-chunk', { requestId, ...chunk })
+    assert.equal(await run(selector(toggle) + ' == null'), true)
+    push({ kind: 'thinking', delta: thought.slice(0, 7) })
+    await until(selector(thinking) + '?.offsetWidth')
+    assert.equal(await run(selector(toggle) + '.textContent'), '思考中')
+    assert.equal(await run(selector(toggle) + '.getAttribute("aria-expanded")'), 'true')
+    assert.equal(await run(selector(area) + ' == null'), true)
+    push({ kind: 'thinking', delta: thought.slice(7) })
+    await until(selector(thinking) + '?.textContent === ' + JSON.stringify(thought))
+    if (name === 'account') {
+      push({ kind: 'thinkingEnd' })
+      await until(selector(toggle) + '?.textContent === "思考完成"')
+      assert.equal(await run(selector(thinking) + '.hidden'), true)
+    }
     win.webContents.send(channel + ':chat-chunk', { requestId, delta: text.slice(0, 5) })
     await until(selector(area) + '?.offsetWidth')
+    await until(selector(toggle) + '?.getAttribute("aria-expanded") === "false"')
+    assert.equal(await run(selector(toggle) + '.textContent'), '思考完成')
+    assert.equal(await run(selector(area) + '.textContent'), text.slice(0, 5))
     assert.equal(await beamCount(), 1)
-    win.webContents.send(channel + ':chat-chunk', { requestId, delta: text.slice(5) })
+    // 长文本持续跟随，向上翻阅时暂停，滚回底部后恢复。Markdown 表格改变行高后也应保持到底。
+    push({ delta: start.slice(5) + section.repeat(2) })
+    await until(atBottom)
+    await scrollTo('0')
+    push({ delta: section })
+    await until(selector(area) + '.textContent.length === ' + (start.length + 3 * section.length))
+    assert.equal(await run(body + '.scrollTop'), 0)
+    await scrollTo('el.scrollHeight')
+    push({ delta: section })
+    await until(selector(area) + '.textContent.length === ' + text.length + ' && ' + atBottom)
     finished.resolve()
     await until(selector(area + ' strong') + '?.offsetWidth')
+    await until(atBottom)
     assert.equal(await beamCount(), 0)
+    const summary = await run(selector('.test-output-panel + .ant-alert-success') + '.textContent')
+    const label = name === 'account' ? '账号可用' : 'API Key 可用'
+    assert.equal(summary, label + '：积分消耗 0.23 · 首字 804 ms · 总耗时 1186 ms · 共 ' + text.length + ' 字 · 思考 ' + thought.length + ' 字')
+    await click(toggle)
+    assert.equal(await run(selector(thinking) + '.textContent'), thought)
+    assert.equal(await run(selector(thinking) + '.hidden'), false)
+    await click(toggle)
+    assert.equal(await run(selector(thinking) + '.hidden'), true)
     assert.equal(await run(selector(area + ' strong') + '.textContent'), 'demo')
     assert.equal(await run(selector(area + ' code') + '.textContent'), 'UTC')
     assert.ok(await run(selector(area + ' br') + ' != null'))
@@ -1916,7 +2153,20 @@ async function verifyChatOutput() {
     assert.match(await run(selector(area) + '.textContent'), /alt <em>literal<\/em>/)
     await click('.test-output-panel .panel-action')
     await until(selector('.chat-frame-list .raw-text') + '?.offsetWidth')
-    assert.equal(await run(selector('.chat-frame-list .raw-text') + '.textContent'), text)
+    assert.equal(await run(selector('.chat-frame-list .raw-text') + '.textContent'), JSON.stringify({ text: thought }))
+    assert.equal(await run(selector('.chat-frame-list .raw-text', 1) + '.textContent'), text)
+    const sections = await run(`Array.from(document.querySelectorAll('.test-output-panel-dialog .raw-section'))
+      .slice(0, 3).map(el => [el.textContent, el.nextElementSibling.textContent])`)
+    assert.deepEqual(sections.map(([label]) => label), ['请求头', '请求参数', '响应头'])
+    assert.equal(sections[0][1], 'Authorization: Bearer ****1234')
+    assert.equal(sections[1][1], JSON.stringify(requestBody, null, 2))
+    let copied
+    rendererMocks['clipboard:write'] = value => { copied = value; return { success: true } }
+    await click('.test-output-panel-dialog .anticon-copy')
+    await until(() => !!copied)
+    delete rendererMocks['clipboard:write']
+    assert.deepEqual(JSON.parse(copied).attempts[0].requestBody, requestBody)
+    assert.ok(!copied.includes('fixture-only-1234'))
     await click('.test-output-panel-dialog .ant-btn-primary')
 
     // 让请求保持挂起，确认点击停止无需等待主进程返回。
@@ -1924,6 +2174,7 @@ async function verifyChatOutput() {
     rendererMocks[channel + ':chat-test'] = () => pending.promise
     await click(modal + ' .ant-btn-primary')
     await until(beam + '?.offsetWidth')
+    assert.equal(await run(selector(toggle) + ' == null'), true)
     if (name === 'account') {
       await click(modal + ' .ant-btn-dangerous')
       assert.equal(await beamCount(), 0)
@@ -1935,8 +2186,151 @@ async function verifyChatOutput() {
   }
 }
 
+// 用模拟数据让两条刷新通道同时限频，检查窄窗口分行和宽窗口恢复单行。
+async function verifyRefreshControls() {
+  rendererMocks['refresh-log:upsert'] = log => ({ success: true, data: { savedItems: log.success + log.failed } })
+  rendererMocks['accounts:check-status'] = account => ({ success: true, data: account })
+  rendererMocks['keys:sync-entry'] = id => ({
+    success: true, data: { ok: true, entry: data['keys:load'].keys.find(key => key.id === id) }
+  })
+  try {
+    await render('zh-CN', 'account', 'card', 'top', {
+      autoRefreshUsage: true, refreshThrottleEvery: 5, refreshThrottleWaitSeconds: 60,
+      autoRefreshApiKeyUsage: true, apiKeyThrottleEvery: 5, apiKeyThrottleWaitSeconds: 60
+    })
+    await until('document.querySelectorAll(".app-titlebar .throttle").length === 2')
+    for (const width of [933, 1750]) {
+      await win.webContents.debugger.sendCommand('Emulation.setDeviceMetricsOverride', {
+        width, height: 590, deviceScaleFactor: 1, mobile: false
+      })
+      await until('innerWidth === ' + width)
+      const result = await run(`(() => {
+        const bar = document.querySelector('.app-titlebar')
+        const bounds = bar.getBoundingClientRect()
+        const title = bar.querySelector('strong')
+        const tasks = [...bar.querySelectorAll('.refresh-progress')]
+        return {
+          wrapped: bounds.height > 44,
+          titleFits: title.offsetHeight < 2 * parseFloat(getComputedStyle(title).fontSize),
+          contained: [...bar.children].every(el => {
+            const rect = el.getBoundingClientRect()
+            return rect.top >= bounds.top && rect.bottom <= bounds.bottom &&
+              rect.left >= bounds.left && rect.right <= bounds.right
+          }),
+          readable: tasks.length === 2 && tasks.every(task => task.querySelector('.task-bar').offsetWidth > 0 &&
+            task.querySelector('.task-text').getBoundingClientRect().right <
+              task.querySelector('.stop-link').getBoundingClientRect().left)
+        }
+      })()`)
+      assert.deepEqual(result, { wrapped: width === 933, titleFits: true, contained: true, readable: true })
+    }
+    await verifyRefreshInputs()
+  } finally {
+    delete rendererMocks['refresh-log:upsert']
+    delete rendererMocks['accounts:check-status']
+    delete rendererMocks['keys:sync-entry']
+  }
+}
+
+async function verifyRefreshInputs() {
+  await render('zh-CN', 'setting', undefined, 'side', {
+    autoRefresh: true, autoRefreshUsage: true, autoRefreshApiKeyUsage: true
+  })
+  const fields = '.settings-view .ant-card:has(.throttle-fields) input[role="spinbutton"]'
+  const cases = [
+    ['keyRefreshInterval', 12], ['usageRefreshInterval', 23], ['concurrency', 11],
+    ['refreshThrottleEvery', 250], ['refreshThrottleWaitSeconds', 0],
+    ['apiKeyUsageRefreshInterval', 15], ['apiKeyRefreshConcurrency', 8],
+    ['apiKeyThrottleEvery', 420], ['apiKeyThrottleWaitSeconds', 0]
+  ]
+  // 隐藏窗口需要模拟焦点，才能触发真实的失焦保存。
+  await win.webContents.debugger.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true })
+  try {
+    for (const [index, [key, value]] of cases.entries()) {
+      const input = selector(fields, index)
+      const before = data['settings:get'][key]
+      await typeInto(input, '')
+      assert.equal(await run(input + '.value'), '', key)
+      await typeInto(input, value)
+      assert.equal(await run(input + '.value'), String(value), key)
+      assert.equal(data['settings:get'][key], before, key)
+      await run(input + '.blur()')
+      await until(() => data['settings:get'][key] === value)
+    }
+    const concurrency = selector(fields, 2)
+    await typeInto(concurrency, '99')
+    await run(concurrency + '.blur()')
+    await until(() => data['settings:get'].concurrency === 20)
+    assert.equal(await run(concurrency + '.value'), '20')
+  } finally {
+    await win.webContents.debugger.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: false })
+  }
+}
+
+async function verifyProxyTest() {
+  const input = selector('input.proxy-url-input')
+  const save = 'input.proxy-url-input + button'
+  const test = '.proxy-test-button'
+  const dialog = '.proxy-test-modal'
+  const calls = []
+  const slow = Promise.withResolvers()
+  const sources = ['ipinfo.io', 'ipapi.co', 'ip.sb']
+  const address = 'http://127.0.0.1:7890'
+  rendererMocks['settings:test-proxy'] = source => {
+    calls.push(source)
+    if (calls.length === 2) return slow.promise
+    if (calls.length === 3) return { success: true, data: { error: 'http', status: 429 } }
+    return { success: true, data: { source, ip: '203.0.113.42', countryCode: 'US', region: 'California', city: 'San Jose' } }
+  }
+  await render('zh-CN', 'setting', undefined, 'top', { proxyUrl: '', proxyEnabled: false })
+  assert.equal(await run('!!' + selector(test)), false)
+  await typeInto(input, '  ' + address + '  ')
+  assert.equal(await run('!!' + selector(test)), false)
+  const saving = Promise.withResolvers()
+  rendererMocks['settings:save'] = () => saving.promise
+  await click(save)
+  assert.equal(await run('!!' + selector(test)), false)
+  saving.resolve({ success: false, error: 'Save failed' })
+  await until('!' + input + '.disabled')
+  assert.equal(await run(input + '.value.trim()'), address)
+  assert.equal(await run('!!' + selector(test)), false)
+  delete rendererMocks['settings:save']
+  await click(save)
+  assert.equal(data['settings:get'].proxyUrl, address)
+  assert.deepEqual(calls, [])
+  await click(test)
+  await until(selector(dialog + ' .ip-location') + '?.textContent.includes("美国")')
+  assert.deepEqual(calls, sources)
+  assert.equal(await run('document.querySelectorAll(".proxy-test-modal section").length'), 3)
+  assert.equal(await run(selector(dialog + ' section', 1) + '.getAttribute("aria-busy")'), 'true')
+  assert.match(await run(selector(dialog) + '.innerText'), /203\.0\.113\.42[\s\S]*San Jose[\s\S]*HTTP 429/)
+  slow.resolve({ success: true, data: { error: 'timeout' } })
+  await until(selector(dialog) + '.innerText.includes("连接超时")')
+  await click(dialog + ' .ip-source button', 2)
+  assert.deepEqual(calls, [...sources, sources[2]])
+  assert.doesNotMatch(await run(selector(dialog) + '.innerText'), /429/)
+  await click(dialog + ' .ant-modal-footer .ant-btn-primary')
+  assert.deepEqual(calls, [...sources, sources[2], ...sources])
+  assert.equal(data['settings:get'].proxyEnabled, false)
+  await click(dialog + ' .ant-modal-close')
+  await until('!' + selector(dialog))
+  await typeInto(input, 'http://127.0.0.1:8888')
+  await until('!' + selector(test))
+  await typeInto(input, address)
+  await until(selector(test) + '?.offsetWidth')
+  await typeInto(input, '  ')
+  await until('!' + selector(test))
+  await click(save)
+  assert.equal(data['settings:get'].proxyUrl, '')
+  assert.equal(await run('!!' + selector(test)), false)
+  assert.equal(calls.length, 7)
+  delete rendererMocks['settings:test-proxy']
+  console.log('Saved proxy button, disabled switch, independent results, errors, retry and clearing passed')
+}
+
 async function verifyRenderer() {
   await verifyWindowDialogs()
+  await verifyProxyTest()
   await render('zh-CN', 'setting', undefined, 'side', { componentSize: 'default' })
   const choose = async (group, option) => {
     const button = selector('.choice-group', group) + '.querySelectorAll(".choice-card")[' + option + ']'
@@ -2011,6 +2405,7 @@ async function verifyRenderer() {
   await verifyRouteTransitions()
   await verifyChartHover()
   await verifyChatOutput()
+  await verifyRefreshControls()
   assert.deepEqual(errors, [])
-  console.log('Theme, layout, controls, six languages, navigation, tool transitions, credit calculator, chart hover and chat output passed')
+  console.log('Theme, layout, controls, six languages, navigation, tool transitions, credit calculator, chart hover, chat output and refresh controls passed')
 }

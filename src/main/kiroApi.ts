@@ -14,7 +14,6 @@ import {
   qFallbackEndpoint
 } from './kiroEndpoints'
 import { httpRequest } from './net'
-import { importOperation } from './cloud'
 import { DEFAULT_REGION } from '../shared/regions'
 import { normalizeSubscriptionType } from '../shared/subscription'
 import type {
@@ -67,7 +66,6 @@ async function postTokenRefresh(
 ): Promise<TokenRefreshResult> {
   try {
     const res = await httpRequest(url, {
-      cloud: importOperation(),
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...extraHeaders },
       body: JSON.stringify(body)
@@ -136,7 +134,6 @@ async function cborRequest<T>(
   extraHeaders: Record<string, string> = {}
 ): Promise<T> {
   const res = await httpRequest(`${KIRO_PORTAL_BASE}/${operation}`, {
-    cloud: importOperation(),
     method: 'POST',
     headers: {
       accept: 'application/cbor',
@@ -290,12 +287,12 @@ export async function restGetUsageLimits(
   const primary = qEndpoint(region)
   const fallback = qFallbackEndpoint(region)
   const [first, second] = fallbackFirst.has(accessToken) ? [fallback, primary] : [primary, fallback]
-  let res = await httpRequest(`${first}${path}`, { cloud: importOperation(), headers })
+  let res = await httpRequest(`${first}${path}`, { headers })
   let failure = res.ok ? '' : (await res.text()).slice(0, 300)
   // 已明确指出 ARN、账号或令牌错误时，换区域不会修复。普通 403 保留跨区回退。
   if (res.status === 403 && !/profile.?arn|suspend|banned|token (?:has )?expired|expired token/i.test(failure)) {
     console.warn(`[KiroApi] REST getUsageLimits ${first} 403，改用 ${second}`)
-    res = await httpRequest(`${second}${path}`, { cloud: importOperation(), headers })
+    res = await httpRequest(`${second}${path}`, { headers })
     if (res.ok) rememberEndpoint(accessToken, second === fallback)
     else failure = (await res.text()).slice(0, 300)
   } else if (res.ok) {
@@ -353,9 +350,7 @@ export function getApiKeyPortalUsage(apiKey: string): Promise<Record<string, unk
 export type ProfileOperation = 'usage' | 'models' | 'chat' | 'control' | 'proxyChat'
 
 export function profileRoute(operation?: ProfileOperation) {
-  if (operation === 'control' || operation === 'proxyChat') return undefined
-  if (operation === 'models' || operation === 'chat') return operation
-  return importOperation()
+  return operation === 'models' || operation === 'chat' ? operation : undefined
 }
 
 /** 指定用途时保留查询失败原因，切号等可选查询仍允许返回空列表。 */

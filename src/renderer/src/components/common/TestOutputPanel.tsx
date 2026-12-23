@@ -1,9 +1,10 @@
 import { message, Button, Modal, Collapse, Alert, Tooltip, Space, BorderBeam, type BorderBeamItem } from 'antd'
-import { useRef, useState } from 'react'
+import { memo, useId, useLayoutEffect, useRef, useState } from 'react'
+import type { Selector } from '@/state/cell'
 import { useCell, useDerived, useChange, useTaskEffect } from '@/state/hooks'
 import { observer } from 'mobx-react-lite'
 import './TestOutputPanel.css'
-import { CopyOutlined, FileSearchOutlined } from '@ant-design/icons'
+import { CopyOutlined, FileSearchOutlined, RightOutlined } from '@ant-design/icons'
 import ChatAttemptHeader from './ChatAttemptHeader'
 import ChatFrameList, { type FrameView } from './ChatFrameList'
 import ChatAttemptList from './ChatAttemptList'
@@ -23,9 +24,9 @@ const streamBeam: BorderBeamItem[] = [
 
 type Props = {
   /** 已收到的回复文本 */
-  output: {
-    readonly value: string
-  }
+  output: Selector<string>
+  thinking: Selector<string>
+  thinkingDone: boolean
   running: boolean
 
   /** 还没有回复文本时显示的灰色提示 */
@@ -34,6 +35,82 @@ type Props = {
   /** 全部尝试的原始返回；没有（还没测、或在发请求前就失败了）时不显示按钮 */
   raw?: ChatRawTrace | null
 }
+
+type ThinkingStatus = 'active' | 'complete' | 'interrupted'
+
+function nearBottom(viewport: HTMLElement): boolean {
+  return viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight < 12
+}
+
+// 只在正文换行或 Markdown 排版改变尺寸时跟随，用户向上翻阅时保留阅读位置。
+function followResponse(content: HTMLDivElement | null) {
+  const viewport = content?.parentElement
+  if (!content || !viewport) return
+  let following = true
+  const onScroll = () => {
+    following = nearBottom(viewport)
+  }
+  const resize = new ResizeObserver(() => {
+    if (following) viewport.scrollTop = viewport.scrollHeight
+  })
+  viewport.addEventListener('scroll', onScroll)
+  resize.observe(content)
+  return () => {
+    resize.disconnect()
+    viewport.removeEventListener('scroll', onScroll)
+  }
+}
+
+const ThinkingBlock = observer(function ThinkingBlock({
+  thinking, status
+}: Pick<Props, 'thinking'> & { status: ThinkingStatus }) {
+  const active = status === 'active'
+  const [expanded, setExpanded] = useState(active)
+  const id = useId()
+  const viewport = useRef<HTMLDivElement>(null)
+  const follow = useRef(true)
+  useChange(active, (value) => setExpanded(value))
+  const text = expanded ? thinking.value : ''
+  useLayoutEffect(() => {
+    const el = viewport.current
+    if (el && active && expanded && follow.current) el.scrollTop = el.scrollHeight
+  }, [active, expanded, text])
+
+  return (
+    <div className="thinking-block">
+      <button
+        type="button"
+        className="thinking-toggle"
+        aria-expanded={expanded}
+        aria-controls={id}
+        onClick={() => {
+          follow.current = true
+          setExpanded(!expanded)
+        }}
+      >
+        <RightOutlined aria-hidden />
+        <span aria-live="polite">
+          {active ? t('components.testThinking') : status === 'complete'
+            ? t('components.testThinkingDone')
+            : t('components.testThinkingInterrupted')}
+        </span>
+      </button>
+      <div
+        ref={viewport}
+        id={id}
+        className="thinking-text"
+        data-streaming={active || undefined}
+        hidden={!expanded}
+        onScroll={({ currentTarget: el }) => {
+          follow.current = nearBottom(el)
+        }}
+      >
+        {text}
+        {active && expanded ? <span className="cursor" /> : null}
+      </div>
+    </div>
+  )
+})
 
 // 流式接收时只更新文本节点，结束后对整段回复排版一次。
 const OutputText = observer(function OutputText({ output, running }: Pick<Props, 'output' | 'running'>) {
@@ -55,9 +132,10 @@ const OutputText = observer(function OutputText({ output, running }: Pick<Props,
     }
   }, [finished])
 
-  if (rendered?.source !== finished) return <div className="output-text">{text}</div>
+  if (rendered?.source !== finished) return <div ref={followResponse} className="output-text">{text}</div>
   return (
     <div
+      ref={followResponse}
       className="output-text markdown"
       onClick={handleMarkdownClick}
       onAuxClick={(event) => {
@@ -68,12 +146,18 @@ const OutputText = observer(function OutputText({ output, running }: Pick<Props,
   )
 })
 
+// 由折叠面板在首次展开时格式化，切换事件帧或凭据显示时复用。
+const RequestBody = memo(function RequestBody({ body }: { body: ChatRawAttempt['requestBody'] }) {
+  return <pre className="raw-pre mono">{JSON.stringify(body, null, 2)}</pre>
+})
+
 export default observer(function TestOutputPanel(props: Props) {
   const open = useCell(false)
   /** 事件帧的查看方式：精简（折叠文本帧）/ 逐帧列表 / 整段 JSON */
   const view = useCell<FrameView>('brief')
   const attempts = useDerived<ChatRawAttempt[]>(() => props.raw?.attempts ?? [], [props.raw])
   const hasOutput = useDerived(() => !!props.output.value, [props.output])
+  const hasThinking = useDerived(() => !!props.thinking.value.trimStart(), [props.thinking])
   /** 没出字就结束了（失败、中止）：正文位置直接列每一次请求的结果，它本身就是这次测活的响应 */
   const showAttempts = useDerived(
     () => !props.running && !hasOutput.value && attempts.value.length > 0,
@@ -210,14 +294,20 @@ export default observer(function TestOutputPanel(props: Props) {
             ) : null}
           </div>
           <div className="panel-body">
+            {hasThinking.value ? (
+              <ThinkingBlock
+                thinking={props.thinking}
+                status={props.thinkingDone || hasOutput.value ? 'complete' : props.running ? 'active' : 'interrupted'}
+              />
+            ) : null}
             {hasOutput.value ? (
               <OutputText output={props.output} running={props.running} />
             ) : showAttempts.value ? (
               <ChatAttemptList attempts={attempts.value} onSelect={showAttempt} />
-            ) : (
+            ) : !hasThinking.value ? (
               <div className="muted">{props.hint}</div>
-            )}
-            {props.running ? <span className="cursor" /> : null}
+            ) : null}
+            {props.running && (!hasThinking.value || hasOutput.value) ? <span className="cursor" /> : null}
           </div>
         </div>
       </BorderBeam>
@@ -290,6 +380,8 @@ export default observer(function TestOutputPanel(props: Props) {
                           ))
                         : t('components.parenNone')}
                     </div>
+                    <div className="raw-section">{t('components.testRequestParams')}</div>
+                    <RequestBody body={attempt.requestBody} />
                     {!attempt.status ? (
                       <div className="muted raw-note">{t('components.testNoResponseNote')}</div>
                     ) : (

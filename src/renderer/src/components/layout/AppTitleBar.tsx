@@ -96,14 +96,13 @@ export default observer(function AppTitleBar() {
     <header className="app-titlebar">
       <strong>{title.value}</strong>
       {hasProgress.value ? <RefreshProgress /> : null}
-      <span className="toolbar-spacer" />
       {showIdeStatus.value ? (
-        <>
+        <div className="app-titlebar-status">
           {activeLabel.value ? (
             <Tag
               color="green"
               title={t('app.viewAccountDetail')}
-              style={{ margin: '0', cursor: 'pointer' }}
+              style={{ cursor: 'pointer' }}
               onClick={() => {
                 openActiveDetail(accountsStore.activeAccount)
               }}
@@ -114,7 +113,7 @@ export default observer(function AppTitleBar() {
               })}
             </Tag>
           ) : (
-            <Tag style={{ margin: '0' }}>
+            <Tag>
               <ExclamationCircleOutlined /> {t('app.ideNoMatch')}
             </Tag>
           )}
@@ -122,7 +121,7 @@ export default observer(function AppTitleBar() {
             <Tag
               color="blue"
               title={t('app.viewAccountDetail')}
-              style={{ margin: '0', cursor: 'pointer' }}
+              style={{ cursor: 'pointer' }}
               onClick={() => {
                 openActiveDetail(accountsStore.activeAccountCli)
               }}
@@ -133,59 +132,59 @@ export default observer(function AppTitleBar() {
               })}
             </Tag>
           ) : (
-            <Tag style={{ margin: '0' }}>
+            <Tag>
               <ExclamationCircleOutlined /> {t('app.cliNoMatch')}
             </Tag>
           )}
           <Button size="small" loading={detecting.value} onClick={() => detectActiveAccounts()}>
             {t('app.redetect')}
           </Button>
-        </>
+        </div>
       ) : null}
       {showApiKeyStatus.value ? (
-        <>
+        <div className="app-titlebar-status">
           {effectiveKeyLabel.value ? (
-            <Tag color="green" style={{ margin: '0' }}>
+            <Tag color="green" title={effectiveKeyLabel.value}>
               <CheckCircleFilled />{' '}
               {t('app.currentApiKey', {
                 key: effectiveKeyLabel.value
               })}
             </Tag>
           ) : !gatewayStatusLoaded.value ? (
-            <Tag style={{ margin: '0' }}>
+            <Tag>
               <ExclamationCircleOutlined /> {t('app.gatewayDetecting')}
             </Tag>
           ) : gatewayOwnsIde.value && selectedKeyLabel.value ? (
-            <Tag color="gold" style={{ margin: '0' }}>
+            <Tag color="gold" title={selectedKeyLabel.value}>
               <ExclamationCircleOutlined />{' '}
               {t('app.currentApiKeyPending', {
                 key: selectedKeyLabel.value
               })}
             </Tag>
           ) : gatewayOwnsIde.value ? (
-            <Tag color="gold" style={{ margin: '0' }}>
+            <Tag color="gold">
               <ExclamationCircleOutlined /> {t('app.gatewayNoKey')}
             </Tag>
           ) : gatewayEnabled.value && selectedKeyLabel.value ? (
-            <Tag color="orange" style={{ margin: '0' }}>
+            <Tag color="orange" title={selectedKeyLabel.value}>
               <ExclamationCircleOutlined />{' '}
               {t('app.selectedKeyTakeoverError', {
                 key: selectedKeyLabel.value
               })}
             </Tag>
           ) : gatewayEnabled.value ? (
-            <Tag color="orange" style={{ margin: '0' }}>
+            <Tag color="orange">
               <ExclamationCircleOutlined /> {t('app.gatewayNotTakenOver')}
             </Tag>
           ) : (
-            <Tag style={{ margin: '0' }}>
+            <Tag>
               <ExclamationCircleOutlined /> {t('app.gatewayOff')}
             </Tag>
           )}
           <Button size="small" loading={keysStore.detecting} onClick={() => detectCurrentApiKey()}>
             {t('app.redetect')}
           </Button>
-        </>
+        </div>
       ) : null}
       {refreshLog.detailId ? <RefreshTaskDetailModal /> : null}
     </header>

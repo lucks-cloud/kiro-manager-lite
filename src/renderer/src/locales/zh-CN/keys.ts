@@ -81,7 +81,7 @@ export default {
   restoreCount: '移出回收站（{count}个）',
   batchActions: '批量操作（{count}个）',
   batchTest: '批量测活',
-  batchModels: '批量获取模型',
+  batchModels: '批量查询可用模型',
   batchNote: '批量设置备注',
   batchGroup: '批量设置分组',
   removePermanentCount: '彻底删除（{count}个）',

@@ -142,16 +142,11 @@
     white-space: nowrap;
   }
 
-  /* 订阅标签是个入口，给出可点的手感；其余标签保持纯展示 */
+  /* 订阅入口 */
   .subscription-tag {
     display: inline-flex;
     cursor: pointer;
     transition: filter 0.15s;
-  }
-
-  .subscription-hint {
-    margin-left: 2px;
-    font-size: 12px;
   }
 
   .subscription-tag:hover {

@@ -1,6 +1,5 @@
 import type { KeyChanges, KeyEditResult } from '../shared/rowChanges'
 // API Key 管理与网关编排层
-import { withCloudImport } from './cloud'
 import { assertIdeFree } from './kiroIde'
 import { randomUUID } from 'crypto'
 import {
@@ -35,6 +34,7 @@ import { releasePorts } from './localPorts'
 import { log } from './logger'
 import { t } from './i18n'
 import { errorMessage } from '../shared/errors'
+import { isRegionLabel } from '../shared/regions'
 import { groupIdsOf, isTrashed, withGroupIds, type Groupable } from '../shared/itemGroups'
 import type {
   AccountGroup,
@@ -103,7 +103,7 @@ function region(): string {
 function normalizeRegion(value: unknown, fallback: string): string {
   const next = String(value ?? '').trim()
   if (!next) return fallback
-  if (next.length > 63 || !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(next)) {
+  if (!isRegionLabel(next)) {
     throw new Error(t('service.regionInvalid'))
   }
   return next
@@ -561,16 +561,26 @@ function keyEntry(id: string): KeyEntry {
   return entry
 }
 
+function assertCurrentKey(source: KeyEntry): KeyEntry {
+  const current = viewKeyEntry(source.id)
+  if (current?.key !== source.key || current.region !== source.region) throw new Error(t('service.apiKeyReplaced'))
+  return current
+}
+
 /** 测活选择器与模型详情使用同一份模型信息。只有自动打开弹窗时允许使用近期结果。 */
 export async function listKeyModels(id: string, useRecent = false): Promise<KeyModelInfo[]> {
-  const entry = keyEntry(id)
-  const models = await listApiKeyModels(entry.key, entry.region, useRecent)
+  const models = await listKeyModelDetails(id, useRecent)
   return models.map(({ modelId, modelName, rate, effort }) => ({ id: modelId, name: modelName, rate, effort }))
 }
 
-export async function listKeyModelDetails(id: string): Promise<KiroModelInfo[]> {
+export async function listKeyModelDetails(id: string, useRecent = false): Promise<KiroModelInfo[]> {
   const entry = keyEntry(id)
-  return listApiKeyModels(entry.key, entry.region)
+  const models = await listApiKeyModels(entry.key, entry.region, useRecent)
+  const current = assertCurrentKey(entry)
+  if (current.modelCount !== models.length) {
+    updateKeyEntry(id, row => { row.modelCount = models.length })
+  }
+  return models
 }
 
 /**
@@ -589,17 +599,24 @@ const queryKeyUsage = sharePendingQueries<void>()
 
 async function refreshEntry(id: string, importing: boolean): Promise<void> {
   const source = keyEntry(id)
-  // 同一轮只拉取、写入和记账一次。导入和本地刷新走不同路径，切换用量接口后也要独立查询。
-  const request = keyRequestId(source.key, source.region, id, importing, getKeyUsageApiType())
-  return queryKeyUsage(request, () => performKeySync(source, importing))
+  // 导入验证与普通刷新共享同一次本机用量查询，只有导入成功才继续查询模型。
+  const request = keyRequestId(source.key, source.region, id, getKeyUsageApiType())
+  await queryKeyUsage(request, () => performKeySync(source))
+  if (!importing) return
+  assertCurrentKey(source)
+  // 模型服务不可用不影响凭据验证结果，用户可从卡片重新查询。
+  try {
+    await listKeyModelDetails(id)
+  } catch {
+    assertCurrentKey(source)
+  }
 }
 
-async function performKeySync(source: KeyEntry, importing: boolean): Promise<void> {
+async function performKeySync(source: KeyEntry): Promise<void> {
   const { id } = source
   let info: Awaited<ReturnType<typeof fetchAccountInfo>>
   try {
-    const loadInfo = () => fetchAccountInfo(source.region, source.key)
-    info = await (importing ? withCloudImport(loadInfo) : loadInfo())
+    info = await fetchAccountInfo(source.region, source.key)
   } catch (error) {
     updateKeyEntry(id, current => {
       if (current.key !== source.key || current.region !== source.region) return false

@@ -67,7 +67,7 @@ export default {
   updateInstallFailed: 'Failed to start the installer',
 
   // Bulk fetch models (BatchModelsModalBase)
-  batchModelsTitle: 'Bulk fetch models',
+  batchModelsTitle: 'Check available models in bulk',
   batchConcurrency: 'Concurrency',
   noModelsReturned: 'Kiro returned no available models',
   batchModelsRetryFailed: 'Retry failed',
@@ -92,7 +92,7 @@ export default {
   batchModelsFilterFail: 'Failed ({count})',
   batchModelsWaiting: 'Waiting',
   batchModelsRunning: 'Fetching',
-  batchModelsModelCount: '{count} models',
+  availableModelCount: '{count} models',
   batchModelsMoreFormats: 'More download formats',
   batchModelsDownloadTxt: 'Download txt ({count})',
   batchModelsDownloadXlsx: 'Download xlsx ({count})',
@@ -111,9 +111,13 @@ export default {
   testUnknownReason: 'Unknown reason',
   testCopied: 'Full response copied (JSON)',
   testPanelTitle: 'Response',
+  testThinking: 'Thinking',
+  testThinkingDone: 'Thought complete',
+  testThinkingInterrupted: 'Thinking interrupted',
   testViewRaw: 'View full response',
   testRawTitle: 'Full response from Kiro',
   testRequestHeaders: 'Request headers',
+  testRequestParams: 'Request parameters',
   testHideAuth: 'Hide Authorization',
   testShowAuth: 'Show full Authorization',
   testNoResponseNote:

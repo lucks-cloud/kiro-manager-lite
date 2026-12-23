@@ -14,8 +14,8 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.0.56-6c5ce7" alt="version">
-  <img src="https://img.shields.io/badge/updated-2026--12--20-2f9e44" alt="updated">
+  <img src="https://img.shields.io/badge/version-1.0.58-6c5ce7" alt="version">
+  <img src="https://img.shields.io/badge/updated-2026--12--22-2f9e44" alt="updated">
   <img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="license">
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey" alt="platform">
   <img src="https://img.shields.io/badge/React-19.3.1-149ECA" alt="React 19.3.1">
@@ -47,7 +47,7 @@
 **追加と一覧**
 
 - 5 つの追加方法：Google / GitHub のソーシャルログイン、AWS Builder ID のデバイスコード、Enterprise IAM Identity Center SSO、OIDC 認証情報、このマシンでログイン済みの Kiro 認証情報の読み込み
-- 検索、ステータス / サブスクリプション / ログイン方法 / クレジット使用率 / 総クレジット / 残りクレジット / インポート日時の範囲（秒単位まで指定可能）での絞り込み、並べ替え、複数選択と一括操作に対応します。千件を超えるアカウントでも仮想リストで快適に動作します
+- 検索、ステータス / モデル数 / サブスクリプション / ログイン方法 / クレジット使用率 / 総クレジット / 残りクレジット / インポート日時の範囲（秒単位まで指定可能）での絞り込み、並べ替え、複数選択と一括操作に対応します。千件を超えるアカウントでも仮想リストで快適に動作します
 - カスタムグループ：作成 / 名前変更 / 削除、長押しドラッグでの並べ替え、グループ（「未分類」を含む）による複数選択の絞り込みに対応します。選択したアカウントを一括でグループに追加したり、グループから外したりでき、カードにはグループタグが直接表示されます
 - カードにはメールアドレス、ニックネーム、メモ、サブスクリプションプラン、クレジット使用率、Token の残り時間を表示します。メモは自由に入力でき、用途や入手元の目印に使えます
 - 3 つの表示形式を切り替えられ、選択は保存されます：カード、コンパクトカード（上限の内訳を折りたたむ）、リスト（1 行に 1 件の横長表示で、1 画面に数十件を表示可能）
@@ -88,7 +88,7 @@
 
 ### 🔑 API Key 管理
 
-- 個別追加、一括インポート、検索、サブスクリプション / ステータス / 使用量 / 総クレジット / 残りクレジット / リセット日時 / インポート日時の範囲での絞り込み、並べ替え、エクスポート、一括削除に対応します
+- 個別追加、一括インポート、検索、サブスクリプション / ステータス / モデル数 / 使用量 / 総クレジット / 残りクレジット / リセット日時 / インポート日時の範囲での絞り込み、並べ替え、エクスポート、一括削除に対応します
 - アカウント一覧と共通のカスタムグループ：作成 / 名前変更 / 削除、長押しドラッグでの並べ替え、グループによる複数選択の絞り込み、グループの一括設定に対応し、カードにグループタグを表示します
 - 同じくカード、コンパクトカード、リストの 3 つの表示形式を切り替えられ、選択は保存されます
 - Key ごとに個別のリージョンを紐付け、サブスクリプションプラン、登録メールアドレス、User ID、上限、リセット日時、異常の原因を表示します
@@ -192,9 +192,9 @@
   「初期化」はすべてのデータを消去し、変更した外部の設定を元に戻して、初めてインストールしたときと同じ状態にします。定期バックアップは既定でオンで、30 分ごとに自動でバックアップし、最新の 3 件を保持します。周期と保持数は変更できます
 - アカウントの更新では使用量 API を REST / CBOR から切り替えられます。API Key の更新では管理 API（既定）/ REST / CBOR を切り替えられ、REST、CBOR が拒否された場合は自動で管理 API に戻ります
 - **ネットワークプロキシ**：http / https / socks5 / socks5h に対応し、ユーザー名とパスワードも指定できます。保存するとすぐに反映されます。どのリクエストがプロキシを経由し、どれが直接接続になるかはカード内で説明しています
-- **クラウド経由のログイン・インポート・モデル取得・チャット**は初期設定で有効で、最初の公式アドレスを使用します。2 つの伝送形態があります。[中継](../../cloud-services/relay/README.md)と[直結](../../cloud-services/direct/README.md)があり、どちらも暗号化通信です。中継は二重の TLS、直結はサーバーの公開鍵で AES-256-GCM のセッション鍵を確立し、いずれも HTTPS を経由します。「公式」の接続先には中継と直結の両方があり、接続先の一覧にそれぞれのモードが表示されます。
-- 中継サーバーは暗号化されたデータのみを転送します。直結サーバーはリクエストを復号するため、リクエストに含まれるトークン、API キー、テスト時の会話内容を読み取れます。
-- オンラインログイン、アカウントと API Key の追加・インポート時の検証、モデル取得、アプリ内の疎通テスト用チャットをクラウド経由で行えます。独自にデプロイする手順は[クラウド転送の説明](../../cloud-services/README.md)をご覧ください。
+- **クラウド経由の利用可能モデルの照会と疎通テスト用チャット**は初期設定で有効で、最初の公式アドレスを使用します。2 つの伝送形態があります。[中継](../../cloud-services/relay/README.md)と[直結](../../cloud-services/direct/README.md)があり、どちらも暗号化通信です。中継は二重の TLS、直結はサーバーの公開鍵で AES-256-GCM のセッション鍵を確立し、いずれも HTTPS を経由します。「公式」の接続先には中継と直結の両方があり、接続先の一覧にそれぞれのモードが表示されます。
+- オンラインログイン、追加・インポート時の認証情報の検証、トークンの更新、使用量の照会にはローカルネットワークを使用します。クラウド経由で行うのはモデルの取得とアプリ内の疎通テスト用チャットのみです。独自にデプロイする手順は[クラウド転送の説明](../../cloud-services/README.md)をご覧ください。
+- 追加・インポートしたアカウントと API Key は、検証に成功すると利用可能なモデルを取得します。クラウドが有効な場合、初回の自動取得でも公式の接続先に接続できないときは、別の公式アドレスを試します。その際、中継から直結に切り替わることがあります。カスタムアドレスを選択した場合は、そのアドレスのみを使用します。カードのモデル数をクリックして一覧を表示・更新できます。既存の項目は、個別または一括での取得に成功するとモデル数が表示されます。
 - **ローカルプロキシ → パラメータ → モデルを更新** はクラウド設定に従います。ローカルプロキシや API Key ゲートウェイを利用するエージェント、デスクトップアプリ、Kiro IDE のチャットには常に端末のネットワークを使用します。再試行やアカウントの切り替えでもクラウドには転送しません。
 - カスタム接続先を追加すると、その接続先の `/v1/mode` を照会して中継か直結かを判定し、伝送方式を選びます。接続先を変更すると再度確認が必要です。
 - ゲートウェイのポート、およびデータ、バックアップ、ログの各フォルダをすばやく開く操作
@@ -213,14 +213,14 @@
 
 <p align="center">
   <a href="https://github.com/lucks-cloud/kiro-manager-lite/releases/latest">
-    <img src="https://img.shields.io/badge/⬇%20最新版をダウンロード-v1.0.56-6c5ce7?style=for-the-badge" alt="最新版をダウンロード">
+    <img src="https://img.shields.io/badge/⬇%20最新版をダウンロード-v1.0.58-6c5ce7?style=for-the-badge" alt="最新版をダウンロード">
   </a>
   <a href="https://github.com/lucks-cloud/kiro-manager-lite/releases">
     <img src="https://img.shields.io/badge/すべてのバージョン-Releases-24292f?style=for-the-badge&logo=github" alt="すべてのバージョン">
   </a>
 </p>
 
-**最新バージョン：v1.0.56**（2026-12-20） · 変更点の詳細は [CHANGELOG.md](../../CHANGELOG.md)（中国語）をご覧ください
+**最新バージョン：v1.0.58**（2026-12-22） · 変更点の詳細は [CHANGELOG.md](../../CHANGELOG.md)（中国語）をご覧ください
 
 ### インストーラーの選び方
 
@@ -228,10 +228,10 @@
 
 | プラットフォーム | ファイル | 対象デバイス | クイックダウンロード |
 | --- | --- | --- | --- |
-| macOS (Apple Silicon) | `*-mac-arm64.pkg`（推奨）または `*-mac-arm64.dmg` | Apple M シリーズチップ | [.pkg インストーラー（推奨）](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.56/kiro-account-lite-1.0.56-mac-arm64.pkg) · [.dmg イメージ](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.56/kiro-account-lite-1.0.56-mac-arm64.dmg) |
-| macOS (Intel) | `*-mac-x64.pkg`（推奨）または `*-mac-x64.dmg` | Intel チップ | [.pkg インストーラー（推奨）](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.56/kiro-account-lite-1.0.56-mac-x64.pkg) · [.dmg イメージ](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.56/kiro-account-lite-1.0.56-mac-x64.dmg) |
-| Windows | `*-win-x64-setup.exe` | 64 ビット Windows | [.exe インストーラー](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.56/kiro-account-lite-1.0.56-win-x64-setup.exe) |
-| Linux | `*-linux-x86_64.AppImage` | 64 ビット x86 Linux | [.AppImage](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.56/kiro-account-lite-1.0.56-linux-x86_64.AppImage) |
+| macOS (Apple Silicon) | `*-mac-arm64.pkg`（推奨）または `*-mac-arm64.dmg` | Apple M シリーズチップ | [.pkg インストーラー（推奨）](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-mac-arm64.pkg) · [.dmg イメージ](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-mac-arm64.dmg) |
+| macOS (Intel) | `*-mac-x64.pkg`（推奨）または `*-mac-x64.dmg` | Intel チップ | [.pkg インストーラー（推奨）](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-mac-x64.pkg) · [.dmg イメージ](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-mac-x64.dmg) |
+| Windows | `*-win-x64-setup.exe` | 64 ビット Windows | [.exe インストーラー](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-win-x64-setup.exe) |
+| Linux | `*-linux-x86_64.AppImage` | 64 ビット x86 Linux | [.AppImage](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-linux-x86_64.AppImage) |
 
 Mac のチップがわからない場合は、**Apple メニュー → この Mac について** を開き、「チップ」の欄を確認してください。
 
@@ -544,7 +544,7 @@ src/
 
 ## 🔖 更新履歴
 
-各バージョンの変更履歴は [CHANGELOG.md](../../CHANGELOG.md)（中国語）をご覧ください。現在のバージョンは v1.0.56、最終更新日は 2026-12-20 です。
+各バージョンの変更履歴は [CHANGELOG.md](../../CHANGELOG.md)（中国語）をご覧ください。現在のバージョンは v1.0.58、最終更新日は 2026-12-22 です。
 
 ---
 

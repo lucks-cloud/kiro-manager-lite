@@ -5,6 +5,7 @@ import clsx from 'clsx'
 import './NetworkCheckCard.css'
 import { CopyOutlined, ReloadOutlined, WifiOutlined } from '@ant-design/icons'
 import { copyText } from '@/utils/ui'
+import { ipLocation } from '@/utils/ipLocation'
 import githubSvg from '@/assets/sites/github.svg?raw'
 import googleSvg from '@/assets/sites/google.svg?raw'
 import youtubeSvg from '@/assets/sites/youtube.svg?raw'
@@ -77,18 +78,7 @@ export default observer(function NetworkCheckCard() {
     }
   }
 
-  /** 国家代码转旗帜 emoji：两个字母各自映射到区域指示符 */
-  function flagOf(code?: string): string {
-    if (!code || !/^[a-z]{2}$/i.test(code)) return ''
-    return String.fromCodePoint(...[...code.toUpperCase()].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65))
-  }
-  const location = useDerived(() => {
-    const info = ip.value
-    if (!info) return ''
-    const parts = [info.country || info.countryCode, info.region, info.city].filter(Boolean)
-    // 城市与省份同名（如新加坡、香港）时去重
-    return [...new Set(parts)].join(' · ')
-  })
+  const location = useDerived(() => ip.value && ipLocation(ip.value))
 
   // 网站测试
   const results = useFormState<Partial<Record<SiteTestId, SiteTestResult>>>({})
@@ -175,12 +165,12 @@ export default observer(function NetworkCheckCard() {
         ) : ip.value ? (
           <div>
             <div className="ip-main">
-              <span className="ip-flag">{flagOf(ip.value.countryCode)}</span>
+              <span className="ip-flag">{location.value?.flag}</span>
               <span className="ip-addr mono">{ip.value.ip}</span>
               <Button type="link" size="small" icon={<CopyOutlined />} onClick={() => copyIp()} />
             </div>
             <div className="ip-meta">
-              {location.value ? <span>{location.value}</span> : null}
+              {location.value?.text ? <span>{location.value.text}</span> : null}
               {ip.value.org ? <span>{ip.value.org}</span> : null}
               {ip.value.timezone ? <span>{ip.value.timezone}</span> : null}
               <span className="muted">

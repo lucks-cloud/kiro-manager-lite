@@ -68,6 +68,7 @@ const agentCache = new Map<string, Dispatcher | null>()
 /**
  * 规范化代理 URL，容错常见的手写格式：
  *   127.0.0.1:7890        → http://127.0.0.1:7890
+ *   localhost:7890        → http://localhost:7890
  *   http:127.0.0.1:7890   → http://127.0.0.1:7890
  *   http:/127.0.0.1:7890  → http://127.0.0.1:7890
  *   socks5h://host:1080   → socks5://host:1080
@@ -78,8 +79,8 @@ function normalizeProxyUrl(url: string): string {
   let full: string
   if (/^[a-z][a-z0-9+\-.]*:\/\//i.test(trimmed)) full = trimmed
   else {
-    const m = trimmed.match(/^([a-z][a-z0-9+\-.]*):(\/*)(.+)$/i)
-    full = m ? `${m[1]}://${m[3]}` : `http://${trimmed}`
+    const m = trimmed.match(/^(https?|socks5h?|socks):\/*(.+)$/i)
+    full = m ? `${m[1]}://${m[2]}` : `http://${trimmed}`
   }
   /*
    * socks5h 的含义是「域名交给代理解析」。undici 的 SOCKS5 实现本来就这样做：
@@ -130,6 +131,18 @@ function agentFor(target: string): Dispatcher | undefined {
     agentCache.set(target, null)
     return undefined
   }
+}
+
+/** 设置页专用。只使用已保存的代理，不切换全局开关，也不回退到环境代理或直连。 */
+export async function fetchViaSavedProxy(
+  url: string,
+  headers: Record<string, string>,
+  signal: AbortSignal
+): ReturnType<typeof undiciFetch> {
+  const dispatcher = agentFor(proxyUrl)
+  if (!dispatcher) throw new Error('No valid saved proxy')
+  recordOutbound(url)
+  return undici().fetch(url, { dispatcher, headers, signal, redirect: 'error' })
 }
 
 /** 优先用设置里的代理，再尝试环境变量，仅在需要直连时创建直连池。 */
@@ -352,11 +365,12 @@ async function sendRequest(
   }
   const { Agent, fetch } = undici()
   const transport = currentAgent()
-  if (!cloud || !cloudUrl) {
+  if (!cloudUrl || (cloud !== 'models' && cloud !== 'chat')) {
     init.dispatcher = transport
     return fetch(url, init)
   }
 
+  // 首次模型查询与卡片查询、批量查询、测活一样按官方地址容灾切换。
   const candidates = cloudCandidates(cloudUrl)
   let lastError: unknown
   for (const origin of candidates) {
@@ -377,7 +391,7 @@ async function sendRequest(
       allowH2: false, pipelining: 0, connect: cloudConnector(origin, transport, cloud, info, signal)
     })
     // 只有直连后端能读取并摘除刷新凭据；中继会把请求头原样交给 Kiro，不能附带。
-    const direct = info.mode === 'direct' && (cloud === 'models' || cloud === 'chat')
+    const direct = info.mode === 'direct'
     try {
       const res = await fetch(url, {
         ...init, dispatcher: cloudAgent, redirect: 'error', headers: direct ? directSessionHeaders(headers) : headers

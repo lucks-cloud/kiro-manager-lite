@@ -89,6 +89,8 @@ type Props<T extends { id: string }> = {
 
   /** 只留下仍然存在的 id */
   filterAlive: (ids: string[]) => string[]
+  /** 批次结束或关闭时立即提交卡片上的待更新数量。 */
+  flushUpdates?: () => void
 
   onClose: () => void
   head: (props: { item: T }) => ReactNode
@@ -166,7 +168,7 @@ function BatchModelsModalBase<T extends { id: string }>(props: Props<T>) {
       modelLists.clear()
       batch.reset(batch.rows.map(({ item, index }) => ({ item, index, state: 'pending' })))
     }
-    void start()
+    void start().finally(props.flushUpdates)
   }
 
   // 按模型数量归类筛选
@@ -372,6 +374,7 @@ function BatchModelsModalBase<T extends { id: string }>(props: Props<T>) {
   }
   function close(): void {
     stopSilently()
+    props.flushUpdates?.()
     props.onClose()
   }
   return (
@@ -454,7 +457,7 @@ function BatchModelsModalBase<T extends { id: string }>(props: Props<T>) {
                   <>
                     <CheckCircleFilled className="ok-icon" />
                     <span className="ok-text">
-                      {t('components.batchModelsModelCount', {
+                      {t('components.availableModelCount', {
                         count: row.models?.length ?? 0
                       })}
                     </span>
@@ -500,36 +503,24 @@ function BatchModelsModalBase<T extends { id: string }>(props: Props<T>) {
               items: [
                 {
                   key: 'txt',
-                  label: (
-                    <>
-                      <FileTextOutlined />{' '}
-                      {t('components.batchModelsDownloadTxt', {
-                        count: downloadCount.value
-                      })}
-                    </>
-                  )
+                  icon: <FileTextOutlined />,
+                  label: t('components.batchModelsDownloadTxt', {
+                    count: downloadCount.value
+                  })
                 },
                 {
                   key: 'xlsx',
-                  label: (
-                    <>
-                      <FileExcelOutlined />{' '}
-                      {t('components.batchModelsDownloadXlsx', {
-                        count: downloadCount.value
-                      })}
-                    </>
-                  )
+                  icon: <FileExcelOutlined />,
+                  label: t('components.batchModelsDownloadXlsx', {
+                    count: downloadCount.value
+                  })
                 },
                 {
                   key: 'copy',
-                  label: (
-                    <>
-                      <CopyOutlined />{' '}
-                      {t('components.batchModelsCopyToClipboard', {
-                        count: downloadCount.value
-                      })}
-                    </>
-                  )
+                  icon: <CopyOutlined />,
+                  label: t('components.batchModelsCopyToClipboard', {
+                    count: downloadCount.value
+                  })
                 }
               ]
             }}

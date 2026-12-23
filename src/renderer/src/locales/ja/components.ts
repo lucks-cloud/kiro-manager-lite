@@ -67,7 +67,7 @@ export default {
   updateInstallFailed: 'インストーラーの起動に失敗しました',
 
   // モデルの一括取得（BatchModelsModalBase）
-  batchModelsTitle: 'モデルを一括取得',
+  batchModelsTitle: '利用可能なモデルを一括照会',
   batchConcurrency: '同時実行数',
   noModelsReturned: '公式から利用可能なモデルが返されませんでした',
   batchModelsRetryFailed: '失敗分を再試行',
@@ -92,7 +92,7 @@ export default {
   batchModelsFilterFail: '取得失敗（{count}）',
   batchModelsWaiting: '取得待ち',
   batchModelsRunning: '取得中',
-  batchModelsModelCount: '{count} モデル',
+  availableModelCount: '{count} モデル',
   batchModelsMoreFormats: 'その他のダウンロード形式',
   batchModelsDownloadTxt: 'txt をダウンロード（{count}）',
   batchModelsDownloadXlsx: 'xlsx をダウンロード（{count}）',
@@ -111,9 +111,13 @@ export default {
   testUnknownReason: '原因不明',
   testCopied: '完全なレスポンスをコピーしました（JSON）',
   testPanelTitle: 'レスポンス',
+  testThinking: '思考中',
+  testThinkingDone: '思考完了',
+  testThinkingInterrupted: '思考が中断されました',
   testViewRaw: '完全なレスポンスを表示',
   testRawTitle: '公式の完全なレスポンス',
   testRequestHeaders: 'リクエストヘッダー',
+  testRequestParams: 'リクエストパラメーター',
   testHideAuth: 'Authorization を隠す',
   testShowAuth: 'Authorization をすべて表示',
   testNoResponseNote:

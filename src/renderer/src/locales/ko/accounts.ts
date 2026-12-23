@@ -62,7 +62,7 @@ export default {
   batchGroup: '그룹 일괄 설정',
   batchApiKey: 'API Key 일괄 생성',
   batchSubscription: '구독 링크 일괄 생성',
-  batchModels: '모델 일괄 가져오기',
+  batchModels: '사용 가능한 모델 일괄 조회',
   removePermanentCount: '영구 삭제({count}개)',
   removeCount: '삭제({count}개)',
   selectedCount: '{count}개 선택됨',

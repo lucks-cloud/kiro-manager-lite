@@ -1,0 +1,54 @@
+@scope (.proxy-test-modal) {
+  .ip-sources {
+    display: grid;
+    gap: 10px;
+    margin: 14px 0 18px;
+  }
+  .ip-sources section {
+    min-width: 0;
+    padding: 10px 14px 12px;
+    background: var(--kal-block-bg);
+    border: 1px solid var(--kal-border);
+    border-radius: var(--kal-radius-lg, 12px);
+  }
+  .ip-source,
+  .ip-result,
+  .ip-address {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .ip-source button {
+    margin-left: auto;
+  }
+  .ip-source .anticon-loading {
+    color: var(--kal-primary);
+  }
+  .ip-success { color: #52c41a; }
+  .ip-error { color: #ff4d4f; }
+  .ip-result {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    min-height: 24px;
+    margin-top: 6px;
+    gap: 4px 12px;
+    overflow-wrap: anywhere;
+  }
+  .ip-address {
+    min-width: 0;
+    gap: 4px;
+  }
+  .ip-address .mono {
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .ip-sources button {
+    color: var(--kal-muted);
+  }
+  .ip-location {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+  }
+}

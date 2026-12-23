@@ -25,6 +25,7 @@ import CardTipButton from '@/components/common/CardTipButton'
 import { getKeysStore } from '@/stores/keys'
 import { getCardDisplay } from '@/utils/cardDisplay'
 import CardGroupTags from '@/components/common/CardGroupTags'
+import CardModelCountTag from '@/components/common/CardModelCountTag'
 import { displayEmail, displayKey, displayNote } from '@/utils/display'
 import {
   KEY_STATUS_META,
@@ -108,6 +109,7 @@ type Props = {
   onSelect: (entry: KeyEntry) => void
   onSync: (entry: KeyEntry) => void
   onTest: (entry: KeyEntry) => void
+  onModels: (entry: KeyEntry) => void
   onCopy: (entry: KeyEntry) => void
   onCli: (entry: KeyEntry) => void
   onEdit: (entry: KeyEntry) => void
@@ -304,6 +306,7 @@ export default observer(function KeyCard(props: Props) {
         <Tag color={tierColor} variant="filled">
           {subscription || t('keysUi.cardTierUnknown')}
         </Tag>
+        <CardModelCountTag item={props.entry} onOpen={props.onModels} />
         <CardGroupTags source={store} item={props.entry} hidden={fields.group} hint="keysUi.cardGroupTitle" />
         <CardTipButton
           itemId={props.entry.id}

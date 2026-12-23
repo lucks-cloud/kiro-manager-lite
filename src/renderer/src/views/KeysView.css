@@ -35,6 +35,7 @@
   .gateway-desc {
     margin-top: 7px;
     font-size: 13px;
+    overflow-wrap: anywhere;
   }
   .gateway-hint {
     margin-top: 4px;

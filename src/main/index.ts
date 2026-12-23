@@ -4,8 +4,8 @@ import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import { registerDesktopIpc } from './desktopIpc'
 import { registerHistoryIpc } from './historyIpc'
-import { getIpInfo, testSite } from './networkCheck'
-import type { Account, SiteTestId } from '../shared/types'
+import { getIpInfo, testProxyIp, testSite } from './networkCheck'
+import type { Account, IpSource, SiteTestId } from '../shared/types'
 import { registerUpdateIpc } from './updateIpc'
 import { registerProfileIpc } from './profileIpc'
 import { handle, ok } from './ipcCore'
@@ -309,6 +309,7 @@ app.whenReady().then(() => {
 
   registerUpdateIpc(() => mainWindow)
   handle('tools:ip-info', async () => ok(await getIpInfo()))
+  handle('settings:test-proxy', async (_e, source: IpSource) => ok(await testProxyIp(source)))
   handle('tools:site-test', async (_e, id: SiteTestId) => ok(await testSite(id)))
   handle('relay:fetch-models', async (_e, input: RelayModelFetchInput) => ok(await fetchRelayModels(input)))
   handle('relay:model-metadata', async (_e, input: RelayModelMetaInput) => ok(await relayModelMetadata(input)))

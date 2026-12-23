@@ -17,14 +17,14 @@ export default {
 
   // AddApiKeyModal
   addTitle: 'Kiro API Key 추가',
-  addRegionHint: 'Key마다 리전이 다를 수 있습니다. 잘못 선택하면 한도 조회와 요청이 실패합니다',
+  addRegionHint: 'Key마다 리전이 다를 수 있습니다. 잘못 선택하면 한도 조회와 요청이 실패합니다. 검증 후 클라우드 설정에 따라 사용 가능한 모델을 조회합니다.',
   addNotePlaceholder: '예: 메인 Key',
   addSuccess: 'API Key를 추가하고 검증했습니다',
   addVerifyFailed: 'Key는 저장했지만 원격 검증에 실패했습니다: {error}',
 
   // ImportApiKeysModal
   importTitle: 'API Key 일괄 가져오기',
-  importRegionHint: '이번에 가져오는 Key는 모두 이 리전을 사용합니다. 가져온 뒤 카드에서 하나씩 변경할 수 있습니다',
+  importRegionHint: '이번에 가져오는 Key는 모두 이 리전을 사용합니다. 가져온 뒤 카드에서 하나씩 변경할 수 있습니다. 검증 후 클라우드 설정에 따라 사용 가능한 모델을 조회합니다.',
   importPlaceholder: 'ksk_로 시작하는 API Key를 한 줄에 하나씩 입력하세요. 빈 줄과 중복 항목은 자동으로 무시됩니다',
 
   // ExportApiKeysModal

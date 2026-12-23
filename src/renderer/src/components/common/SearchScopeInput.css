@@ -1,8 +1,16 @@
 @scope (.search-group) {
   :scope.search-group {
-    flex: 0 1 auto;
+    flex: 1 1 256px;
     max-width: 580px;
     min-width: 0;
+  }
+
+  :scope.search-group:lang(en, ja, ko) {
+    flex-basis: 320px;
+  }
+
+  :scope.search-group:lang(vi) {
+    flex-basis: 430px;
   }
 
   .scope-select {

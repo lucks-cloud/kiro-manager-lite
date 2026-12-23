@@ -75,7 +75,7 @@ export default {
   // 批量获取模型（BatchModelsModalBase）
   // noun 是调用方给的条目名词（账号 / Key）；gap 在名词以英文字母开头时是一个空格，否则为空，
   // 只用于中文里「个 Key」这种中英文之间的留白，其他语言可以不用
-  batchModelsTitle: '批量获取模型',
+  batchModelsTitle: '批量查询可用模型',
   /** 批量获取模型 / 生成 API Key / 生成订阅链接弹窗底部的并发输入框前缀 */
   batchConcurrency: '并发',
   noModelsReturned: '官方没有返回任何可用模型',
@@ -112,7 +112,7 @@ export default {
   batchModelsWaiting: '等待获取',
   batchModelsRunning: '获取中',
   /** count 是模型数量 */
-  batchModelsModelCount: '{count} 个模型',
+  availableModelCount: '{count} 个模型',
   batchModelsMoreFormats: '更多下载格式',
   batchModelsDownloadTxt: '下载 txt（{count}）',
   batchModelsDownloadXlsx: '下载 xlsx（{count}）',
@@ -134,9 +134,13 @@ export default {
   testUnknownReason: '未知原因',
   testCopied: '完整响应已复制（JSON）',
   testPanelTitle: '响应结果',
+  testThinking: '思考中',
+  testThinkingDone: '思考完成',
+  testThinkingInterrupted: '思考已中断',
   testViewRaw: '查看完整响应',
   testRawTitle: '官方完整返回',
   testRequestHeaders: '请求头',
+  testRequestParams: '请求参数',
   testHideAuth: '隐藏 Authorization',
   testShowAuth: '显示完整 Authorization',
   testNoResponseNote: '没有收到官方的响应（网络错误、超时，或在响应前就中止了），以上是本地的错误信息。',

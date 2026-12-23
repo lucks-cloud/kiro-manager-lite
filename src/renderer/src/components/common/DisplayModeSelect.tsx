@@ -61,12 +61,8 @@ export default observer(function DisplayModeSelect(input: Props) {
           onClick: () => {
             pick(item.value)
           },
-          label: (
-            <>
-              <CardIconView icon={item.icon} />{' '}
-              {item.label}
-            </>
-          )
+          icon: <CardIconView icon={item.icon} />,
+          label: item.label
         }))
       }}
     >

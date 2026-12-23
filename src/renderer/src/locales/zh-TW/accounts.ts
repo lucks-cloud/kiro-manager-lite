@@ -61,7 +61,7 @@ export default {
   batchGroup: '批次設定群組',
   batchApiKey: '批次產生 API Key',
   batchSubscription: '批次產生訂閱連結',
-  batchModels: '批次取得模型',
+  batchModels: '批次查詢可用模型',
   removePermanentCount: '永久刪除（{count}個）',
   removeCount: '刪除（{count}個）',
   selectedCount: '已選 {count}',

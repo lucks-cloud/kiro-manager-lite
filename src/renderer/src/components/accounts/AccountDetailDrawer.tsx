@@ -296,12 +296,8 @@ export default observer(function AccountDetailDrawer(props: Props) {
                 items: loginButtons.value.map((item) => ({
                   key: item.action,
                   danger: item.danger,
-                  label: (
-                    <>
-                      <item.icon />
-                      {item.label}
-                    </>
-                  )
+                  icon: <item.icon />,
+                  label: item.label
                 }))
               }}
             >
@@ -366,8 +362,12 @@ export default observer(function AccountDetailDrawer(props: Props) {
               {currentAccount.isActiveCli ? <Tag color="blue">{t('accountForms.detailCliInUse')}</Tag> : null}
             </Descriptions.Item>
             <Descriptions.Item label={t('accountForms.signInMethod')}>
-              <Tag color={IDP_META[currentAccount.idp].color}>{IDP_META[currentAccount.idp].text}</Tag>
-              <span className="muted">{currentAccount.credentials.authMethod}</span>
+              <Space size={6} align="center" wrap>
+                <Tag color={IDP_META[currentAccount.idp].color}>{IDP_META[currentAccount.idp].text}</Tag>
+                {currentAccount.credentials.authMethod ? (
+                  <span className="muted">{currentAccount.credentials.authMethod}</span>
+                ) : null}
+              </Space>
             </Descriptions.Item>
             <Descriptions.Item label={t('common.email')}>
               {currentAccount.email ? (

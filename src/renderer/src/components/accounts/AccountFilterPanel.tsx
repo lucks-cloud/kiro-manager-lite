@@ -34,6 +34,7 @@ export default observer(function AccountFilterPanel() {
       statusMeta={STATUS_META}
       bySubscription={accountsStore.stats.bySubscription}
       byStatus={accountsStore.stats.byStatus}
+      byModelCount={accountsStore.stats.byModelCount}
       matchedText={t('accountTasks.filterMatched', {
         count: accountsStore.filtered.length
       })}

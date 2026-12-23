@@ -7,6 +7,7 @@ import { createHash, randomUUID } from 'crypto'
 import { readFileSync } from 'fs'
 import * as os from 'os'
 import * as path from 'path'
+import { isRegionLabel } from '../shared/regions'
 import {
   DEFAULT_AWS_SDK_VERSION,
   DEFAULT_KIRO_IDE_VERSION,
@@ -158,6 +159,7 @@ export const KIRO_START_URL = 'https://view.awsapps.com/start'
 
 /** AWS SSO OIDC 端点：客户端注册、设备码、token 交换、授权页 */
 export function oidcEndpoint(region: string): string {
+  if (!isRegionLabel(region)) throw new Error('Invalid AWS region')
   return `https://oidc.${region}.amazonaws.com`
 }
 

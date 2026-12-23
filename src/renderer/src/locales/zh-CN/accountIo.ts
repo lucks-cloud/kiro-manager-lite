@@ -37,7 +37,7 @@ export default {
   reading: '正在读取…',
   skipTag: '跳过',
   /** concurrency 是导入并发数 */
-  fileCredentialHint: '凭证条目会在导入时联网校验并拉取用量，并发 {concurrency}（可在设置里调整）',
+  fileCredentialHint: '本机校验凭据并获取用量，校验成功后按云端设置查询可用模型。并发 {concurrency}（可在设置里调整）',
   /** count 是可导入的文件数 */
   startImportFiles: '开始导入（{count} 个文件）',
 
@@ -55,7 +55,7 @@ export default {
   /** count 是识别出的条目数 */
   itemCount: '共 {count} 条',
   /** concurrency 是导入并发数 */
-  textCredentialHint: '· 导入时会联网校验并拉取用量，并发 {concurrency}（可在设置里调整）',
+  textCredentialHint: '· 本机校验凭据并获取用量，校验成功后按云端设置查询可用模型。并发 {concurrency}（可在设置里调整）',
 
   // ExportAccountsModal：导出账号
   exportTitle: '导出账号',

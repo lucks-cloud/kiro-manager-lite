@@ -1,4 +1,5 @@
 import { Tag } from 'antd'
+import { useState } from 'react'
 import { observer } from 'mobx-react-lite'
 import './BatchKeyModelsModal.css'
 /** API Key 模型获取适配器，向 BatchModelsModalBase 提供请求、行标题和导出字段。 */
@@ -49,11 +50,12 @@ const EXPORT_FIELDS: BatchModelsField<KeyEntry>[] = [
 
 export default observer(function BatchKeyModelsModal(props: Props) {
   const store = getKeysStore()
+  const [updates] = useState(() => store.keyUpdates(props.keys.length))
   const { maskKey } = getPrivacy()
 
   /** 按 id 在主进程取 Key，明文不经渲染进程来回传 */
   function fetchModels(entry: KeyEntry): Promise<IpcResult<KiroModelInfo[]>> {
-    return window.api.listKeyModelDetails(entry.id)
+    return store.listModelDetails(entry.id, updates)
   }
 
   /**
@@ -79,6 +81,7 @@ export default observer(function BatchKeyModelsModal(props: Props) {
       filePrefix="key-models-"
       fields={EXPORT_FIELDS}
       fetchModels={fetchModels}
+      flushUpdates={updates.flush}
       filterAlive={filterAlive}
       head={({ item }) => (
         <>
@@ -102,9 +105,7 @@ export default observer(function BatchKeyModelsModal(props: Props) {
       renderExport={({ ids, open, update }) => (
         <ExportApiKeysModal open={open} selectedIds={ids} onOpenChange={update} />
       )}
-      onClose={() => {
-        props.onClose()
-      }}
+      onClose={props.onClose}
     />
   )
 })

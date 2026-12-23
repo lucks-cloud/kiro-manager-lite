@@ -47,8 +47,9 @@ import PrivacyToggleButton from '@/components/common/PrivacyToggleButton'
 import { useRecentUsage } from '@/hooks/useRecentUsage'
 import { useCardContextMenu } from '@/hooks/useCardContextMenu'
 import { selectedRows, useListSelection } from '@/hooks/useListSelection'
+import { useModelCountFilter } from '@/hooks/useModelCountFilter'
 import { matchesGroupFilter } from '@/utils/groups'
-import { daysInRange, filterList, inRange, selectionSet } from '@/utils/listFilter'
+import { daysInRange, FilterCounts, filterList, inRange, selectionSet } from '@/utils/listFilter'
 import { keyDaysRemaining, keyIssue, keyStatusKey, keyTier, keyUsageRatio as usageRatio } from '@/utils/keyEntry'
 import KeyCard from '@/components/keys/KeyCard'
 import { NO_BATCH_QUERY_HITS, notifyBatchQueryResult, runBatchQuery } from '@/utils/batchQuery'
@@ -62,9 +63,7 @@ import type {
   KeyFilter,
   KeyGatewayConflict,
   KeyStatus,
-  KiroModelInfo,
-  KiroCapability,
-  SubscriptionType
+  KiroCapability
 } from '@shared/types'
 import { t } from '@/i18n'
 const GroupPanel = lazyComponent(() => import('@/components/common/GroupPanel'))
@@ -87,7 +86,7 @@ const GroupManageModal = lazyComponent(() => import('@/components/common/GroupMa
 const GroupPickerModal = lazyComponent(() => import('@/components/common/GroupPickerModal'))
 const BatchNoteModal = lazyComponent(() => import('@/components/common/BatchNoteModal'))
 const BatchQueryModal = lazyComponent(() => import('@/components/common/BatchQueryModal'))
-const ModelListModal = lazyComponent(() => import('@/components/common/ModelListModal'))
+const CardModelsModal = lazyComponent(() => import('@/components/common/CardModelsModal'))
 const BatchKeyModelsModal = lazyComponent(() => import('@/components/keys/BatchKeyModelsModal'))
 /** 搜索范围：默认智能搜索（Key + 邮箱 + 备注），也可以只搜某一个字段 */
 type SearchScope = 'all' | 'key' | 'email' | 'note'
@@ -209,6 +208,7 @@ export default observer(function KeysView() {
   const filter = useCell<KeyFilter>({
     subscriptions: [],
     statuses: [],
+    modelCounts: [],
     groupIds: []
   })
 
@@ -217,6 +217,7 @@ export default observer(function KeysView() {
     return {
       subscriptions: [],
       statuses: [],
+      modelCounts: [],
       groupIds: filter.value.groupIds
     }
   }
@@ -227,6 +228,7 @@ export default observer(function KeysView() {
     return (
       f.subscriptions.length +
       f.statuses.length +
+      f.modelCounts.length +
       // 分组筛选另有独立按钮与角标，这里不重复计入
       // != null：输入框清空时给的是 null，按 !== undefined 判断会把它算成一个生效条件
       (f.usageMin != null ? 1 : 0) +
@@ -375,20 +377,12 @@ export default observer(function KeysView() {
   const keyItemExtra = useCallback((entry: KeyEntry) => (keyIssue(entry) ? 32 : 0), [])
 
   /** 筛选面板的命中计数：按全部 Key 统计，不受当前筛选影响 */
-  const subscriptionCounts = useDerived(() => {
-    const bySubscription: Record<SubscriptionType, number> = {
-      Free: 0,
-      Pro: 0,
-      Pro_Plus: 0,
-      Pro_Max: 0,
-      Power: 0,
-      Teams: 0,
-      Student: 0
-    }
-    // Only the filter panel needs per-tier totals. The toolbar shows status.
-    for (const entry of sideKeys.value) bySubscription[keyTier(entry)]++
-    return bySubscription
+  const filterCounts = useDerived(() => {
+    const counts = new FilterCounts()
+    for (const entry of sideKeys.value) counts.add(keyTier(entry), entry.modelCount)
+    return counts
   })
+  useModelCountFilter(filter.value, () => filterCounts.value.byModelCount)
   const statusCounts = useDerived(() => {
     const byStatus: Record<KeyStatus, number> = {
       normal: 0,
@@ -497,6 +491,7 @@ export default observer(function KeysView() {
     const {
       subscriptions,
       statuses,
+      modelCounts,
       groupIds,
       usageMin,
       usageMax,
@@ -510,6 +505,7 @@ export default observer(function KeysView() {
       createdTo
     } = filter.value
     const statusSet = selectionSet(statuses)
+    const modelCountSet = selectionSet(modelCounts)
     const subscriptionSet = selectionSet(subscriptions)
     const groupSet = selectionSet(groupIds)
     const usageRanged = usageMin != null || usageMax != null
@@ -532,6 +528,7 @@ export default observer(function KeysView() {
       if (groupSet && !matchesGroupFilter(entry, groupSet, groupExists)) return false
       if (subscriptionSet && !subscriptionSet.has(keyTier(entry))) return false
       if (statusSet && !statusSet.has(keyStatusKey(entry))) return false
+      if (modelCountSet && !modelCountSet.has(entry.modelCount ?? 0)) return false
       // 范围条件（含两端、未设置的一端不限、天数缺值的处理）见 utils/listFilter
       if (usageRanged && !inRange(usageRatio(entry), usageMin, usageMax)) return false
       // 积分：按总积分（额度上限）过滤
@@ -999,13 +996,6 @@ export default observer(function KeysView() {
 
   /** 「查询可用模型」弹窗对应的 Key；按 id 在主进程取，明文不经渲染进程传 */
   const modelsTarget = useSnapshot<KeyEntry | null>(null)
-  async function loadKeyModels(): Promise<KiroModelInfo[]> {
-    const target = modelsTarget.value
-    if (!target) return []
-    const res = await window.api.listKeyModelDetails(target.id)
-    if (!res.success) throw new Error(res.error || t('keys.listModelsQueryFailed'))
-    return res.data ?? []
-  }
   const trashMenu = useDerived<ContextMenuItem[]>(() => [
     {
       key: 'restore',
@@ -1038,6 +1028,7 @@ export default observer(function KeysView() {
     onSelect: select,
     onSync: sync,
     onTest: test,
+    onModels: (entry: KeyEntry) => (modelsTarget.value = entry),
     onCopy: copy,
     onCli: (entry: KeyEntry) => (cliTarget.value = entry),
     onEdit: openEdit,
@@ -1381,7 +1372,7 @@ export default observer(function KeysView() {
         ) : null}
       </Card>
       <div className="keys-header">
-        <div className="toolbar">
+        <div className="toolbar list-toolbar">
           <BatchQueryButton
             count={batchQuery.value.length}
             label={t('keys.batchQuery')}
@@ -1413,27 +1404,28 @@ export default observer(function KeysView() {
               }}
             />
           ) : null}
-          <span className="toolbar-spacer" />
-          <ListAction
-            type="primary"
-            icon={<PlusOutlined />}
-            onClick={() => {
-              addOpen.value = true
-            }}
-          >
-            {t('keys.addApiKey')}
-          </ListAction>
-          <ListAction
-            icon={<DownloadOutlined />}
-            onClick={() => {
-              importOpen.value = true
-            }}
-          >
-            {t('common.import')}
-          </ListAction>
-          <ListAction disabled={!store.data.keys.length} icon={<UploadOutlined />} onClick={() => exportKeys()}>
-            {t('common.export')}
-          </ListAction>
+          <div className="list-toolbar-actions">
+            <ListAction
+              type="primary"
+              icon={<PlusOutlined />}
+              onClick={() => {
+                addOpen.value = true
+              }}
+            >
+              {t('keys.addApiKey')}
+            </ListAction>
+            <ListAction
+              icon={<DownloadOutlined />}
+              onClick={() => {
+                importOpen.value = true
+              }}
+            >
+              {t('common.import')}
+            </ListAction>
+            <ListAction disabled={!store.data.keys.length} icon={<UploadOutlined />} onClick={() => exportKeys()}>
+              {t('common.export')}
+            </ListAction>
+          </div>
         </div>
         <div className="meta-bar">
           <span className="count-text">
@@ -1476,7 +1468,7 @@ export default observer(function KeysView() {
           >
             <ApiKeyFilterPanel
               filter={filter.value}
-              bySubscription={subscriptionCounts}
+              counts={filterCounts}
               byStatus={statusCounts.value}
               matched={filteredKeys.value.length}
               onReset={resetFilter}
@@ -1561,48 +1553,32 @@ export default observer(function KeysView() {
                     onClick: () => {
                       batchDialog.value = { action: 'test', rows: batchTargets.value }
                     },
-                    label: (
-                      <>
-                        <ThunderboltOutlined />{' '}
-                        {t('keys.batchTest')}
-                      </>
-                    )
+                    icon: <ThunderboltOutlined />,
+                    label: t('keys.batchTest')
                   },
                   {
                     key: 'models',
                     onClick: () => {
                       batchDialog.value = { action: 'models', rows: batchTargets.value }
                     },
-                    label: (
-                      <>
-                        <BranchesOutlined />{' '}
-                        {t('keys.batchModels')}
-                      </>
-                    )
+                    icon: <BranchesOutlined />,
+                    label: t('keys.batchModels')
                   },
                   {
                     key: 'note',
                     onClick: () => {
                       batchNoteOpen.value = true
                     },
-                    label: (
-                      <>
-                        <EditOutlined />{' '}
-                        {t('keys.batchNote')}
-                      </>
-                    )
+                    icon: <EditOutlined />,
+                    label: t('keys.batchNote')
                   },
                   {
                     key: 'group',
                     onClick: () => {
                       batchGroupOpen.value = true
                     },
-                    label: (
-                      <>
-                        <AppstoreOutlined />{' '}
-                        {t('keys.batchGroup')}
-                      </>
-                    )
+                    icon: <AppstoreOutlined />,
+                    label: t('keys.batchGroup')
                   }
                 ]
               }}
@@ -1741,9 +1717,8 @@ export default observer(function KeysView() {
         />
       ) : null}
       {modelsTarget.value ? (
-        <ModelListModal
-          subject={displayKey(modelsTarget.value.key)}
-          load={loadKeyModels}
+        <CardModelsModal
+          target={modelsTarget.value}
           onClose={() => {
             modelsTarget.value = null
           }}

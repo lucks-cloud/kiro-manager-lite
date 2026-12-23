@@ -14,8 +14,8 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.0.56-6c5ce7" alt="version">
-  <img src="https://img.shields.io/badge/updated-2026--12--20-2f9e44" alt="updated">
+  <img src="https://img.shields.io/badge/version-1.0.58-6c5ce7" alt="version">
+  <img src="https://img.shields.io/badge/updated-2026--12--22-2f9e44" alt="updated">
   <img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="license">
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey" alt="platform">
   <img src="https://img.shields.io/badge/React-19.3.1-149ECA" alt="React 19.3.1">
@@ -47,7 +47,7 @@
 **Adding and browsing**
 
 - Five ways to add accounts: Google / GitHub social sign-in, AWS Builder ID device code, Enterprise IAM Identity Center SSO, OIDC credentials, and reading the Kiro credentials already signed in on this machine
-- Search, filter by status / subscription / sign-in method / credit usage % / total credits / remaining credits / import time range (down to the second), sort, multi-select and bulk actions; a virtual list keeps things smooth with thousands of accounts
+- Search, filter by status / model count / subscription / sign-in method / credit usage % / total credits / remaining credits / import time range (down to the second), sort, multi-select and bulk actions; a virtual list keeps things smooth with thousands of accounts
 - Custom groups: create / rename / delete, long-press and drag to reorder, multi-select filtering by group (including "Ungrouped"), bulk moving of selected accounts into or out of groups, and group tags shown right on the cards
 - Cards show the email, nickname, note, subscription tier, credit usage % and the token's remaining time; notes are yours to fill in, to mark what an account is for or where it came from
 - Three views you can switch between, with your choice remembered: cards, compact cards (quota details collapsed) and list (one horizontal row per account, so dozens fit on one screen)
@@ -88,7 +88,7 @@
 
 ### 🔑 API Key management
 
-- Add one at a time or import in bulk; search, filter by subscription / status / usage / total credits / remaining credits / reset time / import time range, sort, export and bulk delete
+- Add one at a time or import in bulk; search, filter by subscription / status / model count / usage / total credits / remaining credits / reset time / import time range, sort, export and bulk delete
 - The same custom groups as the account list: create / rename / delete, long-press and drag to reorder, multi-select filtering by group, bulk group assignment, and group tags on the cards
 - The same three switchable views (cards, compact cards and list), with your choice remembered
 - Each Key has its own region and shows its subscription tier, sign-up email, User ID, quota, reset time and error reason
@@ -192,9 +192,9 @@ See how 12 clients work after setup in **[One-click setup screenshots](proxy-cli
   "Reset" clears all data and restores any external config that was changed, just like a fresh install; scheduled backup is on by default, silently backing up every 30 minutes and keeping the latest 3 copies, and both the interval and the number of copies can be changed
 - Account refresh can switch between the REST / CBOR usage APIs; API Key refresh can switch between the Management API (default) / REST / CBOR, and falls back to the Management API automatically when REST or CBOR is rejected
 - **Network proxy**: supports http / https / socks5 / socks5h, optionally with a username and password, and takes effect on save; the card explains which requests go through the proxy and which connect directly
-- **Cloud sign-in, import, models and chat** is on by default and uses the first official address. Two transport forms exist: a [relay](../../cloud-services/relay/README.md) and a [direct](../../cloud-services/direct/README.md) backend. Both encrypt traffic in transit: the relay uses two layers of TLS, and direct mode negotiates an AES-256-GCM session key with the server's public key, both over HTTPS. The Official addresses include both relay and direct backends, and the address dropdown labels each one with its mode.
-- The relay server forwards encrypted data only. The direct server decrypts requests and can read any tokens, API keys and test messages they contain.
-- Cloud forwarding covers online sign-in, validation when adding or importing accounts and API keys, model queries and in-app health check chats. See the [cloud forwarding guide](../../cloud-services/README.md) for self-hosting instructions.
+- **Cloud-based model availability checks and test chats** is on by default and uses the first official address. Two transport forms exist: a [relay](../../cloud-services/relay/README.md) and a [direct](../../cloud-services/direct/README.md) backend. Both encrypt traffic in transit: the relay uses two layers of TLS, and direct mode negotiates an AES-256-GCM session key with the server's public key, both over HTTPS. The Official addresses include both relay and direct backends, and the address dropdown labels each one with its mode.
+- Online sign-in, credential checks during setup and import, token refreshes and usage queries use the local network. Cloud forwarding applies only to model queries and in-app test chats. See the [cloud forwarding guide](../../cloud-services/README.md) for self-hosting instructions.
+- After a new account or API key passes validation, the app queries its available models. With cloud forwarding enabled, the first automatic query can also try another official address if the connection fails. This may switch the request from relay to direct mode. If you select a custom address, the app uses only that address. Click the model count on a card to view or refresh the list. Existing entries show a count after a successful query, including a batch query.
 - **Local proxy → Parameters → Refresh models** follows the cloud setting. Agents, desktop apps and Kiro IDE connected through the local proxy or API Key gateway always send chats over the local network. Retries and account switches stay on that route.
 - Adding a custom address queries its `/v1/mode` to detect whether it is a relay or a direct backend and picks the transport accordingly.
 - Below Network proxy, select an address and save. A self-hosted HTTPS address can be added under Custom → Add, with a connection test before saving. Enable the feature, review the destination and risks, then confirm. Changing the saved destination requires fresh consent.
@@ -214,14 +214,14 @@ See how 12 clients work after setup in **[One-click setup screenshots](proxy-cli
 
 <p align="center">
   <a href="https://github.com/lucks-cloud/kiro-manager-lite/releases/latest">
-    <img src="https://img.shields.io/badge/⬇%20Download%20latest-v1.0.56-6c5ce7?style=for-the-badge" alt="Download latest">
+    <img src="https://img.shields.io/badge/⬇%20Download%20latest-v1.0.58-6c5ce7?style=for-the-badge" alt="Download latest">
   </a>
   <a href="https://github.com/lucks-cloud/kiro-manager-lite/releases">
     <img src="https://img.shields.io/badge/All%20versions-Releases-24292f?style=for-the-badge&logo=github" alt="All versions">
   </a>
 </p>
 
-**Latest version: v1.0.56** (2026-12-20) · See [CHANGELOG.md](../../CHANGELOG.md) (Chinese) for what changed
+**Latest version: v1.0.58** (2026-12-22) · See [CHANGELOG.md](../../CHANGELOG.md) (Chinese) for what changed
 
 ### Choose the right installer
 
@@ -229,10 +229,10 @@ See how 12 clients work after setup in **[One-click setup screenshots](proxy-cli
 
 | Platform | File | For | Quick download |
 | --- | --- | --- | --- |
-| macOS (Apple Silicon) | `*-mac-arm64.pkg` (recommended) or `*-mac-arm64.dmg` | Apple M-series chips | [.pkg installer (recommended)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.56/kiro-account-lite-1.0.56-mac-arm64.pkg) · [.dmg image](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.56/kiro-account-lite-1.0.56-mac-arm64.dmg) |
-| macOS (Intel) | `*-mac-x64.pkg` (recommended) or `*-mac-x64.dmg` | Intel chips | [.pkg installer (recommended)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.56/kiro-account-lite-1.0.56-mac-x64.pkg) · [.dmg image](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.56/kiro-account-lite-1.0.56-mac-x64.dmg) |
-| Windows | `*-win-x64-setup.exe` | 64-bit Windows | [.exe installer](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.56/kiro-account-lite-1.0.56-win-x64-setup.exe) |
-| Linux | `*-linux-x86_64.AppImage` | 64-bit x86 Linux | [.AppImage](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.56/kiro-account-lite-1.0.56-linux-x86_64.AppImage) |
+| macOS (Apple Silicon) | `*-mac-arm64.pkg` (recommended) or `*-mac-arm64.dmg` | Apple M-series chips | [.pkg installer (recommended)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-mac-arm64.pkg) · [.dmg image](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-mac-arm64.dmg) |
+| macOS (Intel) | `*-mac-x64.pkg` (recommended) or `*-mac-x64.dmg` | Intel chips | [.pkg installer (recommended)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-mac-x64.pkg) · [.dmg image](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-mac-x64.dmg) |
+| Windows | `*-win-x64-setup.exe` | 64-bit Windows | [.exe installer](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-win-x64-setup.exe) |
+| Linux | `*-linux-x86_64.AppImage` | 64-bit x86 Linux | [.AppImage](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-linux-x86_64.AppImage) |
 
 Not sure which chip your Mac has? Open **Apple menu → About This Mac** and check the "Chip" field.
 
@@ -545,7 +545,7 @@ src/
 
 ## 🔖 Changelog
 
-See [CHANGELOG.md](../../CHANGELOG.md) (Chinese) for the changes in each version. The current version is v1.0.56, last updated on 2026-12-20.
+See [CHANGELOG.md](../../CHANGELOG.md) (Chinese) for the changes in each version. The current version is v1.0.58, last updated on 2026-12-22.
 
 ---
 

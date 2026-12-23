@@ -5,6 +5,24 @@
  * 若按 !== undefined 判断，null 会被当成已设置，比较时又被转成 0，
  * 于是 days > 0 / used > 0 把几乎所有条目都滤掉，列表看起来是空的。
  */
+import type { SubscriptionType } from '@shared/types'
+
+export function hasModelCount(count: number | undefined): count is number {
+  return count != null && Number.isSafeInteger(count) && count > 0
+}
+
+/** 按当前列表统计订阅和可用模型数，不受搜索或其他筛选条件影响。 */
+export class FilterCounts {
+  readonly bySubscription: Record<SubscriptionType, number> = {
+    Free: 0, Pro: 0, Pro_Plus: 0, Pro_Max: 0, Power: 0, Teams: 0, Student: 0
+  }
+  readonly byModelCount = new Map<number, number>()
+
+  add(type: SubscriptionType, count: number | undefined): void {
+    this.bySubscription[type] = (this.bySubscription[type] ?? 0) + 1
+    if (hasModelCount(count)) this.byModelCount.set(count, (this.byModelCount.get(count) ?? 0) + 1)
+  }
+}
 
 /** 数值是否落在 [min, max] 内，两端都含；没设置的一端不限 */
 export function inRange(value: number, min?: number | null, max?: number | null): boolean {

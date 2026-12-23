@@ -25,6 +25,9 @@ interface Session {
   refreshToken: string
   /** 本会话里出现过的访问令牌：只替换属于该账号的 Authorization，不碰其他请求。 */
   known: Set<string>
+  /** 新凭据尚未入库：服务端回传的新令牌只记在会话里，由调用方写回，不走落盘处理。 */
+  detached?: boolean
+  renewal?: DirectRenewal & { expiresAt: number }
 }
 
 const scope = new AsyncLocalStorage<Session>()
@@ -53,6 +56,26 @@ export function inSession<T>(session: AccountSession, task: () => T): T {
 /** 在账号会话里执行一次模型或对话操作。 */
 export function withAccountSession<T>(account: Account | undefined, task: () => T): T {
   return inSession(accountSession(account), task)
+}
+
+/**
+ * 刚验证、可能尚未入库的新凭据：同样附带刷新凭据，服务端可在令牌失效时代为刷新。
+ * 新令牌不按账号 id 落盘（批量导入时账号还没写入存储），随结果返回由调用方写回，
+ * 否则轮换后的 refreshToken 会丢失。
+ */
+export async function withNewCredentials<T>(
+  credentials: Account['credentials'] | undefined,
+  task: () => Promise<T>
+): Promise<{ result?: T; error?: unknown; renewal?: DirectRenewal & { expiresAt: number } }> {
+  const session = credentials?.refreshToken
+    ? { ...accountSession({ id: '', credentials } as Account)!, detached: true }
+    : undefined
+  // 查询失败也要带回新令牌：刷新可能发生在后续分页或重试失败之前。
+  try {
+    return { result: await inSession(session, task), renewal: session?.renewal }
+  } catch (error) {
+    return { error, renewal: session?.renewal }
+  }
 }
 
 function refreshPayload(session: Session): string {
@@ -104,6 +127,10 @@ export function acceptDirectRenewal(value: string | null): void {
   session.accessToken = renewal.accessToken
   session.refreshToken = renewal.refreshToken
   session.known.add(renewal.accessToken)
+  if (session.detached) {
+    session.renewal = { ...renewal, expiresAt: Date.now() + renewal.expiresIn * 1000 }
+    return
+  }
   void handler?.(session.account, previous, renewal).catch((error) =>
     console.warn('[DirectRenewal] Failed to persist renewed credentials:', error)
   )

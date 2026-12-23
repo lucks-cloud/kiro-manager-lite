@@ -65,11 +65,19 @@
   .tag-row {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px 0;
+    align-items: center;
+    gap: 6px;
     min-width: 0;
   }
   .tag-row > * {
     flex: 0 0 auto;
+    max-width: 100%;
+  }
+  .tag-row .ant-tag {
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   /* 紧凑模式的用量块：柱状条与百分比同排，下面一行是总额 + 更新时间 */

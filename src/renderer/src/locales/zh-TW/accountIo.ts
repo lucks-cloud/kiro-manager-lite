@@ -33,7 +33,7 @@ export default {
   fileMeta: '{kind} · {count} 筆 · {size}',
   reading: '正在讀取…',
   skipTag: '略過',
-  fileCredentialHint: '憑證條目會在匯入時連線驗證並取得用量，並行數 {concurrency}（可在設定中調整）',
+  fileCredentialHint: '在本機驗證憑證並取得用量，通過後依雲端設定查詢可用模型。並行數 {concurrency}（可在設定中調整）',
   startImportFiles: '開始匯入（{count} 個檔案）',
 
   // ImportAccountsTextModal
@@ -47,7 +47,7 @@ export default {
   pasteFirst: '請先貼上要匯入的內容',
   detectedAs: '識別為 {kind}',
   itemCount: '共 {count} 筆',
-  textCredentialHint: '· 匯入時會連線驗證並取得用量，並行數 {concurrency}（可在設定中調整）',
+  textCredentialHint: '· 在本機驗證憑證並取得用量，通過後依雲端設定查詢可用模型。並行數 {concurrency}（可在設定中調整）',
 
   // ExportAccountsModal
   exportTitle: '匯出帳號',

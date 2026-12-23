@@ -42,17 +42,24 @@ export default observer(function EditAccountModal(props: Props) {
     const account = props.account
     if (!account) return
     if (!form.refreshToken.trim()) return void message.warning(t('accountForms.editRefreshTokenRequired'))
+    const current = account.credentials
+    const credentials = {
+      ...current,
+      refreshToken: form.refreshToken.trim(),
+      clientId: form.clientId.trim() || undefined,
+      clientSecret: form.clientSecret.trim() || undefined,
+      region: form.region.trim() || DEFAULT_REGION
+    }
+    const changed = credentials.refreshToken !== current.refreshToken ||
+      credentials.clientId !== (current.clientId || undefined) ||
+      credentials.clientSecret !== (current.clientSecret || undefined) ||
+      credentials.region !== (current.region || DEFAULT_REGION)
     accountsStore.updateAccount(account.id, {
       nickname: form.nickname.trim() || undefined,
       note: form.note.trim() || undefined,
       password: form.password.trim() || undefined,
-      credentials: {
-        ...account.credentials,
-        refreshToken: form.refreshToken.trim(),
-        clientId: form.clientId.trim() || undefined,
-        clientSecret: form.clientSecret.trim() || undefined,
-        region: form.region.trim() || DEFAULT_REGION
-      }
+      credentials,
+      ...(changed ? { modelCount: undefined } : {})
     })
     message.success(t('accountForms.editSaved'))
     props.onClose()

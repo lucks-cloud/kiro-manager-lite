@@ -68,7 +68,7 @@ export default {
   batchGroup: '批量设置分组',
   batchApiKey: '批量生成 API Key',
   batchSubscription: '批量生成订阅链接',
-  batchModels: '批量获取模型',
+  batchModels: '批量查询可用模型',
   removePermanentCount: '彻底删除（{count}个）',
   removeCount: '删除（{count}个）',
   selectedCount: '已选 {count}',

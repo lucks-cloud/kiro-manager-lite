@@ -14,8 +14,8 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.0.56-6c5ce7" alt="version">
-  <img src="https://img.shields.io/badge/updated-2026--12--20-2f9e44" alt="updated">
+  <img src="https://img.shields.io/badge/version-1.0.58-6c5ce7" alt="version">
+  <img src="https://img.shields.io/badge/updated-2026--12--22-2f9e44" alt="updated">
   <img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="license">
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey" alt="platform">
   <img src="https://img.shields.io/badge/React-19.3.1-149ECA" alt="React 19.3.1">
@@ -47,7 +47,7 @@
 **新增與清單**
 
 - 五種新增方式：Google / GitHub 社群登入、AWS Builder ID 裝置碼、Enterprise IAM Identity Center SSO、OIDC 憑證、讀取本機已登入的 Kiro 憑證
-- 搜尋、依狀態 / 訂閱 / 登入方式 / 點數占比 / 總點數 / 剩餘點數 / 匯入時間範圍（精確到時分秒）篩選、排序、多選與批次操作；上千個帳號用虛擬清單保持流暢
+- 搜尋、依狀態 / 模型數量 / 訂閱 / 登入方式 / 點數占比 / 總點數 / 剩餘點數 / 匯入時間範圍（精確到時分秒）篩選、排序、多選與批次操作；上千個帳號用虛擬清單保持流暢
 - 自訂群組：新增 / 重新命名 / 刪除、長按拖曳排序，依群組（含「未分組」）多選篩選，可批次把選取的帳號移入或移出群組，卡片上直接顯示群組標籤
 - 卡片顯示電子郵件、暱稱、備註、訂閱等級、點數占比與 Token 剩餘時間；備註可以自己填，用來標記用途或來源
 - 三種顯示形式可切換並記住選擇：卡片、卡片緊湊（收合額度明細）、清單（一排一個的橫向長條，一個畫面就能看幾十個）
@@ -88,7 +88,7 @@
 
 ### 🔑 API Key 管理
 
-- 支援單一新增、批次匯入、搜尋、依訂閱 / 狀態 / 用量 / 總點數 / 剩餘點數 / 重設時間 / 匯入時間範圍篩選、排序、匯出和批次刪除
+- 支援單一新增、批次匯入、搜尋、依訂閱 / 狀態 / 模型數量 / 用量 / 總點數 / 剩餘點數 / 重設時間 / 匯入時間範圍篩選、排序、匯出和批次刪除
 - 與帳號清單共用同一套自訂群組：新增 / 重新命名 / 刪除、長按拖曳排序、依群組多選篩選、批次設定群組，卡片上顯示群組標籤
 - 同樣有卡片、卡片緊湊、清單三種顯示形式可切換並記住選擇
 - 每個 Key 各自綁定區域，顯示訂閱等級、註冊電子郵件、User ID、額度、重設時間和異常原因
@@ -192,9 +192,9 @@
   「初始化」會清除全部資料並還原改過的外部設定，和初次安裝時一樣；備份計畫預設開啟，每 30 分鐘靜默備份一次、保留最新 3 份，週期與份數都可修改
 - 帳號重新整理可切換 REST / CBOR 用量介面；API Key 重新整理可切換管理介面（預設）/ REST / CBOR，REST、CBOR 被拒絕時自動改回管理介面
 - **網路代理**：支援 http / https / socks5 / socks5h，可帶帳號密碼，儲存即生效；卡片內說明哪些請求走代理、哪些直連
-- **雲端登入、匯入、模型與對話**預設開啟，使用第一個官方網址。有兩種傳輸形態：[中繼](../../cloud-services/relay/README.md)與[直連](../../cloud-services/direct/README.md)，都是加密傳輸：中繼採用雙層 TLS，直連以伺服器公鑰協商 AES-256-GCM 工作階段金鑰，外層均經 HTTPS。「官方」網址中既有中繼也有直連，網址下拉選單會標出各自的模式。
-- 中繼伺服器只轉送加密資料。直連伺服器會解密請求，可讀取隨請求傳送的權杖、API Key 和測試對話內容。
-- 雲端可轉送線上登入、新增或匯入帳號與 API Key 時的驗證、取得模型和應用程式內的健康檢查對話。自行部署請參閱[雲端轉送說明](../../cloud-services/README.md)。
+- **雲端查詢可用模型與測試對話**預設開啟，使用第一個官方網址。有兩種傳輸形態：[中繼](../../cloud-services/relay/README.md)與[直連](../../cloud-services/direct/README.md)，都是加密傳輸：中繼採用雙層 TLS，直連以伺服器公鑰協商 AES-256-GCM 工作階段金鑰，外層均經 HTTPS。「官方」網址中既有中繼也有直連，網址下拉選單會標出各自的模式。
+- 線上登入、新增或匯入時的憑證驗證、權杖更新及用量查詢使用本機網路。雲端僅用於取得模型和應用程式內的健康檢查對話。自行部署請參閱[雲端轉送說明](../../cloud-services/README.md)。
+- 新增或匯入帳號及 API Key 後，應用程式會為通過驗證的新記錄查詢可用模型。啟用雲端後，首次自動查詢也支援官方網址故障切換。若無法連上官方網址，用戶端可能從中繼切換到直連。選取自訂網址時只使用該網址。點選卡片上的模型數量即可查看及更新清單。既有記錄在成功查詢前不顯示數量，批次查詢也會更新標籤。
 - **本機反向代理 → 參數 → 重新整理模型**會依雲端開關設定取得模型。透過本機反向代理或 API Key 閘道連線的 Agent、桌面應用程式和 Kiro IDE 一律使用本機網路傳送對話。重試或切換帳號時也不會轉到雲端。
 - 新增自訂網址時會請求該網址的 `/v1/mode` 判定它是中繼或直連並據此選擇傳輸方案。啟用時須確認網址及風險，變更目前網址後須重新確認。
 - 閘道連接埠，以及資料、備份和日誌目錄的快速開啟
@@ -213,14 +213,14 @@
 
 <p align="center">
   <a href="https://github.com/lucks-cloud/kiro-manager-lite/releases/latest">
-    <img src="https://img.shields.io/badge/⬇%20下載最新版-v1.0.56-6c5ce7?style=for-the-badge" alt="下載最新版">
+    <img src="https://img.shields.io/badge/⬇%20下載最新版-v1.0.58-6c5ce7?style=for-the-badge" alt="下載最新版">
   </a>
   <a href="https://github.com/lucks-cloud/kiro-manager-lite/releases">
     <img src="https://img.shields.io/badge/全部版本-Releases-24292f?style=for-the-badge&logo=github" alt="全部版本">
   </a>
 </p>
 
-**最新版本：v1.0.56**（2026-12-20） · 變更詳情見 [CHANGELOG.md](../../CHANGELOG.md)（簡體中文）
+**最新版本：v1.0.58**（2026-12-22） · 變更詳情見 [CHANGELOG.md](../../CHANGELOG.md)（簡體中文）
 
 ### 選擇對應的安裝檔
 
@@ -228,10 +228,10 @@
 
 | 平台 | 檔案 | 適用裝置 | 快速下載 |
 | --- | --- | --- | --- |
-| macOS (Apple Silicon) | `*-mac-arm64.pkg`（推薦）或 `*-mac-arm64.dmg` | Apple M 系列晶片 | [.pkg 安裝檔（推薦）](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.56/kiro-account-lite-1.0.56-mac-arm64.pkg) · [.dmg 映像檔](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.56/kiro-account-lite-1.0.56-mac-arm64.dmg) |
-| macOS (Intel) | `*-mac-x64.pkg`（推薦）或 `*-mac-x64.dmg` | Intel 晶片 | [.pkg 安裝檔（推薦）](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.56/kiro-account-lite-1.0.56-mac-x64.pkg) · [.dmg 映像檔](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.56/kiro-account-lite-1.0.56-mac-x64.dmg) |
-| Windows | `*-win-x64-setup.exe` | 64 位元 Windows | [.exe 安裝檔](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.56/kiro-account-lite-1.0.56-win-x64-setup.exe) |
-| Linux | `*-linux-x86_64.AppImage` | 64 位元 x86 Linux | [.AppImage](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.56/kiro-account-lite-1.0.56-linux-x86_64.AppImage) |
+| macOS (Apple Silicon) | `*-mac-arm64.pkg`（推薦）或 `*-mac-arm64.dmg` | Apple M 系列晶片 | [.pkg 安裝檔（推薦）](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-mac-arm64.pkg) · [.dmg 映像檔](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-mac-arm64.dmg) |
+| macOS (Intel) | `*-mac-x64.pkg`（推薦）或 `*-mac-x64.dmg` | Intel 晶片 | [.pkg 安裝檔（推薦）](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-mac-x64.pkg) · [.dmg 映像檔](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-mac-x64.dmg) |
+| Windows | `*-win-x64-setup.exe` | 64 位元 Windows | [.exe 安裝檔](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-win-x64-setup.exe) |
+| Linux | `*-linux-x86_64.AppImage` | 64 位元 x86 Linux | [.AppImage](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-linux-x86_64.AppImage) |
 
 不確定 Mac 是哪種晶片：**蘋果選單 → 關於這台 Mac**，看「晶片」一欄。
 
@@ -544,7 +544,7 @@ src/
 
 ## 🔖 更新日誌
 
-各版本的變更紀錄見 [CHANGELOG.md](../../CHANGELOG.md)（簡體中文），目前版本 v1.0.56，最後更新於 2026-12-20。
+各版本的變更紀錄見 [CHANGELOG.md](../../CHANGELOG.md)（簡體中文），目前版本 v1.0.58，最後更新於 2026-12-22。
 
 ---
 

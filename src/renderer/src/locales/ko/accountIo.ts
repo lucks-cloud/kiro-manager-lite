@@ -35,7 +35,7 @@ export default {
   reading: '읽는 중…',
   skipTag: '건너뜀',
   fileCredentialHint:
-    '자격 증명 항목은 가져올 때 온라인으로 검증하고 사용량을 가져옵니다. 동시 실행 수 {concurrency} (설정에서 변경 가능)',
+    '로컬에서 자격 증명과 사용량을 확인한 후 클라우드 설정에 따라 사용 가능한 모델을 조회합니다. 동시 실행 수 {concurrency} (설정에서 변경 가능)',
   startImportFiles: '가져오기 시작 (파일 {count}개)',
 
   // ImportAccountsTextModal
@@ -50,7 +50,7 @@ export default {
   detectedAs: '인식된 형식: {kind}',
   itemCount: '총 {count}건',
   textCredentialHint:
-    '· 가져올 때 온라인으로 검증하고 사용량을 가져옵니다. 동시 실행 수 {concurrency} (설정에서 변경 가능)',
+    '· 로컬에서 자격 증명과 사용량을 확인한 후 클라우드 설정에 따라 사용 가능한 모델을 조회합니다. 동시 실행 수 {concurrency} (설정에서 변경 가능)',
 
   // ExportAccountsModal
   exportTitle: '계정 내보내기',

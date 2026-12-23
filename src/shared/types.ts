@@ -195,6 +195,8 @@ export interface Account {
   userId?: string
   profileArn?: string
   credentials: AccountCredentials
+  /** 最近一次成功查询的可用模型数。未查询时省略。 */
+  modelCount?: number
   subscription: AccountSubscription
   usage: AccountUsage
   status: AccountStatus
@@ -736,30 +738,29 @@ export interface KiroModelInfo {
   promptCaching?: boolean
 }
 
-export interface ApiKeyChatTestInput {
-  keyId: string
+/** 账号和 API Key 测活共用的消息参数，不包含凭据。 */
+export interface ChatTestMessage {
   modelId: string
+  /** 来自已选模型的显示名称，不含倍率和推理档位。 */
+  modelName?: string
   message: string
-  /** 同 ChatTestInput.additionalModelRequestFields */
+  /** 按模型 schema 生成的请求体根级字段，例如推理档位。 */
   additionalModelRequestFields?: Record<string, unknown>
 }
 
+export interface ApiKeyChatTestInput extends ChatTestMessage {
+  keyId: string
+}
+
 /** 账号测活：发起一次真实的流式对话 */
-export interface ChatTestInput {
+export interface ChatTestInput extends ChatTestMessage {
   accountId: string
   accessToken: string
-  modelId: string
-  message: string
   profileArn?: string
   region?: string
   idp?: string
   /** social / IdC：决定 profileArn 兜底策略 */
   authMethod?: AuthMethod
-  /**
-   * 模型的额外请求字段（推理档位等），由界面按该模型的 schema 拼好。
-   * 放在请求体根级；给了不支持的模型或非法值上游会 400，所以只在模型确实有这项时才传。
-   */
-  additionalModelRequestFields?: Record<string, unknown>
 }
 
 /** 官方响应流里的一帧：事件类型 + 原样的负载 */
@@ -781,6 +782,8 @@ export interface ChatRawAttempt {
   profileArn?: string | null
   /** 实际发出的请求头 */
   requestHeaders: Record<string, string>
+  /** 本次测活提交的 JSON 请求体，不含认证头 */
+  requestBody: Record<string, unknown>
   /** HTTP 状态；连接都没建立（网络错误、超时）时没有 */
   status?: number
   headers: Record<string, string>
@@ -811,6 +814,8 @@ export type ChatTestResponse = IpcResult<ChatTestResult> & { raw?: ChatRawTrace 
 export interface ChatTestResult {
   endpoint: string
   text: string
+  /** 本次成功响应中所有积分计量事件的合计，未返回计量时为空。 */
+  credits?: number
   /** 官方原始返回（全部尝试） */
   raw?: ChatRawTrace
   /** 首字延迟（毫秒） */
@@ -822,11 +827,10 @@ export interface ChatTestResult {
   thinkingChars?: number
 }
 
-/** 测活过程中推送给界面的流式片段 */
-export interface ChatTestChunk {
-  requestId: string
-  delta: string
-}
+/** 测活正文、思考文本和对应的阶段通知。未标注类型的片段为正文。 */
+export type ChatTestChunk =
+  | { requestId: string; kind?: 'text' | 'thinking'; delta: string }
+  | { requestId: string; kind: 'thinkingEnd' | 'thinkingReset' }
 
 /** 重启 Kiro IDE 的结果 */
 export interface RestartIdeResult {
@@ -1716,7 +1720,10 @@ export interface RelayLogsResult {
 
 // 网络检测
 
-/** 当前出口 IP 信息；请求走应用的代理设置，反映的是 Kiro 请求实际的出口 */
+export const IP_SOURCES = ['ipinfo.io', 'ipapi.co', 'ip.sb'] as const
+export type IpSource = (typeof IP_SOURCES)[number]
+
+/** IP 查询来源返回的出口地址和地理位置。 */
 export interface IpInfo {
   ip: string
   country?: string
@@ -1727,8 +1734,10 @@ export interface IpInfo {
   org?: string
   timezone?: string
   /** 数据来源，便于用户判断可信度 */
-  source: string
+  source: IpSource
 }
+
+export type ProxyIpResult = IpInfo | { error: 'failed' | 'timeout' } | { error: 'http'; status: number }
 
 /** 网站连通性测试目标；具体地址由主进程决定，渲染层只传标识 */
 export type SiteTestId = 'github' | 'google' | 'youtube' | 'kiro' | 'amazon'
@@ -2116,6 +2125,8 @@ export interface KeyEntry {
   createdAt: number
   /** 最近一次查询到的订阅名称，如 Kiro Pro */
   subscription?: string
+  /** 最近一次成功查询的可用模型数，按当前区域记录。 */
+  modelCount?: number
   /**
    * 订阅粗分层：free / pro / pro+ / power / other。
    * 渲染层的档位判定与筛选统一走 shared/subscription 的 normalizeSubscriptionType(subscription)，
@@ -2162,6 +2173,7 @@ export interface KeyFilter {
   /** 订阅档位，判定口径与账号一致（见 shared/subscription） */
   subscriptions: SubscriptionType[]
   statuses: KeyStatus[]
+  modelCounts: number[]
   /** 按分组筛选，可多选；「未分组」用 UNGROUPED 哨兵值参与 */
   groupIds: string[]
   /** 用量占比下限（0-1） */

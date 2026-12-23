@@ -17,14 +17,14 @@ export default {
 
   // AddApiKeyModal
   addTitle: 'Kiro API Key を追加',
-  addRegionHint: 'Key ごとにリージョンが異なる場合があります。誤ったリージョンを選ぶと上限の照会やリクエストが失敗します',
+  addRegionHint: 'Key ごとにリージョンが異なる場合があります。誤ったリージョンを選ぶと上限の照会やリクエストが失敗します。認証後にクラウド設定に従って利用可能なモデルを取得します。',
   addNotePlaceholder: '例：メイン Key',
   addSuccess: 'API Key を追加し、検証に成功しました',
   addVerifyFailed: 'Key は保存しましたが、リモート検証に失敗しました：{error}',
 
   // ImportApiKeysModal
   importTitle: 'API Key を一括インポート',
-  importRegionHint: 'このバッチの Key はすべてこのリージョンを使います。インポート後にカードで個別に変更できます',
+  importRegionHint: 'このバッチの Key はすべてこのリージョンを使います。インポート後にカードで個別に変更できます。認証後にクラウド設定に従って利用可能なモデルを取得します。',
   importPlaceholder: 'ksk_ で始まる API Key を 1 行に 1 つ入力してください。空行と重複は自動で無視されます',
 
   // ExportApiKeysModal

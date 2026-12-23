@@ -62,7 +62,7 @@ export default {
   batchGroup: 'Bulk set group',
   batchApiKey: 'Bulk create API Keys',
   batchSubscription: 'Bulk generate subscription links',
-  batchModels: 'Bulk fetch models',
+  batchModels: 'Check available models in bulk',
   removePermanentCount: 'Delete permanently ({count})',
   removeCount: 'Delete ({count})',
   selectedCount: '{count} selected',

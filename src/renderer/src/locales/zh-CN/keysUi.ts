@@ -16,7 +16,7 @@ export default {
 
   // AddApiKeyModal
   addTitle: '添加 Kiro API Key',
-  addRegionHint: '不同 Key 可能属于不同区域，选错会导致额度查询与请求失败',
+  addRegionHint: '不同 Key 可能属于不同区域，选错会导致额度查询与请求失败。校验成功后按云端设置查询可用模型。',
   addNotePlaceholder: '例如：主力 Key',
   addSuccess: 'API Key 已添加并校验通过',
   /** error 是远端校验的错误信息 */
@@ -24,7 +24,7 @@ export default {
 
   // ImportApiKeysModal
   importTitle: '批量导入 API Key',
-  importRegionHint: '本批 Key 共用该区域，导入后可在卡片上逐个调整',
+  importRegionHint: '本批 Key 共用该区域，导入后可在卡片上逐个调整。校验成功后按云端设置查询可用模型。',
   importPlaceholder: '每行一个 ksk_ 开头的 API Key，自动忽略空行和重复项',
 
   // ExportApiKeysModal

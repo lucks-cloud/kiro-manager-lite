@@ -76,7 +76,7 @@ export default {
   restoreCount: 'Restore from Trash ({count})',
   batchActions: 'Bulk actions ({count})',
   batchTest: 'Bulk health check',
-  batchModels: 'Bulk fetch models',
+  batchModels: 'Check available models in bulk',
   batchNote: 'Bulk set note',
   batchGroup: 'Bulk set group',
   removePermanentCount: 'Delete permanently ({count})',

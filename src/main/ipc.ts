@@ -12,7 +12,7 @@ import {
 } from './accountService'
 import { createAccountApiKey, deleteAccountApiKey, listAccountApiKeys } from './kiroApiKey'
 import { readLocalKiroCredentials } from './kiroAuth'
-import { chatTraceOf, streamApiKeyChat, streamKiroChat } from './kiroChat'
+import { chatTraceOf, streamApiKeyChat, streamKiroChat, type ChatStreamCallbacks } from './kiroChat'
 import { withAccountSession } from './directRenewal'
 import {
   cancelLogin,
@@ -75,6 +75,7 @@ import type {
   Account,
   AppSettings,
   ApiKeyChatTestInput,
+  ChatTestChunk,
   ChatTestInput,
   IpcResult,
   KiroCliLoginInput,
@@ -109,25 +110,34 @@ async function runChatTest(
   event: IpcMainInvokeEvent,
   requestId: string,
   chunkChannel: string,
-  run: (callbacks: { onDelta: (delta: string) => void }, signal: AbortSignal) => Promise<unknown>,
+  run: (callbacks: ChatStreamCallbacks, signal: AbortSignal) => Promise<unknown>,
   onError?: (error: unknown, aborted: boolean) => void
 ): Promise<unknown> {
   const { sender } = event
   const limit = 16 * 1024
   let timer: ReturnType<typeof setTimeout> | undefined
   let pending = ''
-  let first = true
+  let pendingKind: 'text' | 'thinking' | undefined
   let closed = false
+
+  function send(chunk: ChatTestChunk): void {
+    if (sender.isDestroyed()) return
+    try { sender.send(chunkChannel, chunk) }
+    catch { closed = true }
+  }
 
   function flushChunks(): void {
     if (timer !== undefined) clearTimeout(timer)
     timer = undefined
     const delta = pending
     pending = ''
-    if (!delta || sender.isDestroyed()) return
-    // The renderer may disappear between the check and a timer firing.
-    try { sender.send(chunkChannel, { requestId, delta }) }
-    catch { closed = true }
+    if (delta) send({ requestId, kind: pendingKind, delta })
+  }
+  function thinkingStatus(kind: 'thinkingEnd' | 'thinkingReset'): void {
+    if (closed) return
+    flushChunks()
+    pendingKind = undefined
+    send({ requestId, kind })
   }
   function destroyed(): void {
     pending = ''
@@ -137,12 +147,18 @@ async function runChatTest(
     closed = true
     flushChunks()
   }
-  function onDelta(text: string): void {
+  function queueText(kind: 'text' | 'thinking', text: string): void {
     if (!text || closed) return
     const current = aborters.get(requestId)
     // Reusing an ID cannot let an older timer reorder text from the two
     // streams. An overlapping old stream still owns its original result.
     if (current !== controller) current?.flushChunks?.()
+    // 每类文本的首段立即发送，切换类型时先发完同一批中的剩余片段。
+    const first = pendingKind !== kind
+    if (first) {
+      flushChunks()
+      pendingKind = kind
+    }
     let start = 0
     while (pending.length + text.length - start >= limit) {
       let end = start + limit - pending.length
@@ -157,7 +173,6 @@ async function runChatTest(
     pending += text.slice(start)
     if (first || current !== controller) flushChunks()
     else if (pending) timer ??= setTimeout(flushChunks, 8)
-    first = false
   }
 
   const controller = Object.assign(new AbortController(), { flushChunks })
@@ -166,7 +181,12 @@ async function runChatTest(
   controller.signal.addEventListener('abort', finish, { once: true })
   sender.once('destroyed', destroyed)
   try {
-    const result = await run({ onDelta }, controller.signal)
+    const result = await run({
+      onDelta: text => queueText('text', text),
+      onThinking: text => queueText('thinking', text),
+      onThinkingEnd: () => thinkingStatus('thinkingEnd'),
+      onThinkingReset: () => thinkingStatus('thinkingReset')
+    }, controller.signal)
     return ok(result)
   } catch (error) {
     onError?.(error, controller.signal.aborted)
@@ -216,6 +236,7 @@ export function createDialogHandlers() {
           entry.region,
           {
             modelId: input.modelId,
+            modelName: input.modelName,
             message: input.message,
             additionalModelRequestFields: input.additionalModelRequestFields
           },

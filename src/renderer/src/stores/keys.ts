@@ -228,8 +228,15 @@ export const getKeysStore = singleton(() => {
 
     return {
       flush,
-      usage(entry: KeyEntry) {
-        enqueue(entry.id, row => mergeKeyUsage(row, entry))
+      usage(entry: KeyEntry, importing = false) {
+        enqueue(entry.id, row => mergeKeyUsage(row, entry, importing))
+      },
+      models(entry: KeyEntry, count: number) {
+        if (entry.modelCount === count) return
+        enqueue(entry.id, row => {
+          if (row.key !== entry.key || row.region !== entry.region || row.modelCount !== entry.modelCount) return row
+          return { ...row, modelCount: count }
+        })
       },
       chat(id: string, error?: string) {
         const entry = lookup.first(data.value.keys, id)
@@ -734,15 +741,29 @@ export const getKeysStore = singleton(() => {
       t('keys.switchFailed'), { kind: 'selection', id })
   }
 
+  async function queryModels<T>(id: string, query: () => Promise<IpcResult<T[]>>, updates = immediate) {
+    const source = lookup.first(data.value.keys, id)
+    const res = await query()
+    if (source && res.success && Array.isArray(res.data)) {
+      const current = lookup.first(data.value.keys, id)
+      if (current?.key === source.key && current.region === source.region) updates.models(current, res.data.length)
+    }
+    return res
+  }
+
+  function listModelDetails(id: string, updates = immediate) {
+    return queryModels(id, () => window.api.listKeyModelDetails(id), updates)
+  }
+
   async function listModels(id: string, useRecent = false): Promise<{ error?: string; data?: KeyModelInfo[] }> {
-    const res = await window.api.listKeyModels(id, useRecent)
+    const res = await queryModels(id, () => window.api.listKeyModels(id, useRecent))
     return res.success && res.data ? { data: res.data } : { error: res.error || t('keys.listModelsFailed') }
   }
 
   async function sync(id: string, importing = false): Promise<string | null> {
     const res = await window.api.syncKeyEntry(id, importing)
     // 成功与失败都返回最新条目，避免重新载入所有 Key 和校验用量历史。
-    if (res.data?.entry) immediate.usage(res.data.entry)
+    if (res.data?.entry) immediate.usage(res.data.entry, importing && res.data.ok)
     if (res.success && res.data?.ok) return null
     return res.data?.error || res.error || t('keys.syncFailed')
   }
@@ -817,7 +838,7 @@ export const getKeysStore = singleton(() => {
           try {
             const res = await window.api.syncKeyEntry(id, !!report)
             const outcome = res.success && res.data ? res.data : { ok: false, error: res.error }
-            if (res.data?.entry) updates.usage(res.data.entry)
+            if (res.data?.entry) updates.usage(res.data.entry, !!report && res.data.ok)
             const error = outcome.error || t('keys.syncFailed')
             outcome.ok ? success++ : failed++
             const entry = res.data?.entry
@@ -1119,6 +1140,7 @@ export const getKeysStore = singleton(() => {
     setGroupForKeys,
     select,
     listModels,
+    listModelDetails,
     sync,
     syncAll,
     syncMany,

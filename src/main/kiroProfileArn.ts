@@ -33,7 +33,7 @@ function lookupProfile(
   operation: ProfileOperation
 ): Promise<string[]> {
   // 反代对话、本地控制面与日常用量刷新不能等待云端操作。
-  const route = operation === 'models' || operation === 'chat' ? 'models-chat' : profileRoute(operation) ?? 'local'
+  const route = profileRoute(operation) ? 'models-chat' : 'local'
   const pendingKey = [route, key].join('|')
   const running = pendingProfiles.get(pendingKey)
   if (running) return running

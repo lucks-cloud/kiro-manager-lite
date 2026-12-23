@@ -78,7 +78,7 @@ export default observer(function AccountImportProgress(props: Props) {
       if (target) progress.update(target, update)
     }
     try {
-      if (batch.fullData) store.importFullData(batch.fullData, report)
+      if (batch.fullData) await store.importFullData(batch.fullData, report)
       else await store.importItems(batch.items, report)
     } catch (e) {
       progress.failUnfinished(targets, errorMessage(e))

@@ -75,7 +75,7 @@ export default {
   restoreCount: '移出資源回收筒（{count}個）',
   batchActions: '批次操作（{count}個）',
   batchTest: '批次健康檢查',
-  batchModels: '批次取得模型',
+  batchModels: '批次查詢可用模型',
   batchNote: '批次設定備註',
   batchGroup: '批次設定群組',
   removePermanentCount: '永久刪除（{count}個）',

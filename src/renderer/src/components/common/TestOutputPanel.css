@@ -26,6 +26,47 @@
     padding: 4px 12px 10px;
     line-height: 1.8;
   }
+  .thinking-block {
+    margin-bottom: 6px;
+  }
+  .thinking-toggle {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 26px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+  .thinking-toggle:is(:hover, :focus-visible) {
+    color: var(--kal-primary);
+  }
+  .thinking-toggle .anticon {
+    font-size: 11px;
+  }
+  .thinking-toggle[aria-expanded='true'] .anticon {
+    transform: rotate(90deg);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .thinking-toggle .anticon {
+      transition: transform 150ms ease;
+    }
+  }
+  .thinking-text {
+    padding: 4px 0;
+    color: color-mix(in srgb, currentColor 72%, transparent);
+    line-height: 1.65;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    user-select: text;
+  }
+  .thinking-text[data-streaming] {
+    max-height: 154px;
+    overflow: auto;
+  }
   .output-text {
     overflow-wrap: anywhere;
     user-select: text;

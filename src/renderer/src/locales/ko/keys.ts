@@ -76,7 +76,7 @@ export default {
   restoreCount: '휴지통에서 복원({count}개)',
   batchActions: '일괄 작업({count}개)',
   batchTest: '일괄 상태 확인',
-  batchModels: '모델 일괄 가져오기',
+  batchModels: '사용 가능한 모델 일괄 조회',
   batchNote: '메모 일괄 설정',
   batchGroup: '그룹 일괄 설정',
   removePermanentCount: '영구 삭제({count}개)',

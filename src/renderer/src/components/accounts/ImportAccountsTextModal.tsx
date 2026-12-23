@@ -31,13 +31,11 @@ export default observer(function ImportAccountsTextModal(props: Props) {
     if (!data) return null
     if (data.fullData) {
       return {
-        full: true,
         kind: t('accountIo.kindFullBackup'),
         count: data.fullData.accounts?.length ?? 0
       }
     }
     return {
-      full: false,
       kind: t('accountIo.kindCredentialItems'),
       count: data.items.length
     }
@@ -109,13 +107,11 @@ export default observer(function ImportAccountsTextModal(props: Props) {
                   count: preview.value.count
                 })}
               </span>
-              {!preview.value.full ? (
-                <span className="muted">
-                  {t('accountIo.textCredentialHint', {
-                    concurrency: importConcurrency.value
-                  })}
-                </span>
-              ) : null}
+              <span className="muted">
+                {t('accountIo.textCredentialHint', {
+                  concurrency: importConcurrency.value
+                })}
+              </span>
             </div>
           ) : null}
           <div className="footer-bar">

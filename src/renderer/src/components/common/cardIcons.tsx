@@ -16,7 +16,6 @@ export { default as DownOutlined } from '@ant-design/icons-svg/es/asn/DownOutlin
 export { default as EditOutlined } from '@ant-design/icons-svg/es/asn/EditOutlined'
 export { default as FileSearchOutlined } from '@ant-design/icons-svg/es/asn/FileSearchOutlined'
 export { default as GlobalOutlined } from '@ant-design/icons-svg/es/asn/GlobalOutlined'
-export { default as InfoCircleOutlined } from '@ant-design/icons-svg/es/asn/InfoCircleOutlined'
 export { default as KeyOutlined } from '@ant-design/icons-svg/es/asn/KeyOutlined'
 export { default as LoginOutlined } from '@ant-design/icons-svg/es/asn/LoginOutlined'
 export { default as LogoutOutlined } from '@ant-design/icons-svg/es/asn/LogoutOutlined'

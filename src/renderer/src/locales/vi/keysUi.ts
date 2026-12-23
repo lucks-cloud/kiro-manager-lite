@@ -17,14 +17,14 @@ export default {
 
   // AddApiKeyModal
   addTitle: 'Thêm Kiro API Key',
-  addRegionHint: 'Mỗi Key có thể thuộc khu vực khác nhau, chọn sai sẽ khiến việc tra hạn mức và gửi yêu cầu thất bại',
+  addRegionHint: 'Mỗi Key có thể thuộc khu vực khác nhau, chọn sai sẽ khiến việc tra hạn mức và gửi yêu cầu thất bại. Sau khi xác minh, ứng dụng truy vấn mô hình khả dụng theo cài đặt đám mây.',
   addNotePlaceholder: 'Ví dụ: Key chính',
   addSuccess: 'Đã thêm và xác minh API Key',
   addVerifyFailed: 'Đã lưu Key nhưng xác minh từ xa thất bại: {error}',
 
   // ImportApiKeysModal
   importTitle: 'Nhập API Key hàng loạt',
-  importRegionHint: 'Các Key trong lô này dùng chung khu vực này, sau khi nhập có thể chỉnh từng Key trên thẻ',
+  importRegionHint: 'Các Key trong lô này dùng chung khu vực này, sau khi nhập có thể chỉnh từng Key trên thẻ. Sau khi xác minh, ứng dụng truy vấn mô hình khả dụng theo cài đặt đám mây.',
   importPlaceholder: 'Mỗi dòng một API Key bắt đầu bằng ksk_, tự động bỏ qua dòng trống và mục trùng lặp',
 
   // ExportApiKeysModal

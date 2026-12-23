@@ -39,6 +39,7 @@ import PrivacyToggleButton from '@/components/common/PrivacyToggleButton'
 import { useRecentUsage } from '@/hooks/useRecentUsage'
 import { useCardContextMenu } from '@/hooks/useCardContextMenu'
 import { selectedRows, useListSelection } from '@/hooks/useListSelection'
+import { useModelCountFilter } from '@/hooks/useModelCountFilter'
 import VirtualGrid, { type GridHandle } from '@/components/common/VirtualGrid'
 import { freshAccount } from '@/utils/freshAccount'
 import SortMenu from '@/components/common/SortMenu'
@@ -62,7 +63,6 @@ import type {
   Account,
   AccountDisplayMode,
   KiroCliLoginResult,
-  KiroModelInfo,
   SwitchAccountResult
 } from '@shared/types'
 const GroupPanel = lazyComponent(() => import('@/components/common/GroupPanel'))
@@ -79,7 +79,7 @@ const GroupManageModal = lazyComponent(() => import('@/components/common/GroupMa
 const BatchCreateApiKeyModal = lazyComponent(() => import('@/components/accounts/BatchCreateApiKeyModal'))
 const BatchSubscriptionModal = lazyComponent(() => import('@/components/accounts/BatchSubscriptionModal'))
 const BatchModelsModal = lazyComponent(() => import('@/components/accounts/BatchModelsModal'))
-const ModelListModal = lazyComponent(() => import('@/components/common/ModelListModal'))
+const CardModelsModal = lazyComponent(() => import('@/components/common/CardModelsModal'))
 const AccountDetailDrawer = lazyComponent(() => import('@/components/accounts/AccountDetailDrawer'))
 const AccountTestModal = lazyComponent(() => import('@/components/accounts/AccountTestModal'))
 const CreateApiKeyModal = lazyComponent(() => import('@/components/accounts/CreateApiKeyModal'))
@@ -208,6 +208,7 @@ export default observer(function AccountsView() {
   })
   const stats = useDerived(() => accountsStore.stats)
   const filterOpen = useCell(false)
+  useModelCountFilter(accountsStore.filter, () => stats.value.byModelCount)
   useClock(() => (filterOpen.value || accountsStore.filter.tokenStates.length ? 'countdown' : 'calendar'))
   const groupOpen = useCell(false)
   const groupManageOpen = useCell(false)
@@ -223,6 +224,7 @@ export default observer(function AccountsView() {
     const f = accountsStore.filter
     return (
       f.statuses.length +
+      f.modelCounts.length +
       f.subscriptions.length +
       f.idps.length +
       f.tokenStates.length +
@@ -828,18 +830,6 @@ export default observer(function AccountsView() {
 
   /** 「查询可用模型」弹窗对应的账号 */
   const modelsTarget = useSnapshot<Account | null>(null)
-
-  /** 非 IDE 当前登录的账号 Token 多半已过期，按需续一次再拉 */
-  async function loadAccountModels(): Promise<KiroModelInfo[]> {
-    const target = modelsTarget.value
-    if (!target) return []
-    const account = await freshAccount(target, undefined, {
-      upstream: true
-    })
-    const res = await accountsStore.listModels(account)
-    if (!res.success) throw new Error(res.error || t('accounts.listModelsFailed'))
-    return res.data ?? []
-  }
   const trashMenu = useDerived<ContextMenuItem[]>(() => [
     {
       key: 'restore',
@@ -880,6 +870,7 @@ export default observer(function AccountsView() {
     onRefreshUsage: refreshUsage,
     onCopyToken: copyToken,
     onTest: (account: Account) => (testTarget.value = account),
+    onModels: (account: Account) => (modelsTarget.value = account),
     onUsage: (account: Account) => (usageTarget.value = account),
     onContextMenu: contextMenu.show
   })
@@ -1137,7 +1128,7 @@ export default observer(function AccountsView() {
   return (
     <div className="accounts-page">
       <div className="accounts-header">
-        <div className="toolbar">
+        <div className="toolbar list-toolbar">
           <BatchQueryButton
             count={accountsStore.filter.queries.length}
             label={t('accounts.batchQuery')}
@@ -1169,52 +1160,45 @@ export default observer(function AccountsView() {
               }}
             />
           ) : null}
-          <span className="toolbar-spacer" />
-          <ListAction
-            type="primary"
-            icon={<PlusOutlined />}
-            onClick={() => {
-              addOpen.value = true
-            }}
-          >
-            {t('accounts.addAccount')}
-          </ListAction>
-          <ToolbarMenuButton
-            icon={<DownloadOutlined />}
-            menu={{
-              items: [
-                {
-                  key: 'file',
-                  onClick: () => {
-                    importFileOpen.value = true
+          <div className="list-toolbar-actions">
+            <ListAction
+              type="primary"
+              icon={<PlusOutlined />}
+              onClick={() => {
+                addOpen.value = true
+              }}
+            >
+              {t('accounts.addAccount')}
+            </ListAction>
+            <ToolbarMenuButton
+              icon={<DownloadOutlined />}
+              menu={{
+                items: [
+                  {
+                    key: 'file',
+                    onClick: () => {
+                      importFileOpen.value = true
+                    },
+                    icon: <InboxOutlined />,
+                    label: t('accounts.importFromFile')
                   },
-                  label: (
-                    <>
-                      <InboxOutlined />
-                      {t('accounts.importFromFile')}
-                    </>
-                  )
-                },
-                {
-                  key: 'text',
-                  onClick: () => {
-                    importTextOpen.value = true
-                  },
-                  label: (
-                    <>
-                      <CodeOutlined />
-                      {t('accounts.importFromJson')}
-                    </>
-                  )
-                }
-              ]
-            }}
-          >
-            {t('common.import')}
-          </ToolbarMenuButton>
-          <ListAction icon={<UploadOutlined />} onClick={() => openExport()}>
-            {t('common.export')}
-          </ListAction>
+                  {
+                    key: 'text',
+                    onClick: () => {
+                      importTextOpen.value = true
+                    },
+                    icon: <CodeOutlined />,
+                    label: t('accounts.importFromJson')
+                  }
+                ]
+              }}
+            >
+              {t('common.import')}
+            </ToolbarMenuButton>
+            <ListAction icon={<UploadOutlined />} onClick={() => openExport()}>
+              {t('common.export')}
+            </ListAction>
+          </div>
         </div>
         <div className="meta-bar">
           <span className="count-text">
@@ -1306,14 +1290,10 @@ export default observer(function AccountsView() {
                   onClick: () => {
                     batch('refresh')
                   },
-                  label: (
-                    <>
-                      <KeyOutlined />{' '}
-                      {t('accounts.refreshKeyMenu', {
-                        suffix: batchScopeSuffix.value
-                      })}
-                    </>
-                  )
+                  icon: <KeyOutlined />,
+                  label: t('accounts.refreshKeyMenu', {
+                    suffix: batchScopeSuffix.value
+                  })
                 },
                 {
                   key: 'check',
@@ -1321,14 +1301,10 @@ export default observer(function AccountsView() {
                   onClick: () => {
                     batch('check')
                   },
-                  label: (
-                    <>
-                      <SyncOutlined />{' '}
-                      {t('accounts.refreshUsageMenu', {
-                        suffix: batchScopeSuffix.value
-                      })}
-                    </>
-                  )
+                  icon: <SyncOutlined />,
+                  label: t('accounts.refreshUsageMenu', {
+                    suffix: batchScopeSuffix.value
+                  })
                 },
                 {
                   key: 'both',
@@ -1336,14 +1312,10 @@ export default observer(function AccountsView() {
                   onClick: () => {
                     batch('both')
                   },
-                  label: (
-                    <>
-                      <ThunderboltOutlined />{' '}
-                      {t('accounts.refreshBothMenu', {
-                        suffix: batchScopeSuffix.value
-                      })}
-                    </>
-                  )
+                  icon: <ThunderboltOutlined />,
+                  label: t('accounts.refreshBothMenu', {
+                    suffix: batchScopeSuffix.value
+                  })
                 }
               ]
             }}
@@ -1382,60 +1354,40 @@ export default observer(function AccountsView() {
                     onClick: () => {
                       batchNoteOpen.value = true
                     },
-                    label: (
-                      <>
-                        <EditOutlined />{' '}
-                        {t('accounts.batchNote')}
-                      </>
-                    )
+                    icon: <EditOutlined />,
+                    label: t('accounts.batchNote')
                   },
                   {
                     key: 'group',
                     onClick: () => {
                       batchGroupOpen.value = true
                     },
-                    label: (
-                      <>
-                        <AppstoreOutlined />{' '}
-                        {t('accounts.batchGroup')}
-                      </>
-                    )
+                    icon: <AppstoreOutlined />,
+                    label: t('accounts.batchGroup')
                   },
                   {
                     key: 'apikey',
                     onClick: () => {
                       openBatch('apikey')
                     },
-                    label: (
-                      <>
-                        <KeyOutlined />{' '}
-                        {t('accounts.batchApiKey')}
-                      </>
-                    )
+                    icon: <KeyOutlined />,
+                    label: t('accounts.batchApiKey')
                   },
                   {
                     key: 'subscription',
                     onClick: () => {
                       openBatch('subscription')
                     },
-                    label: (
-                      <>
-                        <CrownOutlined />{' '}
-                        {t('accounts.batchSubscription')}
-                      </>
-                    )
+                    icon: <CrownOutlined />,
+                    label: t('accounts.batchSubscription')
                   },
                   {
                     key: 'models',
                     onClick: () => {
                       openBatch('models')
                     },
-                    label: (
-                      <>
-                        <BranchesOutlined />{' '}
-                        {t('accounts.batchModels')}
-                      </>
-                    )
+                    icon: <BranchesOutlined />,
+                    label: t('accounts.batchModels')
                   }
                 ]
               }}
@@ -1613,9 +1565,8 @@ export default observer(function AccountsView() {
         <BatchModelsModal accounts={batchDialog.value.rows} onClose={closeBatch} />
       ) : null}
       {modelsTarget.value ? (
-        <ModelListModal
-          subject={displayEmail(modelsTarget.value.email)}
-          load={loadAccountModels}
+        <CardModelsModal
+          target={modelsTarget.value}
           onClose={() => {
             modelsTarget.value = null
           }}

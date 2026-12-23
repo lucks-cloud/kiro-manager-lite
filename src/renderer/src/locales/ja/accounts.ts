@@ -62,7 +62,7 @@ export default {
   batchGroup: 'グループを一括設定',
   batchApiKey: 'API Key を一括生成',
   batchSubscription: 'サブスクリプションリンクを一括生成',
-  batchModels: 'モデルを一括取得',
+  batchModels: '利用可能なモデルを一括照会',
   removePermanentCount: '完全に削除（{count} 件）',
   removeCount: '削除（{count} 件）',
   selectedCount: '{count} 件選択中',

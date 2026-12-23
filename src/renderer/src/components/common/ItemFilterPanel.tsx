@@ -12,6 +12,7 @@ import type { SubscriptionType } from '@shared/types'
 interface ItemFilter<K extends string> {
   subscriptions: SubscriptionType[]
   statuses: K[]
+  modelCounts: number[]
   usageMin?: number
   usageMax?: number
   creditMin?: number
@@ -37,7 +38,7 @@ export function buildChips<K extends string>(
 }
 
 /** 多选 chip 的切换：有就去掉，没有就加上 */
-export function toggle<T extends string>(list: T[], value: T): T[] {
+export function toggle<T extends string | number>(list: T[], value: T): T[] {
   return list.includes(value) ? list.filter((v) => v !== value) : [...list, value]
 }
 
@@ -55,6 +56,7 @@ type Props<S extends string> = {
   /** 各档位命中数 */
   bySubscription: Record<SubscriptionType, number>
   byStatus: Record<S, number>
+  byModelCount: ReadonlyMap<number, number>
 
   /** 底部的命中文案，如「命中 12 个账号」 */
   matchedText: string
@@ -72,6 +74,10 @@ function ItemFilterPanel<S extends string>(props: Props<S>) {
   const statusChips = useDerived(
     () => buildChips<S>(props.statusMeta, props.byStatus),
     [props.statusMeta, props.byStatus]
+  )
+  const modelCountChips = useDerived(
+    () => [...props.byModelCount].sort(([a], [b]) => a - b),
+    [props.byModelCount]
   )
 
   /** 百分比在界面上按 0-100 展示，存储里是 0-1 */
@@ -211,6 +217,30 @@ function ItemFilterPanel<S extends string>(props: Props<S>) {
           ))}
         </div>
       </div>
+      {modelCountChips.value.length > 0 && (
+        <div className="filter-row">
+          <span className="filter-label">{t('components.modelCount')}</span>
+          <div className="chips model-count-chips">
+            {modelCountChips.value.map(([count, matches]) => {
+              const selected = filter.value.modelCounts.includes(count)
+              return (
+                <button
+                  type="button"
+                  key={count}
+                  className={clsx('chip', { on: selected })}
+                  aria-pressed={selected}
+                  onClick={() => {
+                    filter.value.modelCounts = toggle(filter.value.modelCounts, count)
+                  }}
+                >
+                  {t('components.modelListCount', { count })}
+                  <span className="chip-count">({matches})</span>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      )}
       {props.extra}
       <div className="filter-row">
         <span className="filter-label">{t('components.filterUsage')}</span>

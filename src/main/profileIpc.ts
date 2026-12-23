@@ -9,7 +9,7 @@ import { activeCloudMode, type CloudConfirmation, type CustomCloudChange } from 
 import type { AccountSave } from '../shared/rowChanges'
 import { forgetSwitchedAccounts } from './accountService'
 import { pruneUsageHistory } from './usageHistory'
-import { handle, ok } from './ipcCore'
+import { fail, handle, ok } from './ipcCore'
 import { cancelLogin, pollBuilderIdLogin, pollEnterpriseLogin, startBuilderIdLogin, startEnterpriseLogin } from './onlineLogin'
 import { DEFAULT_REGION } from '../shared/regions'
 import { withClientWrite } from './clientWrite'
@@ -50,7 +50,7 @@ import {
 } from './keyService'
 import { createSubscriptionCheckout, getSubscriptionEntry, listSubscriptionPlans } from './kiroSubscription'
 import { listKiroModelsWithProfile } from './kiroChat'
-import { withAccountSession } from './directRenewal'
+import { withAccountSession, withNewCredentials } from './directRenewal'
 import { detectKiroCapability } from './kiroCapability'
 import { isHttpUrl, openUrl } from './browser'
 import { cloudModeOf, setCloudConfig, testCloud } from './net'
@@ -287,12 +287,27 @@ export function registerProfileIpc(
   handle('keys:set-trashed', async (_e, ids: string[], trashed: boolean, mode?: string) =>
     ok(await editKeyFields({ kind: 'trash', ids, trashed: trashed === true }, mode))
   )
-  handle('kiro:list-models', async (_e, request: Parameters<typeof listKiroModelsWithProfile>[0] & { accountId?: string }) => {
-    const { accountId, ...input } = request
-    // 刷新凭据只在主进程按 id 读取，不经渲染层传递。
-    const account = accountId ? viewAccountData().accounts.find((a) => a.id === accountId) : undefined
-    const { models, profileArn } = await withAccountSession(account, () => listKiroModelsWithProfile(input))
-    return { ...ok(models), profileArn }
+  handle('kiro:list-models', async (_e, request: Parameters<typeof listKiroModelsWithProfile>[0] & {
+    accountId?: string
+    refresh?: Pick<Account['credentials'], 'refreshToken' | 'clientId' | 'clientSecret' | 'provider'>
+  }) => {
+    const { accountId, refresh, ...input } = request
+    const query = () => listKiroModelsWithProfile(input)
+    if (accountId) {
+      // 已保存的账号：刷新凭据在主进程按 id 读取，服务端刷新后的新令牌由落盘处理写回。
+      const { models, profileArn } = await withAccountSession(viewAccountData().accounts.find(a => a.id === accountId), query)
+      return { ...ok(models), profileArn }
+    }
+    // 刚验证的新凭据（可能尚未入库）：同样附带刷新凭据；服务端刷新后的新令牌随结果返回，由渲染层写回。
+    const credentials = refresh?.refreshToken
+      ? {
+          ...refresh, accessToken: input.accessToken, region: input.region,
+          authMethod: input.authMethod as Account['credentials']['authMethod'], expiresAt: 0
+        }
+      : undefined
+    const { result, error, renewal } = await withNewCredentials(credentials, query)
+    if (!result) return { ...fail(error), renewal }
+    return { ...ok(result.models), profileArn: result.profileArn, renewal }
   })
 
   // 订阅

@@ -4,7 +4,7 @@ import type { KeyEntry } from './types'
 export function changeKeyRegion(entry: KeyEntry, region: string): void {
   entry.region = region
   for (const field of [
-    'subscription', 'tier', 'usedCredits', 'totalCredits', 'baseUsedCredits', 'baseTotalCredits',
+    'subscription', 'tier', 'modelCount', 'usedCredits', 'totalCredits', 'baseUsedCredits', 'baseTotalCredits',
     'bonusUsedCredits', 'bonusTotalCredits', 'bonuses', 'nextResetAt', 'email', 'userId',
     'lastCheckedAt', 'lastError', 'lastChatError', 'lastChatCheckedAt'
   ] as const) delete entry[field]

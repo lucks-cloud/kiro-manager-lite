@@ -17,14 +17,14 @@ export default {
 
   // AddApiKeyModal
   addTitle: '新增 Kiro API Key',
-  addRegionHint: '不同 Key 可能屬於不同區域，選錯會導致額度查詢與請求失敗',
+  addRegionHint: '不同 Key 可能屬於不同區域，選錯會導致額度查詢與請求失敗。驗證通過後會依雲端設定查詢可用模型。',
   addNotePlaceholder: '例如：主力 Key',
   addSuccess: 'API Key 已新增並驗證通過',
   addVerifyFailed: 'Key 已儲存，但遠端驗證失敗：{error}',
 
   // ImportApiKeysModal
   importTitle: '批次匯入 API Key',
-  importRegionHint: '本批 Key 共用此區域，匯入後可在卡片上逐一調整',
+  importRegionHint: '本批 Key 共用此區域，匯入後可在卡片上逐一調整。驗證通過後會依雲端設定查詢可用模型。',
   importPlaceholder: '每行一個以 ksk_ 開頭的 API Key，自動略過空行和重複項目',
 
   // ExportApiKeysModal

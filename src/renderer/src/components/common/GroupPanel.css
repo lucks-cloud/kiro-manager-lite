@@ -3,8 +3,13 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
-    /* 一排三个分组 + 计数，名字不至于太快被截断 */
     width: 540px;
+    max-height: calc(var(--kal-panel-space, 100vh) - 44px);
+  }
+
+  :scope.four-columns {
+    width: 720px;
+    --group-grid-columns: 4;
   }
 
   .panel-head {

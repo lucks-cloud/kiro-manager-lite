@@ -17,14 +17,14 @@ export default {
 
   // AddApiKeyModal
   addTitle: 'Add Kiro API Key',
-  addRegionHint: 'Keys can belong to different regions. Choosing the wrong one makes quota queries and requests fail',
+  addRegionHint: 'Keys can belong to different regions. Choosing the wrong one makes quota queries and requests fail. After verification, the app checks available models using your cloud settings.',
   addNotePlaceholder: 'e.g. Main key',
   addSuccess: 'API Key added and verified',
   addVerifyFailed: 'Key saved, but remote verification failed: {error}',
 
   // ImportApiKeysModal
   importTitle: 'Bulk import API Keys',
-  importRegionHint: 'All keys in this batch use this region. You can change each one on its card after importing',
+  importRegionHint: 'All keys in this batch use this region. You can change each one on its card after importing. After verification, the app checks available models using your cloud settings.',
   importPlaceholder: 'One API Key starting with ksk_ per line. Blank lines and duplicates are ignored',
 
   // ExportApiKeysModal

@@ -35,7 +35,7 @@ export default {
   reading: '読み込み中…',
   skipTag: 'スキップ',
   fileCredentialHint:
-    '認証情報エントリはインポート時にオンラインで検証し、使用量を取得します。同時実行数 {concurrency}（設定で変更できます）',
+    'この端末で認証情報と使用量を確認し、認証後にクラウド設定に従って利用可能なモデルを取得します。同時実行数 {concurrency}（設定で変更可能）',
   startImportFiles: 'インポート開始（ファイル {count} 個）',
 
   // ImportAccountsTextModal
@@ -50,7 +50,7 @@ export default {
   detectedAs: '{kind} として認識',
   itemCount: '計 {count} 件',
   textCredentialHint:
-    '· インポート時にオンラインで検証し、使用量を取得します。同時実行数 {concurrency}（設定で変更できます）',
+    '· この端末で認証情報と使用量を確認し、認証後にクラウド設定に従って利用可能なモデルを取得します。同時実行数 {concurrency}（設定で変更可能）',
 
   // ExportAccountsModal
   exportTitle: 'アカウントをエクスポート',

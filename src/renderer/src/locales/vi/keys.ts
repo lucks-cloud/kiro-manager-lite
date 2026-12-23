@@ -76,7 +76,7 @@ export default {
   restoreCount: 'Khôi phục từ thùng rác ({count})',
   batchActions: 'Thao tác hàng loạt ({count})',
   batchTest: 'Kiểm tra hoạt động hàng loạt',
-  batchModels: 'Lấy mô hình hàng loạt',
+  batchModels: 'Truy vấn hàng loạt mô hình khả dụng',
   batchNote: 'Đặt ghi chú hàng loạt',
   batchGroup: 'Đặt nhóm hàng loạt',
   removePermanentCount: 'Xóa vĩnh viễn ({count})',

@@ -14,8 +14,8 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.0.56-6c5ce7" alt="version">
-  <img src="https://img.shields.io/badge/updated-2026--12--20-2f9e44" alt="updated">
+  <img src="https://img.shields.io/badge/version-1.0.58-6c5ce7" alt="version">
+  <img src="https://img.shields.io/badge/updated-2026--12--22-2f9e44" alt="updated">
   <img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="license">
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey" alt="platform">
   <img src="https://img.shields.io/badge/React-19.3.1-149ECA" alt="React 19.3.1">
@@ -47,7 +47,7 @@
 **추가와 목록**
 
 - 다섯 가지 추가 방식: Google / GitHub 소셜 로그인, AWS Builder ID 기기 코드, Enterprise IAM Identity Center SSO, OIDC 자격 증명, 이 컴퓨터에 이미 로그인된 Kiro 자격 증명 읽기
-- 검색, 상태 / 구독 / 로그인 방식 / 크레딧 사용 비율 / 총 크레딧 / 남은 크레딧 / 가져온 시간 범위(초 단위까지) 필터, 정렬, 다중 선택과 일괄 작업을 지원합니다. 계정이 수천 개여도 가상 목록으로 부드럽게 동작합니다
+- 검색, 상태 / 모델 수 / 구독 / 로그인 방식 / 크레딧 사용 비율 / 총 크레딧 / 남은 크레딧 / 가져온 시간 범위(초 단위까지) 필터, 정렬, 다중 선택과 일괄 작업을 지원합니다. 계정이 수천 개여도 가상 목록으로 부드럽게 동작합니다
 - 사용자 지정 그룹: 만들기 / 이름 변경 / 삭제, 길게 눌러 드래그로 정렬, 그룹별("미분류" 포함) 다중 선택 필터를 지원하고, 선택한 계정을 그룹에 일괄로 넣거나 뺄 수 있으며, 카드에 그룹 태그가 바로 표시됩니다
 - 카드에 이메일, 닉네임, 메모, 구독 요금제, 크레딧 사용 비율, Token 남은 시간이 표시됩니다. 메모는 직접 입력해 용도나 출처를 표시하는 데 쓸 수 있습니다
 - 세 가지 보기를 전환할 수 있고 선택이 기억됩니다: 카드, 컴팩트 카드(한도 상세 접기), 목록(계정마다 가로 한 줄로, 한 화면에 수십 개 표시)
@@ -88,7 +88,7 @@
 
 ### 🔑 API Key 관리
 
-- 개별 추가, 일괄 가져오기, 검색, 구독 / 상태 / 사용량 / 총 크레딧 / 남은 크레딧 / 초기화 시간 / 가져온 시간 범위 필터, 정렬, 내보내기, 일괄 삭제를 지원합니다
+- 개별 추가, 일괄 가져오기, 검색, 구독 / 상태 / 모델 수 / 사용량 / 총 크레딧 / 남은 크레딧 / 초기화 시간 / 가져온 시간 범위 필터, 정렬, 내보내기, 일괄 삭제를 지원합니다
 - 계정 목록과 같은 사용자 지정 그룹: 만들기 / 이름 변경 / 삭제, 길게 눌러 드래그로 정렬, 그룹별 다중 선택 필터, 일괄 그룹 설정을 지원하며, 카드에 그룹 태그가 표시됩니다
 - 마찬가지로 카드, 컴팩트 카드, 목록 세 가지 보기를 전환할 수 있고 선택이 기억됩니다
 - Key마다 리전을 따로 지정하며 구독 요금제, 가입 이메일, User ID, 한도, 초기화 시간, 오류 원인을 표시합니다
@@ -192,9 +192,9 @@
   "초기화"는 모든 데이터를 지우고 바뀐 외부 설정을 되돌려 처음 설치한 상태로 만듭니다. 예약 백업은 기본으로 켜져 있어 30분마다 조용히 백업하고 최신 3개를 보관하며, 주기와 보관 개수는 바꿀 수 있습니다
 - 계정 갱신은 REST / CBOR 사용량 API를 전환할 수 있습니다. API Key 갱신은 관리 API(기본) / REST / CBOR를 전환할 수 있으며, REST나 CBOR가 거부되면 자동으로 관리 API로 돌아갑니다
 - **네트워크 프록시**: http / https / socks5 / socks5h를 지원하고 사용자 이름과 비밀번호를 넣을 수 있으며, 저장하면 바로 적용됩니다. 카드 안에서 어떤 요청이 프록시를 거치고 어떤 요청이 직접 연결되는지 설명합니다
-- **클라우드 로그인, 가져오기, 모델 및 채팅**은 기본적으로 켜져 있으며 첫 번째 공식 주소를 사용합니다. 두 가지 전송 형태가 있습니다. [중계](../../cloud-services/relay/README.md)와 [직접 연결](../../cloud-services/direct/README.md)이 있으며, 둘 다 암호화 전송입니다. 중계는 이중 TLS를, 직접 연결은 서버 공개 키로 협상한 AES-256-GCM 세션 키를 사용하며, 모두 HTTPS를 거칩니다. 공식 주소에는 중계와 직접 연결이 모두 있으며, 주소 목록에 각 주소의 모드가 표시됩니다.
-- 중계 서버는 암호화된 데이터만 전달합니다. 직접 연결 서버는 요청을 복호화하므로 요청에 포함된 토큰, API Key 및 테스트 대화 내용을 읽을 수 있습니다.
-- 온라인 로그인, 계정 및 API Key 추가·가져오기 시 검증, 모델 조회 및 앱 내 상태 확인용 채팅은 클라우드를 이용할 수 있습니다. 직접 배포하는 방법은 [클라우드 전달 안내](../../cloud-services/README.md)를 참고하세요.
+- **클라우드를 통한 사용 가능한 모델 조회 및 테스트 대화**은 기본적으로 켜져 있으며 첫 번째 공식 주소를 사용합니다. 두 가지 전송 형태가 있습니다. [중계](../../cloud-services/relay/README.md)와 [직접 연결](../../cloud-services/direct/README.md)이 있으며, 둘 다 암호화 전송입니다. 중계는 이중 TLS를, 직접 연결은 서버 공개 키로 협상한 AES-256-GCM 세션 키를 사용하며, 모두 HTTPS를 거칩니다. 공식 주소에는 중계와 직접 연결이 모두 있으며, 주소 목록에 각 주소의 모드가 표시됩니다.
+- 온라인 로그인, 추가 및 가져오기 시 자격 증명 확인, 토큰 갱신과 사용량 조회는 로컬 네트워크를 이용합니다. 클라우드는 모델 조회 및 앱 내 상태 확인용 채팅에만 사용됩니다. 직접 배포하는 방법은 [클라우드 전달 안내](../../cloud-services/README.md)를 참고하세요.
+- 추가하거나 가져온 계정과 API Key의 인증이 완료되면 사용 가능한 모델을 조회합니다. 클라우드를 켜면 첫 자동 조회에서도 공식 주소에 연결할 수 없을 때 다른 공식 주소로 재시도합니다. 이때 중계에서 직접 연결로 전환될 수 있습니다. 사용자 지정 주소를 선택하면 해당 주소만 사용합니다. 카드의 모델 수를 클릭하면 목록을 확인하거나 새로 고칠 수 있습니다. 기존 항목에는 개별 또는 일괄 조회에 성공한 후 모델 수가 표시됩니다.
 - **로컬 프록시 → 매개변수 → 모델 새로 고침**은 클라우드 설정을 따릅니다. 로컬 프록시나 API Key 게이트웨이를 사용하는 에이전트, 데스크톱 앱 및 Kiro IDE의 채팅은 항상 로컬 네트워크로 전송됩니다. 재시도하거나 계정을 전환할 때도 클라우드를 거치지 않습니다.
 - 사용자 지정 주소를 추가하면 해당 주소의 `/v1/mode`를 조회해 중계인지 직접 연결인지 판별하고 전송 방식을 선택합니다. 주소를 변경하면 다시 동의해야 합니다.
 - 게이트웨이 포트, 그리고 데이터 / 백업 / 로그 폴더 바로 열기
@@ -213,14 +213,14 @@
 
 <p align="center">
   <a href="https://github.com/lucks-cloud/kiro-manager-lite/releases/latest">
-    <img src="https://img.shields.io/badge/⬇%20최신%20버전%20다운로드-v1.0.56-6c5ce7?style=for-the-badge" alt="최신 버전 다운로드">
+    <img src="https://img.shields.io/badge/⬇%20최신%20버전%20다운로드-v1.0.58-6c5ce7?style=for-the-badge" alt="최신 버전 다운로드">
   </a>
   <a href="https://github.com/lucks-cloud/kiro-manager-lite/releases">
     <img src="https://img.shields.io/badge/전체%20버전-Releases-24292f?style=for-the-badge&logo=github" alt="전체 버전">
   </a>
 </p>
 
-**최신 버전: v1.0.56** (2026-12-20) · 변경 사항은 [CHANGELOG.md](../../CHANGELOG.md) (중국어)를 참고하세요
+**최신 버전: v1.0.58** (2026-12-22) · 변경 사항은 [CHANGELOG.md](../../CHANGELOG.md) (중국어)를 참고하세요
 
 ### 설치 파일 선택
 
@@ -228,10 +228,10 @@
 
 | 플랫폼 | 파일 | 대상 기기 | 빠른 다운로드 |
 | --- | --- | --- | --- |
-| macOS (Apple Silicon) | `*-mac-arm64.pkg`(권장) 또는 `*-mac-arm64.dmg` | Apple M 시리즈 칩 | [.pkg 설치 파일(권장)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.56/kiro-account-lite-1.0.56-mac-arm64.pkg) · [.dmg 이미지](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.56/kiro-account-lite-1.0.56-mac-arm64.dmg) |
-| macOS (Intel) | `*-mac-x64.pkg`(권장) 또는 `*-mac-x64.dmg` | Intel 칩 | [.pkg 설치 파일(권장)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.56/kiro-account-lite-1.0.56-mac-x64.pkg) · [.dmg 이미지](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.56/kiro-account-lite-1.0.56-mac-x64.dmg) |
-| Windows | `*-win-x64-setup.exe` | 64비트 Windows | [.exe 설치 파일](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.56/kiro-account-lite-1.0.56-win-x64-setup.exe) |
-| Linux | `*-linux-x86_64.AppImage` | 64비트 x86 Linux | [.AppImage](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.56/kiro-account-lite-1.0.56-linux-x86_64.AppImage) |
+| macOS (Apple Silicon) | `*-mac-arm64.pkg`(권장) 또는 `*-mac-arm64.dmg` | Apple M 시리즈 칩 | [.pkg 설치 파일(권장)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-mac-arm64.pkg) · [.dmg 이미지](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-mac-arm64.dmg) |
+| macOS (Intel) | `*-mac-x64.pkg`(권장) 또는 `*-mac-x64.dmg` | Intel 칩 | [.pkg 설치 파일(권장)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-mac-x64.pkg) · [.dmg 이미지](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-mac-x64.dmg) |
+| Windows | `*-win-x64-setup.exe` | 64비트 Windows | [.exe 설치 파일](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-win-x64-setup.exe) |
+| Linux | `*-linux-x86_64.AppImage` | 64비트 x86 Linux | [.AppImage](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-linux-x86_64.AppImage) |
 
 Mac의 칩 종류를 모르겠다면 **Apple 메뉴 → 이 Mac에 관하여**에서 "칩" 항목을 확인하세요.
 
@@ -544,7 +544,7 @@ src/
 
 ## 🔖 변경 로그
 
-버전별 변경 내역은 [CHANGELOG.md](../../CHANGELOG.md) (중국어)를 참고하세요. 현재 버전은 v1.0.56이며, 마지막 업데이트는 2026-12-20입니다.
+버전별 변경 내역은 [CHANGELOG.md](../../CHANGELOG.md) (중국어)를 참고하세요. 현재 버전은 v1.0.58이며, 마지막 업데이트는 2026-12-22입니다.
 
 ---
 

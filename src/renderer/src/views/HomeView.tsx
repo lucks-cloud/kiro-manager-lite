@@ -40,13 +40,14 @@ import { maskGroupName, getPrivacy } from '@/utils/privacy'
 import { regionLabel } from '@shared/regions'
 import { t } from '@/i18n'
 import HomeCard from '@/components/home/HomeCard'
-import HomeActiveCard, { type HomeCardData } from '@/components/home/HomeActiveCard'
+import HomeActiveCard, { type HomeCardData, type HomeCardPanel } from '@/components/home/HomeActiveCard'
 import { accountOverview, keyOverview } from '@shared/overview'
 import QuotaStatsCard from '@/components/home/QuotaStatsCard'
 import type { Account, KeyEntry } from '@shared/types'
 const AccountDetailDrawer = lazyComponent(() => import('@/components/accounts/AccountDetailDrawer'))
 const ApiKeyDetailDrawer = lazyComponent(() => import('@/components/keys/ApiKeyDetailDrawer'))
 const ApiKeyTestModal = lazyComponent(() => import('@/components/keys/ApiKeyTestModal'))
+const CardModelsModal = lazyComponent(() => import('@/components/common/CardModelsModal'))
 interface StatCard {
   key: string
   label: string
@@ -154,7 +155,7 @@ export default observer(function HomeView() {
   }
 
   /** 分组标签：跟随打码设置 */
-  function groupTags(names: string[], masked: boolean): HomeCardData['tags'] {
+  function groupTags(names: string[], masked: boolean): HomeCardData['groupTags'] {
     return names.map((name) => ({
       text: masked ? maskGroupName() : name,
       color: 'purple',
@@ -192,6 +193,8 @@ export default observer(function HomeView() {
     const foot = tokenFoot(account)
     const days = account.subscription.daysRemaining
     return {
+      id: account.id,
+      modelCount: account.modelCount,
       primary: displayEmail(account.email, maskAccount('email')),
       secondary: accountName(account, maskAccount('nickname')),
       note: displayNote(account.note, maskAccount('note')),
@@ -204,12 +207,12 @@ export default observer(function HomeView() {
         {
           text: IDP_META[account.idp].text,
           color: IDP_META[account.idp].color
-        },
-        ...groupTags(
-          groupsOfItem(account, accountsStore.groups).map((g) => g.name),
-          maskAccount('group')
-        )
+        }
       ],
+      groupTags: groupTags(
+        groupsOfItem(account, accountsStore.groups).map((g) => g.name),
+        maskAccount('group')
+      ),
       ratio: usage.percentUsed || 0,
       usageText: formatCreditsPair(usage.current, usage.limit, precision.value),
       updatedText: formatCheckedAt(account.lastCheckedAt, clock.value),
@@ -240,6 +243,8 @@ export default observer(function HomeView() {
     const status = KEY_STATUS_META[issue ? 'error' : entry.lastCheckedAt ? 'normal' : 'unchecked']
     const days = keyDaysRemaining(entry)
     return {
+      id: entry.id,
+      modelCount: entry.modelCount,
       primary: displayKey(entry.key, maskKey('apiKey')),
       secondary: entry.email ? displayEmail(entry.email, maskKey('email')) : undefined,
       note: displayNote(entry.note, maskKey('note')),
@@ -261,12 +266,12 @@ export default observer(function HomeView() {
         {
           text: regionLabel(entry.region),
           color: 'default'
-        },
-        ...groupTags(
-          groupsOfItem(entry, keysStore.groups).map((g) => g.name),
-          maskKey('group')
-        )
+        }
       ],
+      groupTags: groupTags(
+        groupsOfItem(entry, keysStore.groups).map((g) => g.name),
+        maskKey('group')
+      ),
       ratio: keyUsageRatio(entry),
       usageText: formatCreditsPair(entry.usedCredits, entry.totalCredits, precision.value),
       updatedText: entry.lastCheckedAt ? formatCheckedAt(entry.lastCheckedAt, clock.value) : t('app.notSynced'),
@@ -289,15 +294,16 @@ export default observer(function HomeView() {
   // 详情抽屉
   const accountDetail = useSnapshot<Account | null>(null)
   const keyDetail = useSnapshot<KeyEntry | null>(null)
+  const modelsTarget = useSnapshot<Account | KeyEntry | null>(null)
   /** 抽屉里点在线测活：弹窗叠在抽屉上，抽屉保持打开 */
   const keyTestTarget = useSnapshot<KeyEntry | null>(null)
 
-  // 抽屉的同步、换区和测活会更新列表与首页统计，先和路由、自动任务共用明细读取。
+  // 抽屉和模型查询都可能回写数据，打开时与路由、自动任务共用明细读取。
   const openRequest = useRef(0)
   // 切出再切回同一个 Key 可能发生在一次 React 提交内。每次切换都要立刻作废旧请求。
   useLayoutEffect(() => {
     const stop = reaction(
-      () => [accountDetail.value, keyDetail.value, keysStore.data.activeKeyId],
+      () => [accountDetail.value, keyDetail.value, modelsTarget.value, keysStore.data.activeKeyId],
       () => {
         openRequest.current++
       },
@@ -307,8 +313,8 @@ export default observer(function HomeView() {
       stop()
       openRequest.current++
     }
-  }, [accountDetail, keyDetail, keysStore])
-  async function openAccountDetail(source: 'ide' | 'cli'): Promise<void> {
+  }, [accountDetail, keyDetail, modelsTarget, keysStore])
+  async function openAccountDetail(source: 'ide' | 'cli', panel: HomeCardPanel = 'detail'): Promise<void> {
     const current = source === 'ide' ? active : activeCli
     const id = current.value?.id
     if (!id) return
@@ -322,9 +328,11 @@ export default observer(function HomeView() {
         return
       }
     }
-    if (request === openRequest.current && current.value?.id === id) accountDetail.value = current.value
+    if (request !== openRequest.current || current.value?.id !== id) return
+    if (panel === 'models') modelsTarget.value = current.value
+    else accountDetail.value = current.value
   }
-  async function openKeyDetail(): Promise<void> {
+  async function openKeyDetail(panel: HomeCardPanel = 'detail'): Promise<void> {
     const id = gatewayKey.value?.id
     if (!id) return
     const request = ++openRequest.current
@@ -337,7 +345,9 @@ export default observer(function HomeView() {
         return
       }
     }
-    if (request === openRequest.current && gatewayKey.value?.id === id) keyDetail.value = gatewayKey.value
+    if (request !== openRequest.current || gatewayKey.value?.id !== id) return
+    if (panel === 'models') modelsTarget.value = gatewayKey.value
+    else keyDetail.value = gatewayKey.value
   }
 
   /**
@@ -482,9 +492,7 @@ export default observer(function HomeView() {
             data={ideCard.value}
             empty={t('app.homeIdeEmpty')}
             emptyAction={t('app.goAccounts')}
-            onOpen={() => {
-              openAccountDetail('ide')
-            }}
+            onOpen={(panel) => openAccountDetail('ide', panel)}
             onEmpty={() => {
               navigate('/accounts')
             }}
@@ -494,9 +502,7 @@ export default observer(function HomeView() {
             data={cliCard.value}
             empty={t('app.homeCliEmpty')}
             emptyAction={t('app.goAccounts')}
-            onOpen={() => {
-              openAccountDetail('cli')
-            }}
+            onOpen={(panel) => openAccountDetail('cli', panel)}
             onEmpty={() => {
               navigate('/accounts')
             }}
@@ -513,6 +519,14 @@ export default observer(function HomeView() {
           />
         </div>
       </HomeCard>
+      {modelsTarget.value ? (
+        <CardModelsModal
+          target={modelsTarget.value}
+          onClose={() => {
+            modelsTarget.value = null
+          }}
+        />
+      ) : null}
       {accountDetail.value ? (
         <AccountDetailDrawer
           account={accountDetail.value}

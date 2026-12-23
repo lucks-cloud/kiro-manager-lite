@@ -63,6 +63,11 @@ const AWS_REGIONS: RegionOption[] = AWS_REGION_GROUPS.flatMap((group) => group.o
 
 export const DEFAULT_REGION = 'us-east-1'
 
+/** 自定义区域只能占主机名中的一个 DNS 标签。 */
+export function isRegionLabel(value: unknown): value is string {
+  return typeof value === 'string' && value.length <= 63 && /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(value)
+}
+
 /** 是否为列表内的已知区域（否则视为自定义区域） */
 export function isKnownRegion(value?: string): boolean {
   return !!value && AWS_REGIONS.some((item) => item.value === value)

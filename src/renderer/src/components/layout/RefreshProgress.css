@@ -1,13 +1,12 @@
 @scope (.refresh-progress) {
-  /*
-   * 进度条、文字、倒计时、终止统一按中线对齐：子项都用 flex 居中、行高 1，
-   * 避免 Progress 自带的行高和行内元素的基线把它们错开。
-   */
+  /* 每项任务整体换行，进度条宽度跟随页头可用空间。 */
   :scope.task {
     display: flex;
+    flex: none;
+    max-width: 100%;
+    min-height: 22px;
     align-items: center;
     gap: 8px;
-    min-width: 0;
     line-height: 1;
   }
   .task-main {
@@ -30,7 +29,8 @@
   .task-bar {
     display: flex;
     align-items: center;
-    width: 90px;
+    flex: none;
+    width: clamp(44px, 6.25cqi, 90px);
     margin: 0;
     line-height: 1;
   }
@@ -43,7 +43,14 @@
     align-items: center;
     gap: 4px;
     font-size: 12px;
-    line-height: 1;
+    line-height: 1.35;
+    font-variant-numeric: tabular-nums;
+  }
+  .task-main .task-text {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  :scope.task > .task-text {
     white-space: nowrap;
   }
   .throttle {
@@ -52,7 +59,7 @@
     gap: 4px;
     margin-left: 4px;
     line-height: 1;
-    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
   .throttle .anticon {
     display: inline-flex;

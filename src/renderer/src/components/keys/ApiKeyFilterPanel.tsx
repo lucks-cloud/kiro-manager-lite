@@ -12,13 +12,14 @@ import { t } from '@/i18n'
  */
 import ItemFilterPanel from '@/components/common/ItemFilterPanel'
 import { KEY_STATUS_META } from '@/utils/format'
-import type { KeyFilter, KeyStatus, SubscriptionType } from '@shared/types'
+import type { FilterCounts } from '@/utils/listFilter'
+import type { KeyFilter, KeyStatus } from '@shared/types'
 
 type Props = {
   filter: KeyFilter
 
   /** 各档位命中数，由父级按当前全部 Key 统计 */
-  bySubscription: Selector<Record<SubscriptionType, number>>
+  counts: Selector<FilterCounts>
   byStatus: Record<KeyStatus, number>
 
   /** 当前条件命中的 Key 数，展示在底部 */
@@ -32,7 +33,8 @@ export default observer(function ApiKeyFilterPanel(props: Props) {
     <ItemFilterPanel
       filter={props.filter}
       statusMeta={KEY_STATUS_META}
-      bySubscription={props.bySubscription.value}
+      bySubscription={props.counts.value.bySubscription}
+      byModelCount={props.counts.value.byModelCount}
       byStatus={props.byStatus}
       matchedText={t('keysUi.filterMatched', {
         count: props.matched

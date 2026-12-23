@@ -35,7 +35,7 @@ export default {
   reading: 'Reading…',
   skipTag: 'Skipped',
   fileCredentialHint:
-    'Credential entries are verified online and their usage is fetched during import. Concurrency {concurrency} (adjustable in Settings)',
+    'Credentials and usage are checked locally. Verified entries then query available models using your cloud settings. Concurrency is {concurrency} (adjustable in Settings).',
   startImportFiles: 'Start import ({count} file(s))',
 
   // ImportAccountsTextModal
@@ -50,7 +50,7 @@ export default {
   detectedAs: 'Detected: {kind}',
   itemCount: '{count} entries',
   textCredentialHint:
-    '· Entries are verified online and their usage is fetched during import. Concurrency {concurrency} (adjustable in Settings)',
+    '· Credentials and usage are checked locally. Verified entries then query available models using your cloud settings. Concurrency is {concurrency} (adjustable in Settings).',
 
   // ExportAccountsModal
   exportTitle: 'Export accounts',

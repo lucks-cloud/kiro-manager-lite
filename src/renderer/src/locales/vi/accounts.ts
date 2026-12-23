@@ -62,7 +62,7 @@ export default {
   batchGroup: 'Đặt nhóm hàng loạt',
   batchApiKey: 'Tạo API Key hàng loạt',
   batchSubscription: 'Tạo hàng loạt liên kết đăng ký',
-  batchModels: 'Lấy mô hình hàng loạt',
+  batchModels: 'Truy vấn hàng loạt mô hình khả dụng',
   removePermanentCount: 'Xóa vĩnh viễn ({count})',
   removeCount: 'Xóa ({count})',
   selectedCount: 'Đã chọn {count}',

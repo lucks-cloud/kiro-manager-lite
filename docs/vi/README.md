@@ -14,8 +14,8 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.0.56-6c5ce7" alt="version">
-  <img src="https://img.shields.io/badge/updated-2026--12--20-2f9e44" alt="updated">
+  <img src="https://img.shields.io/badge/version-1.0.58-6c5ce7" alt="version">
+  <img src="https://img.shields.io/badge/updated-2026--12--22-2f9e44" alt="updated">
   <img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="license">
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey" alt="platform">
   <img src="https://img.shields.io/badge/React-19.3.1-149ECA" alt="React 19.3.1">
@@ -47,7 +47,7 @@
 **Thêm và duyệt danh sách**
 
 - Năm cách thêm tài khoản: đăng nhập mạng xã hội Google / GitHub, mã thiết bị AWS Builder ID, Enterprise IAM Identity Center SSO, thông tin xác thực OIDC, và đọc thông tin xác thực Kiro đã đăng nhập sẵn trên máy
-- Tìm kiếm, lọc theo trạng thái / gói đăng ký / phương thức đăng nhập / tỷ lệ credits đã dùng / tổng credits / credits còn lại / khoảng thời gian nhập (chính xác đến giờ, phút, giây), sắp xếp, chọn nhiều và thao tác hàng loạt; danh sách ảo giữ mọi thứ mượt mà ngay cả với hàng nghìn tài khoản
+- Tìm kiếm, lọc theo trạng thái / số mô hình / gói đăng ký / phương thức đăng nhập / tỷ lệ credits đã dùng / tổng credits / credits còn lại / khoảng thời gian nhập (chính xác đến giờ, phút, giây), sắp xếp, chọn nhiều và thao tác hàng loạt; danh sách ảo giữ mọi thứ mượt mà ngay cả với hàng nghìn tài khoản
 - Nhóm tùy chỉnh: tạo / đổi tên / xóa, nhấn giữ rồi kéo để sắp xếp, lọc chọn nhiều theo nhóm (kể cả "Chưa phân nhóm"), chuyển hàng loạt các tài khoản đã chọn vào hoặc ra khỏi nhóm, nhãn nhóm hiện ngay trên thẻ
 - Thẻ hiển thị email, biệt danh, ghi chú, cấp gói đăng ký, tỷ lệ credits đã dùng và thời gian còn lại của Token; ghi chú do bạn tự điền, dùng để đánh dấu mục đích hoặc nguồn gốc của tài khoản
 - Ba kiểu hiển thị có thể chuyển đổi và được ghi nhớ: dạng thẻ, dạng thẻ thu gọn (ẩn chi tiết hạn mức), dạng danh sách (mỗi tài khoản một dải ngang, một màn hình xem được vài chục tài khoản)
@@ -88,7 +88,7 @@
 
 ### 🔑 Quản lý API Key
 
-- Hỗ trợ thêm từng Key, nhập hàng loạt, tìm kiếm, lọc theo gói đăng ký / trạng thái / mức sử dụng / tổng credits / credits còn lại / thời điểm đặt lại / khoảng thời gian nhập, sắp xếp, xuất và xóa hàng loạt
+- Hỗ trợ thêm từng Key, nhập hàng loạt, tìm kiếm, lọc theo gói đăng ký / trạng thái / số mô hình / mức sử dụng / tổng credits / credits còn lại / thời điểm đặt lại / khoảng thời gian nhập, sắp xếp, xuất và xóa hàng loạt
 - Dùng chung bộ nhóm tùy chỉnh với danh sách tài khoản: tạo / đổi tên / xóa, nhấn giữ rồi kéo để sắp xếp, lọc chọn nhiều theo nhóm, đặt nhóm hàng loạt, nhãn nhóm hiện trên thẻ
 - Cũng có ba kiểu hiển thị dạng thẻ, dạng thẻ thu gọn và dạng danh sách, có thể chuyển đổi và được ghi nhớ
 - Mỗi Key gắn với khu vực riêng, hiển thị cấp gói đăng ký, email đăng ký, User ID, hạn mức, thời điểm đặt lại và nguyên nhân bất thường
@@ -192,9 +192,9 @@ Hiệu quả kết nối của 12 client xem tại **[Ảnh chụp thử nghiệ
   "Khởi tạo lại" xóa toàn bộ dữ liệu và khôi phục các cấu hình bên ngoài đã bị sửa, giống như mới cài đặt; kế hoạch sao lưu mặc định bật, cứ 30 phút sao lưu ngầm một lần, giữ 3 bản mới nhất, chu kỳ và số bản đều có thể đổi
 - Làm mới tài khoản có thể chuyển giữa API mức sử dụng REST / CBOR; làm mới API Key có thể chuyển giữa API quản lý (mặc định) / REST / CBOR, khi REST, CBOR bị từ chối sẽ tự động quay về API quản lý
 - **Proxy mạng**: hỗ trợ http / https / socks5 / socks5h, có thể kèm tên người dùng và mật khẩu, lưu là có hiệu lực; trong thẻ có giải thích yêu cầu nào đi qua proxy, yêu cầu nào kết nối trực tiếp
-- **Đăng nhập, nhập dữ liệu, mô hình và trò chuyện qua đám mây** mặc định được bật và dùng địa chỉ chính thức đầu tiên. Có hai hình thức truyền tải: [chuyển tiếp](../../cloud-services/relay/README.md) và [trực tiếp](../../cloud-services/direct/README.md), cả hai đều mã hóa khi truyền: chế độ chuyển tiếp dùng hai lớp TLS, chế độ trực tiếp thỏa thuận khóa phiên AES-256-GCM bằng khóa công khai của máy chủ, đều qua HTTPS. Nhóm Chính thức có cả địa chỉ chuyển tiếp lẫn trực tiếp, danh sách địa chỉ hiển thị chế độ của từng địa chỉ.
-- Máy chủ chuyển tiếp chỉ chuyển dữ liệu đã mã hóa. Máy chủ kết nối trực tiếp giải mã yêu cầu và có thể đọc token, API Key và nội dung trò chuyện thử nghiệm có trong yêu cầu.
-- Đám mây có thể chuyển tiếp yêu cầu đăng nhập trực tuyến, xác minh khi thêm hoặc nhập tài khoản và API Key, lấy mô hình và gửi tin nhắn kiểm tra hoạt động trong ứng dụng. Xem [hướng dẫn chuyển tiếp qua đám mây](../../cloud-services/README.md) để tự triển khai.
+- **Tra cứu mô hình khả dụng và trò chuyện thử qua đám mây** mặc định được bật và dùng địa chỉ chính thức đầu tiên. Có hai hình thức truyền tải: [chuyển tiếp](../../cloud-services/relay/README.md) và [trực tiếp](../../cloud-services/direct/README.md), cả hai đều mã hóa khi truyền: chế độ chuyển tiếp dùng hai lớp TLS, chế độ trực tiếp thỏa thuận khóa phiên AES-256-GCM bằng khóa công khai của máy chủ, đều qua HTTPS. Nhóm Chính thức có cả địa chỉ chuyển tiếp lẫn trực tiếp, danh sách địa chỉ hiển thị chế độ của từng địa chỉ.
+- Đăng nhập trực tuyến, xác minh thông tin xác thực khi thêm hoặc nhập, làm mới mã thông báo và truy vấn mức sử dụng đều dùng mạng cục bộ. Đám mây chỉ chuyển tiếp yêu cầu lấy danh sách mô hình và trò chuyện kiểm tra trong ứng dụng. Xem [hướng dẫn chuyển tiếp qua đám mây](../../cloud-services/README.md) để tự triển khai.
+- Sau khi xác minh tài khoản hoặc API Key mới, ứng dụng sẽ truy vấn các mô hình khả dụng. Khi bật đám mây, ngay lần truy vấn tự động đầu tiên, ứng dụng cũng có thể thử địa chỉ chính thức khác nếu kết nối thất bại. Lúc đó, ứng dụng có thể chuyển từ chế độ chuyển tiếp sang kết nối trực tiếp. Nếu bạn chọn địa chỉ tùy chỉnh, ứng dụng chỉ dùng địa chỉ đó. Nhấp vào số mô hình trên thẻ để xem hoặc làm mới danh sách. Các mục có sẵn sẽ hiển thị số mô hình sau khi truy vấn thành công, kể cả khi truy vấn hàng loạt.
 - **Proxy cục bộ → Tham số → Làm mới mô hình** tuân theo cài đặt đám mây. Các tác nhân, ứng dụng máy tính và Kiro IDE kết nối qua proxy cục bộ hoặc cổng API Key luôn gửi tin nhắn qua mạng cục bộ, kể cả khi thử lại hoặc chuyển tài khoản.
 - Khi thêm địa chỉ tùy chỉnh, ứng dụng truy vấn `/v1/mode` của địa chỉ đó để xác định là chuyển tiếp hay trực tiếp rồi chọn cách truyền tải. Bạn cần xác nhận lại khi đổi địa chỉ.
 - Cổng gateway, cùng lối tắt mở thư mục dữ liệu, sao lưu và nhật ký
@@ -213,14 +213,14 @@ Hiệu quả kết nối của 12 client xem tại **[Ảnh chụp thử nghiệ
 
 <p align="center">
   <a href="https://github.com/lucks-cloud/kiro-manager-lite/releases/latest">
-    <img src="https://img.shields.io/badge/⬇%20Tải%20bản%20mới%20nhất-v1.0.56-6c5ce7?style=for-the-badge" alt="Tải bản mới nhất">
+    <img src="https://img.shields.io/badge/⬇%20Tải%20bản%20mới%20nhất-v1.0.58-6c5ce7?style=for-the-badge" alt="Tải bản mới nhất">
   </a>
   <a href="https://github.com/lucks-cloud/kiro-manager-lite/releases">
     <img src="https://img.shields.io/badge/Tất%20cả%20phiên%20bản-Releases-24292f?style=for-the-badge&logo=github" alt="Tất cả phiên bản">
   </a>
 </p>
 
-**Phiên bản mới nhất: v1.0.56** (2026-12-20) · Chi tiết thay đổi xem tại [CHANGELOG.md](../../CHANGELOG.md) (tiếng Trung)
+**Phiên bản mới nhất: v1.0.58** (2026-12-22) · Chi tiết thay đổi xem tại [CHANGELOG.md](../../CHANGELOG.md) (tiếng Trung)
 
 ### Chọn gói cài đặt phù hợp
 
@@ -228,10 +228,10 @@ Hiệu quả kết nối của 12 client xem tại **[Ảnh chụp thử nghiệ
 
 | Nền tảng | Tệp | Thiết bị phù hợp | Tải nhanh |
 | --- | --- | --- | --- |
-| macOS (Apple Silicon) | `*-mac-arm64.pkg` (khuyên dùng) hoặc `*-mac-arm64.dmg` | Chip Apple dòng M | [Gói cài đặt .pkg (khuyên dùng)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.56/kiro-account-lite-1.0.56-mac-arm64.pkg) · [Ảnh đĩa .dmg](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.56/kiro-account-lite-1.0.56-mac-arm64.dmg) |
-| macOS (Intel) | `*-mac-x64.pkg` (khuyên dùng) hoặc `*-mac-x64.dmg` | Chip Intel | [Gói cài đặt .pkg (khuyên dùng)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.56/kiro-account-lite-1.0.56-mac-x64.pkg) · [Ảnh đĩa .dmg](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.56/kiro-account-lite-1.0.56-mac-x64.dmg) |
-| Windows | `*-win-x64-setup.exe` | Windows 64 bit | [Gói cài đặt .exe](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.56/kiro-account-lite-1.0.56-win-x64-setup.exe) |
-| Linux | `*-linux-x86_64.AppImage` | Linux x86 64 bit | [.AppImage](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.56/kiro-account-lite-1.0.56-linux-x86_64.AppImage) |
+| macOS (Apple Silicon) | `*-mac-arm64.pkg` (khuyên dùng) hoặc `*-mac-arm64.dmg` | Chip Apple dòng M | [Gói cài đặt .pkg (khuyên dùng)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-mac-arm64.pkg) · [Ảnh đĩa .dmg](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-mac-arm64.dmg) |
+| macOS (Intel) | `*-mac-x64.pkg` (khuyên dùng) hoặc `*-mac-x64.dmg` | Chip Intel | [Gói cài đặt .pkg (khuyên dùng)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-mac-x64.pkg) · [Ảnh đĩa .dmg](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-mac-x64.dmg) |
+| Windows | `*-win-x64-setup.exe` | Windows 64 bit | [Gói cài đặt .exe](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-win-x64-setup.exe) |
+| Linux | `*-linux-x86_64.AppImage` | Linux x86 64 bit | [.AppImage](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-linux-x86_64.AppImage) |
 
 Không chắc máy Mac dùng chip nào: mở **menu Apple → Giới thiệu về máy Mac này** và xem mục "Chip".
 
@@ -544,7 +544,7 @@ src/
 
 ## 🔖 Nhật ký thay đổi
 
-Lịch sử thay đổi của từng phiên bản xem tại [CHANGELOG.md](../../CHANGELOG.md) (tiếng Trung); phiên bản hiện tại là v1.0.56, cập nhật lần cuối ngày 2026-12-20.
+Lịch sử thay đổi của từng phiên bản xem tại [CHANGELOG.md](../../CHANGELOG.md) (tiếng Trung); phiên bản hiện tại là v1.0.58, cập nhật lần cuối ngày 2026-12-22.
 
 ---
 

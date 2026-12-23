@@ -17,7 +17,6 @@ import { keyRequestId, sharePendingQueries } from './keyRequests'
 import type { BonusUsage } from '../shared/types'
 import { clearRpmWindows, createUsageCollector, recordRequest, recordResponse } from './gatewayStats'
 import { recordOutbound } from './outboundLog'
-import { importOperation } from './cloud'
 import { gatewayConnection, httpRequest } from './net'
 import { getApiKeyPortalUsage } from './kiroApi'
 import { t } from './i18n'
@@ -313,7 +312,7 @@ function apiGet(base: string, urlPath: string, key: string, operation?: 'models'
   })
 }
 
-// API Key 用量查询按设置选择管理面、REST 或 CBOR 接口。日常刷新使用本机网络，添加和导入使用验证链路。
+// API Key 的导入校验和日常用量查询都在本机按设置选择管理面、REST 或 CBOR 接口。
 
 /** isEmailRequired=true 时上游会在 userInfo.email 里带上该 Key 绑定的注册邮箱 */
 const USAGE_QUERY = 'origin=AI_EDITOR&resourceType=AGENTIC_REQUEST&isEmailRequired=true'
@@ -327,7 +326,7 @@ export function setKeyUsageApiType(type: 'management' | 'rest' | 'cbor'): void {
 }
 
 async function getUsageJson(url: string, headers: Record<string, string>): Promise<Record<string, unknown>> {
-  const res = await httpRequest(url, { cloud: importOperation(), headers, timeoutMs: 30_000 })
+  const res = await httpRequest(url, { headers, timeoutMs: 30_000 })
   const body = await res.text()
   if (!res.ok) throw new Error('HTTP ' + res.status + ': ' + body.slice(0, 200))
   return JSON.parse(body)

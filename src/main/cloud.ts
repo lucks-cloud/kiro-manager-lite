@@ -1,4 +1,3 @@
-import { AsyncLocalStorage } from 'node:async_hooks'
 import type { Socket } from 'node:net'
 import type { buildConnector, Dispatcher } from 'undici'
 import { CLOUD_PROTOCOL, DIRECT_MODE, DIRECT_PROTOCOL } from '../shared/cloud'
@@ -12,17 +11,7 @@ export type CloudInfo = { mode: 'relay' } | { mode: 'direct'; key: Buffer }
 
 export class CloudConnectionError extends Error {}
 
-export type CloudOperation = 'login' | 'import' | 'models' | 'chat'
-
-// 添加和导入需要用刷新、用量接口校验凭据。作用域仅覆盖该次验证，不影响并发的定时刷新。
-const importScope = new AsyncLocalStorage<'import'>()
-export function withCloudImport<T>(task: () => T): T {
-  return importScope.run('import', task)
-}
-
-export function importOperation(): 'import' | undefined {
-  return importScope.getStore()
-}
+export type CloudOperation = 'models' | 'chat'
 
 // 隧道地址只包含服务和区域代号。
 export function cloudRoute(hostname: string): string | undefined {
