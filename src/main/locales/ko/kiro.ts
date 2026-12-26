@@ -39,6 +39,7 @@ export default {
   // Kiro IDE 열기 / 닫기 / 다시 시작 (kiroProcess.ts)
   ideBroughtToFront: 'Kiro IDE를 앞으로 가져왔습니다',
   ideStarted: 'Kiro IDE를 실행했습니다',
+  crewStarted: 'Kiro Crew를 실행했습니다',
   ideExecutableNotFound: 'Kiro IDE 실행 파일을 찾을 수 없습니다. 직접 여세요',
   ideNotRunning: 'Kiro IDE가 실행 중이 아닙니다',
   ideClosed: 'Kiro IDE를 종료했습니다',
@@ -46,6 +47,8 @@ export default {
   ideQuitFailed: 'Kiro IDE를 종료하지 못했습니다. 직접 닫은 후 다시 여세요. 자격 증명은 이미 디스크에 기록되었습니다',
   ideClosedButNotFound: 'Kiro IDE를 종료했지만 실행 파일을 찾을 수 없습니다. 직접 여세요',
   ideRestarted: 'Kiro IDE를 다시 시작했습니다',
+  crewRestarted: 'Kiro Crew를 다시 시작했습니다',
+  crewStartFailed: 'Kiro Crew를 시작할 수 없습니다. 데스크톱 앱 설치 상태를 확인한 후 직접 실행하세요.',
 
   // Kiro CLI 자격 증명 기록 (kiroCliAuth.ts)
   cliDbNotFound: 'kiro-cli 데이터베이스를 찾을 수 없습니다. 먼저 kiro-cli를 설치하고 한 번 이상 실행 / 로그인하세요',

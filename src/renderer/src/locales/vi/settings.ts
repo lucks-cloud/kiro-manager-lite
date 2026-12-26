@@ -220,9 +220,9 @@ export default {
   closeAsk: 'Hỏi mỗi lần',
   closeMinimize: 'Thu nhỏ xuống khay',
   closeQuit: 'Thoát ứng dụng',
-  trayTipDoubleClick: 'Nhấp đúp vào biểu tượng khay để hiện cửa sổ chính',
-  trayTipRightClick: 'Nhấp chuột phải vào biểu tượng khay để hiện menu',
-  trayTipMenu: 'Menu khay cho phép xem thông tin và mức sử dụng của tài khoản hiện tại',
+  trayTipClick: 'Nhấp vào biểu tượng khay để mở bảng truy cập nhanh. Nhấp đúp để hiện cửa sổ chính.',
+  trayTipRightClick: 'Nhấp chuột phải để làm mới hoặc chuyển tài khoản, sao chép email hay thoát ứng dụng.',
+  trayTipMenu: 'Bảng chỉ hiển thị các tài khoản đã đăng nhập vào IDE, CLI và Crew. Chọn tài khoản để xem chi tiết.',
 
   // Quản lý dữ liệu
   dataTitle: 'Quản lý dữ liệu',

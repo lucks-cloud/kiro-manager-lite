@@ -75,6 +75,15 @@ export function createAppRouter() {
   const unsubscribe = router.subscribe((state) => {
     if (state.navigation.state !== 'idle' || !state.initialized) return
     activePath = state.location.pathname
+    // 托盘跳转被取消或载入失败时，下次进入管理页不再打开旧详情。
+    const accounts = getAccountsStore()
+    if (accounts.detailRequest && !state.matches.some((match) => match.route.id === 'accounts')) {
+      accounts.clearDetailRequest()
+    }
+    const keys = getKeysStore()
+    if (keys.detailRequest && !state.matches.some((match) => match.route.id === 'keys')) {
+      keys.clearDetailRequest()
+    }
     if (!state.matches.some((match) => match.route.id === 'proxy')) releaseProxy?.()
   })
   return {

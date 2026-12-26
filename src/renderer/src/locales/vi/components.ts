@@ -73,6 +73,7 @@ export default {
   batchModelsRetryFailed: 'Thử lại mục thất bại',
   batchModelsStart: 'Bắt đầu lấy',
   modelCount: 'Số mô hình',
+  modelCountUnfetched: 'Chưa lấy',
   modelList: 'Danh sách mô hình',
   batchModelsCopyTitle: 'Sao chép vào bộ nhớ tạm ({count} {noun})',
   batchModelsDownloadTitle: 'Tải xuống {kind} ({count} {noun})',

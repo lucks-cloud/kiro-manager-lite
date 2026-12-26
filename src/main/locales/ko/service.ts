@@ -60,6 +60,7 @@ export default {
   arnOmitted: '(기록 안 함)',
   staleRegistrationsPruned: '오래된 클라이언트 등록 파일 {count}개를 정리했습니다',
   cliClientRequired: 'IdC / BuilderId 계정을 kiro-cli에 기록하려면 clientId와 clientSecret이 필요합니다',
+  ideLoginChanged: 'Kiro IDE 로그인 정보가 변경되었거나 만료되었습니다. 다시 감지한 후 시도하세요.',
   cliRefreshFailed:
     'Token 갱신에 실패했습니다. kiro-cli에 무효한 자격 증명이 저장되지 않도록 기록을 중단했습니다. 원인: {error}',
 

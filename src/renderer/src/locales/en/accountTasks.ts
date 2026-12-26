@@ -122,10 +122,10 @@ export default {
   switchTokenFile: 'Token file',
   switchClientRegistration: 'Client registration',
   switchNotWritten: '(not written)',
-  switchRestartTip:
-    'A running IDE still holds the previous account’s Token. Restart it to reload the credentials.',
-  switchRestartLater: 'Restart manually later',
+  switchRestartTip: 'Restart Kiro IDE to load the new account credentials.',
+  switchRestart: 'Restart',
   switchRestartIde: 'Restart Kiro IDE',
+  switchRestartCrew: 'Restart Kiro Crew',
 
   // BatchModelsModal
   modelsAlert:

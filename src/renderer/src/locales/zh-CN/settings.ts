@@ -208,9 +208,9 @@ export default {
   closeAsk: '每次询问',
   closeMinimize: '最小化到托盘',
   closeQuit: '退出程序',
-  trayTipDoubleClick: '双击托盘图标可以显示主窗口',
-  trayTipRightClick: '右键托盘图标可以显示菜单',
-  trayTipMenu: '托盘菜单可以查看当前账户信息和用量',
+  trayTipClick: '单击托盘图标打开快捷面板，双击显示主窗口',
+  trayTipRightClick: '右键点击托盘图标可刷新账户、切换账号、复制邮箱或退出程序',
+  trayTipMenu: '快捷面板仅显示已登录的 IDE、CLI 和 Crew 账号，点击账号即可查看详情',
 
   // 数据管理
   dataTitle: '数据管理',

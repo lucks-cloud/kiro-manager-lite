@@ -210,9 +210,9 @@ export default {
   closeAsk: '매번 묻기',
   closeMinimize: '트레이로 최소화',
   closeQuit: '앱 종료',
-  trayTipDoubleClick: '트레이 아이콘을 더블 클릭하면 기본 창이 나타납니다',
-  trayTipRightClick: '트레이 아이콘을 마우스 오른쪽 버튼으로 클릭하면 메뉴가 나타납니다',
-  trayTipMenu: '트레이 메뉴에서 현재 계정 정보와 사용량을 볼 수 있습니다',
+  trayTipClick: '트레이 아이콘을 클릭하면 빠른 패널이 열리고 두 번 클릭하면 기본 창이 표시됩니다.',
+  trayTipRightClick: '마우스 오른쪽 버튼을 클릭하면 계정 새로 고침, 계정 전환, 이메일 복사 또는 앱 종료를 할 수 있습니다.',
+  trayTipMenu: '패널에는 로그인한 IDE, CLI 및 Crew 계정만 표시됩니다. 계정을 선택하면 세부 정보가 열립니다.',
 
   // 데이터 관리
   dataTitle: '데이터 관리',

@@ -20,6 +20,7 @@ export default {
   taskUsageRefresh: '批次重新整理用量',
   taskFullRefresh: '批次重新整理金鑰與點數',
   restartIdeFailed: '重新啟動 Kiro IDE 失敗',
+  restartCrewFailed: '重新啟動 Kiro Crew 失敗',
 
   // 工具列重新整理按鈕
   refreshingFull: '正在重新整理金鑰與點數...',
@@ -113,8 +114,19 @@ export default {
   cliWhoamiNoResult: 'whoami 沒有傳回可識別的結果',
   cliVerifyFailedHint:
     '憑證已經寫入，可在終端機執行 kiro-cli whoami 自行確認；不行就重新整理此帳號後重試。',
-  cliEffectiveTip: '已在執行的 kiro-cli / KiroCrew 會在下次讀取憑證時生效。',
-
+  crewSyncing: '正在驗證 Kiro Crew 並同步登入，首次驗證可能需要幾十秒…',
+  crewPending: 'Kiro CLI 已登入，Kiro Crew 尚未同步登入',
+  crewWrittenLead: '帳號 {account} 的憑證已寫入 Kiro Crew。',
+  allWrittenLead: '帳號 {account} 的憑證已寫入 Kiro IDE、kiro-cli 和 Kiro Crew。',
+  crewSynced: '已驗證 Kiro Crew 本機憑證，登入帳號與所選帳號一致（{type}）。',
+  crewEffectiveTip: '請建立新對話以使用此帳號。Kiro Crew 通常會在 30 秒內自動同步帳號資訊，也可以重新啟動 Kiro Crew 讓切換生效。',
+  crewLegacy: '此版本的 Kiro Crew 與 Kiro CLI 共用登入，請透過 Kiro CLI 登入或登出。',
+  crewChanged: 'Kiro Crew 登入狀態已變更，請重新偵測後再試。',
+  crewUnavailable: '找不到支援的 Kiro Crew 登入介面。請檢查桌面版安裝，或在 Crew 的帳號設定中登入。',
+  crewUnverified: '無法驗證 Kiro Crew 安裝套件的完整性，未寫入帳號。請檢查官方安裝套件後再試。',
+  crewInvalid: '帳號憑證已過期或不完整。請重新整理帳號金鑰後再同步。',
+  crewFailed: '無法驗證 Kiro Crew 的登入。請檢查 Crew 登入狀態後重試。',
+  cliEffectiveTip: '執行中的 kiro-cli 會在下次讀取憑證時套用。',
   // 資源回收筒與刪除
   movedToTrash: '已將 {count} 個帳號移至資源回收筒',
   restoredFromTrash: '已將 {count} 個帳號移出資源回收筒',
@@ -170,9 +182,13 @@ export default {
   continue: '繼續',
   logoutIdeDone: '已清除 {count} 個憑證檔案',
   logoutCliTitle: '登出 {email} 的 Kiro CLI',
-  logoutCliContent:
-    '會清除本機 kiro-cli 的憑證（鑰匙圈與 data.sqlite3），Kiro CLI / KiroCrew 需要重新登入。',
+  logoutCliContent: '僅登出本機 Kiro CLI。共用 CLI 登入的 Crew 會一同登出，獨立登入的 Crew 和 Kiro IDE 不受影響。',
   logoutCliDone: '已登出 Kiro CLI',
+  logoutCrewTitle: '登出 {email} 的 Kiro Crew',
+  logoutCrewDone: '已登出 Kiro Crew',
+  logoutCrewContent: '僅登出 Kiro Crew 的獨立帳號，不影響 Kiro IDE 和 CLI。Crew 的背景工作可能中斷。若設定允許共用 CLI，新工作階段可能改用 CLI 帳號。',
+  logoutCrewFailed: '無法確認 Kiro Crew 已登出，請重新偵測。',
+  crewFallback: '已登出 Crew 獨立帳號。目前設定會共用 Kiro CLI 登入。',
 
   // components/accounts/AccountCard.tsx
   cardUpdatedTitle: '用量與點數更新於 {time}',
@@ -185,8 +201,10 @@ export default {
   cardTokenHours: 'Token {count} 小時',
   cardLogoutIde: '登出 Kiro IDE',
   cardLoginIde: '登入 Kiro IDE',
-  cardLogoutCli: '登出 Kiro CLI（含 KiroCrew）',
-  cardLoginCli: '登入 Kiro CLI（含 KiroCrew）',
+  cardLogoutCli: '登出 Kiro CLI',
+  cardLoginCli: '登入 Kiro CLI',
+  cardLoginCrew: '登入 Kiro Crew',
+  cardLogoutCrew: '登出 Kiro Crew',
   cardLoginAll: '全部登入',
   cardLoginMenu: '登入 / 登出',
   cardRefreshKey: '重新整理金鑰',

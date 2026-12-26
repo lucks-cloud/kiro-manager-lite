@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.0.58-6c5ce7" alt="version">
+  <img src="https://img.shields.io/badge/version-1.0.59-6c5ce7" alt="version">
   <img src="https://img.shields.io/badge/updated-2026--12--22-2f9e44" alt="updated">
   <img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="license">
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey" alt="platform">
@@ -40,7 +40,7 @@
 
 - Lời chào theo buổi trong ngày; tổng số thông tin xác thực, số tài khoản, số API Key và số mục bình thường / bất thường hiện rõ ngay (số bình thường và bất thường tính gộp cả tài khoản lẫn API Key)
 - Thống kê hạn mức tài khoản và thống kê hạn mức API Key đặt cạnh nhau: tổng hạn mức, đã dùng, hạn mức khả dụng, tỷ lệ sử dụng và tiến độ tổng thể; trường hợp hạ cấp gói khiến "đã dùng vượt hạn mức" được báo riêng, và hạn mức khả dụng khi đó tính là 0
-- Hàng "Đang sử dụng" gồm ba thẻ: tài khoản Kiro IDE, tài khoản Kiro CLI / Crew và API Key mà gateway cục bộ đang dùng; kiểu dáng giống thẻ thu gọn trong danh sách, nhấp vào thẻ để mở ngăn chi tiết; một lần nhấp là kiểm tra lại trạng thái đăng nhập của cả IDE và CLI
+- Mục “Đang sử dụng” có bốn thẻ cho Kiro IDE, Kiro CLI, Kiro Crew và cổng Kiro API Key. Các thẻ tự xuống dòng theo độ rộng cửa sổ. Nhấp vào thẻ để xem chi tiết hoặc kiểm tra lại để cập nhật trạng thái đăng nhập và cổng.
 
 ### 🔐 Quản lý nhiều tài khoản
 
@@ -55,8 +55,10 @@
 
 **Chuyển tài khoản và duy trì hoạt động**
 
-- Một lần nhấp để ghi thông tin xác thực của tài khoản vào Kiro IDE, chuyển danh tính đang đăng nhập; có thể chọn tự khởi động lại IDE sau khi chuyển
-- Một lần nhấp để đăng nhập Kiro CLI (kể cả Kiro Crew), hoặc dùng "Đăng nhập tất cả" để ghi đồng thời vào IDE và CLI; trước khi đăng nhập sẽ kiểm tra máy đã cài kiro-cli / Kiro Crew chưa, nếu chưa thì hiển thị lệnh cài đặt cho nền tảng hiện tại. Hỗ trợ cả macOS và Windows, trên thẻ đánh dấu riêng "Đang dùng trong IDE" và "Đang dùng trong CLI"
+- Ghi thông tin xác thực của tài khoản đã chọn vào Kiro IDE chỉ với một lần nhấp.
+- Trong menu đăng nhập nhanh trên thẻ tài khoản hoặc ngăn chi tiết, bạn có thể đăng nhập và đăng xuất riêng từng ứng dụng Kiro IDE, Kiro CLI và Kiro Crew. “Đăng nhập tất cả” dùng tài khoản đã chọn cho cả ba ứng dụng.
+- Sau khi đăng nhập vào Kiro IDE hoặc Kiro Crew, chọn “Khởi động lại” để khởi động lại ứng dụng đó. Nút “Đóng” chỉ đóng hộp thoại. Sau khi chọn “Đăng nhập tất cả”, bạn có thể chọn IDE hoặc Crew trong menu “Khởi động lại”.
+- Bản Crew cho máy tính hỗ trợ đăng nhập riêng không yêu cầu đăng nhập CLI trước. Khi bạn đăng nhập vào Crew hoặc cả ba ứng dụng, tài khoản Crew sẽ chuyển ngay và các tác vụ nền cũng sẽ bị ảnh hưởng. Hãy bắt đầu cuộc trò chuyện mới sau khi chuyển tài khoản. Các phiên bản dùng chung phiên với CLI sẽ được ghi rõ. Đăng xuất CLI cũng ảnh hưởng đến những phiên Crew này.
 - Trước khi chuyển tài khoản, từng ứng viên `profileArn` được thử thật rồi mới ghi xuống đĩa — ghi sai trường này là nguyên nhân chính khiến IDE báo "Invalid token"
 - Làm mới hàng loạt Token / mức sử dụng và credits, hỗ trợ tự động làm mới định kỳ; "Gia hạn sớm cho IDE" sẽ gia hạn trước và ghi xuống đĩa khi Token của tài khoản hiện tại trong IDE còn khoảng 15 phút, tránh đụng độ với lần làm mới của chính IDE khiến bạn bị đăng xuất
 - Kiểm tra hoạt động bằng hội thoại streaming thật: xem đầu ra theo thời gian thực, dừng bất cứ lúc nào. Chỉ hội thoại thật ở phía runtime mới phát hiện được tài khoản bị khóa; vùng phản hồi có "Xem phản hồi đầy đủ", liệt kê từng yêu cầu gửi tới Kiro cùng phản hồi gốc (thành công, thất bại hay bị dừng đều xem được)
@@ -201,7 +203,9 @@ Hiệu quả kết nối của 12 client xem tại **[Ảnh chụp thử nghiệ
 
 ### 🖥️ Trải nghiệm desktop
 
-- Thường trú ở khay hệ thống, có thể xem tài khoản hiện tại, làm mới, chuyển tài khoản, sao chép email và hiện cửa sổ; hành vi khi đóng hỗ trợ thu nhỏ xuống khay / thoát / hỏi mỗi lần
+- Nhấp vào biểu tượng khay hệ thống để xem các tài khoản đang đăng nhập trên IDE, CLI và Crew cùng phần đầu và cuối của khóa mà cổng API Key đang dùng (ví dụ `ksk_ab12…9xyz`). Chọn một hàng để xem chi tiết tài khoản hoặc khóa
+- Bảng trên khay hệ thống hiển thị tổng hạn mức, mức đã dùng, hạn mức còn lại và tỷ lệ sử dụng riêng cho tài khoản và API Key. Bảng có 6 lối tắt và dùng chung giao diện, ngôn ngữ và chế độ che địa chỉ email và API Key với ứng dụng
+- Nhấp chuột phải để làm mới, chuyển tài khoản, sao chép địa chỉ email hoặc thoát. Khi đóng cửa sổ, bạn có thể chọn thu nhỏ xuống khay, thoát hoặc hỏi mỗi lần
 - Thanh menu macOS đã bản địa hóa, giao thức tùy chỉnh `kiro-manager-lite://` / `kml://`, và chỉ chạy một phiên bản duy nhất (mở lại sẽ đánh thức cửa sổ đang chạy)
 - Chi tiết, biểu đồ và các hộp thoại trên trang quản lý được gắn theo thao tác của người dùng theo thời gian thực, chuyển trang không còn chờ hiệu ứng thoát, giảm cảm giác màn hình trắng khi dữ liệu lớn
 - Cập nhật trong ứng dụng: khi có phiên bản mới, gói cài đặt cho nền tảng hiện tại được tải ngay trong ứng dụng, hiển thị tiến độ và có thể hủy bất cứ lúc nào, tải xong kiểm tra SHA-256 (hiển thị song song giá trị của GitHub và giá trị cục bộ); khi chọn "Cài đặt và khởi động lại", ứng dụng thoát bình thường trước, sau đó trình trợ giúp cài đặt mở trình cài đặt của hệ thống (macOS pkg), trình hướng dẫn cài đặt (Windows) hoặc thay thế AppImage (Linux)
@@ -213,14 +217,14 @@ Hiệu quả kết nối của 12 client xem tại **[Ảnh chụp thử nghiệ
 
 <p align="center">
   <a href="https://github.com/lucks-cloud/kiro-manager-lite/releases/latest">
-    <img src="https://img.shields.io/badge/⬇%20Tải%20bản%20mới%20nhất-v1.0.58-6c5ce7?style=for-the-badge" alt="Tải bản mới nhất">
+    <img src="https://img.shields.io/badge/⬇%20Tải%20bản%20mới%20nhất-v1.0.59-6c5ce7?style=for-the-badge" alt="Tải bản mới nhất">
   </a>
   <a href="https://github.com/lucks-cloud/kiro-manager-lite/releases">
     <img src="https://img.shields.io/badge/Tất%20cả%20phiên%20bản-Releases-24292f?style=for-the-badge&logo=github" alt="Tất cả phiên bản">
   </a>
 </p>
 
-**Phiên bản mới nhất: v1.0.58** (2026-12-22) · Chi tiết thay đổi xem tại [CHANGELOG.md](../../CHANGELOG.md) (tiếng Trung)
+**Phiên bản mới nhất: v1.0.59** (2026-12-26) · Chi tiết thay đổi xem tại [CHANGELOG.md](../../CHANGELOG.md) (tiếng Trung)
 
 ### Chọn gói cài đặt phù hợp
 
@@ -228,10 +232,10 @@ Hiệu quả kết nối của 12 client xem tại **[Ảnh chụp thử nghiệ
 
 | Nền tảng | Tệp | Thiết bị phù hợp | Tải nhanh |
 | --- | --- | --- | --- |
-| macOS (Apple Silicon) | `*-mac-arm64.pkg` (khuyên dùng) hoặc `*-mac-arm64.dmg` | Chip Apple dòng M | [Gói cài đặt .pkg (khuyên dùng)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-mac-arm64.pkg) · [Ảnh đĩa .dmg](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-mac-arm64.dmg) |
-| macOS (Intel) | `*-mac-x64.pkg` (khuyên dùng) hoặc `*-mac-x64.dmg` | Chip Intel | [Gói cài đặt .pkg (khuyên dùng)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-mac-x64.pkg) · [Ảnh đĩa .dmg](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-mac-x64.dmg) |
-| Windows | `*-win-x64-setup.exe` | Windows 64 bit | [Gói cài đặt .exe](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-win-x64-setup.exe) |
-| Linux | `*-linux-x86_64.AppImage` | Linux x86 64 bit | [.AppImage](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-linux-x86_64.AppImage) |
+| macOS (Apple Silicon) | `*-mac-arm64.pkg` (khuyên dùng) hoặc `*-mac-arm64.dmg` | Chip Apple dòng M | [Gói cài đặt .pkg (khuyên dùng)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-mac-arm64.pkg) · [Ảnh đĩa .dmg](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-mac-arm64.dmg) |
+| macOS (Intel) | `*-mac-x64.pkg` (khuyên dùng) hoặc `*-mac-x64.dmg` | Chip Intel | [Gói cài đặt .pkg (khuyên dùng)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-mac-x64.pkg) · [Ảnh đĩa .dmg](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-mac-x64.dmg) |
+| Windows | `*-win-x64-setup.exe` | Windows 64 bit | [Gói cài đặt .exe](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-win-x64-setup.exe) |
+| Linux | `*-linux-x86_64.AppImage` | Linux x86 64 bit | [.AppImage](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-linux-x86_64.AppImage) |
 
 Không chắc máy Mac dùng chip nào: mở **menu Apple → Giới thiệu về máy Mac này** và xem mục "Chip".
 
@@ -452,9 +456,11 @@ src/
     kiroApiKey.ts        Yêu cầu và liệt kê API Key theo từng tài khoản (control plane)
     kiroSubscription.ts  Gói đăng ký: các cấp có thể đăng ký và liên kết hóa đơn / thanh toán Stripe (CSRF double-submit của cổng thông tin)
     kiroAuth.ts          Đọc ghi tệp thông tin xác thực của IDE và quyết định profileArn
-    kiroCliAuth.ts       Ghi kho thông tin xác thực Kiro CLI / Kiro Crew, kiểm tra whoami và đăng xuất
+    kiroCliAuth.ts       Ghi kho thông tin xác thực Kiro CLI, kiểm tra whoami và đăng xuất
+    kiroCrewAuth.ts      Kiểm tra môi trường Crew, đăng nhập, chuyển tài khoản và đăng xuất
+    kiroCrewBridge.py    Đồng bộ và xác minh tài khoản qua thư viện đăng nhập của Crew
     kiroCliEnv.ts        Ghi API Key thành biến môi trường KIRO_API_KEY mà Kiro CLI nhận
-    kiroToolsInstall.ts  Kiểm tra tình trạng cài đặt kiro-cli và Kiro Crew trước khi đăng nhập CLI
+    kiroToolsInstall.ts  Kiểm tra cài đặt Kiro CLI và Kiro Crew trên máy tính theo ứng dụng được chọn
     kiroChat.ts          Kiểm tra hoạt động: danh sách mô hình và hội thoại streaming
     kiroEndpoints.ts     Định nghĩa duy nhất cho endpoint, ánh xạ khu vực và UA client (số phiên bản lấy từ cài đặt, máy chủ cho phép truy cập theo số phiên bản)
     kiroMachineId.ts     Đọc, đặt lại, sao lưu và khôi phục Machine ID
@@ -544,7 +550,7 @@ src/
 
 ## 🔖 Nhật ký thay đổi
 
-Lịch sử thay đổi của từng phiên bản xem tại [CHANGELOG.md](../../CHANGELOG.md) (tiếng Trung); phiên bản hiện tại là v1.0.58, cập nhật lần cuối ngày 2026-12-22.
+Lịch sử thay đổi của từng phiên bản xem tại [CHANGELOG.md](../../CHANGELOG.md) (tiếng Trung); phiên bản hiện tại là v1.0.59, cập nhật lần cuối ngày 2026-12-26.
 
 ---
 

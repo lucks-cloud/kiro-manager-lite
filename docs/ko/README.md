@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.0.58-6c5ce7" alt="version">
+  <img src="https://img.shields.io/badge/version-1.0.59-6c5ce7" alt="version">
   <img src="https://img.shields.io/badge/updated-2026--12--22-2f9e44" alt="updated">
   <img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="license">
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey" alt="platform">
@@ -40,7 +40,7 @@
 
 - 시간대에 맞춘 인사와 함께 전체 자격 증명 수, 계정 수, API Key 수, 정상 / 오류 수를 한눈에 볼 수 있습니다(정상과 오류 수는 계정과 API Key를 합쳐 집계)
 - 계정 한도 통계와 API Key 한도 통계를 좌우로 나란히 표시합니다: 총 한도, 사용됨, 사용 가능 한도, 사용률과 전체 진행률. 요금제 하향으로 사용량이 한도를 넘으면 따로 알려 주며, 이때 사용 가능 한도는 0으로 계산합니다
-- "현재 사용 중" 줄에는 카드가 세 장 있습니다: Kiro IDE 계정, Kiro CLI / Crew 계정, 로컬 게이트웨이가 사용 중인 API Key. 목록의 컴팩트 카드와 같은 스타일이며, 카드를 클릭하면 상세 패널이 열립니다. 클릭 한 번으로 IDE와 CLI의 로그인 상태를 다시 감지합니다
+- “현재 사용 중”에는 Kiro IDE, Kiro CLI, Kiro Crew, Kiro API Key 게이트웨이의 카드 네 개가 창 너비에 맞춰 배치됩니다. 카드를 클릭하면 세부 정보를 볼 수 있고, 다시 감지하면 로그인 및 게이트웨이 상태가 갱신됩니다.
 
 ### 🔐 다중 계정 관리
 
@@ -55,8 +55,10 @@
 
 **계정 전환과 유지**
 
-- 클릭 한 번으로 계정 자격 증명을 Kiro IDE에 기록해 현재 로그인 계정을 전환하며, 전환 후 IDE를 자동으로 재시작하도록 선택할 수 있습니다
-- 클릭 한 번으로 Kiro CLI(Kiro Crew 포함)에 로그인하거나, "모두 로그인"으로 IDE와 CLI에 동시에 기록합니다. 로그인 전에 이 컴퓨터에 kiro-cli / Kiro Crew가 설치되어 있는지 확인하고, 설치되어 있지 않으면 현재 플랫폼용 설치 명령을 보여 줍니다. macOS와 Windows를 모두 지원하며, 카드에 "IDE 사용 중", "CLI 사용 중"이 각각 표시됩니다
+- 클릭 한 번으로 선택한 계정의 자격 증명을 Kiro IDE에 저장할 수 있습니다.
+- 계정 카드와 상세 패널의 빠른 로그인 메뉴에서 Kiro IDE, Kiro CLI, Kiro Crew에 각각 로그인하거나 로그아웃할 수 있습니다. “모두 로그인”은 선택한 계정으로 세 앱에 차례로 로그인합니다.
+- Kiro IDE 또는 Kiro Crew에 로그인한 후 “다시 시작”을 누르면 해당 앱이 다시 시작됩니다. “닫기”를 누르면 대화 상자만 닫힙니다. “모두 로그인” 후에는 “다시 시작” 메뉴에서 IDE 또는 Crew를 선택할 수 있습니다.
+- 독립 로그인을 지원하는 Crew 데스크톱 앱에서는 CLI에 먼저 로그인할 필요가 없습니다. Crew에 로그인하거나 세 앱에 모두 로그인하면 Crew 계정이 즉시 전환되며 백그라운드 작업에도 영향을 줍니다. 전환 후 새 채팅을 시작하세요. CLI 로그인을 공유하는 버전에는 안내가 표시되며 CLI에서 로그아웃하면 해당 Crew 세션에도 영향을 줍니다.
 - 전환 전에 `profileArn` 후보를 하나씩 실제로 테스트한 뒤 디스크에 기록합니다. 이 필드를 잘못 쓰는 것이 IDE에서 "Invalid token" 오류가 나는 주된 원인입니다
 - Token / 사용량과 크레딧을 일괄로 새로 고치고 예약 자동 갱신을 지원합니다. "IDE 사전 갱신"은 IDE 현재 계정의 Token이 약 15분 남았을 때 먼저 갱신해 디스크에 기록하므로, IDE가 스스로 갱신하다 충돌해 로그아웃되는 일을 막습니다
 - 실제 스트리밍 대화로 상태를 확인합니다. 출력을 실시간으로 보고 언제든 중지할 수 있습니다. 정지된 계정은 runtime 측의 실제 대화로만 드러납니다. 응답 영역의 "전체 응답 보기"에서 공식 서버로 보낸 모든 요청과 원본 응답을 확인할 수 있습니다(성공, 실패, 중지 모두)
@@ -201,7 +203,9 @@
 
 ### 🖥️ 데스크톱 사용 경험
 
-- 시스템 트레이에 상주하며 현재 계정 보기, 새로 고침, 계정 전환, 이메일 복사, 창 표시를 할 수 있습니다. 창을 닫을 때의 동작은 트레이로 최소화 / 앱 종료 / 매번 묻기 중에서 고를 수 있습니다
+- 트레이 아이콘을 클릭하면 IDE, CLI, Crew에 로그인한 계정과 API Key 게이트웨이에서 사용 중인 키의 앞부분과 뒷부분(예시 `ksk_ab12…9xyz`)이 표시됩니다. 각 행을 선택하면 계정 또는 키의 상세 정보가 열립니다
+- 트레이 패널은 계정과 API Key의 총 한도, 사용량, 잔여 한도, 사용률을 구분해 표시합니다. 바로 가기 6개를 제공하며 앱의 테마, 언어, 이메일 및 API Key 마스킹 설정을 따릅니다
+- 오른쪽 클릭 메뉴에서 새로 고침, 계정 전환, 이메일 복사, 앱 종료를 할 수 있습니다. 창을 닫을 때 트레이로 최소화, 앱 종료, 매번 묻기 중에서 선택할 수 있습니다
 - 현지화된 macOS 메뉴 막대, 사용자 지정 프로토콜 `kiro-manager-lite://` / `kml://`, 단일 인스턴스 실행
 - 관리 페이지의 상세, 차트, 각종 모달 창은 사용자 동작에 맞춰 실시간으로 마운트되고, 페이지를 전환할 때 종료 애니메이션을 기다리지 않아 데이터가 많을 때 빈 화면이 덜 보입니다
 - 앱 내 업데이트: 새 버전이 나오면 앱 안에서 현재 플랫폼용 설치 파일을 내려받으며, 진행률을 보여 주고 언제든 취소할 수 있습니다. 다운로드가 끝나면 SHA-256을 검증합니다(GitHub 값과 로컬 값을 나란히 표시). "설치 후 다시 시작"을 누르면 앱이 먼저 정상 종료되고, 설치 도우미가 시스템 설치 프로그램(macOS pkg)이나 설치 마법사(Windows)를 열거나 AppImage를 교체합니다(Linux)
@@ -213,14 +217,14 @@
 
 <p align="center">
   <a href="https://github.com/lucks-cloud/kiro-manager-lite/releases/latest">
-    <img src="https://img.shields.io/badge/⬇%20최신%20버전%20다운로드-v1.0.58-6c5ce7?style=for-the-badge" alt="최신 버전 다운로드">
+    <img src="https://img.shields.io/badge/⬇%20최신%20버전%20다운로드-v1.0.59-6c5ce7?style=for-the-badge" alt="최신 버전 다운로드">
   </a>
   <a href="https://github.com/lucks-cloud/kiro-manager-lite/releases">
     <img src="https://img.shields.io/badge/전체%20버전-Releases-24292f?style=for-the-badge&logo=github" alt="전체 버전">
   </a>
 </p>
 
-**최신 버전: v1.0.58** (2026-12-22) · 변경 사항은 [CHANGELOG.md](../../CHANGELOG.md) (중국어)를 참고하세요
+**최신 버전: v1.0.59** (2026-12-26) · 변경 사항은 [CHANGELOG.md](../../CHANGELOG.md) (중국어)를 참고하세요
 
 ### 설치 파일 선택
 
@@ -228,10 +232,10 @@
 
 | 플랫폼 | 파일 | 대상 기기 | 빠른 다운로드 |
 | --- | --- | --- | --- |
-| macOS (Apple Silicon) | `*-mac-arm64.pkg`(권장) 또는 `*-mac-arm64.dmg` | Apple M 시리즈 칩 | [.pkg 설치 파일(권장)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-mac-arm64.pkg) · [.dmg 이미지](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-mac-arm64.dmg) |
-| macOS (Intel) | `*-mac-x64.pkg`(권장) 또는 `*-mac-x64.dmg` | Intel 칩 | [.pkg 설치 파일(권장)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-mac-x64.pkg) · [.dmg 이미지](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-mac-x64.dmg) |
-| Windows | `*-win-x64-setup.exe` | 64비트 Windows | [.exe 설치 파일](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-win-x64-setup.exe) |
-| Linux | `*-linux-x86_64.AppImage` | 64비트 x86 Linux | [.AppImage](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-linux-x86_64.AppImage) |
+| macOS (Apple Silicon) | `*-mac-arm64.pkg`(권장) 또는 `*-mac-arm64.dmg` | Apple M 시리즈 칩 | [.pkg 설치 파일(권장)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-mac-arm64.pkg) · [.dmg 이미지](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-mac-arm64.dmg) |
+| macOS (Intel) | `*-mac-x64.pkg`(권장) 또는 `*-mac-x64.dmg` | Intel 칩 | [.pkg 설치 파일(권장)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-mac-x64.pkg) · [.dmg 이미지](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-mac-x64.dmg) |
+| Windows | `*-win-x64-setup.exe` | 64비트 Windows | [.exe 설치 파일](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-win-x64-setup.exe) |
+| Linux | `*-linux-x86_64.AppImage` | 64비트 x86 Linux | [.AppImage](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-linux-x86_64.AppImage) |
 
 Mac의 칩 종류를 모르겠다면 **Apple 메뉴 → 이 Mac에 관하여**에서 "칩" 항목을 확인하세요.
 
@@ -452,9 +456,11 @@ src/
     kiroApiKey.ts        계정 단위 API Key 발급 요청과 목록(컨트롤 플레인)
     kiroSubscription.ts  구독: 가입 가능한 요금제와 Stripe 청구 / 결제 링크(포털 CSRF 이중 제출)
     kiroAuth.ts          IDE 자격 증명 파일 읽기/쓰기와 profileArn 결정
-    kiroCliAuth.ts       Kiro CLI / Kiro Crew 자격 증명 저장소 기록, whoami 확인, 로그아웃
+    kiroCliAuth.ts       Kiro CLI 자격 증명 저장소 기록, whoami 확인, 로그아웃
+    kiroCrewAuth.ts      Crew 실행 환경 검증, 로그인, 계정 전환 및 로그아웃
+    kiroCrewBridge.py    Crew 내장 로그인 기능을 사용한 계정 동기화 및 검증
     kiroCliEnv.ts        API Key를 Kiro CLI가 인식하는 KIRO_API_KEY 환경 변수로 기록
-    kiroToolsInstall.ts  CLI 로그인 전에 kiro-cli와 Kiro Crew 설치 여부 확인
+    kiroToolsInstall.ts  로그인 대상에 따라 Kiro CLI 및 Kiro Crew 데스크톱 앱 설치 여부 확인
     kiroChat.ts          상태 확인: 모델 목록과 스트리밍 대화
     kiroEndpoints.ts     엔드포인트, 리전 매핑, 클라이언트 UA의 단일 정의(버전 번호는 설정에서 가져오며, 서버는 버전 번호로 접근을 허용)
     kiroMachineId.ts     머신 ID 읽기, 초기화, 백업, 복원
@@ -544,7 +550,7 @@ src/
 
 ## 🔖 변경 로그
 
-버전별 변경 내역은 [CHANGELOG.md](../../CHANGELOG.md) (중국어)를 참고하세요. 현재 버전은 v1.0.58이며, 마지막 업데이트는 2026-12-22입니다.
+버전별 변경 내역은 [CHANGELOG.md](../../CHANGELOG.md) (중국어)를 참고하세요. 현재 버전은 v1.0.59이며, 마지막 업데이트는 2026-12-26입니다.
 
 ---
 

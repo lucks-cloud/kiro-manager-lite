@@ -90,10 +90,9 @@ export default {
   // KiroToolsCheckModal / utils/kiroToolsCheck
   shellTerminal: '터미널',
   cliWinNote: '공식 사이트 첫 페이지의 curl … | bash는 macOS / Linux용입니다. Windows에서는 위 명령을 사용하세요.',
-  crewWinNote: '공식 사이트 다운로드 페이지에서 Kiro Crew Windows 설치 프로그램을 내려받아 설치하세요.',
-  detectFailed: 'kiro-cli 설치 상태를 확인하지 못했습니다',
-  titleLoginAll: '모두 로그인 (Kiro IDE + Kiro CLI)',
-  titleLoginCli: 'Kiro CLI 로그인 (KiroCrew 포함)',
+  detectFailed: '선택한 앱의 설치 상태를 확인하지 못했습니다.',
+  titleLoginAll: '모두 로그인 (Kiro IDE + Kiro CLI + Crew)',
+  titleLoginCli: 'Kiro CLI 로그인',
   cliLoginFailed: 'Kiro CLI 로그인 실패',
   initNote:
     '안내에 따라 브라우저에서 아무 계정으로나 로그인하면 됩니다. 로그인한 뒤 돌아와 "다시 확인"을 누르고, 사용할 계정을 기록하세요.',
@@ -101,19 +100,19 @@ export default {
   guideInstallCliAfter: '설치한 뒤 돌아와 "다시 확인"을 누르세요.',
   guideInitCli: 'kiro-cli 초기화',
   guideInstallCrew: 'Kiro Crew 설치 (선택)',
+  crewRequired: 'Kiro Crew 데스크톱 앱 필요',
+  crewDesktopNote: '공식 사이트에서 Kiro Crew 데스크톱 앱을 설치한 후 다시 확인하세요.',
   commandCopied: '명령을 복사했습니다',
   openDirFailed: '폴더를 열지 못했습니다',
   loggingInAll: 'Kiro IDE에 로그인하고 kiro-cli 자격 증명을 기록하는 중…',
   loggingInCli: 'Token을 갱신하고 kiro-cli 자격 증명을 기록하는 중…',
-  detecting: '이 컴퓨터에 kiro-cli와 Kiro Crew가 설치되어 있는지 확인하는 중…',
+  detecting: '필요한 앱을 확인하는 중…',
   detectFailedTitle: '설치 확인 실패',
   skipDetectContinue: '확인을 건너뛰고 로그인 계속',
-  tipCliMissing:
-    'Kiro CLI에 로그인하려면 먼저 이 컴퓨터에 kiro-cli를 설치해야 합니다. KiroCrew도 kiro-cli를 통해 로그인합니다.',
+  tipCliMissing: '먼저 이 기기에 kiro-cli를 설치하세요.',
   tipNeedsInit:
     'kiro-cli는 설치되어 있지만 아직 한 번도 실행되지 않아 이 컴퓨터에 자격 증명 저장소가 없습니다. 아래 방법으로 한 번 로그인해 초기화하세요.',
-  tipReady:
-    'kiro-cli가 설치되어 있어 바로 로그인할 수 있습니다. Kiro Crew는 선택 사항이며, 설치하면 같은 로그인 계정을 자동으로 사용합니다.',
+  tipReady: 'Kiro Crew 데스크톱 앱이 없습니다. 먼저 Kiro IDE와 CLI에 로그인할 수 있습니다.',
   statusNotInstalled: '미설치',
   statusNotInitialized: '초기화 안 됨',
   statusInstalled: '설치됨',
@@ -124,8 +123,7 @@ export default {
   openWebsite: '공식 사이트 열기',
   recheckInstalled: '설치 완료, 다시 확인',
   recheckInitialized: '초기화 완료, 다시 확인',
-  continueLoginAll: '모두 로그인 계속',
-  continueLoginCli: 'Kiro CLI 로그인 계속',
+  continueLoginAll: 'IDE와 CLI에만 로그인',
 
   // BatchCreateApiKeyModal
   batchApiKeyTitle: 'API Key 일괄 생성',

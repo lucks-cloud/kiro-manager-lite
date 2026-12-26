@@ -64,6 +64,7 @@ export default {
   arnOmitted: '(không ghi)',
   staleRegistrationsPruned: 'Đã dọn {count} tệp đăng ký client cũ',
   cliClientRequired: 'Tài khoản IdC / BuilderId cần clientId và clientSecret mới ghi được vào kiro-cli',
+  ideLoginChanged: 'Thông tin đăng nhập Kiro IDE đã thay đổi hoặc hết hạn. Hãy kiểm tra lại rồi thử lại.',
   cliRefreshFailed:
     'Làm mới Token thất bại, đã hủy ghi để tránh kiro-cli lưu thông tin xác thực đã mất hiệu lực. Nguyên nhân: {error}',
 

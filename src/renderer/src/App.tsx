@@ -1,5 +1,5 @@
 import { errorMessage } from '@shared/errors'
-import { useEffect, type PropsWithChildren } from 'react'
+import { useCallback, useEffect, type PropsWithChildren } from 'react'
 import { Outlet, useNavigate } from 'react-router'
 import { ConfigProvider, message, type Modal } from 'antd'
 import { observer } from 'mobx-react-lite'
@@ -41,7 +41,11 @@ export default observer(function App() {
   const navigate = useNavigate()
   const version = appInfo?.version
   const top = settings.layoutMode === 'top'
-  useTrayBridge()
+  const openPage = useCallback((target: string) => {
+    const page = pageByName.get(target)
+    if (page) void navigate(page.path)
+  }, [navigate])
+  useTrayBridge(openPage)
 
   useEffect(() => {
     document.title = version ? `Kiro Manager Lite v${version}` : 'Kiro Manager Lite'
@@ -51,10 +55,7 @@ export default observer(function App() {
     let opening = false
     let quit: ReturnType<typeof Modal.confirm> | undefined
     const offVisibility = window.api.onWindowVisibility(setHostVisible)
-    const offNavigate = window.api.onAppNavigate((target) => {
-      const page = pageByName.get(target)
-      if (page) void navigate(page.path)
-    })
+    const offNavigate = window.api.onAppNavigate(openPage)
     const offConfirmQuit = window.api.onConfirmQuit(async () => {
       // 菜单和快捷键可能连续触发，加载弹窗代码期间也只响应一次。
       if (opening || quit) return
@@ -88,7 +89,7 @@ export default observer(function App() {
       offConfirmQuit()
       quit?.destroy()
     }
-  }, [navigate, update])
+  }, [openPage, update])
 
   // 与启动阶段分开，只在对应开关或间隔变化时重排任务。
   useChanges(

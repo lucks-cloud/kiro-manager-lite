@@ -21,6 +21,7 @@ export default {
   taskUsageRefresh: 'Làm mới mức sử dụng hàng loạt',
   taskFullRefresh: 'Làm mới token và credits hàng loạt',
   restartIdeFailed: 'Khởi động lại Kiro IDE thất bại',
+  restartCrewFailed: 'Khởi động lại Kiro Crew thất bại',
 
   // Nút làm mới trên thanh công cụ
   refreshingFull: 'Đang làm mới token và credits...',
@@ -116,8 +117,19 @@ export default {
   cliWhoamiNoResult: 'whoami không trả về kết quả nhận diện được',
   cliVerifyFailedHint:
     'Thông tin xác thực đã được ghi, bạn có thể chạy kiro-cli whoami trong terminal để tự kiểm tra; nếu không được, hãy làm mới tài khoản này rồi thử lại.',
-  cliEffectiveTip: 'kiro-cli / KiroCrew đang chạy sẽ áp dụng ở lần đọc thông tin xác thực tiếp theo.',
-
+  crewSyncing: 'Đang xác minh Kiro Crew và đồng bộ đăng nhập. Lần đầu có thể mất vài chục giây…',
+  crewPending: 'Đã đăng nhập Kiro CLI, Kiro Crew chưa đồng bộ thông tin đăng nhập',
+  crewWrittenLead: 'Thông tin xác thực của tài khoản {account} đã được lưu vào Kiro Crew.',
+  allWrittenLead: 'Thông tin xác thực của tài khoản {account} đã được lưu vào Kiro IDE, kiro-cli và Kiro Crew.',
+  crewSynced: 'Đã xác minh thông tin xác thực cục bộ của Kiro Crew khớp với tài khoản đã chọn ({type}).',
+  crewEffectiveTip: 'Hãy mở cuộc trò chuyện mới để sử dụng tài khoản này. Kiro Crew thường tự động đồng bộ thông tin tài khoản trong vòng 30 giây. Bạn cũng có thể khởi động lại Kiro Crew để áp dụng thay đổi.',
+  crewLegacy: 'Phiên bản Kiro Crew này dùng chung tài khoản CLI. Hãy đăng nhập hoặc đăng xuất trong Kiro CLI.',
+  crewChanged: 'Trạng thái đăng nhập Kiro Crew đã thay đổi. Hãy kiểm tra rồi thử lại.',
+  crewUnavailable: 'Không tìm thấy giao diện đăng nhập Kiro Crew được hỗ trợ. Hãy kiểm tra bản cài đặt trên máy tính hoặc đăng nhập trong phần cài đặt tài khoản của Crew.',
+  crewUnverified: 'Không thể xác minh tính toàn vẹn của bản cài đặt Kiro Crew. Chưa ghi tài khoản vào Crew. Hãy kiểm tra bản cài đặt chính thức rồi thử lại.',
+  crewInvalid: 'Thông tin xác thực bị thiếu hoặc sắp hết hạn. Hãy làm mới thông tin xác thực rồi đồng bộ lại.',
+  crewFailed: 'Không thể xác minh đăng nhập Kiro Crew. Hãy kiểm tra trạng thái đăng nhập trong Crew rồi thử lại.',
+  cliEffectiveTip: 'kiro-cli đang chạy sẽ áp dụng thay đổi vào lần đọc thông tin xác thực tiếp theo.',
   // Thùng rác và xóa
   movedToTrash: 'Đã chuyển {count} tài khoản vào thùng rác',
   restoredFromTrash: 'Đã khôi phục {count} tài khoản từ thùng rác',
@@ -176,9 +188,13 @@ export default {
   continue: 'Tiếp tục',
   logoutIdeDone: 'Đã dọn {count} tệp thông tin xác thực',
   logoutCliTitle: 'Đăng xuất Kiro CLI của {email}',
-  logoutCliContent:
-    'Thao tác này sẽ dọn thông tin xác thực kiro-cli trên máy (chuỗi khóa và data.sqlite3), Kiro CLI / KiroCrew sẽ cần đăng nhập lại.',
+  logoutCliContent: 'Đăng xuất Kiro CLI trên máy này. Crew dùng chung đăng nhập CLI cũng sẽ đăng xuất. Phiên riêng của Crew và IDE vẫn được giữ.',
   logoutCliDone: 'Đã đăng xuất Kiro CLI',
+  logoutCrewTitle: 'Đăng xuất Kiro Crew của {email}',
+  logoutCrewDone: 'Đã đăng xuất Kiro Crew',
+  logoutCrewContent: 'Chỉ đăng xuất tài khoản riêng của Kiro Crew. IDE và CLI vẫn đăng nhập. Tác vụ nền của Crew có thể bị gián đoạn. Tùy cấu hình, phiên mới có thể dùng tài khoản CLI.',
+  logoutCrewFailed: 'Không thể xác nhận việc đăng xuất Kiro Crew. Hãy kiểm tra lại.',
+  crewFallback: 'Đã đăng xuất Crew. Cấu hình này hiện dùng tài khoản Kiro CLI.',
 
   // components/accounts/AccountCard.tsx
   cardUpdatedTitle: 'Mức sử dụng và credits cập nhật lúc {time}',
@@ -191,8 +207,10 @@ export default {
   cardTokenHours: 'Token {count} giờ',
   cardLogoutIde: 'Đăng xuất Kiro IDE',
   cardLoginIde: 'Đăng nhập Kiro IDE',
-  cardLogoutCli: 'Đăng xuất Kiro CLI (gồm KiroCrew)',
-  cardLoginCli: 'Đăng nhập Kiro CLI (gồm KiroCrew)',
+  cardLogoutCli: 'Đăng xuất Kiro CLI',
+  cardLoginCli: 'Đăng nhập Kiro CLI',
+  cardLoginCrew: 'Đăng nhập Kiro Crew',
+  cardLogoutCrew: 'Đăng xuất Kiro Crew',
   cardLoginAll: 'Đăng nhập tất cả',
   cardLoginMenu: 'Đăng nhập / Đăng xuất',
   cardRefreshKey: 'Làm mới token',

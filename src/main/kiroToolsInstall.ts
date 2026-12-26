@@ -1,10 +1,11 @@
 // 重新检测工具时读取系统 PATH，以识别应用启动后安装的工具。
 import { execFile } from 'child_process'
+import { existsSync } from 'fs'
 import * as os from 'os'
 import * as path from 'path'
 import { findKiroCliBinary, kiroCliDb } from './kiroCliAuth'
 import { findBinary, locateApp, resetInstallCache } from './proxyClientInstall'
-import type { KiroToolsInstallInfo } from '../shared/types'
+import type { KiroLoginMode, KiroToolsInstallInfo } from '../shared/types'
 
 /** 把 %USERPROFILE% 这类写法按当前环境变量展开；注册表里的 PATH 常是 REG_EXPAND_SZ（Windows 的 env 不分大小写） */
 function expandWinVars(value: string): string {
@@ -34,13 +35,9 @@ function freshWinPathDirs(): Promise<string[]> {
   })
 }
 
-/**
- * Kiro Crew 桌面版的查找规则。
- * Crew 文档只写了 macOS 用 DMG、Windows 用 NSIS 安装器、Linux 链到 /usr/bin/kirocrew-desktop，
- * 没写 .app / exe 的确切名字，这里的名字是推测值；注册表关键字兜底能覆盖装到别处的情况。
- */
+/** macOS 按安装包名和 bundle ID 查找，兼容改名或移动过的应用。 */
 const CREW_APP: Parameters<typeof locateApp>[0] = {
-  mac: { app: 'Kiro Crew.app' },
+  mac: { app: 'KiroCrew.app', bundleId: 'com.amazon.kiro.crew' },
   win: {
     exe: ['Kiro Crew.exe', 'KiroCrew.exe', 'kirocrew-desktop.exe'],
     dirs: () => {
@@ -52,26 +49,40 @@ const CREW_APP: Parameters<typeof locateApp>[0] = {
       return [
         path.join(programs, 'Kiro Crew'),
         path.join(programs, 'KiroCrew'),
-        path.join(programFiles, 'Kiro Crew')
+        path.join(programFiles, 'Kiro Crew'),
+        path.join(programFiles, 'KiroCrew')
       ]
     },
     keywords: ['Kiro Crew', 'KiroCrew']
   }
 }
 
+export async function locateCrewApp(): Promise<string | null> {
+  if (process.platform === 'linux') {
+    return ['/opt/KiroCrew', '/opt/Kiro Crew', '/opt/kirocrew-desktop', '/usr/lib/kirocrew-desktop']
+      .find(dir => existsSync(path.join(dir, 'resources', 'backend-dist'))) ?? null
+  }
+  const app = await locateApp(CREW_APP)
+  if (app || process.platform !== 'darwin') return app
+  return locateApp({ ...CREW_APP, mac: { app: 'Kiro Crew.app' } })
+}
+
 /**
  * 检测 kiro-cli 与 Kiro Crew 的安装情况。
  * fresh 为 true 时清掉注册表查询缓存（用户点「重新检测」时用），否则 30 秒内复用上次结果。
  */
-export async function detectKiroTools(fresh = false): Promise<KiroToolsInstallInfo> {
+export async function detectKiroTools(fresh = false, mode?: KiroLoginMode): Promise<KiroToolsInstallInfo> {
   if (fresh) resetInstallCache()
   // Windows 上两步各要起一次 PowerShell（重读 PATH / 查注册表与 MSIX），并行跑，等待时间取较长的那个
-  const [pathDirs, crewAppFound] = await Promise.all([freshWinPathDirs(), locateApp(CREW_APP)])
+  const [pathDirs, crewAppFound] = await Promise.all([
+    mode === 'crew' ? [] : freshWinPathDirs(),
+    mode === 'cli' ? null : locateCrewApp()
+  ])
 
-  const kiroCliPath = findKiroCliBinary(pathDirs) ?? null
+  const kiroCliPath = mode === 'crew' ? null : findKiroCliBinary(pathDirs) ?? null
 
-  // Crew：命令行版优先（一行安装脚本装的是它），其次桌面版
-  const crewCli = findBinary('kirocrew', pathDirs) ?? findBinary('kirocrew-desktop', pathDirs)
+  // 快捷登录仅支持可验证的桌面版，通用安装检测也识别命令行版。
+  const crewCli = mode ? null : findBinary('kirocrew', pathDirs) ?? findBinary('kirocrew-desktop', pathDirs)
   const crewPath = crewCli ?? crewAppFound
 
   return {
@@ -80,7 +91,7 @@ export async function detectKiroTools(fresh = false): Promise<KiroToolsInstallIn
       installed: !!kiroCliPath,
       path: kiroCliPath,
       // 装了但从没运行过时还没有凭证库，写入会失败，界面据此提示先初始化
-      dbExists: kiroCliDb().dbExists
+      dbExists: mode !== 'crew' && kiroCliDb().dbExists
     },
     crew: { installed: !!crewPath, path: crewPath, kind: crewCli ? 'cli' : crewPath ? 'app' : null }
   }

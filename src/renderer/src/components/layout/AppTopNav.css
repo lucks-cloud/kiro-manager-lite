@@ -54,6 +54,13 @@
     line-height: 54px;
   }
 
+  /* 托盘跳转后抽屉会接管焦点，Ant Menu 却可能保留旧项的 active 状态。 */
+  .topnav-menu > :is(.ant-menu-item-active, .ant-menu-submenu-active):not(
+    .ant-menu-item-selected, .ant-menu-submenu-selected, .ant-menu-submenu-open, :hover, :focus-within
+  )::after {
+    border-bottom-color: transparent;
+  }
+
   /* 正方形按钮，图标用 flex 正中摆放；宽高跟随按钮自身高度（随控件尺寸变化） */
   .topnav-theme {
     flex: 0 0 auto;

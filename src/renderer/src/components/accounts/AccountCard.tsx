@@ -7,7 +7,6 @@ import {
   CardIconView,
   CalendarOutlined,
   ClockCircleOutlined,
-  CodeOutlined,
   CopyOutlined,
   DeleteOutlined,
   EditOutlined,
@@ -25,7 +24,8 @@ import { LoadingOutlined } from '@ant-design/icons'
 import { usageBarStyle } from '@/components/common/usageBar'
 import CardError from '@/components/common/CardError'
 import CardTipButton from '@/components/common/CardTipButton'
-import { getAccountsStore } from '@/stores/accounts'
+import { getAccountsStore, type AccountLoginAction } from '@/stores/accounts'
+import { accountLoginMenu } from './accountLoginMenu'
 import { getCardDisplay } from '@/utils/cardDisplay'
 import CardGroupTags from '@/components/common/CardGroupTags'
 import CardModelCountTag from '@/components/common/CardModelCountTag'
@@ -46,12 +46,7 @@ import { now, useExpiryClock } from '@/utils/now'
 import { t } from '@/i18n'
 import type { Account, AccountDisplayMode } from '@shared/types'
 
-type ActionKey =
-  | 'switch'
-  | 'cli-login'
-  | 'login-all'
-  | 'logout'
-  | 'logout-cli'
+type ActionKey = AccountLoginAction
   | 'refresh-key'
   | 'refresh-usage'
   | 'copy-token'
@@ -63,7 +58,9 @@ type ActionKey =
 
 interface MenuEntry {
   key: ActionKey
+  hidden?: boolean
   label: string
+  title?: string
   icon: CardIcon
   /** 危险项（退出登录）以红色呈现 */
   danger?: boolean
@@ -82,40 +79,15 @@ interface CardAction {
   color?: string
 }
 
-/**
- * 登录 / 退出下拉：IDE 与 Kiro CLI 各一项，按该端当前是否使用此账号分别呈现「登录」或「退出」。
- * 两端都还不是此账号时再给一个「全部登录」一键写入两端。
- */
-function loginMenu(ide: boolean, cli: boolean): MenuEntry[] {
-  const entries: MenuEntry[] = [
-    ide
-      ? { key: 'logout', label: t('accounts.cardLogoutIde'), icon: LogoutOutlined, danger: true }
-      : { key: 'switch', label: t('accounts.cardLoginIde'), icon: LoginOutlined },
-    cli
-      ? { key: 'logout-cli', label: t('accounts.cardLogoutCli'), icon: CodeOutlined, danger: true }
-      : // 不按 kiro-cli 的安装情况置灰：点击后先在弹窗里做安装检测，没装时给出安装指引
-        { key: 'cli-login', label: t('accounts.cardLoginCli'), icon: CodeOutlined }
-  ]
-  // 仅当两端都未登录时显示全部登录。
-  if (!ide && !cli) {
-    entries.push({ key: 'login-all', label: t('accounts.cardLoginAll'), icon: ThunderboltOutlined })
-  }
-  return entries
-}
-
-/**
- * 首个按钮始终是「登录 / 退出」下拉：使用中（任一端）标绿、图标用退出态，
- * 完全未登录时用登录图标。各端的登录 / 退出在下拉里按端切换。
- */
-function actionsFor(ide: boolean, cli: boolean) {
-  const inUse = ide || cli
+function actionsFor(ide: boolean, cli: boolean, crew: boolean, shared: boolean) {
+  const inUse = ide || cli || crew
   return derive<CardAction[]>(() => [
     {
       id: 'login',
       title: t('accounts.cardLoginMenu'),
       icon: inUse ? LogoutOutlined : LoginOutlined,
       color: inUse ? '#52c41a' : undefined,
-      menu: loginMenu(ide, cli)
+      menu: accountLoginMenu(ide, cli, crew, shared)
     },
     {
       id: 'refresh',
@@ -135,11 +107,10 @@ function actionsFor(ide: boolean, cli: boolean) {
   ])
 }
 
-// 只按 IDE 与 CLI 的使用状态区分菜单。文案跟随语言变化，不保留账号或卡片实例。
-const inactive = actionsFor(false, false)
-const ideOnly = actionsFor(true, false)
-const cliOnly = actionsFor(false, true)
-const both = actionsFor(true, true)
+// 每种登录组合共用一组操作，语言变化时更新文案。
+const actionSets = Array.from({ length: 16 }, (_, flags) =>
+  actionsFor(!!(flags & 1), !!(flags & 2), !!(flags & 4), !!(flags & 8))
+)
 const manageTip = derive(() => t('accounts.cardManageSubscription'))
 
 type Props = {
@@ -164,14 +135,15 @@ type Props = {
   onEdit: (account: Account) => void
   onRemove: (account: Account) => void
   onSwitch: (account: Account) => void
-  /** 写入命令行版 kiro-cli 的凭证库（KiroCrew 读同一套） */
   onCliLogin: (account: Account) => void
-  /** 依次写入 Kiro IDE 与 kiro-cli */
+  onCrewLogin: (account: Account) => void
+  /** 依次登录 IDE、CLI 与 Crew。 */
   onLoginAll: (account: Account) => void
   /** 退出 Kiro IDE 登录（清理 IDE 凭证） */
   onLogout: (account: Account) => void
-  /** 退出 Kiro CLI / KiroCrew 登录（清理 kiro-cli 凭证） */
+  /** 清理 kiro-cli 凭证 */
   onLogoutCli: (account: Account) => void
+  onLogoutCrew: (account: Account) => void
   onRefreshKey: (account: Account) => void
   onRefreshUsage: (account: Account) => void
   onCopyToken: (account: Account) => void
@@ -193,7 +165,12 @@ export default observer(function AccountCard(props: Props) {
   const mode = props.mode ?? 'card'
   const busy = !!props.busyAction
   const { isActive, isActiveCli } = props.account
-  const actions = (isActive ? (isActiveCli ? both : ideOnly) : isActiveCli ? cliOnly : inactive).value
+  const accountsStore = getAccountsStore()
+  const crew = accountsStore.crewState
+  const ownsCrew = crew?.accountId === props.account.id && !!props.account.crewSession
+  const usingCrew = ownsCrew || (crew?.usesCli && isActiveCli)
+  const flags = (isActive ? 1 : 0) | (isActiveCli ? 2 : 0) | (ownsCrew ? 4 : 0) | (crew?.mode === 'shared' ? 8 : 0)
+  const actions = actionSets[flags]!.value
   // 原生按钮始终保留焦点和标题。悬停满 Dropdown 默认的 150ms 才挂载
   // 弹层与定位监听。移出触发区、移入菜单的延迟仍由 Dropdown 处理。
   const [openMenu, setOpenMenu] = useState('')
@@ -231,7 +208,6 @@ export default observer(function AccountCard(props: Props) {
   )
 
   // 由卡片传回账号或 ID，父组件可以在所有可见卡片间复用同一组事件处理函数。
-  const accountsStore = getAccountsStore()
   const { accountMask: mask, precision } = getCardDisplay()
 
   // 同一张卡片的身份文字一起更新。选中、悬停和时钟变化不重新打码。
@@ -384,9 +360,11 @@ export default observer(function AccountCard(props: Props) {
     const handlers = {
       switch: props.onSwitch,
       'cli-login': props.onCliLogin,
+      'crew-login': props.onCrewLogin,
       'login-all': props.onLoginAll,
       logout: props.onLogout,
       'logout-cli': props.onLogoutCli,
+      'logout-crew': props.onLogoutCrew,
       'refresh-key': props.onRefreshKey,
       'refresh-usage': props.onRefreshUsage,
       'copy-token': props.onCopyToken,
@@ -426,6 +404,7 @@ export default observer(function AccountCard(props: Props) {
           'is-selected': props.selected,
           'is-active': props.account.isActive,
           'is-active-cli': props.account.isActiveCli,
+          'is-active-crew': usingCrew,
           'is-context': props.contextActive
         }
       ])}
@@ -469,6 +448,9 @@ export default observer(function AccountCard(props: Props) {
             <Tag color={'blue'} className="head-tag">
               {t('accounts.cardCliInUse')}
             </Tag>
+          ) : null}
+          {usingCrew ? (
+            <Tag color="cyan" className="head-tag">{t(ownsCrew ? 'app.crewInUse' : 'app.crewViaCli')}</Tag>
           ) : null}
           <Tag color={badges.value.status.color} className="status-tag">
             {badges.value.status.text}
@@ -644,8 +626,9 @@ export default observer(function AccountCard(props: Props) {
                     <Dropdown
                       open
                       menu={{
-                        items: item.menu.map((entry) => ({
+                        items: item.menu.filter(entry => !entry.hidden).map((entry) => ({
                           key: entry.key,
+                          title: entry.title,
                           danger: entry.danger,
                           icon: <CardIconView icon={entry.icon} />,
                           label: entry.label,

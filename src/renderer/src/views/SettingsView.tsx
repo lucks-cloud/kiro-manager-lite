@@ -1266,7 +1266,7 @@ export default observer(function SettingsView() {
           </Form.Item>
         </Form>
         <ul className="tips">
-          <li>{t('settings.trayTipDoubleClick')}</li>
+          <li>{t('settings.trayTipClick')}</li>
           <li>{t('settings.trayTipRightClick')}</li>
           <li>{t('settings.trayTipMenu')}</li>
         </ul>

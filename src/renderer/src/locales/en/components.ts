@@ -73,6 +73,7 @@ export default {
   batchModelsRetryFailed: 'Retry failed',
   batchModelsStart: 'Start fetching',
   modelCount: 'Model count',
+  modelCountUnfetched: 'Not fetched',
   modelList: 'Model list',
   batchModelsCopyTitle: 'Copy to clipboard ({count} {noun}(s))',
   batchModelsDownloadTitle: 'Download {kind} ({count} {noun}(s))',

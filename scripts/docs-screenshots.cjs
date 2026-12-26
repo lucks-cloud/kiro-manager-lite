@@ -36,6 +36,7 @@ const checkImport = process.argv.includes('--check-import')
 const checkSort = process.argv.includes('--check-sort')
 const checkDeferred = overlayBenchmark || process.argv.includes('--check-deferred')
 const checkRenderer = process.argv.includes('--check-renderer')
+const checkLogins = process.argv.includes('--check-logins')
 const checkRelay = process.argv.includes('--check-relay')
 const only = option('only')?.split(',')
 const output = path.resolve(option('output') ?? path.join(root, 'docs'))
@@ -114,9 +115,16 @@ async function render(lang, name, mode, layout, settings = {}) {
   const [route, action] = tasks[name]
   keyReads = []
   accountReads = []
-  const largeHome = (checkDeferred || checkImport) && name === 'home'
+  const largeHome = (checkDeferred || checkImport || checkLogins) && name === 'home'
   data = fixture(lang, benchmark ? benchmarkRows : largeHome ? 256 : 28, mode)
   Object.assign(data['settings:get'], settings)
+  if (checkLogins) {
+    data['settings:get'].privacyMode = settings.privacyMode ?? false
+    data['accounts:load'].accounts[2].crewSession = 'fixture-session'
+    data['kiro:crew-active'] = {mode:'independent',signedIn:true,accountId:'a2',session:'fixture-session'}
+    data['kiro:tools-install'].crew.installed = true
+    data['keys:load'].enabled = data['key-gateway:status'].enabled = true
+  }
   if (checkBatch) {
     const rows = name === 'apikey' ? data['keys:load'].keys : data['accounts:load'].accounts
     for (let i = 0; i < batchSize; i++) rows[i].note = 'batchfixture'
@@ -201,7 +209,7 @@ async function render(lang, name, mode, layout, settings = {}) {
   await wait(350)
   assert.deepEqual(await run('[innerWidth, innerHeight]'), [width, height])
   assert.equal(await run('document.documentElement.lang'), lang)
-  if (checkDeferred || benchmark || checkRelay || checkSort || checkImport || checkCloud || checkChangelog || checkRenderer) return
+  if (checkDeferred || benchmark || checkRelay || checkSort || checkImport || checkCloud || checkChangelog || checkRenderer || checkLogins) return
   if (['proxy', 'relay', 'home'].includes(name)) {
     const full = await run("document.querySelector('.app-content').scrollHeight + 44")
     if (full > height) {
@@ -320,7 +328,7 @@ async function main() {
         return { success: true, data: Object.assign(data['settings:get'], arg) }
       }
       if (checkCloud && cloudMocks[channel]) return cloudMocks[channel](arg)
-      if ((checkImport || checkBatch) && taskMocks[channel]) return taskMocks[channel](arg)
+      if ((checkImport || checkBatch || checkLogins) && taskMocks[channel]) return taskMocks[channel](arg, ...rest)
       if (checkRelay && channel === 'relay:server-start') {
         const status = data['relay:server-status']
         Object.assign(status, { running: true, disabled: false })
@@ -372,6 +380,7 @@ async function main() {
   win.webContents.debugger.attach()
   console.log('Attached')
   if (checkRenderer) return verifyRenderer()
+  if (checkLogins) return verifyLogins()
   if (checkChangelog) return verifyChangelog()
   if (checkCloud) return verifyCloud()
   if (checkImport) return verifyImport()
@@ -593,6 +602,521 @@ async function measureGridHeap() {
   console.log('GRID_HEAP ' + JSON.stringify(result))
 }
 
+const loginMenus = {
+  none: ['登录 Kiro IDE', '登录 Kiro CLI', '登录 Kiro Crew', '全部登录'],
+  ide: ['退出 Kiro IDE', '登录 Kiro CLI', '登录 Kiro Crew', '全部登录'],
+  cli: ['登录 Kiro IDE', '退出 Kiro CLI', '登录 Kiro Crew', '全部登录'],
+  crew: ['登录 Kiro IDE', '登录 Kiro CLI', '退出 Kiro Crew', '全部登录'],
+  ideCli: ['退出 Kiro IDE', '退出 Kiro CLI', '登录 Kiro Crew', '全部登录'],
+  ideCrew: ['退出 Kiro IDE', '登录 Kiro CLI', '退出 Kiro Crew', '全部登录'],
+  cliCrew: ['登录 Kiro IDE', '退出 Kiro CLI', '退出 Kiro Crew', '全部登录'],
+  all: ['退出 Kiro IDE', '退出 Kiro CLI', '退出 Kiro Crew'],
+  sharedCli: ['登录 Kiro IDE', '退出 Kiro CLI', '全部登录']
+}
+
+// npm run docs:screenshots -- --check-logins
+async function verifyLogins() {
+  const mutations = []
+  const cliDb = '/Users/demo/Library/Application Support/kiro-cli/data.sqlite3'
+  const cliBackup = '/Users/demo/Library/Application Support/kiro-cli/kml-cli-backup-20261226050000.json'
+  const crewDb = '/Users/demo/.kiro/crew/kas/.vault/secrets.enc'
+  const revealed = []
+  const ok = data => ({success:true,data})
+  const result = '.kiro-tools-check-modal .result'
+  const menu = '.ant-dropdown:not(.ant-dropdown-hidden) .ant-dropdown-menu-item'
+  const labels = 'Array.from(document.querySelectorAll(' + JSON.stringify(menu) + '), e => e.textContent.trim())'
+  const checkMenu = async expected => {
+    await until(labels + '.length === ' + expected.length)
+    assert.deepEqual(await run(labels), expected)
+    assert.equal(await run(selector(menu + '.ant-dropdown-menu-item-disabled') + ' != null'), false)
+  }
+  const restarts = []
+  let finishRestart
+  for (const target of ['ide','crew']) {
+    taskMocks['kiro:restart-' + target] = arg => {
+      assert.equal(arg, undefined)
+      restarts.push(target)
+      return new Promise(resolve => {
+        finishRestart = started => {
+          finishRestart = undefined
+          resolve(ok({quit:started,started,message:started?'重启成功':'暂时无法退出'}))
+        }
+      })
+    }
+  }
+  const checkRestart = async (container, target, mode) => {
+    const primary = container + ' .ant-btn-primary'
+    const secondary = container + ' .ant-btn-default'
+    assert.equal(await run(selector(primary)+'.textContent.replaceAll(" ","")'),'重启')
+    assert.equal(await run(selector(secondary)+'.textContent.replaceAll(" ","")'),'关闭')
+    if (mode === 'all') {
+      await click(primary)
+      await checkMenu(['重启 Kiro IDE','重启 Kiro Crew'])
+      assert.deepEqual(restarts,[])
+      await click(menu,target === 'ide' ? 0 : 1)
+    } else {
+      await run('(()=>{const b='+selector(primary)+'; b.click(); b.click()})()')
+    }
+    await until(() => !!finishRestart)
+    await until(selector(primary+'.ant-btn-loading')+'?.offsetWidth')
+    assert.equal(await run(selector(secondary)+'.disabled'),true)
+    assert.deepEqual(restarts.splice(0),[target])
+    finishRestart(mode !== 'fail')
+    if (mode === 'fail') {
+      await until(selector(secondary)+'?.disabled === false')
+      assert.equal(await run(selector(primary)+'.classList.contains("ant-btn-loading")'),false)
+    } else {
+      await until('!'+selector(container))
+    }
+  }
+  const account = id => data['accounts:load'].accounts.find(row => row.id === id)
+  for (const [channel, field] of [['kiro:switch','kiro:get-active-token'], ['kiro:cli-login','kiro:cli-active']]) {
+    taskMocks[channel] = ({accountId,reuseIdeLogin}) => {
+      if (channel === 'kiro:cli-login') assert.equal(reuseIdeLogin, mutations.at(-1)?.[0] === 'kiro:switch')
+      mutations.push([channel, accountId])
+      data[field] = account(accountId).credentials
+      return ok({...data[field],expiresIn:3600,verified:true,dbPath:cliDb,backupPath:cliBackup,tokenPath:'fixture'})
+    }
+  }
+  taskMocks['kiro:tools-install'] = (_, mode) => {
+    const info = data['kiro:tools-install']
+    return ok({...info,...(mode === 'crew' ? {kiroCli:{installed:false,dbExists:false}} : {})})
+  }
+  taskMocks['kiro:crew-sync'] = (id, ...extra) => {
+    assert.equal(extra.length, 0)
+    mutations.push(['kiro:crew-sync',id])
+    data['kiro:crew-active'] = {mode:'independent',signedIn:true,accountId:id,session:'test-' + id}
+    return ok({status:'synced',session:'test-' + id,credentialPath:crewDb})
+  }
+  taskMocks['kiro:crew-reveal'] = arg => {
+    assert.equal(arg, undefined)
+    revealed.push(crewDb)
+    return ok()
+  }
+  taskMocks['kiro:cli-reveal'] = file => {
+    revealed.push(file)
+    return ok()
+  }
+  taskMocks['kiro:crew-logout'] = (id, session) => {
+    assert.equal(session, 'test-' + id)
+    mutations.push(['kiro:crew-logout',id])
+    data['kiro:crew-active'] = {mode:'independent',usesCli:false}
+    return ok('signedOut')
+  }
+  for (const [channel, field] of [['kiro:logout','kiro:get-active-token'], ['kiro:cli-logout','kiro:cli-active']]) {
+    taskMocks[channel] = () => {
+      mutations.push([channel])
+      data[field] = null
+      return ok({deleted:1,cleared:true})
+    }
+  }
+  const gap = async (selector, count) => {
+    const boxes = 'Array.from(document.querySelectorAll(' + JSON.stringify(selector) + '), e => e.getBoundingClientRect().toJSON())'
+    await until(boxes + '.length === ' + count)
+    const list = await run(boxes)
+    for (let i = 1; i < list.length; i++) {
+      const dx = list[i].left - list[i-1].right
+      const dy = list[i].top - list[i-1].bottom
+      assert.ok(Math.abs(Math.max(dx,dy) - 6) < 1, selector + ' gap: ' + [dx,dy])
+    }
+  }
+  await render('zh-CN','home',undefined,'top')
+  assert.deepEqual(accountReads,['overview'])
+  assert.deepEqual(await run("Array.from(document.querySelectorAll('.active-grid .source-title'),e => e.textContent)"),
+    ['Kiro IDE','Kiro CLI','Kiro Crew','Kiro API Key 网关'])
+  assert.deepEqual(await run("Array.from(document.querySelectorAll('.active-grid .primary'),e => e.textContent)"),
+    [account('a0').email, account('a1').email, account('a2').email, data['keys:load'].keys[0].key])
+  for (const [width, cols] of [[1920,4],[960,2],[740,1],[1440,4]]) {
+    await win.webContents.debugger.sendCommand('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:false})
+    await until("new Set(Array.from(document.querySelectorAll('.active-grid .home-card'),e=>e.offsetLeft)).size === " + cols)
+    assert.equal(await run("document.querySelector('.active-grid').scrollWidth > document.querySelector('.active-grid').clientWidth"), false)
+  }
+  await click('.active-grid .home-card',2)
+  const drawer = '.account-detail-drawer'
+  await until(selector(drawer+' .ant-drawer-title') + '?.textContent.includes("user102")')
+  await gap(drawer+' .ant-descriptions-item-content .ant-space:has(.ant-tag-cyan) .ant-tag',2)
+  await click(drawer+' .drawer-footer .ant-dropdown-trigger')
+  await checkMenu(loginMenus.crew)
+  await click(drawer+' .ant-drawer-close')
+  await click('.active-grid .home-card',1)
+  await until(selector(drawer+' .ant-drawer-title') + '?.textContent.includes("user101")')
+  await click(drawer+' .drawer-footer .ant-dropdown-trigger')
+  await checkMenu(loginMenus.cli)
+  await click(drawer+' .ant-drawer-close')
+  await click('.active-grid .home-card',3)
+  await gap('.api-key-detail-drawer .ant-descriptions-item-content .ant-space .ant-tag',2)
+  await click('.api-key-detail-drawer .ant-drawer-close')
+  for (const [state, text] of [
+    [{mode:'unavailable'}, '无法检测 Kiro Crew 登录状态'],
+    [{mode:'independent',signedIn:true}, 'Kiro Crew 未匹配到账号'],
+    [{mode:'independent',usesCli:false}, 'Kiro Crew 未登录已管理的账号'],
+    [{mode:'independent',usesCli:true}, 'Crew 复用 CLI']
+  ]) {
+    data['kiro:crew-active'] = state
+    const button = "document.querySelector('.active-grid').closest('.section-card').querySelector('button')"
+    await until("!" + button + ".classList.contains('ant-btn-loading')")
+    await run(button + '.click()')
+    await until(selector('.active-grid .home-card',2)+'.textContent.includes(' + JSON.stringify(text) + ')')
+  }
+  assert.equal(await run(selector('.active-grid .primary',2)+'.textContent'),account('a1').email)
+  assert.deepEqual(mutations,[])
+  await render('zh-CN','account','compact','top')
+  const cardMenu = async (card, expected, action) => {
+    await run(selector(card+' .menu-button') + '.dispatchEvent(new MouseEvent("mouseover",{bubbles:true}))')
+    await checkMenu(expected)
+    if (!action) return
+    const index = expected.indexOf(action)
+    assert.notEqual(index, -1)
+    await click(menu, index)
+  }
+  const finish = async (mode, restartTarget) => {
+    await until(selector(result+' .ant-alert-success')+'?.offsetWidth')
+    assert.equal(await run(selector(result+' .ant-btn-dangerous')+' != null'),false)
+    assert.equal(await run(selector('.ant-modal-confirm-btns')+' != null'),false)
+    assert.equal(await run(selector(result+' .lead strong')+'.textContent'),account(mutations.at(-1)[1]).email)
+    const paths = mode === 'crew' ? [crewDb] : mode === 'all' ? [cliDb,cliBackup,crewDb] : [cliDb,cliBackup]
+    const pathSelector = result + ' .path-link'
+    assert.deepEqual(await run('Array.from(document.querySelectorAll("'+pathSelector+'"), el => el.textContent)'),paths)
+    const lead = await run(selector(result+' .lead')+'.textContent')
+    const tip = await run(selector(result+' .result-tip')+'.textContent')
+    assert.equal(lead.includes('Kiro Crew'),mode !== 'cli')
+    assert.equal(lead.includes('kiro-cli'),mode !== 'crew')
+    assert.equal(tip.includes('30 秒') && tip.includes('重启 Kiro Crew'),mode !== 'cli')
+    if (mode === 'crew') {
+      assert.match(await run(selector(result+' .ant-alert-success')+'.textContent'),/Kiro Crew 本地凭证.*GitHub/)
+    }
+    if (mode === 'all') {
+      assert.match(await run(selector(result+' .detail')+'.textContent'),/CLI 凭证库.*CLI 原凭证备份.*Crew 凭证库/)
+    }
+    const index = paths.length - 1
+    await click(pathSelector,index)
+    await checkMenu(['复制路径','打开所在目录'])
+    await click(menu,1)
+    assert.deepEqual(revealed.splice(0),[paths[index]])
+    if (mode === 'crew') {
+      await checkRestart(result,'crew','fail')
+      await checkRestart(result,'crew','retry')
+    } else if (mode === 'all' && restartTarget) {
+      await checkRestart(result,restartTarget,'all')
+    } else {
+      await click(result+(mode === 'cli' ? ' .ant-btn-primary' : ' .ant-btn-default'))
+      assert.deepEqual(restarts,[])
+    }
+    await until('!'+selector(result))
+  }
+  const confirm = async () => {
+    await click('.ant-modal-confirm-btns button',1)
+    await until(() => mutations.length > 0)
+    await until('!document.querySelector(".ant-modal-confirm-btns")')
+  }
+  await gap('.account-card.is-active .head-tags .ant-tag',2)
+  assert.equal(data['kiro:crew-active'].accountId,'a2')
+  await cardMenu('.account-card.is-active', loginMenus.ide, '登录 Kiro Crew')
+  await finish('crew')
+  assert.deepEqual(mutations.splice(0),[['kiro:crew-sync','a0']])
+  assert.equal(data['kiro:crew-active'].accountId,'a0')
+  await gap('.account-card.is-active.is-active-crew .head-tags .ant-tag',3)
+  await cardMenu('.account-card.is-active-crew', loginMenus.ideCrew, '登录 Kiro CLI')
+  await finish('cli')
+  assert.deepEqual(mutations.splice(0),[['kiro:cli-login','a0']])
+  await gap('.account-card.is-active.is-active-cli.is-active-crew .head-tags .ant-tag',4)
+  for (const [expected,label,action] of [
+    [loginMenus.all, '退出 Kiro Crew', ['kiro:crew-logout','a0']],
+    [loginMenus.ideCli, '退出 Kiro CLI', ['kiro:cli-logout']],
+    [loginMenus.ide, '退出 Kiro IDE', ['kiro:logout']]
+  ]) {
+    await cardMenu('.account-card.is-active', expected, label)
+    await confirm()
+    assert.deepEqual(mutations.splice(0),[action])
+  }
+  for (const card of ['.account-card', '.account-card:not(.is-active)']) {
+    const previous = data['kiro:crew-active'].accountId
+    await cardMenu(card, loginMenus.none, '全部登录')
+    await finish('all',previous ? 'crew' : undefined)
+    const id = data['kiro:crew-active'].accountId
+    assert.notEqual(id,previous)
+    assert.deepEqual(mutations.splice(0),[['kiro:switch',id],['kiro:cli-login',id],['kiro:crew-sync',id]])
+    await gap('.account-card.is-active.is-active-cli.is-active-crew .head-tags .ant-tag',4)
+  }
+  const id = data['kiro:crew-active'].accountId
+  await cardMenu('.account-card:not(.is-active)', loginMenus.none, '登录 Kiro IDE')
+  await until(selector('.switch-result-modal')+'?.offsetWidth')
+  assert.equal(mutations.length,1)
+  assert.equal(mutations[0][0],'kiro:switch')
+  assert.notEqual(mutations[0][1],id)
+  await gap('.account-card.is-active-cli.is-active-crew:not(.is-active) .head-tags .ant-tag',3)
+  await checkRestart('.switch-result-modal','ide','direct')
+  await cardMenu('.account-card.is-active-cli.is-active-crew', loginMenus.cliCrew)
+  data['kiro:crew-active'] = {mode:'shared',usesCli:true}
+  await click('.app-titlebar-status button')
+  await until(selector('.account-card.is-active-cli')+'.textContent.includes("Crew 复用 CLI")')
+  await cardMenu('.account-card.is-active-cli', loginMenus.sharedCli)
+  assert.match(await run(selector(menu,loginMenus.sharedCli.indexOf('退出 Kiro CLI'))+'.title'),/共用登录/)
+  await verifyTrayNavigation()
+  assert.deepEqual(errors,[])
+  console.log('Home, login menus, credential paths, independent sign-outs, restart targets, retry and duplicate click checks passed')
+}
+
+// Exercise the shipped tray preload and local page without installing a system tray icon.
+async function verifyTrayPanel(emails, { gateway, quotas }) {
+  const panel = new BrowserWindow({
+    width: 360, height: 820, frame: false, show: false, transparent: true, backgroundColor: '#00000000',
+    webPreferences: { preload: path.join(root, 'out/preload/trayPanel.js'), sandbox: true, contextIsolation: true }
+  })
+  const web = panel.webContents
+  const shortcuts = ['accounts','keys','proxy','relay','tools','logs']
+  const controls = [...shortcuts,'settings','open','about']
+  const version = require('../package.json').version
+  const labels = Object.fromEntries(controls.map(key => [key,'label-' + key]))
+  const selected = []
+  const heights = []
+  let dismissed = false
+  web.ipc.on('tray:layout', (_, revision, height) => { heights[revision] = height })
+  web.ipc.on('tray:select', (_, action) => selected.push(action))
+  web.ipc.on('tray:dismiss', () => { dismissed = true })
+  try {
+    await panel.loadFile(path.join(root, 'resources/tray/panel.html'))
+    const icons = await web.executeJavaScript(`[...document.querySelectorAll('.accounts img')].map(img => [
+      img.closest('button').dataset.platform, img.naturalWidth > 0 && img.getAttribute('src')
+    ])`)
+    assert.deepEqual(icons, [['ide','ide.png'], ['cli','cli.svg'], ['crew','crew.png'], ['gateway','apikey.svg']])
+    const accounts = {ide:emails[0],cli:emails[1],crew:emails[2],gateway:gateway.label}
+    const mixed = {
+      ide:'a@example.com', cli:'long-address-'.repeat(5)+'@example.com',
+      crew:'studio@example.com', gateway:'ksk_'+'*'.repeat(50)+'1234'
+    }
+    const rows = [{}, {gateway:gateway.label}, accounts, {}, mixed, accounts]
+    for (const [revision, current] of rows.entries()) {
+      const maxHeight = revision === rows.length - 1 ? 500 : 820
+      const state = {
+        version, language: 'zh-CN', accent: '#1677ff', labels, identities: current, arrowX: 180, above: false,
+        gatewayTitle:gateway.title, quotas, maxHeight, opening:true
+      }
+      web.send('tray:render', state, revision)
+      await until(() => heights[revision] > 0)
+      const view = await web.executeJavaScript(`({
+        accounts: [...document.querySelectorAll('.accounts button')].filter(b => b.offsetWidth)
+          .map(b => [b.dataset.platform, b.querySelector('bdi').textContent]),
+        labels: [...document.querySelectorAll('main button,footer button')].map(b => b.textContent.trim() || b.title),
+        columns: new Set([...document.querySelectorAll('main button')].map(b => b.offsetLeft)).size,
+        gateway: document.querySelector('[data-platform="gateway"] span').textContent,
+        gatewayHint: document.querySelector('[data-platform="gateway"]').title,
+        groups: [...document.querySelectorAll('[data-quota]')].map(group => ({
+          title: group.querySelector('h2 span').textContent,
+          hint: group.querySelector('small').textContent,
+          labels: [...group.querySelectorAll('dt span')].map(el => el.textContent),
+          values: [...group.querySelectorAll('dd')].map(el => el.textContent),
+          columns: new Set([...group.querySelectorAll('dd')].map(el => el.offsetLeft)).size,
+          rows: new Set([...group.querySelectorAll('dd')].map(el => el.offsetTop)).size
+        })),
+        progress: !!document.querySelector('progress, [role=progressbar]'),
+        scroll: document.querySelector('.panel-content').scrollHeight > document.querySelector('.panel-content').clientHeight,
+        footerVisible: document.querySelector('footer').getBoundingClientRect().bottom <= ${maxHeight},
+        hidden: !document.querySelector('.accounts').offsetHeight,
+        isolated: !window.api && !window.require,
+        logo: document.images[0].naturalWidth > 0,
+        version: document.querySelector('#version').textContent
+      })`)
+      assert.deepEqual(view, {
+        accounts: Object.entries(current), labels: Object.values(labels), columns: 2,
+        gateway: gateway.title, gatewayHint: current.gateway ?? '',
+        groups: [quotas.accounts,quotas.keys].map(group => ({
+          title:group.title, hint:group.hint, labels:Object.values(quotas.labels), values:Object.values(group.values),
+          columns:2, rows:2
+        })),
+        progress:false, scroll:maxHeight === 500, footerVisible:true,
+        hidden: !Object.keys(current).length, isolated: true, logo: true, version: 'v' + version
+      })
+      if (current === mixed) {
+        const fields = await web.executeJavaScript(`[...document.querySelectorAll('.accounts bdi')].map(el => {
+          const box = el.getBoundingClientRect()
+          const style = getComputedStyle(el)
+          const range = document.createRange()
+          range.selectNodeContents(el)
+          const clipped = el.scrollWidth > el.clientWidth
+          return {
+            right: clipped ? box.right : range.getBoundingClientRect().right,
+            clipped, ellipsis: style.textOverflow === 'ellipsis' && style.overflow === 'hidden',
+            singleLine: box.height <= Math.ceil(parseFloat(style.lineHeight))
+          }
+        })`)
+        assert.deepEqual(fields.map(f => f.clipped), [false, true, false, true])
+        assert(fields.every(f => f.ellipsis && f.singleLine && Math.abs(f.right-fields[0].right) < 1))
+      }
+      if (current === accounts && maxHeight === 820) {
+        const expected = [...Object.keys(accounts), ...controls]
+        await web.executeJavaScript("document.querySelectorAll('button').forEach(b => b.click())")
+        await until(() => selected.length >= expected.length)
+        assert.deepEqual(selected, expected)
+      }
+      if (maxHeight === 500) {
+        const scroll = "document.querySelector('.panel-content').scrollTop"
+        await web.executeJavaScript(scroll+' = 60')
+        web.send('tray:render', { ...state, opening:false }, revision+1)
+        await until(() => heights[revision+1] > 0)
+        assert.equal(await web.executeJavaScript(scroll),60)
+        web.send('tray:render', state, revision+2)
+        await until(() => heights[revision+2] > 0)
+        assert.equal(await web.executeJavaScript(scroll),0)
+      }
+    }
+    assert(heights[2] > heights[1] && heights[1] > heights[0])
+    assert.equal(heights[3], heights[0])
+    assert.equal(heights[4], heights[2])
+    assert.equal(heights[5], 500)
+    await web.executeJavaScript("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))")
+    await until(() => dismissed)
+  } finally {
+    panel.destroy()
+  }
+}
+
+async function verifyTrayNavigation() {
+  let snapshot
+  taskMocks['tray:sync'] = value => {
+    snapshot = value
+    return { success: true }
+  }
+  const action = key => win.webContents.send('tray:action',key)
+  const drawer = '.account-detail-drawer'
+  const title = selector(drawer+' .ant-drawer-title')
+  const close = async () => {
+    await click(drawer+' .ant-drawer-close')
+    await until('!'+selector(drawer))
+  }
+  await render('zh-CN','home',undefined,'top')
+  await until(() => snapshot?.crewEmail && snapshot.cliEmail && snapshot.gateway)
+  const emails = data['accounts:load'].accounts.slice(0,3).map(a => a.email)
+  const key = data['keys:load'].keys[0]
+  assert.deepEqual([snapshot.email,snapshot.cliEmail,snapshot.crewEmail],emails)
+  assert.equal(snapshot.gateway.label, 'ksk_demo…5678')
+  assert(!JSON.stringify(snapshot.gateway).includes(key.email))
+  assert(!JSON.stringify(snapshot).includes(key.key))
+  assert.equal(snapshot.quotas,undefined)
+  win.webContents.send('tray:panel-visibility',true)
+  await until(() => snapshot?.quotas)
+  assert(!JSON.stringify(snapshot).includes(key.key))
+  const homeValues = await run("[...document.querySelectorAll('.quota-card .tile-value')].map(el => el.textContent)")
+  assert.deepEqual([...Object.values(snapshot.quotas.accounts.values), ...Object.values(snapshot.quotas.keys.values)],homeValues)
+  await verifyTrayPanel(emails,snapshot)
+  win.webContents.send('tray:panel-visibility',false)
+  await until(() => !snapshot.quotas)
+  assert.deepEqual(accountReads,['overview'])
+  assert.deepEqual(keyReads,['overview'])
+  // A focused menu item can keep Ant's active class after the drawer takes focus.
+  const underlines = `Array.from(document.querySelectorAll('.topnav-menu > [data-nav-key]'))
+    .filter(item => getComputedStyle(item, '::after').borderBottomColor !== 'rgba(0, 0, 0, 0)')
+    .map(item => item.dataset.navKey)`
+  const checkUnderline = async (page = 'accounts') => {
+    await until("!document.querySelector('.topnav-menu').getAnimations({subtree:true}).length")
+    assert.deepEqual(await run(underlines), [page])
+    assert.equal(await run('!!'+selector('.topnav-menu > .ant-menu-submenu-open')), false)
+  }
+  const toggle = drawer+' .section-title button'
+  const openAccount = async (platform,email) => {
+    action(platform)
+    await until('location.hash === "#/accounts" && '+title+'?.textContent.includes('+JSON.stringify(email)+')')
+    await until(selector(toggle+' .anticon-eye')+'?.offsetWidth')
+    await checkUnderline()
+  }
+  const dev = win.webContents.debugger
+  await dev.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true })
+  await run(selector('.topnav-menu > [data-nav-key="home"]') + '.focus()')
+  await until(selector('.topnav-menu > [data-nav-key="home"]:focus'))
+  await openAccount('crew',emails[2])
+  await click(toggle)
+  await until(selector(toggle+' .anticon-eye-invisible')+'?.offsetWidth')
+  await openAccount('ide',emails[0])
+  await close()
+  await checkUnderline()
+  // Keyboard-opened menus do not get a pointer leave when the tray takes over.
+  action('proxy')
+  const gateway = '.topnav-menu > [data-nav-key="gateway"]'
+  await until(selector(gateway+'.ant-menu-submenu-selected'))
+  await run(selector(gateway+' .ant-menu-submenu-title')+'.focus()')
+  await until(selector(gateway+'.ant-menu-submenu-active'))
+  for (const type of ['keyDown','keyUp']) {
+    await dev.sendCommand('Input.dispatchKeyEvent', { type, key:'ArrowDown', code:'ArrowDown', windowsVirtualKeyCode:40 })
+  }
+  await until(selector('.ant-menu-submenu-popup [data-nav-key="proxy"]:focus'))
+  for (let i = 0; i < 2; i++) {
+    await openAccount('cli',emails[1])
+    await close()
+    await checkUnderline()
+  }
+  const keyDrawer = '.api-key-detail-drawer'
+  for (let i = 0; i < 2; i++) {
+    action('gateway')
+    await until('location.hash === "#/keys" && '+selector(keyDrawer+' .cell-key')+'?.textContent === '+JSON.stringify(key.key))
+    await checkUnderline('keys')
+    await click(keyDrawer+' .ant-drawer-close')
+    await until('!'+selector(keyDrawer))
+  }
+  assert.deepEqual(keyReads,['overview','rows'])
+  const changeGateway = activeKeyId => win.webContents.send('key-gateway:changed', {
+    ...data['key-gateway:status'], enabled:!!activeKeyId, activeKeyId
+  })
+  changeGateway(null)
+  await until(() => !snapshot.gateway)
+  const otherKey = data['keys:load'].keys[1]
+  changeGateway(otherKey.id)
+  await until(() => snapshot.gateway?.label === 'ksk_demo…5679')
+  assert(!JSON.stringify(snapshot).includes(otherKey.key))
+  action('gateway')
+  await until(selector(keyDrawer+' .cell-key')+'?.textContent === '+JSON.stringify(otherKey.key))
+  await click(keyDrawer+' .ant-drawer-close')
+  await until('!'+selector(keyDrawer))
+  await dev.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: false })
+  for (const [key,path] of [
+    ['keys','keys'],['proxy','proxy/local'],['relay','proxy/relay'],['tools','tools'],
+    ['logs','logs'],['settings','settings'],['about','about'],['accounts','accounts']
+  ]) {
+    action(key)
+    await until('location.hash === "#/'+path+'" && !!document.querySelector(".app-content")')
+  }
+  await until(selector('.account-card')+'?.offsetWidth')
+  assert.equal(await run('!!'+selector(drawer)),false)
+  snapshot = undefined
+  await render('zh-CN','home',undefined,'top',{privacyMode:true})
+  await until(() => snapshot?.crewEmail && snapshot.cliEmail && snapshot.gateway)
+  for (const field of ['email','cliEmail','crewEmail']) assert.match(snapshot[field],/\*/)
+  assert.equal(snapshot.gateway.label, 'ksk_****5678')
+  for (const email of [...emails,key.email,key.key]) assert(!JSON.stringify(snapshot).includes(email))
+  assert(!/credentials|accessToken|refreshToken|crewSession|apiKey/i.test(JSON.stringify(snapshot)))
+  assert.deepEqual(accountReads,['overview'])
+  // Leaving for another page during the first rows load must cancel the pending drawer.
+  let releaseRows
+  taskMocks['accounts:load'] = () => new Promise(resolve => {
+    releaseRows = () => resolve({ success: true, data: data['accounts:load'] })
+  })
+  action('ide')
+  await until(() => releaseRows)
+  action('tools')
+  await until('location.hash === "#/tools"')
+  releaseRows()
+  delete taskMocks['accounts:load']
+  action('accounts')
+  await until(selector('.account-card')+'?.offsetWidth')
+  await wait(250)
+  assert.equal(await run('!!'+selector(drawer)),false)
+  let releaseKeys
+  taskMocks['keys:load'] = () => new Promise(resolve => {
+    releaseKeys = () => resolve({success:true,data:data['keys:load']})
+  })
+  action('gateway')
+  await until(() => releaseKeys)
+  action('tools')
+  await until('location.hash === "#/tools"')
+  releaseKeys()
+  delete taskMocks['keys:load']
+  action('keys')
+  await until(selector('.key-card')+'?.offsetWidth')
+  await wait(250)
+  assert.equal(await run('!!'+selector(keyDrawer)),false)
+  delete taskMocks['tray:sync']
+  console.log('Tray shortcuts, account and gateway drawers, quota grids, overview reads and privacy masks passed')
+}
+
 async function verifyCardActions(name) {
   const move = (x, y) => win.webContents.debugger.sendCommand('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y })
   const hover = async (css, index = 0) => {
@@ -633,17 +1157,18 @@ async function verifyCardActions(name) {
   if (name !== 'account') return
 
   const button = '.account-card.is-active .menu-button'
+  const loginActions = loginMenus.ide
   const popup = '.ant-dropdown:not(.ant-dropdown-hidden) .ant-dropdown-menu-item'
   const visible = 'Array.from(document.querySelectorAll(' + JSON.stringify(popup) + ')).filter(el => el.offsetWidth)'
   const menu = visible + '.map(el => el.textContent.trim())'
   await until(selector(button) + '?.offsetWidth')
   await hover(button)
-  await until(visible + '.length === 2', 2500)
-  assert.deepEqual(await run(menu), ['退出 Kiro IDE', '登录 Kiro CLI（含 KiroCrew）'])
+  await until(visible + '.length === ' + loginActions.length, 2500)
+  assert.deepEqual(await run(menu), loginActions)
   await wait(250)
-  await hover(popup)
+  await hover(popup, 1)
   await wait(250)
-  assert.equal(await run(visible + '.length'), 2, 'Menu closed while crossing to a menu item')
+  assert.equal(await run(visible + '.length'), loginActions.length, 'Menu closed while crossing to a menu item')
   await move(1, 1)
   await until(visible + '.length === 0', 2000)
   await hover(button, 1)
@@ -652,7 +1177,7 @@ async function verifyCardActions(name) {
   await move(1, 1)
   await until(visible + '.length === 0', 2000)
   await hover(button)
-  await until(visible + '.length === 2', 2500)
+  await until(visible + '.length === ' + loginActions.length, 2500)
   await run('document.querySelector(".vg-viewport").scrollTop = 1e7')
   await move(1, 1)
   await until(visible + '.length === 0 && !document.querySelector(".account-card.is-active")', 2000)
@@ -1311,10 +1836,18 @@ async function verifySort() {
         }
         const chips = '.filter-panel .model-count-chips .chip'
         assert.deepEqual(await run('Array.from(document.querySelectorAll("' + chips + '"), el => el.textContent)'),
-          ['5 个(2)', '8 个(1)', '11 个(1)', '24 个(1)'])
+          ['未获取(22)', '0 个(1)', '5 个(2)', '8 个(1)', '11 个(1)', '24 个(1)'])
+        const matched = () => run(selector('.filter-footer .muted') + '.textContent')
         await click(chips, 0)
-        assert.deepEqual(await run(visible + '.sort()'), [prefix + '1', prefix + '4'])
+        assert.match(await matched(), /^命中 22 个/)
+        await click(chips, 1)
+        assert.match(await matched(), /^命中 23 个/)
+        await click(chips, 0)
+        assert.deepEqual(await run(visible), [prefix + '5'])
+        await click('.filter-footer button')
         await click(chips, 2)
+        assert.deepEqual(await run(visible + '.sort()'), [prefix + '1', prefix + '4'])
+        await click(chips, 4)
         assert.deepEqual(await run(visible + '.sort()'), [prefix + '1', prefix + '2', prefix + '4'])
         await setMax(1, '50')
         await until(visible + '.length === 1')

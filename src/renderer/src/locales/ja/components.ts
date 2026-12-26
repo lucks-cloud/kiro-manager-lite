@@ -73,6 +73,7 @@ export default {
   batchModelsRetryFailed: '失敗分を再試行',
   batchModelsStart: '取得を開始',
   modelCount: 'モデル数',
+  modelCountUnfetched: '未取得',
   modelList: 'モデル一覧',
   batchModelsCopyTitle: 'クリップボードにコピー（{count} 件の{noun}）',
   batchModelsDownloadTitle: '{kind} をダウンロード（{count} 件の{noun}）',

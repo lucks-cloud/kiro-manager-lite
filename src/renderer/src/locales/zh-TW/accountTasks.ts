@@ -121,9 +121,10 @@ export default {
   switchTokenFile: 'Token 檔案',
   switchClientRegistration: '用戶端註冊',
   switchNotWritten: '(未寫入)',
-  switchRestartTip: '正在執行的 IDE 仍持有上一個帳號的 Token，需要重新啟動才會重新讀取憑證。',
-  switchRestartLater: '稍後手動重新啟動',
+  switchRestartTip: '重新啟動 Kiro IDE 即可載入新帳號的憑證。',
+  switchRestart: '重新啟動',
   switchRestartIde: '重新啟動 Kiro IDE',
+  switchRestartCrew: '重新啟動 Kiro Crew',
 
   // BatchModelsModal
   modelsAlert:

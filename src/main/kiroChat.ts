@@ -163,6 +163,38 @@ function toModelInfo(m: RawModel & { modelId: string }): KiroModelInfo {
   }
 }
 
+/**
+ * 合并各页的 defaultModel 与 models[]，按 modelId 去重。
+ * defaultModel 通常只有 modelId（modelName 为 null，没有倍率、上下文和推理档位），
+ * 只当占位：它先占住列表首位，之后任一页的 models[] 里出现同 ID 的完整条目时原位替换。
+ * 完整条目之间跨页重复时保留第一次出现的。没有完整条目时保留占位，至少显示默认模型的 ID。
+ */
+export function createModelList(): { items: KiroModelInfo[]; append: (page: ModelPage) => void } {
+  const slots = new Map<string, { index: number; placeholder: boolean }>()
+  const items: KiroModelInfo[] = []
+  function add(model: RawModel | null | undefined, placeholder: boolean): void {
+    const id = model?.modelId
+    if (typeof id !== 'string' || !id) return
+    const slot = slots.get(id)
+    if (slot) {
+      if (slot.placeholder && !placeholder) {
+        items[slot.index] = toModelInfo(model as RawModel & { modelId: string })
+        slot.placeholder = false
+      }
+      return
+    }
+    slots.set(id, { index: items.length, placeholder })
+    items.push(toModelInfo(model as RawModel & { modelId: string }))
+  }
+  return {
+    items,
+    append({ defaultModel, models }) {
+      add(defaultModel, true)
+      for (const model of Array.isArray(models) ? models : []) add(model, false)
+    }
+  }
+}
+
 const queryKeyModels = sharePendingQueries<ModelPage>()
 // 只有测活弹窗自动加载时读取。手动刷新、模型详情、反代和自检始终发起实时查询。
 const recentKeyModels = new Map<string, { until: number; models: KiroModelInfo[] }>()
@@ -196,14 +228,9 @@ export async function listApiKeyModels(apiKey: string, region: string, useRecent
     const cached = recentKeyModels.get(id)
     if (cached && cached.until > Date.now()) return cached.models
   }
-  const data = await listRawApiKeyModels(apiKey, region)
-  const seen = new Set<string>()
-  const out: KiroModelInfo[] = []
-  for (const m of [data.defaultModel, ...(data.models ?? [])]) {
-    if (!m?.modelId || seen.has(m.modelId)) continue
-    seen.add(m.modelId)
-    out.push(toModelInfo(m as RawModel & { modelId: string }))
-  }
+  const list = createModelList()
+  list.append(await listRawApiKeyModels(apiKey, region))
+  const out = list.items
   if (out.length) {
     recentKeyModels.set(id, { until: Date.now() + KEY_MODELS_TTL, models: out })
     if (recentKeyModels.size > KEY_MODELS_LIMIT) recentKeyModels.delete(recentKeyModels.keys().next().value!)
@@ -228,19 +255,13 @@ async function* accountModelPages(input: ModelInput) {
 }
 
 async function fetchAccountModels(input: ModelInput): Promise<ModelResult> {
-  const models: KiroModelInfo[] = []
-  const seen = new Set<string>()
+  const list = createModelList()
   let profileArn = ''
   for await (const item of accountModelPages(input)) {
     profileArn = item.profileArn
-    const data = item.page
-    for (const model of [data.defaultModel, ...(data.models ?? [])]) {
-      if (!model?.modelId || seen.has(model.modelId)) continue
-      seen.add(model.modelId)
-      models.push(toModelInfo(model as RawModel & { modelId: string }))
-    }
+    list.append(item.page)
   }
-  return { models, profileArn }
+  return { models: list.items, profileArn }
 }
 
 // 只合并同时发起的相同查询。手动再次刷新仍实时请求模型列表。

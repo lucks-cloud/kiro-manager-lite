@@ -91,10 +91,9 @@ export default {
   shellTerminal: 'Terminal',
   cliWinNote:
     'The curl … | bash command on the Kiro website homepage is for macOS / Linux. On Windows, use the command above.',
-  crewWinNote: 'Download the Kiro Crew installer for Windows from the downloads page on the Kiro website and install it.',
-  detectFailed: 'Failed to check the kiro-cli installation',
-  titleLoginAll: 'Sign in to all (Kiro IDE + Kiro CLI)',
-  titleLoginCli: 'Sign in to Kiro CLI (incl. KiroCrew)',
+  detectFailed: 'Could not check the installation of the selected app.',
+  titleLoginAll: 'Sign in to all (Kiro IDE + Kiro CLI + Crew)',
+  titleLoginCli: 'Sign in to Kiro CLI',
   cliLoginFailed: 'Failed to sign in to Kiro CLI',
   initNote:
     'Follow the prompts and sign in to any account in the browser. Then come back, click "Check again", and write the account you want to use.',
@@ -102,19 +101,19 @@ export default {
   guideInstallCliAfter: 'Once installed, come back and click "Check again".',
   guideInitCli: 'Initialize kiro-cli',
   guideInstallCrew: 'Install Kiro Crew (optional)',
+  crewRequired: 'Kiro Crew desktop app required',
+  crewDesktopNote: 'Download and install the Kiro Crew desktop app, then check again.',
   commandCopied: 'Command copied',
   openDirFailed: 'Failed to open the folder',
   loggingInAll: 'Signing in to Kiro IDE and writing kiro-cli credentials…',
   loggingInCli: 'Refreshing the token and writing kiro-cli credentials…',
-  detecting: 'Checking whether kiro-cli and Kiro Crew are installed on this computer…',
+  detecting: 'Checking for the required apps…',
   detectFailedTitle: 'Installation check failed',
   skipDetectContinue: 'Skip the check and sign in',
-  tipCliMissing:
-    'Signing in to Kiro CLI requires kiro-cli to be installed on this computer. KiroCrew also signs in through kiro-cli.',
+  tipCliMissing: 'Install kiro-cli on this device first.',
   tipNeedsInit:
     'kiro-cli is installed but has never been run, so it has no credential store on this computer yet. Sign in once as described below to initialize it.',
-  tipReady:
-    'kiro-cli is installed, so you can sign in now. Kiro Crew is optional; once installed, it uses the same signed-in account automatically.',
+  tipReady: 'Kiro Crew desktop was not found. You can sign in to Kiro IDE and CLI now.',
   statusNotInstalled: 'Not installed',
   statusNotInitialized: 'Not initialized',
   statusInstalled: 'Installed',
@@ -125,8 +124,7 @@ export default {
   openWebsite: 'Open Kiro website',
   recheckInstalled: 'Installed, check again',
   recheckInitialized: 'Initialized, check again',
-  continueLoginAll: 'Continue signing in to all',
-  continueLoginCli: 'Continue signing in to Kiro CLI',
+  continueLoginAll: 'Sign in to IDE and CLI only',
 
   // BatchCreateApiKeyModal
   batchApiKeyTitle: 'Bulk create API Keys',

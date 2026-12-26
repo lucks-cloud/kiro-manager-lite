@@ -522,7 +522,7 @@ async function readKiroCliRefreshToken(): Promise<string | undefined> {
 }
 
 /**
- * 读取 Kiro CLI / KiroCrew 当前登录账号：whoami（展示）+ 凭证库里的 refresh_token（匹配）。
+ * 读取 Kiro CLI 当前登录账号：whoami（展示）+ 凭证库里的 refresh_token（匹配）。
  * 两者都拿不到时返回 null（未登录或未安装）。
  */
 export async function readKiroCliActive(): Promise<{
@@ -536,8 +536,8 @@ export async function readKiroCliActive(): Promise<{
 }
 
 /**
- * 退出 Kiro CLI / KiroCrew 登录：清掉钥匙串里的 token 条目 + data.sqlite3 的
- * auth_kv 镜像与登录相关 state。已运行的 kiro-cli / KiroCrew 下次读取时即为未登录。
+ * 退出 Kiro CLI，清理钥匙串、data.sqlite3 的 auth_kv 镜像和登录相关 state。
+ * Crew 的独立登录由 Crew 管理。
  */
 export async function logoutKiroCli(): Promise<{ cleared: boolean; keychainCleared: boolean }> {
   const { dbPath, dbExists } = kiroCliDb()

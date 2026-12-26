@@ -21,6 +21,7 @@ export default {
   taskUsageRefresh: '사용량 일괄 갱신',
   taskFullRefresh: '토큰 및 크레딧 일괄 갱신',
   restartIdeFailed: 'Kiro IDE를 재시작하지 못했습니다',
+  restartCrewFailed: 'Kiro Crew를 재시작하지 못했습니다',
 
   // 도구 모음 갱신 버튼
   refreshingFull: '토큰과 크레딧을 갱신하는 중...',
@@ -117,8 +118,19 @@ export default {
   cliWhoamiNoResult: 'whoami가 인식할 수 있는 결과를 반환하지 않았습니다',
   cliVerifyFailedHint:
     '자격 증명은 이미 기록되었습니다. 터미널에서 kiro-cli whoami를 실행해 직접 확인할 수 있으며, 안 되면 이 계정을 갱신한 후 다시 시도하세요.',
-  cliEffectiveTip: '이미 실행 중인 kiro-cli / KiroCrew는 다음에 자격 증명을 읽을 때 적용됩니다.',
-
+  crewSyncing: 'Kiro Crew를 확인하고 로그인을 동기화하는 중입니다. 처음 확인할 때는 수십 초가 걸릴 수 있습니다…',
+  crewPending: 'Kiro CLI 로그인 완료, Kiro Crew 로그인 정보 동기화 대기 중',
+  crewWrittenLead: '계정 {account}의 자격 증명을 Kiro Crew에 저장했습니다.',
+  allWrittenLead: '계정 {account}의 자격 증명을 Kiro IDE, kiro-cli 및 Kiro Crew에 저장했습니다.',
+  crewSynced: 'Kiro Crew의 로컬 자격 증명이 선택한 계정({type})과 일치하는 것을 확인했습니다.',
+  crewEffectiveTip: '이 계정을 사용하려면 새 채팅을 시작하세요. Kiro Crew는 보통 30초 이내에 계정 정보를 자동으로 동기화합니다. Kiro Crew를 다시 시작해 변경 사항을 적용할 수도 있습니다.',
+  crewLegacy: '이 버전의 Kiro Crew는 CLI 계정을 공유합니다. Kiro CLI에서 로그인하거나 로그아웃하세요.',
+  crewChanged: 'Kiro Crew 로그인 상태가 변경되었습니다. 다시 확인한 후 시도하세요.',
+  crewUnavailable: '지원되는 Kiro Crew 로그인 기능을 찾지 못했습니다. 데스크톱 앱 설치를 확인하거나 Crew의 계정 설정에서 로그인하세요.',
+  crewUnverified: 'Kiro Crew 설치 파일의 무결성을 확인할 수 없어 계정을 저장하지 않았습니다. 공식 버전 설치를 확인한 뒤 다시 시도하세요.',
+  crewInvalid: '계정 인증 정보가 불완전하거나 만료가 임박했습니다. 인증 정보를 갱신한 뒤 다시 동기화하세요.',
+  crewFailed: 'Kiro Crew 로그인을 확인할 수 없습니다. Crew 로그인 상태를 확인하고 다시 시도하세요.',
+  cliEffectiveTip: '실행 중인 kiro-cli는 다음에 인증 정보를 읽을 때 변경 사항을 적용합니다.',
   // 휴지통과 삭제
   movedToTrash: '계정 {count}개를 휴지통으로 이동했습니다',
   restoredFromTrash: '계정 {count}개를 휴지통에서 복원했습니다',
@@ -176,9 +188,13 @@ export default {
   continue: '계속',
   logoutIdeDone: '자격 증명 파일 {count}개를 정리했습니다',
   logoutCliTitle: '{email}의 Kiro CLI 로그아웃',
-  logoutCliContent:
-    '이 기기의 kiro-cli 자격 증명(키체인과 data.sqlite3)을 정리합니다. Kiro CLI / KiroCrew에서 다시 로그인해야 합니다.',
+  logoutCliContent: '이 기기의 Kiro CLI에서 로그아웃합니다. CLI 로그인을 공유하는 Crew도 로그아웃됩니다. Crew의 독립 로그인과 IDE 로그인은 유지됩니다.',
   logoutCliDone: 'Kiro CLI에서 로그아웃했습니다',
+  logoutCrewTitle: '{email}의 Kiro Crew 로그아웃',
+  logoutCrewDone: 'Kiro Crew에서 로그아웃했습니다',
+  logoutCrewContent: 'Kiro Crew의 독립 계정에서만 로그아웃합니다. IDE와 CLI 로그인은 유지됩니다. Crew 백그라운드 작업이 중단될 수 있으며 설정에 따라 새 세션은 CLI 계정을 사용할 수 있습니다.',
+  logoutCrewFailed: 'Kiro Crew 로그아웃을 확인할 수 없습니다. 다시 확인하세요.',
+  crewFallback: 'Crew에서 로그아웃했습니다. 현재 설정에서는 Kiro CLI 계정을 사용합니다.',
 
   // components/accounts/AccountCard.tsx
   cardUpdatedTitle: '사용량 및 크레딧 업데이트: {time}',
@@ -191,8 +207,10 @@ export default {
   cardTokenHours: 'Token {count}시간',
   cardLogoutIde: 'Kiro IDE 로그아웃',
   cardLoginIde: 'Kiro IDE 로그인',
-  cardLogoutCli: 'Kiro CLI 로그아웃 (KiroCrew 포함)',
-  cardLoginCli: 'Kiro CLI 로그인 (KiroCrew 포함)',
+  cardLogoutCli: 'Kiro CLI 로그아웃',
+  cardLoginCli: 'Kiro CLI 로그인',
+  cardLoginCrew: 'Kiro Crew 로그인',
+  cardLogoutCrew: 'Kiro Crew 로그아웃',
   cardLoginAll: '모두 로그인',
   cardLoginMenu: '로그인 / 로그아웃',
   cardRefreshKey: '토큰 갱신',

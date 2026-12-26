@@ -73,6 +73,7 @@ export default {
   batchModelsRetryFailed: '실패 항목 다시 시도',
   batchModelsStart: '가져오기 시작',
   modelCount: '모델 수',
+  modelCountUnfetched: '미조회',
   modelList: '모델 목록',
   batchModelsCopyTitle: '클립보드에 복사 ({noun} {count}개)',
   batchModelsDownloadTitle: '{kind} 다운로드 ({noun} {count}개)',

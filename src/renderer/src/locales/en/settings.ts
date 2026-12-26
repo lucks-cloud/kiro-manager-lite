@@ -221,9 +221,9 @@ export default {
   closeAsk: 'Ask every time',
   closeMinimize: 'Minimize to tray',
   closeQuit: 'Quit the app',
-  trayTipDoubleClick: 'Double-click the tray icon to show the main window',
-  trayTipRightClick: 'Right-click the tray icon to show the menu',
-  trayTipMenu: 'The tray menu shows the current account info and usage',
+  trayTipClick: 'Click the tray icon to open the quick panel. Double-click to show the main window.',
+  trayTipRightClick: 'Right-click to refresh or switch accounts, copy the email address, or quit.',
+  trayTipMenu: 'The panel lists signed-in IDE, CLI and Crew accounts. Select an account to see its details.',
 
   // Data management
   dataTitle: 'Data management',

@@ -21,6 +21,9 @@ import {
   type RefreshTaskTrigger,
   type SubscriptionType,
   type KiroCliLoginResult,
+  type KiroCrewSyncResult,
+  type KiroCrewActive,
+  type KiroCrewLogoutResult,
   type SwitchAccountInput,
   type SwitchAccountResult,
   type VerifyCredentialsInput
@@ -42,7 +45,7 @@ import {
 } from '@/utils/groups'
 import { runBatchQuery, type BatchQueryResult } from '@/utils/batchQuery'
 import { renewCredentials } from '@/utils/credentials'
-import { daysInRange, FilterCounts, filterList, inRange, selectionSet } from '@/utils/listFilter'
+import { daysInRange, FilterCounts, filterList, inRange, modelCountFilterKey, selectionSet } from '@/utils/listFilter'
 import { createScopedSearchText } from '@/utils/searchText'
 import {
   groupIdsOf,
@@ -60,7 +63,7 @@ import { getSettingsStore } from './settings'
 type AccountSearchScope = 'all' | 'email' | 'nickname' | 'note'
 
 /** 账号的登录 / 退出动作，与账号卡片「登录 / 退出」下拉的各项一一对应 */
-export type AccountLoginAction = 'switch' | 'cli-login' | 'login-all' | 'logout' | 'logout-cli'
+export type AccountLoginAction = 'switch' | 'cli-login' | 'crew-login' | 'login-all' | 'logout' | 'logout-cli' | 'logout-crew'
 
 /**
  * Token 状态：valid 为 accessToken 尚未过期；expired 为已过期或没有记录过期时间。
@@ -318,8 +321,12 @@ export const getAccountsStore = singleton(() => {
   /** 分组定义，始终按 order 升序维护，界面直接按数组顺序渲染 */
   const groups = snapshot<AccountGroup[]>([])
   const activeAccountId = cell<string | null>(null)
-  /** Kiro CLI / KiroCrew 当前使用中账号 id；与 IDE 的激活账号相互独立 */
+  /** Kiro CLI 当前使用中账号 id */
   const cliActiveAccountId = cell<string | null>(null)
+  const crewState = snapshot<KiroCrewActive | null>(null)
+  let ideRequest = 0
+  let cliRequest = 0
+  let crewRequest = 0
   const selectedIds = snapshot<string[]>([])
   /**
    * 是否正在看回收站。打开时列表只显示回收站里的账号（搜索与筛选也只作用于它们），
@@ -416,8 +423,9 @@ export const getAccountsStore = singleton(() => {
     } finally {
       loading.value = false
     }
-    // CLI 检测较慢，后台核对，保持首屏不等待它。
+    // 桌面端登录检测在后台运行，不阻塞首页。
     void syncActiveFromCli().catch(error => console.error('[Account]', error))
+    void syncActiveFromCrew().catch(error => console.error('[Account]', error))
   }
 
   // 查询
@@ -430,20 +438,27 @@ export const getAccountsStore = singleton(() => {
   const activeAccountCli = derive(() => overview.value
     ? overview.value.activeRows?.find(row => row.isActiveCli) ?? null
     : accounts.active('cli'))
+  const activeAccountCrew = derive(() => {
+    const state = crewState.value
+    if (state?.usesCli) return activeAccountCli.value
+    const id = state?.accountId
+    if (!id) return null
+    const row = overview.value ? overview.value.activeRows?.find(item => item.id === id) : get(id)
+    return row && !isTrashed(row) && row.crewSession === state.session ? row : null
+  })
   const switchableCount = derive(() => {
     if (!overview.value) return accounts.switchable
     const active = activeAccount.value
     return overview.value.normal - (active?.status === 'active' && !isTrashed(active) ? 1 : 0)
   })
 
-  /**
-   * 请求打开某个账号详情的信号。
-   * 页头的「IDE / Kiro CLI 当前」标签点进来，由 AccountsView 监听并打开对应账号的详情抽屉。
-   * 用「id + 时间戳」而非纯 id：连点同一个账号也能再次触发监听。
-   */
-  const detailRequest = cell<{ id: string; at: number } | null>(null)
+  /** 页头和托盘共用一次性详情请求，等待账户管理页载入明细后消费。 */
+  const detailRequest = cell<string | null>(null)
   function requestAccountDetail(id: string): void {
-    detailRequest.value = { id, at: Date.now() }
+    detailRequest.value = id
+  }
+  function clearDetailRequest(): void {
+    detailRequest.value = null
   }
 
   /**
@@ -639,7 +654,7 @@ export const getAccountsStore = singleton(() => {
       // 多分组：命中所选任一分组即可；分组都已被删除的账号视为未分组
       if (groupSet && !matchesGroupFilter(a, groupSet, groupExists)) return false
       if (statusSet && !statusSet.has(a.status)) return false
-      if (modelCountSet && !modelCountSet.has(a.modelCount ?? 0)) return false
+      if (modelCountSet && !modelCountSet.has(modelCountFilterKey(a.modelCount))) return false
       if (subscriptionSet && !subscriptionSet.has(a.subscription.type)) return false
       if (idpSet && !idpSet.has(a.idp)) return false
       if (tokenStateSet && !tokenStateSet.has(tokenStateOf(a, tokenAt))) return false
@@ -1659,22 +1674,23 @@ export const getAccountsStore = singleton(() => {
           }
         : withFlag(a, 'isActive', false)
     )
+    ++ideRequest
     activeAccountId.value = id
     persist(true)
     return { ok: true, result }
   }
 
   /**
-   * 把账号写入本机 kiro-cli 的凭证库（KiroCrew 读同一套）。
+   * 把账号写入本机 kiro-cli 的凭证库。
    * 与切号到 IDE 不同：这不改变 IDE 的激活账号，只回写轮换后的凭证。
    */
   async function loginToCli(
-    id: string
+    id: string, reuseIdeLogin = false
   ): Promise<{ ok: boolean; error?: string; result?: KiroCliLoginResult }> {
     const account = get(id)
     if (!account) return { ok: false, error: t('accounts.accountNotFound') }
 
-    const res = await window.api.loginKiroCli(loginPayloadOf(account))
+    const res = await window.api.loginKiroCli({ ...loginPayloadOf(account), reuseIdeLogin })
     if (!res.success || !res.data) {
       console.warn(`[Account] 写入 kiro-cli 失败（${account.email}）：${res.error}`)
       return { ok: false, error: res.error }
@@ -1694,27 +1710,82 @@ export const getAccountsStore = singleton(() => {
     return { ok: true, result }
   }
 
-  async function restartKiroIde(): Promise<{ ok: boolean; message: string }> {
-    const res = await window.api.restartKiroIde()
-    if (!res.success || !res.data) {
-      return { ok: false, message: res.error || t('accounts.restartIdeFailed') }
+  /** 新检测和登录操作使尚未返回的检测失效。 */
+  async function applyCrewState(state: KiroCrewActive, request: number): Promise<void> {
+    if (request !== crewRequest) return
+    if (state.mode === 'unverified' || state.mode === 'unavailable') {
+      crewState.value = state
+      return
     }
-    return { ok: res.data.started, message: res.data.message }
+    if (!loader.loaded) {
+      const marked = overview.value?.activeRows?.find(row => row.crewSession)
+      if (marked?.id !== state.accountId || marked?.crewSession !== state.session) await ensureRows()
+    }
+    if (request !== crewRequest) return
+    crewState.value = state
+    if (!loader.loaded) return
+    const marker = (row: Account) => row.id === state.accountId ? state.session : undefined
+    if (!accounts.value.some(row => row.crewSession !== marker(row))) return
+    accounts.value = accounts.value.map(row => {
+      const crewSession = marker(row)
+      return row.crewSession === crewSession ? row : { ...row, crewSession }
+    })
+    persist(true)
+  }
+
+  async function syncActiveFromCrew(): Promise<void> {
+    const request = ++crewRequest
+    const result = await window.api.getKiroCrewActive().catch(() => null)
+    await applyCrewState(result?.success && result.data ? result.data : { mode: 'unavailable' }, request)
+  }
+
+  async function detectLogins(): Promise<void> {
+    await Promise.all([syncActiveFromIde(), syncActiveFromCli(), syncActiveFromCrew()])
+  }
+
+  /** 主进程按所选账号 ID 读取已保存的凭据，不依赖 CLI 当前使用的账号。 */
+  async function syncToCrew(id: string): Promise<KiroCrewSyncResult> {
+    if (!loader.loaded || !get(id) || !(await writer.save(snapshotForStore()))) return { status: 'failed' }
+    ++crewRequest
+    const result = await window.api.syncKiroCrew(id)
+    if (!result.success || !result.data) return { status: 'failed' }
+    const reply = result.data
+    if (reply.status === 'synced') {
+      await applyCrewState({ mode: 'independent', signedIn: true, accountId: id, session: reply.session }, ++crewRequest)
+    } else if (reply.status === 'legacy') {
+      await applyCrewState({ mode: 'shared', usesCli: true }, ++crewRequest)
+    } else if (reply.status === 'changed') {
+      await syncActiveFromCrew()
+    }
+    return reply
+  }
+
+  async function logoutCrew(id: string, session: string): Promise<KiroCrewLogoutResult> {
+    if (!session || activeAccountCrew.value?.id !== id || crewState.value?.session !== session) return 'changed'
+    ++crewRequest
+    const result = await window.api.logoutKiroCrew(id, session)
+    const status = result.success && result.data ? result.data : 'failed'
+    if (status === 'signedOut') await applyCrewState({ mode: 'independent' }, ++crewRequest)
+    await syncActiveFromCrew()
+    return status
   }
 
   /** 读本地 kiro-auth-token.json，按 refreshToken 反向匹配当前激活账号 */
   async function syncActiveFromIde(): Promise<void> {
+    const request = ++ideRequest
     if (!overview.value && !accounts.value.length) {
       activeAccountId.value = null
       return
     }
     const res = await window.api.getActiveKiroToken()
+    if (request !== ideRequest) return
     const diskRefresh = res.success ? res.data?.refreshToken : undefined
     // A changed or removed local session needs the complete, latest table.
     if (!loader.loaded) {
       const marked = overview.value?.activeRows?.find(row => row.isActive)
       if (diskRefresh ? marked?.credentials.refreshToken === diskRefresh : !marked) return
       await ensureRows()
+      if (request !== ideRequest) return
     }
     const matchedId = diskRefresh
       ? accounts.value.find((a) => a.credentials.refreshToken === diskRefresh)?.id ?? null
@@ -1733,6 +1804,7 @@ export const getAccountsStore = singleton(() => {
   async function logoutIde(): Promise<{ ok: boolean; deleted?: number; error?: string }> {
     const res = await window.api.logoutKiro()
     if (!res.success) return { ok: false, error: res.error }
+    ++ideRequest
     accounts.value = accounts.value.map((a) => withFlag(a, 'isActive', false))
     activeAccountId.value = null
     persist(true)
@@ -1741,20 +1813,23 @@ export const getAccountsStore = singleton(() => {
 
   /**
    * 读本机 kiro-cli 凭证库，按 refresh_token（取不到时回退 email）反向匹配，
-   * 标出 Kiro CLI / KiroCrew 当前使用中的账号。
+   * 标出 Kiro CLI 当前使用中的账号。
    */
   async function syncActiveFromCli(): Promise<void> {
+    const request = ++cliRequest
     if (!overview.value && !accounts.value.length) {
       cliActiveAccountId.value = null
       return
     }
     const res = await window.api.getKiroCliActive()
+    if (request !== cliRequest) return
     const active = res.success ? res.data : null
     if (!loader.loaded) {
       const marked = overview.value?.activeRows?.find(row => row.isActiveCli)
       // Email-only matches use the original case-insensitive search on all rows.
       if (active?.refreshToken ? marked?.credentials.refreshToken === active.refreshToken : !marked && !active?.email) return
       await ensureRows()
+      if (request !== cliRequest) return
     }
     let matchedId: string | null = null
     if (active?.refreshToken) {
@@ -1779,6 +1854,7 @@ export const getAccountsStore = singleton(() => {
   async function logoutCli(): Promise<{ ok: boolean; error?: string }> {
     const res = await window.api.logoutKiroCli()
     if (!res.success) return { ok: false, error: res.error }
+    ++cliRequest
     accounts.value = accounts.value.map((a) => withFlag(a, 'isActiveCli', false))
     cliActiveAccountId.value = null
     persist(true)
@@ -2052,8 +2128,11 @@ export const getAccountsStore = singleton(() => {
     set trashView(value: typeof trashView.value) { trashView.value = value },
     get activeAccount() { return activeAccount.value },
     get activeAccountCli() { return activeAccountCli.value },
+    get activeAccountCrew() { return activeAccountCrew.value },
+    get crewState() { return crewState.value },
     get detailRequest() { return detailRequest.value },
     requestAccountDetail,
+    clearDetailRequest,
     get loginRequest() { return loginRequest.value },
     requestAccountLogin,
     clearLoginRequest,
@@ -2101,11 +2180,14 @@ export const getAccountsStore = singleton(() => {
     abortRefresh,
     switchTo,
     loginToCli,
-    restartKiroIde,
+    syncToCrew,
     syncActiveFromIde,
     syncActiveFromCli,
+    syncActiveFromCrew,
+    detectLogins,
     logoutIde,
     logoutCli,
+    logoutCrew,
     get nextKeyRefreshAt() { return nextKeyRefreshAt.value },
     get nextUsageRefreshAt() { return nextUsageRefreshAt.value },
     scheduleKeyRefresh,

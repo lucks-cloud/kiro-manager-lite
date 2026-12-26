@@ -372,17 +372,18 @@ export default observer(function AccountsView() {
     return undefined
   }
 
-  // IDE 和 CLI 账号置顶，IDE 优先。
-  const sorted = useDerived(() =>
-    sortList(
+  // 正在使用的账号按 IDE、CLI、Crew 的顺序置顶。
+  const sorted = useDerived(() => {
+    const crewId = accountsStore.crewState?.accountId
+    return sortList(
       accountsStore.filtered,
       sortKey.value,
       accountSortValue,
       (a) => a.createdAt || 0,
-      (a) => Number(!!a.isActive) * 2 + Number(!!a.isActiveCli),
+      (a) => Number(!!a.isActive) * 4 + Number(!!a.isActiveCli) * 2 + Number(a.id === crewId),
       sortOrder
     )
-  )
+  })
 
   // Keep account references intact during background updates. The final
   // add tile is the only synthetic item, and is omitted in the trash.
@@ -398,12 +399,12 @@ export default observer(function AccountsView() {
   )
   useChange(scrollResetKey.value, () => gridRef.current?.scrollToTop())
 
-  // 页头「IDE / Kiro CLI 当前」标签点进来：打开对应账号的详情抽屉
-  useChange(accountsStore.detailRequest, (req) => {
-    if (!req) return
-    const account = accountsStore.get(req.id)
+  useChange(accountsStore.detailRequest, (id) => {
+    if (!id) return
+    accountsStore.clearDetailRequest()
+    const account = accountsStore.get(id)
     if (account) detailTarget.value = account
-  })
+  }, true)
 
   /**
    * 勾选：全选 / 半选状态、单击与 Shift 范围勾选、Ctrl / Cmd + A 勾选当前筛选结果（见 useListSelection）。
@@ -538,11 +539,14 @@ export default observer(function AccountsView() {
     })
   }
 
-  /** 同时登录前检查 CLI 是否已安装，避免两端账号不一致。 */
+  /** 弹窗按选择的登录目标检查本机环境。 */
   const cliLogin = useCell<{
     account: Account
-    mode: 'cli' | 'all'
+    mode: 'cli' | 'all' | 'crew'
   } | null>(null)
+  function loginToCrew(account: Account): void {
+    cliLogin.value = { account, mode: 'crew' }
+  }
   function loginToCli(account: Account): void {
     cliLogin.value = {
       account,
@@ -556,23 +560,10 @@ export default observer(function AccountsView() {
     }
   }
 
-  /**
-   * 弹窗标题下那句话，账号名加粗。整句写在一条文案里（各语言语序不同），
-   * 按文案里的 {account} 拆成前后两段交给弹窗。
-   */
-  function leadOf(key: MessageKey, account: string): NonNullable<CliLoginOutcome['lead']> {
-    const [before = '', after = ''] = t(key).split('{account}')
-    return {
-      before,
-      strong: account,
-      after
-    }
-  }
-
   /** 交给弹窗执行的登录动作：按模式登录，并把结果整理成弹窗要显示的样子 */
   async function runCliLogin(): Promise<CliLoginOutcome> {
     const target = cliLogin.value
-    if (!target)
+    if (!target || target.mode === 'crew')
       return {
         status: 'error',
         title: t('accounts.noAccountToLogin'),
@@ -595,7 +586,7 @@ export default observer(function AccountsView() {
       return {
         status: 'error',
         title: t('accounts.cliLoginFailed'),
-        lead: leadOf('accounts.cliLoginFailedLead', accountLabel(account)),
+        lead: 'accounts.cliLoginFailedLead',
         alert: {
           type: 'error',
           message: String(res.error ?? t('accounts.unknownError'))
@@ -603,18 +594,17 @@ export default observer(function AccountsView() {
         paths: []
       }
     }
-    return cliOutcome(account, res.result, false)
+    return cliOutcome(res.result, false)
   }
 
   /** IDE 登录成功后再写入 CLI。 */
   async function doLoginAll(account: Account): Promise<CliLoginOutcome> {
-    const label = accountLabel(account)
     const ide = await accountsStore.switchTo(account.id)
     if (!ide.ok || !ide.result) {
       return {
         status: 'error',
         title: t('accounts.ideLoginFailed'),
-        lead: leadOf('accounts.ideLoginFailedLead', label),
+        lead: 'accounts.ideLoginFailedLead',
         alert: {
           type: 'error',
           message: String(ide.error ?? t('accounts.unknownError'))
@@ -622,12 +612,12 @@ export default observer(function AccountsView() {
         paths: []
       }
     }
-    const cli = await accountsStore.loginToCli(account.id)
+    const cli = await accountsStore.loginToCli(account.id, true)
     if (!cli.ok || !cli.result) {
       return {
         status: 'warning',
         title: t('accounts.ideOkCliFailed'),
-        lead: leadOf('accounts.ideOkCliFailedLead', label),
+        lead: 'accounts.ideOkCliFailedLead',
         alert: {
           type: 'error',
           message: t('accounts.cliFailedReason', {
@@ -637,11 +627,11 @@ export default observer(function AccountsView() {
         paths: []
       }
     }
-    return cliOutcome(account, cli.result, true)
+    return cliOutcome(cli.result, true)
   }
 
   /** 把 CLI 写入结果整理成弹窗内容：whoami 校验通过为成功，未通过为警告 */
-  function cliOutcome(account: Account, r: KiroCliLoginResult, withIde: boolean): CliLoginOutcome {
+  function cliOutcome(r: KiroCliLoginResult, withIde: boolean): CliLoginOutcome {
     const paths = [
       {
         label: t('accounts.cliCredentialStore'),
@@ -656,7 +646,7 @@ export default observer(function AccountsView() {
     return {
       status: r.verified ? 'success' : 'warning',
       title: r.verified ? t('accounts.loginSucceeded') : t('accounts.writtenButUnverified'),
-      lead: leadOf(withIde ? 'accounts.cliWrittenLeadBoth' : 'accounts.cliWrittenLead', accountLabel(account)),
+      lead: withIde ? 'accounts.cliWrittenLeadBoth' : 'accounts.cliWrittenLead',
       alert: r.verified
         ? {
             type: 'success',
@@ -863,9 +853,11 @@ export default observer(function AccountsView() {
     onRemove: removeOne,
     onSwitch: switchTo,
     onCliLogin: loginToCli,
+    onCrewLogin: loginToCrew,
     onLoginAll: loginAll,
     onLogout: logoutIde,
     onLogoutCli: logoutCli,
+    onLogoutCrew: logoutCrew,
     onRefreshKey: refreshKey,
     onRefreshUsage: refreshUsage,
     onCopyToken: copyToken,
@@ -1056,9 +1048,11 @@ export default observer(function AccountsView() {
   function runLoginAction(action: AccountLoginAction, account: Account): void {
     if (action === 'switch') void switchTo(account)
     else if (action === 'cli-login') loginToCli(account)
+    else if (action === 'crew-login') loginToCrew(account)
     else if (action === 'login-all') loginAll(account)
     else if (action === 'logout') logoutIde(account)
-    else logoutCli(account)
+    else if (action === 'logout-cli') logoutCli(account)
+    else if (action === 'logout-crew') logoutCrew(account)
   }
 
   // 首页详情抽屉里点了登录 / 退出：跳到本页后在这里执行，首次挂载时也要消费已有的请求
@@ -1100,11 +1094,29 @@ export default observer(function AccountsView() {
     })
   }
 
-  /**
-   * 退出 Kiro CLI / KiroCrew 登录。
-   * 清空本机 kiro-cli 凭证库（钥匙串 + data.sqlite3），已运行的 kiro-cli / KiroCrew
-   * 下次读取凭证时即为未登录；account 用于弹窗标题与行级加载态。
-   */
+  function logoutCrew(account: Account): void {
+    const session = account.crewSession
+    if (!session || accountsStore.crewState?.accountId !== account.id) {
+      message.warning(t('accounts.crewChanged'))
+      return
+    }
+    confirmDanger({
+      title: t('accounts.logoutCrewTitle', { email: displayEmail(account.email) }),
+      content: t('accounts.logoutCrewContent'),
+      okText: t('accounts.cardLogoutCrew'),
+      onOk: () => withBusy(account.id, 'logout-crew', async () => {
+        const status = await accountsStore.logoutCrew(account.id, session)
+        if (status === 'signedOut') {
+          if (accountsStore.crewState?.usesCli && accountsStore.activeAccountCli) message.warning(t('accounts.crewFallback'))
+          else message.success(t('accounts.logoutCrewDone'))
+        } else if (status === 'changed') message.warning(t('accounts.crewChanged'))
+        else if (status === 'unverified') message.error(t('accounts.crewUnverified'))
+        else message.error(t('accounts.logoutCrewFailed'))
+      })
+    })
+  }
+
+  /** 退出 Kiro CLI，保留 Crew 的独立登录。 */
   function logoutCli(account: Account): void {
     confirmDanger({
       title: t('accounts.logoutCliTitle', {
@@ -1595,6 +1607,7 @@ export default observer(function AccountsView() {
       ) : null}
       {detailTarget.value ? (
         <AccountDetailDrawer
+          key={detailTarget.value.id}
           account={detailTarget.value}
           busyAction={rowBusy.value.get(detailTarget.value.id)}
           onClose={() => {
@@ -1638,6 +1651,9 @@ export default observer(function AccountsView() {
       {cliLogin.value ? (
         <KiroToolsCheckModal
           mode={cliLogin.value.mode}
+          accountId={cliLogin.value.account.id}
+          idp={cliLogin.value.account.idp}
+          accountLabel={accountLabel(cliLogin.value.account)}
           run={runCliLogin}
           onClose={() => {
             cliLogin.value = null

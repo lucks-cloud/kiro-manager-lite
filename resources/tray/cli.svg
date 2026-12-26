@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 40 40" fill="none">
+  <!-- Light-mode cli.png: same purple tile, terminal and prompt reversed, with a title bar. Layout from the Figma tab rail (node 15996:38023). -->
+  <defs>
+    <linearGradient id="tile" x1="20" y1="0" x2="20" y2="40" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8D49FD"/>
+      <stop offset="1" stop-color="#723ACD"/>
+    </linearGradient>
+    <clipPath id="window">
+      <rect x="9" y="9" width="22" height="22" rx="2.2"/>
+    </clipPath>
+  </defs>
+  <rect width="40" height="40" rx="6.67" fill="url(#tile)"/>
+  <g clip-path="url(#window)">
+    <rect x="9" y="9" width="22" height="22" fill="#F7F5FA"/>
+    <rect x="9" y="9" width="22" height="4.95" fill="#D9D4E0"/>
+    <rect x="9" y="13.95" width="22" height="0.35" fill="#C3BDCB"/>
+  </g>
+  <circle cx="12.025" cy="11.475" r="0.825" fill="#FF5F57"/>
+  <circle cx="14.775" cy="11.475" r="0.825" fill="#FEBC2E"/>
+  <circle cx="17.525" cy="11.475" r="0.825" fill="#28C840"/>
+  <path d="M13.3 17.25l2.75 1.45-2.75 1.45" stroke="#352F3D" stroke-width="0.9" stroke-linecap="square"/>
+  <rect x="16.6" y="20.95" width="3.4" height="0.75" rx="0.2" fill="#7138CC"/>
+</svg>

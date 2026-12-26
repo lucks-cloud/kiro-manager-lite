@@ -11,7 +11,8 @@ const files = new Set(roots.flatMap(root => readdirSync(root, { recursive: true 
   .filter(file => /\.tsx?$/.test(file))
   .map(file => join(root, file))))
 const queue = [
-  'src/main/index.ts', 'src/preload/index.ts', 'src/preload/portalBar.ts', 'src/renderer/src/main.tsx',
+  'src/main/index.ts', 'src/preload/index.ts', 'src/preload/portalBar.ts', 'src/preload/trayPanel.ts',
+  'src/renderer/src/main.tsx',
   ...[...files].filter(file => file.endsWith('.d.ts') || /[/\\]locales[/\\][^/\\]+[/\\]index.ts$/.test(file))
 ].map(file => normalize(file))
 function localPath(source, fileName) {

@@ -11,5 +11,6 @@
     "src/shared/**/*.json",
     "src/main/**/*",
     "src/preload/**/*"
-  ]
+  ],
+  "exclude": ["src/preload/trayPanel.ts"]
 }

@@ -7,8 +7,15 @@
  */
 import type { SubscriptionType } from '@shared/types'
 
+/** 仅用于筛选，排在所有实际数量之前。成功查询到空列表时数量为 0。 */
+export const UNFETCHED_MODEL_COUNT = -1
+
 export function hasModelCount(count: number | undefined): count is number {
   return count != null && Number.isSafeInteger(count) && count > 0
+}
+
+export function modelCountFilterKey(count: number | undefined): number {
+  return count === 0 || hasModelCount(count) ? count : UNFETCHED_MODEL_COUNT
 }
 
 /** 按当前列表统计订阅和可用模型数，不受搜索或其他筛选条件影响。 */
@@ -16,11 +23,12 @@ export class FilterCounts {
   readonly bySubscription: Record<SubscriptionType, number> = {
     Free: 0, Pro: 0, Pro_Plus: 0, Pro_Max: 0, Power: 0, Teams: 0, Student: 0
   }
-  readonly byModelCount = new Map<number, number>()
+  readonly byModelCount = new Map<number, number>([[UNFETCHED_MODEL_COUNT, 0]])
 
   add(type: SubscriptionType, count: number | undefined): void {
     this.bySubscription[type] = (this.bySubscription[type] ?? 0) + 1
-    if (hasModelCount(count)) this.byModelCount.set(count, (this.byModelCount.get(count) ?? 0) + 1)
+    const key = modelCountFilterKey(count)
+    this.byModelCount.set(key, (this.byModelCount.get(key) ?? 0) + 1)
   }
 }
 

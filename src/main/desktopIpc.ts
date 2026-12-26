@@ -10,8 +10,9 @@ import { setTraySnapshot } from './tray'
 import type { ExportBundle, XlsxSheet, LogQuery, TraySnapshot } from '../shared/types'
 
 export function registerDesktopIpc(getWindow: () => BrowserWindow | null): void {
-  handle('tray:sync', (_e, data: TraySnapshot) => {
-    setTraySnapshot(data)
+  handle('tray:sync', (event, data: TraySnapshot) => {
+    const win = getWindow()
+    if (win && event.sender === win.webContents && event.senderFrame === event.sender.mainFrame) setTraySnapshot(data)
     return ok()
   })
 

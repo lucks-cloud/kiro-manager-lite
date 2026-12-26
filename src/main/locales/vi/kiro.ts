@@ -40,6 +40,7 @@ export default {
   // Mở / đóng / khởi động lại Kiro IDE (kiroProcess.ts)
   ideBroughtToFront: 'Đã đưa Kiro IDE lên phía trước',
   ideStarted: 'Đã khởi động Kiro IDE',
+  crewStarted: 'Đã khởi động Kiro Crew',
   ideExecutableNotFound: 'Không tìm thấy tệp thực thi của Kiro IDE, vui lòng tự mở',
   ideNotRunning: 'Kiro IDE hiện không chạy',
   ideClosed: 'Đã đóng Kiro IDE',
@@ -47,6 +48,8 @@ export default {
   ideQuitFailed: 'Không thoát được Kiro IDE, vui lòng tự đóng rồi mở lại. Thông tin xác thực đã được ghi ra đĩa',
   ideClosedButNotFound: 'Đã đóng Kiro IDE nhưng không tìm thấy tệp thực thi, vui lòng tự mở',
   ideRestarted: 'Đã khởi động lại Kiro IDE',
+  crewRestarted: 'Đã khởi động lại Kiro Crew',
+  crewStartFailed: 'Không thể khởi động Kiro Crew. Hãy kiểm tra bản cài đặt trên máy tính rồi mở ứng dụng theo cách thủ công.',
 
   // Ghi thông tin xác thực Kiro CLI (kiroCliAuth.ts)
   cliDbNotFound: 'Không tìm thấy cơ sở dữ liệu của kiro-cli, hãy cài đặt và chạy / đăng nhập kiro-cli ít nhất một lần trước',

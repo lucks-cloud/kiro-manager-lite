@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.0.58-6c5ce7" alt="version">
+  <img src="https://img.shields.io/badge/version-1.0.59-6c5ce7" alt="version">
   <img src="https://img.shields.io/badge/updated-2026--12--22-2f9e44" alt="updated">
   <img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="license">
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey" alt="platform">
@@ -40,7 +40,7 @@
 
 - 依時段問候，憑證總數、帳號數、API Key 數與正常 / 異常數一目了然（正常與異常把帳號和 API Key 合併統計）
 - 帳號額度統計與 API Key 額度統計左右並排：總額度、已使用、可用額度、使用率與整體進度；降級導致的「已用超過額度」單獨提示，可用額度按 0 計算
-- 「目前使用」一排三張卡片：Kiro IDE 帳號、Kiro CLI / Crew 帳號、本機閘道正在使用的 API Key，樣式與清單的緊湊卡片一致，點卡片開啟詳細資料抽屜；一鍵重新偵測兩端的登入狀態
+- 「目前使用」分別顯示 Kiro IDE、Kiro CLI、Kiro Crew 和 Kiro API Key 閘道的四張卡片，會隨視窗寬度自動換行。點選卡片查看詳細資料，點選「重新偵測」更新登入與閘道狀態。
 
 ### 🔐 多帳號管理
 
@@ -55,8 +55,10 @@
 
 **切換帳號與保活**
 
-- 一鍵把帳號憑證寫入 Kiro IDE，切換目前的登入身分，可選擇切換後自動重新啟動 IDE
-- 一鍵登入 Kiro CLI（含 Kiro Crew），或用「全部登入」同時寫入 IDE 與 CLI；登入前先偵測本機是否已安裝 kiro-cli / Kiro Crew，未安裝時提供目前平台的安裝指令。macOS 與 Windows 皆支援，卡片上分別標出「IDE 使用中」「CLI 使用中」
+- 一鍵將所選帳號的憑證寫入 Kiro IDE。
+- 透過帳號卡片和詳細資料抽屜的快速登入選單，可分別登入或登出 Kiro IDE、Kiro CLI 和 Kiro Crew。「全部登入」會依序將所選帳號登入三端。
+- 登入 Kiro IDE 或 Kiro Crew 後，按一下「重新啟動」即可重新啟動該應用程式。「關閉」只會關閉對話框。「全部登入」成功後，可在「重新啟動」選單中選擇 IDE 或 Crew。
+- 支援獨立登入的 Crew 桌面版無須先登入 CLI。選擇「登入 Kiro Crew」或「全部登入」會直接切換 Crew 帳號，也會影響背景工作。切換後請建立新對話。只支援共用 CLI 登入的版本會標示共用關係，登出 CLI 也會影響這類 Crew 工作階段。
 - 切換帳號前會逐一實測 `profileArn` 候選值再寫入磁碟 —— 寫錯這個欄位是 IDE 報「Invalid token」的主因
 - 批次重新整理 Token / 用量與點數，支援定時自動重新整理；「主動續期」會在 IDE 目前帳號的 Token 剩約 15 分鐘時搶先續期並寫入磁碟，避免 IDE 自己重新整理時發生衝突而被登出
 - 以真實的串流對話做健康檢查：即時查看輸出、隨時中止。只有 runtime 端的真實對話才能揭露被停權的帳號；回應區可「檢視完整回應」，列出傳給官方的每次請求與原始回傳（成功、失敗、中止都能看）
@@ -201,7 +203,9 @@
 
 ### 🖥️ 桌面端體驗
 
-- 常駐系統匣，可查看目前帳號、重新整理、切換帳號、複製電子郵件和顯示視窗；關閉行為支援最小化到系統匣 / 結束程式 / 每次詢問
+- 點擊系統匣圖示可查看已登入的 IDE、CLI 和 Crew 帳號，以及 API Key 閘道目前使用的金鑰首尾（如 `ksk_ab12…9xyz`）。點選相應的列即可開啟詳細資料
+- 系統匣面板分別顯示帳號和 API Key 的總額度、已使用額度、可用額度和使用率。面板提供六個捷徑，並套用應用程式的外觀、語言以及電子郵件和 API Key 的遮罩設定
+- 右鍵選單可重新整理、切換帳號、複製電子郵件地址或結束程式。關閉視窗時可選擇最小化到系統匣、結束程式或每次詢問
 - macOS 中文選單列、自訂協定 `kiro-manager-lite://` / `kml://` 和單一執行個體喚起
 - 管理頁的詳細資料、圖表和各類對話框依使用者操作即時掛載，切換頁面不再等待離場動畫，減少大量資料下的空白畫面感
 - 應用程式內更新：發現新版本後在應用程式裡下載目前平台的安裝檔，顯示進度並可隨時取消，下載完驗證 SHA-256（並排顯示 GitHub 與本機的值）；點「安裝並重新啟動」時應用程式先正常結束，再由安裝助手開啟系統安裝程式（macOS pkg）、安裝精靈（Windows）或取代 AppImage（Linux）
@@ -213,14 +217,14 @@
 
 <p align="center">
   <a href="https://github.com/lucks-cloud/kiro-manager-lite/releases/latest">
-    <img src="https://img.shields.io/badge/⬇%20下載最新版-v1.0.58-6c5ce7?style=for-the-badge" alt="下載最新版">
+    <img src="https://img.shields.io/badge/⬇%20下載最新版-v1.0.59-6c5ce7?style=for-the-badge" alt="下載最新版">
   </a>
   <a href="https://github.com/lucks-cloud/kiro-manager-lite/releases">
     <img src="https://img.shields.io/badge/全部版本-Releases-24292f?style=for-the-badge&logo=github" alt="全部版本">
   </a>
 </p>
 
-**最新版本：v1.0.58**（2026-12-22） · 變更詳情見 [CHANGELOG.md](../../CHANGELOG.md)（簡體中文）
+**最新版本：v1.0.59**（2026-12-26） · 變更詳情見 [CHANGELOG.md](../../CHANGELOG.md)（簡體中文）
 
 ### 選擇對應的安裝檔
 
@@ -228,10 +232,10 @@
 
 | 平台 | 檔案 | 適用裝置 | 快速下載 |
 | --- | --- | --- | --- |
-| macOS (Apple Silicon) | `*-mac-arm64.pkg`（推薦）或 `*-mac-arm64.dmg` | Apple M 系列晶片 | [.pkg 安裝檔（推薦）](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-mac-arm64.pkg) · [.dmg 映像檔](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-mac-arm64.dmg) |
-| macOS (Intel) | `*-mac-x64.pkg`（推薦）或 `*-mac-x64.dmg` | Intel 晶片 | [.pkg 安裝檔（推薦）](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-mac-x64.pkg) · [.dmg 映像檔](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-mac-x64.dmg) |
-| Windows | `*-win-x64-setup.exe` | 64 位元 Windows | [.exe 安裝檔](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-win-x64-setup.exe) |
-| Linux | `*-linux-x86_64.AppImage` | 64 位元 x86 Linux | [.AppImage](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-linux-x86_64.AppImage) |
+| macOS (Apple Silicon) | `*-mac-arm64.pkg`（推薦）或 `*-mac-arm64.dmg` | Apple M 系列晶片 | [.pkg 安裝檔（推薦）](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-mac-arm64.pkg) · [.dmg 映像檔](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-mac-arm64.dmg) |
+| macOS (Intel) | `*-mac-x64.pkg`（推薦）或 `*-mac-x64.dmg` | Intel 晶片 | [.pkg 安裝檔（推薦）](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-mac-x64.pkg) · [.dmg 映像檔](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-mac-x64.dmg) |
+| Windows | `*-win-x64-setup.exe` | 64 位元 Windows | [.exe 安裝檔](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-win-x64-setup.exe) |
+| Linux | `*-linux-x86_64.AppImage` | 64 位元 x86 Linux | [.AppImage](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-linux-x86_64.AppImage) |
 
 不確定 Mac 是哪種晶片：**蘋果選單 → 關於這台 Mac**，看「晶片」一欄。
 
@@ -452,9 +456,11 @@ src/
     kiroApiKey.ts        帳號層級的 API Key 申請與清單（控制平面）
     kiroSubscription.ts  訂閱：可開通等級與 Stripe 帳單 / 結帳連結（入口網站 CSRF 雙重提交）
     kiroAuth.ts          IDE 憑證檔案讀寫與 profileArn 決策
-    kiroCliAuth.ts       Kiro CLI / Kiro Crew 憑證庫寫入、whoami 驗證與登出
+    kiroCliAuth.ts       Kiro CLI 憑證庫寫入、whoami 驗證與登出
+    kiroCrewAuth.ts      驗證 Crew 執行環境，處理登入、帳號切換與登出
+    kiroCrewBridge.py    透過 Crew 內建的登入介面同步並驗證帳號
     kiroCliEnv.ts        把 API Key 寫成 Kiro CLI 認得的 KIRO_API_KEY 環境變數
-    kiroToolsInstall.ts  登入 CLI 前偵測 kiro-cli 與 Kiro Crew 的安裝情況
+    kiroToolsInstall.ts  依登入目標偵測 Kiro CLI 和 Kiro Crew 桌面版是否已安裝
     kiroChat.ts          健康檢查：模型清單與串流對話
     kiroEndpoints.ts     端點、區域對應與用戶端 UA 的唯一定義（版本號來自設定，伺服器依版本號准入）
     kiroMachineId.ts     機器碼讀取、重設、備份與還原
@@ -544,7 +550,7 @@ src/
 
 ## 🔖 更新日誌
 
-各版本的變更紀錄見 [CHANGELOG.md](../../CHANGELOG.md)（簡體中文），目前版本 v1.0.58，最後更新於 2026-12-22。
+各版本的變更紀錄見 [CHANGELOG.md](../../CHANGELOG.md)（簡體中文），目前版本 v1.0.59，最後更新於 2026-12-26。
 
 ---
 

@@ -57,6 +57,7 @@ export default {
   arnOmitted: '(不寫入)',
   staleRegistrationsPruned: '已清理 {count} 個過期的用戶端註冊檔案',
   cliClientRequired: 'IdC / BuilderId 帳號需要 clientId 與 clientSecret 才能寫入 kiro-cli',
+  ideLoginChanged: 'Kiro IDE 登入資訊已變更或過期，請重新偵測後再試。',
   cliRefreshFailed: '重新整理 Token 失敗，已中止寫入以避免 kiro-cli 存入失效的憑證。原因：{error}',
 
   // 機器碼（kiroMachineId.ts）

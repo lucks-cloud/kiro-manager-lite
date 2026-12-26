@@ -24,6 +24,7 @@ export { default as SortAscendingOutlined } from '@ant-design/icons-svg/es/asn/S
 export { default as SortDescendingOutlined } from '@ant-design/icons-svg/es/asn/SortDescendingOutlined'
 export { default as SwapOutlined } from '@ant-design/icons-svg/es/asn/SwapOutlined'
 export { default as SyncOutlined } from '@ant-design/icons-svg/es/asn/SyncOutlined'
+export { default as TeamOutlined } from '@ant-design/icons-svg/es/asn/TeamOutlined'
 export { default as ThunderboltOutlined } from '@ant-design/icons-svg/es/asn/ThunderboltOutlined'
 export { default as UnorderedListOutlined } from '@ant-design/icons-svg/es/asn/UnorderedListOutlined'
 

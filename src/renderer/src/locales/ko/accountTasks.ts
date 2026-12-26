@@ -121,10 +121,10 @@ export default {
   switchTokenFile: 'Token 파일',
   switchClientRegistration: '클라이언트 등록',
   switchNotWritten: '(기록되지 않음)',
-  switchRestartTip:
-    '실행 중인 IDE는 이전 계정의 Token을 그대로 갖고 있어 다시 시작해야 자격 증명을 다시 읽습니다.',
-  switchRestartLater: '나중에 직접 다시 시작',
+  switchRestartTip: 'Kiro IDE를 다시 시작하면 새 계정의 자격 증명을 불러옵니다.',
+  switchRestart: '다시 시작',
   switchRestartIde: 'Kiro IDE 다시 시작',
+  switchRestartCrew: 'Kiro Crew 다시 시작',
 
   // BatchModelsModal
   modelsAlert:

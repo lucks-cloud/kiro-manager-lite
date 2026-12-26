@@ -109,6 +109,14 @@ export const getKeysStore = singleton(() => {
   const activeKey = derive(() =>
     data.value.enabled ? findKey(data.value.activeKeyId) : undefined
   )
+  // 托盘只记录点击时的 ID，在路由完成后从当前明细表解析。
+  const detailRequest = cell<string | null>(null)
+  function requestKeyDetail(id: string): void {
+    detailRequest.value = id
+  }
+  function clearDetailRequest(): void {
+    detailRequest.value = null
+  }
   const effectiveKey = derive(() => {
     const current = status.value
     if (!current?.observedInCurrentSession || !current.lastForwardedKeyId) return undefined
@@ -1115,6 +1123,9 @@ export const getKeysStore = singleton(() => {
     get refreshAborting() { return refreshAborting.value },
     abortRefresh,
     get activeKey() { return activeKey.value },
+    get detailRequest() { return detailRequest.value },
+    requestKeyDetail,
+    clearDetailRequest,
     get effectiveKey() { return effectiveKey.value },
     get count() { return count.value },
     get liveKeys() { return liveKeys.value },

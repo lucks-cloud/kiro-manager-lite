@@ -75,23 +75,26 @@ export function accountOverview(rows: readonly Account[]): Totals {
   return result
 }
 
-/** 首页只需 IDE、CLI 的当前账号。标记不确定时由整表同步核对本机会话。 */
+/** 首页仅加载 IDE、CLI 与 Crew 的使用中账号。 */
 export function initialAccounts(data: AccountStoreData): AccountOverview | AccountStoreData {
   const { accounts, groups = [] } = data
   if (accounts.length < 128 || !Array.isArray(groups)) return data
   const activeRows: Account[] = []
   let ide: Account | undefined
   let cli: Account | undefined
+  let crew: Account | undefined
   for (const row of accounts) {
     if (typeof row?.isActive !== 'boolean' ||
-        (row.isActiveCli !== undefined && typeof row.isActiveCli !== 'boolean')) return data
-    if (!row.isActive && !row.isActiveCli) continue
-    if ((row.isActive && ide) || (row.isActiveCli && cli) || isTrashed(row) ||
+        (row.isActiveCli !== undefined && typeof row.isActiveCli !== 'boolean') ||
+        (row.crewSession !== undefined && typeof row.crewSession !== 'string')) return data
+    if (!row.isActive && !row.isActiveCli && !row.crewSession) continue
+    if ((row.isActive && ide) || (row.isActiveCli && cli) || (row.crewSession && crew) || isTrashed(row) ||
         typeof row.id !== 'string' || !row.id.trim() || !row.subscription ||
         typeof row.credentials?.refreshToken !== 'string' || !row.credentials.refreshToken.trim() ||
         typeof row.credentials.accessToken !== 'string' || !row.credentials.accessToken) return data
     if (row.isActive) ide = row
     if (row.isActiveCli) cli = row
+    if (row.crewSession) crew = row
     activeRows.push(row)
   }
   if ((ide?.id ?? null) !== (data.activeAccountId ?? null)) return data

@@ -21,6 +21,7 @@ export default {
   taskUsageRefresh: 'Bulk usage refresh',
   taskFullRefresh: 'Bulk token & credits refresh',
   restartIdeFailed: 'Failed to restart Kiro IDE',
+  restartCrewFailed: 'Failed to restart Kiro Crew',
 
   // Toolbar refresh button
   refreshingFull: 'Refreshing tokens & credits...',
@@ -114,8 +115,19 @@ export default {
   cliWhoamiNoResult: 'whoami returned no recognizable result',
   cliVerifyFailedHint:
     'The credentials have been written. Run kiro-cli whoami in a terminal to check; if it fails, refresh this account and try again.',
-  cliEffectiveTip: 'A running kiro-cli / KiroCrew picks up the credentials the next time it reads them.',
-
+  crewSyncing: 'Verifying Kiro Crew and syncing your sign-in. The first check may take a moment…',
+  crewPending: 'Signed in to Kiro CLI. Kiro Crew sign-in sync pending',
+  crewWrittenLead: 'Credentials for {account} have been saved to Kiro Crew.',
+  allWrittenLead: 'Credentials for {account} have been saved to Kiro IDE, kiro-cli, and Kiro Crew.',
+  crewSynced: 'Kiro Crew’s local credentials match the selected account ({type}).',
+  crewEffectiveTip: 'Start a new chat to use this account. Kiro Crew usually syncs account details within 30 seconds. You can also restart Kiro Crew to apply the change.',
+  crewLegacy: 'This version of Kiro Crew shares the CLI account. Sign in or out using Kiro CLI.',
+  crewChanged: 'The Kiro Crew sign-in changed. Check the account again and retry.',
+  crewUnavailable: 'No supported Kiro Crew sign-in interface was found. Check the desktop installation or sign in from the account settings in Crew.',
+  crewUnverified: 'Could not verify the Kiro Crew installation. No account was written to Crew. Check the official installation and retry.',
+  crewInvalid: 'The credentials are incomplete or about to expire. Refresh the account credentials and sync again.',
+  crewFailed: 'Could not verify the Kiro Crew sign-in. Check your sign-in in Crew and try again.',
+  cliEffectiveTip: 'Running kiro-cli sessions will use these credentials the next time they read them.',
   // Trash & delete
   movedToTrash: 'Moved {count} account(s) to Trash',
   restoredFromTrash: 'Restored {count} account(s) from Trash',
@@ -173,9 +185,13 @@ export default {
   continue: 'Continue',
   logoutIdeDone: 'Cleared {count} credential file(s)',
   logoutCliTitle: 'Sign {email} out of Kiro CLI',
-  logoutCliContent:
-    'This clears the local kiro-cli credentials (keychain and data.sqlite3). Kiro CLI / KiroCrew will need to sign in again.',
+  logoutCliContent: 'Sign out of Kiro CLI on this device. Crew sessions that rely on CLI sign-in will also sign out. Independent Crew and IDE sign-ins stay active.',
   logoutCliDone: 'Signed out of Kiro CLI',
+  logoutCrewTitle: 'Sign {email} out of Kiro Crew',
+  logoutCrewDone: 'Signed out of Kiro Crew',
+  logoutCrewContent: 'Sign out of the independent Kiro Crew account. Kiro IDE and CLI stay signed in. Crew background tasks may be interrupted. If CLI fallback is enabled, new sessions may use the CLI account.',
+  logoutCrewFailed: 'Could not verify Kiro Crew sign-out. Check again.',
+  crewFallback: 'Signed out of Crew. This configuration now uses the Kiro CLI account.',
 
   // components/accounts/AccountCard.tsx
   cardUpdatedTitle: 'Usage & credits updated at {time}',
@@ -188,8 +204,10 @@ export default {
   cardTokenHours: 'Token {count} h',
   cardLogoutIde: 'Sign out of Kiro IDE',
   cardLoginIde: 'Sign in to Kiro IDE',
-  cardLogoutCli: 'Sign out of Kiro CLI (incl. KiroCrew)',
-  cardLoginCli: 'Sign in to Kiro CLI (incl. KiroCrew)',
+  cardLogoutCli: 'Sign out of Kiro CLI',
+  cardLoginCli: 'Sign in to Kiro CLI',
+  cardLoginCrew: 'Sign in to Kiro Crew',
+  cardLogoutCrew: 'Sign out of Kiro Crew',
   cardLoginAll: 'Sign in to all',
   cardLoginMenu: 'Sign in / Sign out',
   cardRefreshKey: 'Refresh token',

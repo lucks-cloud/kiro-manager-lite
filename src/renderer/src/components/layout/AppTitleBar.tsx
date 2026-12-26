@@ -29,7 +29,7 @@ export default observer(function AppTitleBar() {
     () => keysStore.usageTask.running || Object.values(accountsStore.tasks).some((task) => task.running)
   )
 
-  /** IDE 当前账号只在账户管理页展示，其他页面保持页头干净 */
+  /** 三端登录状态只在账户管理页展示。 */
   const showIdeStatus = useDerived(() => route.name === 'accounts', [route])
   const showApiKeyStatus = useDerived(() => route.name === 'keys', [route])
   function keyLabel(entry: { key: string; note?: string }): string {
@@ -72,13 +72,17 @@ export default observer(function AppTitleBar() {
     const account = accountsStore.activeAccountCli
     return account ? accountLabel(account) : null
   })
+  const activeCrewLabel = useDerived(() => {
+    const account = accountsStore.activeAccountCrew
+    return account ? accountLabel(account) : null
+  })
   const detecting = useCell(false)
 
-  /** 「重新检测」同时刷新 IDE 与 Kiro CLI 两端的使用中账号 */
+  /** 同时刷新 IDE、CLI 和 Crew 的使用中账号。 */
   async function detectActiveAccounts(): Promise<void> {
     detecting.value = true
     try {
-      await Promise.all([accountsStore.syncActiveFromIde(), accountsStore.syncActiveFromCli()])
+      await accountsStore.detectLogins()
     } finally {
       detecting.value = false
     }
@@ -134,6 +138,29 @@ export default observer(function AppTitleBar() {
           ) : (
             <Tag>
               <ExclamationCircleOutlined /> {t('app.cliNoMatch')}
+            </Tag>
+          )}
+          {!accountsStore.crewState ? (
+            <Tag>{t('app.crewDetecting')}</Tag>
+          ) : accountsStore.crewState.mode === 'unverified' || accountsStore.crewState.mode === 'unavailable' ? (
+            <Tag title={t(accountsStore.crewState.mode === 'unverified' ? 'accounts.crewUnverified' : 'accounts.crewUnavailable')}>
+              <ExclamationCircleOutlined /> {t('app.crewDetectionUnavailable')}
+            </Tag>
+          ) : activeCrewLabel.value ? (
+            <Tag
+              color="cyan"
+              title={t('app.viewAccountDetail')}
+              style={{ cursor: 'pointer' }}
+              onClick={() => openActiveDetail(accountsStore.activeAccountCrew)}
+            >
+              <CheckCircleFilled />{' '}
+              {t(accountsStore.crewState?.usesCli ? 'app.crewCliAccount' : 'app.crewAccount', {
+                account: activeCrewLabel.value
+              })}
+            </Tag>
+          ) : (
+            <Tag>
+              <ExclamationCircleOutlined /> {t('app.crewNoMatch')}
             </Tag>
           )}
           <Button size="small" loading={detecting.value} onClick={() => detectActiveAccounts()}>

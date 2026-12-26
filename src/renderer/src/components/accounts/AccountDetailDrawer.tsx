@@ -1,20 +1,18 @@
 import { message, Drawer, Dropdown, Button, Tooltip, Alert, Descriptions, Tag, Space } from 'antd'
-import { type ComponentType as Component } from 'react'
+import { CardIconView } from '@/components/common/cardIcons'
+import { accountLoginMenu } from './accountLoginMenu'
 import { useCell, useDerived } from '@/state/hooks'
 import { observer } from 'mobx-react-lite'
 import { BonusDetails, UsageBar } from '@/components/common/DetailUsage'
 import './AccountDetailDrawer.css'
 import {
-  CodeOutlined,
   CopyOutlined,
   DownOutlined,
   UploadOutlined,
   EyeInvisibleOutlined,
   EyeOutlined,
   GlobalOutlined,
-  LoginOutlined,
-  LogoutOutlined,
-  ThunderboltOutlined
+  LoginOutlined
 } from '@ant-design/icons'
 import ExportAccountsModal from '@/components/accounts/ExportAccountsModal'
 import { locale, t } from '@/i18n'
@@ -39,16 +37,6 @@ import { notifyResult } from '@/utils/notify'
 import { errorMessage } from '@shared/errors'
 import { regionLabel } from '@shared/regions'
 import type { Account } from '@shared/types'
-// 登录按钮组
-interface LoginButton {
-  action: AccountLoginAction
-  label: string
-  icon: Component
-  primary?: boolean
-  danger?: boolean
-}
-
-/** 规则与账号卡片的「登录 / 退出」下拉一致；状态直接读 store 里的最新账号，登录 / 退出后立即跟着变 */
 
 type Props = {
   account: Account | null
@@ -226,54 +214,19 @@ export default observer(function AccountDetailDrawer(props: Props) {
     }
   }
 
-  const loginButtons = useDerived<LoginButton[]>(() => {
-    const a = account.value
-    if (!a) return []
-    const buttons: LoginButton[] = [
-      a.isActive
-        ? {
-            action: 'logout',
-            label: t('accountForms.detailLogoutIde'),
-            icon: LogoutOutlined,
-            danger: true
-          }
-        : {
-            action: 'switch',
-            label: t('accountForms.detailLoginIde'),
-            icon: LoginOutlined,
-            primary: true
-          },
-      a.isActiveCli
-        ? {
-            action: 'logout-cli',
-            label: t('accountForms.detailLogoutCli'),
-            icon: CodeOutlined,
-            danger: true
-          }
-        : {
-            action: 'cli-login',
-            label: t('accountForms.detailLoginCli'),
-            icon: CodeOutlined,
-            primary: true
-          }
-    ]
-    if (!a.isActive && !a.isActiveCli) {
-      buttons.push({
-        action: 'login-all',
-        label: t('accountForms.detailLoginAll'),
-        icon: ThunderboltOutlined,
-        primary: true
-      })
-    }
-    return buttons
+  const ownsCrew = useDerived(() => !!account.value?.crewSession && accountsStore.crewState?.accountId === account.value.id, [props.account])
+  const loginButtons = useDerived(() => {
+    const row = account.value
+    return row ? accountLoginMenu(row.isActive, !!row.isActiveCli, ownsCrew.value, accountsStore.crewState?.mode === 'shared') : []
   }, [props.account])
   function onLoginMenu({ key }: { key: string | number }): void {
-    if (account.value) props.onLogin(String(key) as AccountLoginAction, account.value)
+    const action = loginButtons.value.find(item => !item.hidden && item.key === key)
+    if (account.value && action) props.onLogin(action.key, account.value)
   }
 
-  /** 任一登录动作进行中时，「快捷登录」转圈并禁用，避免两端同时写 */
+  /** 登录或退出时禁止重复提交。 */
   const loginBusy = useDerived(
-    () => ['switch', 'cli-login', 'login-all', 'logout', 'logout-cli'].includes(props.busyAction ?? ''),
+    () => loginButtons.value.some(item => item.key === props.busyAction),
     [props.busyAction]
   )
   const currentAccount = account.value
@@ -293,10 +246,11 @@ export default observer(function AccountDetailDrawer(props: Props) {
               disabled={loginBusy.value}
               menu={{
                 onClick: onLoginMenu,
-                items: loginButtons.value.map((item) => ({
-                  key: item.action,
+                items: loginButtons.value.filter(item => !item.hidden).map((item) => ({
+                  key: item.key,
+                  title: item.title,
                   danger: item.danger,
-                  icon: <item.icon />,
+                  icon: <CardIconView icon={item.icon} />,
                   label: item.label
                 }))
               }}
@@ -357,9 +311,14 @@ export default observer(function AccountDetailDrawer(props: Props) {
             style={{ marginBottom: '18px' }}
           >
             <Descriptions.Item label={t('common.status')}>
-              <Tag color={STATUS_META[currentAccount.status].color}>{STATUS_META[currentAccount.status].text}</Tag>
-              {currentAccount.isActive ? <Tag color="green">{t('accountForms.detailIdeInUse')}</Tag> : null}
-              {currentAccount.isActiveCli ? <Tag color="blue">{t('accountForms.detailCliInUse')}</Tag> : null}
+              <Space size={6} align="center" wrap>
+                <Tag color={STATUS_META[currentAccount.status].color}>{STATUS_META[currentAccount.status].text}</Tag>
+                {currentAccount.isActive ? <Tag color="green">{t('accountForms.detailIdeInUse')}</Tag> : null}
+                {currentAccount.isActiveCli ? <Tag color="blue">{t('accountForms.detailCliInUse')}</Tag> : null}
+                {ownsCrew.value || (currentAccount.isActiveCli && accountsStore.crewState?.usesCli) ? (
+                  <Tag color="cyan">{t(ownsCrew.value ? 'app.crewInUse' : 'app.crewViaCli')}</Tag>
+                ) : null}
+              </Space>
             </Descriptions.Item>
             <Descriptions.Item label={t('accountForms.signInMethod')}>
               <Space size={6} align="center" wrap>

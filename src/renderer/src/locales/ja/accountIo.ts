@@ -90,10 +90,9 @@ export default {
   // KiroToolsCheckModal / utils/kiroToolsCheck
   shellTerminal: 'ターミナル',
   cliWinNote: '公式サイトのトップページにある curl … | bash は macOS / Linux 用です。Windows では上のコマンドを使ってください。',
-  crewWinNote: '公式サイトのダウンロードページから Kiro Crew の Windows 用インストーラーをダウンロードしてインストールしてください。',
-  detectFailed: 'kiro-cli のインストール状況を確認できませんでした',
-  titleLoginAll: 'すべてにログイン（Kiro IDE + Kiro CLI）',
-  titleLoginCli: 'Kiro CLI にログイン（KiroCrew を含む）',
+  detectFailed: '選択したアプリのインストール状況を確認できませんでした。',
+  titleLoginAll: 'すべてにログイン（Kiro IDE + Kiro CLI + Crew）',
+  titleLoginCli: 'Kiro CLI にログイン',
   cliLoginFailed: 'Kiro CLI へのログインに失敗しました',
   initNote:
     '案内に従ってブラウザで任意のアカウントにログインしてください。ログインしたら戻って「再確認」をクリックし、使うアカウントを書き込みます。',
@@ -101,19 +100,19 @@ export default {
   guideInstallCliAfter: 'インストールしたら戻って「再確認」をクリックしてください。',
   guideInitCli: 'kiro-cli を初期化',
   guideInstallCrew: 'Kiro Crew をインストール（任意）',
+  crewRequired: 'Kiro Crew デスクトップ版が必要です',
+  crewDesktopNote: '公式サイトから Kiro Crew デスクトップ版をインストールして再検出してください。',
   commandCopied: 'コマンドをコピーしました',
   openDirFailed: 'フォルダを開けませんでした',
   loggingInAll: 'Kiro IDE にログインし、kiro-cli の認証情報を書き込んでいます…',
   loggingInCli: 'Token を更新し、kiro-cli の認証情報を書き込んでいます…',
-  detecting: 'このコンピューターに kiro-cli と Kiro Crew がインストールされているか確認しています…',
+  detecting: '必要なアプリを確認しています…',
   detectFailedTitle: 'インストールの確認に失敗しました',
   skipDetectContinue: '確認をスキップしてログインを続ける',
-  tipCliMissing:
-    'Kiro CLI にログインするには、先にこのコンピューターに kiro-cli をインストールする必要があります。KiroCrew も kiro-cli 経由でログインします。',
+  tipCliMissing: 'この端末に kiro-cli をインストールしてください。',
   tipNeedsInit:
     'kiro-cli はインストール済みですが、まだ一度も実行されていないため、このコンピューターに認証情報ストアがありません。下の方法で一度ログインして初期化してください。',
-  tipReady:
-    'kiro-cli はインストール済みで、すぐにログインできます。Kiro Crew は任意で、インストールすると同じログインアカウントを自動で使います。',
+  tipReady: 'Kiro Crew デスクトップ版が見つかりません。先に Kiro IDE と CLI にログインできます。',
   statusNotInstalled: '未インストール',
   statusNotInitialized: '未初期化',
   statusInstalled: 'インストール済み',
@@ -124,8 +123,7 @@ export default {
   openWebsite: '公式サイトを開く',
   recheckInstalled: 'インストールしたので再確認',
   recheckInitialized: '初期化したので再確認',
-  continueLoginAll: 'すべてへのログインを続ける',
-  continueLoginCli: 'Kiro CLI へのログインを続ける',
+  continueLoginAll: 'IDE と CLI のみログイン',
 
   // BatchCreateApiKeyModal
   batchApiKeyTitle: 'API Key を一括生成',

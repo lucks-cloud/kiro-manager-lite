@@ -1,15 +1,14 @@
 // 管理工具检测、平台安装方式与本次运行的 Crew 提示状态。
-import { t } from '@/i18n'
-import type { KiroToolsInstallInfo } from '@shared/types'
+import { t, type MessageKey } from '@/i18n'
+import type { KiroLoginMode, KiroToolsInstallInfo } from '@shared/types'
 
 const DOWNLOADS_URL = 'https://kiro.dev/downloads/'
-const CREW_DOCS_URL = 'https://kiro.dev/docs/crew/installation/'
 
 export interface InstallGuide {
   /** 在哪个终端里跑 */
   shell: string
   command?: string
-  /** 补充说明；没有一行命令时（Windows 上的 Crew 桌面版）就是唯一的说明 */
+  /** 桌面版安装步骤或命令的补充说明。 */
   note?: string
   url: string
 }
@@ -32,11 +31,8 @@ export function kiroCliGuide(platform: string): InstallGuide {
 }
 
 /** Kiro Crew 安装方法，出自 KiroCrew 安装文档 */
-export function crewGuide(platform: string): InstallGuide {
-  if (platform === 'win32') {
-    return { shell: '', note: t('accountIo.crewWinNote'), url: DOWNLOADS_URL }
-  }
-  return { shell: t('accountIo.shellTerminal'), command: 'curl -fsSL https://download.crew.kiro.dev/cli.sh | sh', url: CREW_DOCS_URL }
+export function crewGuide(): InstallGuide {
+  return { shell: '', note: t('accountIo.crewDesktopNote'), url: DOWNLOADS_URL }
 }
 
 /** 登录结束后在弹窗里展示的结果，排版与切号结果弹窗（SwitchResultModal）一致 */
@@ -44,7 +40,7 @@ export interface CliLoginOutcome {
   status: 'success' | 'warning' | 'error'
   title: string
   /** 标题下的一句话，账号名加粗 */
-  lead?: { before: string; strong: string; after: string }
+  lead?: MessageKey
   /** 色块提示条 */
   alert?: { type: 'success' | 'warning' | 'error'; message: string; description?: string }
   /** 明细里的文件路径（凭证库、原凭证备份），可复制或打开所在目录 */
@@ -60,17 +56,14 @@ export function skipCrewPrompt(): void {
   crewSkipped = true
 }
 
-/**
- * 检测结果是否可以直接放行登录：kiro-cli 已装且凭证库已初始化，
- * Crew 已装或本次已选过不装也继续。
- */
-export function toolsReady(info: KiroToolsInstallInfo): boolean {
-  return info.kiroCli.installed && info.kiroCli.dbExists && (info.crew.installed || crewSkipped)
+export function toolsReady(info: KiroToolsInstallInfo, mode: KiroLoginMode): boolean {
+  if (mode === 'crew') return info.crew.installed
+  return info.kiroCli.installed && info.kiroCli.dbExists && (mode === 'cli' || info.crew.installed || crewSkipped)
 }
 
 /** 调主进程检测；失败时抛出错误原文，由弹窗显示失败态 */
-export async function detectKiroTools(fresh: boolean): Promise<KiroToolsInstallInfo> {
-  const res = await window.api.getKiroToolsInstall(fresh)
+export async function detectKiroTools(fresh: boolean, mode: KiroLoginMode): Promise<KiroToolsInstallInfo> {
+  const res = await window.api.getKiroToolsInstall(fresh, mode)
   if (!res.success || !res.data) throw new Error(res.error || t('accountIo.detectFailed'))
   return res.data
 }

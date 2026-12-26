@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.0.58-6c5ce7" alt="version">
+  <img src="https://img.shields.io/badge/version-1.0.59-6c5ce7" alt="version">
   <img src="https://img.shields.io/badge/updated-2026--12--22-2f9e44" alt="updated">
   <img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="license">
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey" alt="platform">
@@ -40,7 +40,7 @@
 
 - A greeting based on the time of day, with total credentials, accounts, API Keys and normal / error counts at a glance (the normal and error counts combine accounts and API Keys)
 - Account quota and API Key quota stats side by side: total quota, used, available quota, usage rate and overall progress. When a plan downgrade leaves usage above the quota, a separate notice appears and the available quota counts as 0
-- The "In use" row has three cards: the Kiro IDE account, the Kiro CLI / Crew account, and the API Key the local gateway is using. They share the style of the compact list cards, and clicking one opens its details drawer. One click checks the sign-in state of both IDE and CLI again
+- The “In use” section has four cards for Kiro IDE, Kiro CLI, Kiro Crew, and the Kiro API Key gateway. The cards wrap to fit the window. Open a card for details or run detection again to refresh sign-in and gateway status.
 
 ### 🔐 Multi-account management
 
@@ -55,8 +55,10 @@
 
 **Switching and keeping accounts alive**
 
-- Write an account's credentials into Kiro IDE in one click to switch the signed-in identity, optionally restarting the IDE after the switch
-- Sign in to Kiro CLI (including Kiro Crew) in one click, or use "Sign in to all" to write to both the IDE and the CLI. Before signing in, the app checks whether kiro-cli / Kiro Crew is installed and, if not, shows the install command for your platform. Works on both macOS and Windows, and cards are marked "In use by IDE" and "In use by CLI" separately
+- Write the selected account’s credentials to Kiro IDE in one click.
+- Use the quick sign-in menu on an account card or in its details drawer to sign in to or out of Kiro IDE, Kiro CLI, or Kiro Crew independently. “Sign in to all” uses the selected account for all three.
+- After signing in to Kiro IDE or Kiro Crew, choose “Restart” to restart that app. “Close” only dismisses the dialog. After “Sign in to all”, choose IDE or Crew from the “Restart” menu.
+- Crew desktop versions with independent sign-in work without a CLI login. Signing in to Crew or all three apps switches the Crew account immediately and affects background tasks. Start a new chat after switching. Versions that require a shared CLI session are labeled. Signing out of the CLI also affects those sessions.
 - Before switching, each `profileArn` candidate is tested for real before anything is written to disk. A wrong value in this field is the main cause of the IDE's "Invalid token" error
 - Bulk refresh of tokens / usage and credits, with scheduled auto refresh. "IDE early renewal" renews the token of the IDE's current account when about 15 minutes are left and writes it to disk, so it never collides with the IDE's own refresh and gets you signed out
 - Health checks with a real streaming chat: watch the output live and stop at any time. Only a real chat on the runtime side exposes banned accounts. The response area has "View full response", which lists every request sent to Kiro along with its raw response (for successes, failures and stops alike)
@@ -202,7 +204,9 @@ See how 12 clients work after setup in **[One-click setup screenshots](proxy-cli
 
 ### 🖥️ Desktop experience
 
-- Stays in the system tray, where you can view the current account, refresh, switch accounts, copy the email and show the window; the close button can minimize to the tray, quit, or ask every time
+- Click the tray icon to see signed-in IDE, CLI and Crew accounts and a shortened version of the active gateway key (such as `ksk_ab12…9xyz`). Select a row to open the account or key details
+- The tray panel shows total, used and available quota and usage percentage separately for accounts and API Keys. It has six shortcuts and follows the app’s theme, language and masking settings for email addresses and API Keys
+- Right-click to refresh, switch accounts, copy the email address or quit. Closing the window can minimize to the tray, quit or ask each time
 - Localized macOS menu bar, custom protocols `kiro-manager-lite://` / `kml://`, and single-instance activation
 - Details, charts and dialogs on the management pages mount in real time as you use them, and switching pages no longer waits for exit animations, so there are fewer blank screens with large data sets
 - In-app updates: when a new version is found, the installer for your platform downloads inside the app, with progress and cancel at any time, and its SHA-256 is verified once done (with the GitHub and local values shown side by side). With "Install and restart", the app quits normally first, and then an install helper opens the system installer (macOS pkg) or the setup wizard (Windows), or replaces the AppImage (Linux)
@@ -214,14 +218,14 @@ See how 12 clients work after setup in **[One-click setup screenshots](proxy-cli
 
 <p align="center">
   <a href="https://github.com/lucks-cloud/kiro-manager-lite/releases/latest">
-    <img src="https://img.shields.io/badge/⬇%20Download%20latest-v1.0.58-6c5ce7?style=for-the-badge" alt="Download latest">
+    <img src="https://img.shields.io/badge/⬇%20Download%20latest-v1.0.59-6c5ce7?style=for-the-badge" alt="Download latest">
   </a>
   <a href="https://github.com/lucks-cloud/kiro-manager-lite/releases">
     <img src="https://img.shields.io/badge/All%20versions-Releases-24292f?style=for-the-badge&logo=github" alt="All versions">
   </a>
 </p>
 
-**Latest version: v1.0.58** (2026-12-22) · See [CHANGELOG.md](../../CHANGELOG.md) (Chinese) for what changed
+**Latest version: v1.0.59** (2026-12-26) · See [CHANGELOG.md](../../CHANGELOG.md) (Chinese) for what changed
 
 ### Choose the right installer
 
@@ -229,10 +233,10 @@ See how 12 clients work after setup in **[One-click setup screenshots](proxy-cli
 
 | Platform | File | For | Quick download |
 | --- | --- | --- | --- |
-| macOS (Apple Silicon) | `*-mac-arm64.pkg` (recommended) or `*-mac-arm64.dmg` | Apple M-series chips | [.pkg installer (recommended)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-mac-arm64.pkg) · [.dmg image](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-mac-arm64.dmg) |
-| macOS (Intel) | `*-mac-x64.pkg` (recommended) or `*-mac-x64.dmg` | Intel chips | [.pkg installer (recommended)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-mac-x64.pkg) · [.dmg image](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-mac-x64.dmg) |
-| Windows | `*-win-x64-setup.exe` | 64-bit Windows | [.exe installer](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-win-x64-setup.exe) |
-| Linux | `*-linux-x86_64.AppImage` | 64-bit x86 Linux | [.AppImage](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-linux-x86_64.AppImage) |
+| macOS (Apple Silicon) | `*-mac-arm64.pkg` (recommended) or `*-mac-arm64.dmg` | Apple M-series chips | [.pkg installer (recommended)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-mac-arm64.pkg) · [.dmg image](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-mac-arm64.dmg) |
+| macOS (Intel) | `*-mac-x64.pkg` (recommended) or `*-mac-x64.dmg` | Intel chips | [.pkg installer (recommended)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-mac-x64.pkg) · [.dmg image](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-mac-x64.dmg) |
+| Windows | `*-win-x64-setup.exe` | 64-bit Windows | [.exe installer](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-win-x64-setup.exe) |
+| Linux | `*-linux-x86_64.AppImage` | 64-bit x86 Linux | [.AppImage](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-linux-x86_64.AppImage) |
 
 Not sure which chip your Mac has? Open **Apple menu → About This Mac** and check the "Chip" field.
 
@@ -453,9 +457,11 @@ src/
     kiroApiKey.ts        Per-account API Key requests and listing (control plane)
     kiroSubscription.ts  Subscriptions: available tiers and Stripe billing / checkout links (portal CSRF double-submit)
     kiroAuth.ts          IDE credential file read/write and profileArn decisions
-    kiroCliAuth.ts       Kiro CLI / Kiro Crew credential store writes, whoami checks and sign-out
+    kiroCliAuth.ts       Kiro CLI credential store writes, whoami checks and sign-out
+    kiroCrewAuth.ts      Crew runtime verification, sign-in, account switching and sign-out
+    kiroCrewBridge.py    Account sync and verification through Crew’s bundled sign-in library
     kiroCliEnv.ts        Writes an API Key as the KIRO_API_KEY env variable that Kiro CLI recognizes
-    kiroToolsInstall.ts  Checks whether kiro-cli and Kiro Crew are installed before CLI sign-in
+    kiroToolsInstall.ts  Checks installation of the selected CLI or Crew desktop app
     kiroChat.ts          Health check: model list and streaming chat
     kiroEndpoints.ts     Single definition of endpoints, region mapping and client UA (the version comes from settings; the server gates access by version)
     kiroMachineId.ts     Machine ID read, reset, backup and restore
@@ -545,7 +551,7 @@ src/
 
 ## 🔖 Changelog
 
-See [CHANGELOG.md](../../CHANGELOG.md) (Chinese) for the changes in each version. The current version is v1.0.58, last updated on 2026-12-22.
+See [CHANGELOG.md](../../CHANGELOG.md) (Chinese) for the changes in each version. The current version is v1.0.59, last updated on 2026-12-26.
 
 ---
 

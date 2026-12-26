@@ -11,6 +11,9 @@ import {
   SyncOutlined
 } from '@ant-design/icons'
 import PathMenu from '@/components/common/PathMenu'
+import { useLoginRestart } from './useLoginRestart'
+import I18nT from '@/i18n/I18nT'
+import { IDP_META } from '@/utils/format'
 import { copyText } from '@/utils/ui'
 import {
   crewGuide,
@@ -22,8 +25,9 @@ import {
   type InstallGuide
 } from '@/utils/kiroToolsCheck'
 import { errorMessage } from '@shared/errors'
+import { getAccountsStore } from '@/stores/accounts'
 import { t } from '@/i18n'
-import type { KiroToolsInstallInfo } from '@shared/types'
+import type { IdpType, IpcResult, KiroCrewSyncResult, KiroLoginMode, KiroToolsInstallInfo } from '@shared/types'
 interface GuideBlock {
   title: string
   guide: InstallGuide
@@ -31,11 +35,11 @@ interface GuideBlock {
   after?: string
 }
 
-/** 只列还没就绪的那几项的处理方法 */
-
 type Props = {
-  /** cli：只登录 Kiro CLI；all：先登录 Kiro IDE 再登录 Kiro CLI */
-  mode: 'cli' | 'all'
+  mode: KiroLoginMode
+  accountId: string
+  idp: IdpType
+  accountLabel: string
 
   /** 真正的登录动作；校验通过后在弹窗里执行，返回要展示的结果 */
   run: () => Promise<CliLoginOutcome>
@@ -43,9 +47,30 @@ type Props = {
   onClose: () => void
 }
 
+const crewMessages = {
+  synced: 'accounts.crewSynced',
+  legacy: 'accounts.crewLegacy',
+  changed: 'accounts.crewChanged',
+  unavailable: 'accounts.crewUnavailable',
+  unverified: 'accounts.crewUnverified',
+  invalid: 'accounts.crewInvalid',
+  failed: 'accounts.crewFailed'
+} as const
+
+function fileRow(label: string, path: string, reveal: () => Promise<IpcResult<void>>) {
+  async function onReveal(): Promise<void> {
+    const res = await reveal()
+    if (!res.success) message.error(res.error || t('accountIo.openDirFailed'))
+  }
+  return { key: path, label, children: <PathMenu path={path} onReveal={onReveal} /> }
+}
+
 export default observer(function KiroToolsCheckModal(props: Props) {
+  const crewOnly = props.mode === 'crew'
+  const withCrew = props.mode !== 'cli'
   const title = useDerived(
-    () => (props.mode === 'all' ? t('accountIo.titleLoginAll') : t('accountIo.titleLoginCli')),
+    () => props.mode === 'crew' ? t('accounts.cardLoginCrew')
+      : props.mode === 'all' ? t('accountIo.titleLoginAll') : t('accountIo.titleLoginCli'),
     [props.mode]
   )
   const loading = useCell(true)
@@ -54,17 +79,38 @@ export default observer(function KiroToolsCheckModal(props: Props) {
 
   /** 正在登录 / 登录结果 */
   const loggingIn = useCell(false)
+  const syncing = useCell(false)
   const outcome = useCell<CliLoginOutcome | null>(null)
+  const crew = useCell<KiroCrewSyncResult | null>(null)
 
   /**
    * 弹窗已关闭。检测中用户就点了关闭时，检测结束后不能再自动开始登录：
    * 关掉弹窗就是不登录了，而且结果已经没处显示。
    */
   const disposed = useRef(false)
+  async function syncCrew(): Promise<void> {
+    if (syncing.value || disposed.current) return
+    syncing.value = true
+    try {
+      crew.value = await getAccountsStore().syncToCrew(props.accountId)
+    } catch {
+      crew.value = { status: 'failed' }
+    } finally {
+      syncing.value = false
+    }
+  }
   async function startLogin(): Promise<void> {
+    if (loggingIn.value || syncing.value || disposed.current || outcome.value || crew.value) return
     loggingIn.value = true
     try {
+      if (props.mode === 'crew') {
+        await syncCrew()
+        return
+      }
       outcome.value = await props.run()
+      if (props.mode === 'all' && outcome.value.status === 'success' && info.value?.crew.installed !== false) {
+        await syncCrew()
+      }
     } catch (e) {
       outcome.value = {
         status: 'error',
@@ -83,10 +129,10 @@ export default observer(function KiroToolsCheckModal(props: Props) {
     loading.value = true
     error.value = ''
     try {
-      const result = await detectKiroTools(fresh)
+      const result = await detectKiroTools(fresh, props.mode)
       if (disposed.current) return
       info.value = result
-      if (toolsReady(result)) void startLogin()
+      if (toolsReady(result, props.mode)) void startLogin()
     } catch (e) {
       error.value = errorMessage(e)
     } finally {
@@ -102,7 +148,7 @@ export default observer(function KiroToolsCheckModal(props: Props) {
     }
   }, [])
 
-  /** kiro-cli 装了，但从没运行过：还没有凭证库，写不进去 */
+  /** CLI 首次使用前需要初始化凭证库。 */
   const needsInit = useDerived(() => !!info.value?.kiroCli.installed && !info.value.kiroCli.dbExists)
 
   /**
@@ -126,26 +172,26 @@ export default observer(function KiroToolsCheckModal(props: Props) {
     const current = info.value
     if (!current) return []
     const blocks: GuideBlock[] = []
-    if (!current.kiroCli.installed) {
+    if (!crewOnly && !current.kiroCli.installed) {
       blocks.push({
         title: t('accountIo.guideInstallCli'),
         guide: kiroCliGuide(current.platform),
         after: t('accountIo.guideInstallCliAfter')
       })
-    } else if (!current.kiroCli.dbExists) {
+    } else if (!crewOnly && !current.kiroCli.dbExists) {
       blocks.push({
         title: t('accountIo.guideInitCli'),
         guide: initGuide(current)
       })
     }
-    if (!current.crew.installed) {
+    if (withCrew && !current.crew.installed) {
       blocks.push({
-        title: t('accountIo.guideInstallCrew'),
-        guide: crewGuide(current.platform)
+        title: t(crewOnly ? 'accountIo.crewRequired' : 'accountIo.guideInstallCrew'),
+        guide: crewGuide()
       })
     }
     return blocks
-  })
+  }, [crewOnly, withCrew])
   function continueWithoutCrew(): void {
     skipCrewPrompt()
     void startLogin()
@@ -154,34 +200,50 @@ export default observer(function KiroToolsCheckModal(props: Props) {
     if (guide.command) copyText(guide.command, t('accountIo.commandCopied'))
   }
 
-  /** 「打开所在目录」：主进程只放行 kiro-cli 自己目录下的文件 */
-  async function reveal(file: string): Promise<void> {
-    const res = await window.api.revealKiroCliFile(file)
-    if (!res.success) message.error(res.error || t('accountIo.openDirFailed'))
-  }
   function openGuide(guide: InstallGuide): void {
     void window.api.openExternal(guide.url)
+  }
+  const busy = loggingIn.value || syncing.value
+  const crewResult = crew.value
+  const synced = crewResult?.status === 'synced'
+  const { restarting, actions } = useLoginRestart(synced ? (crewOnly ? 'crew' : 'all') : null, props.onClose)
+  const closable = !busy && !restarting
+  const crewOk = synced || (!crewOnly && crewResult?.status === 'legacy')
+  const retry = crewResult?.status === 'changed' || crewResult?.status === 'failed' ||
+    crewResult?.status === 'unverified' || crewResult?.status === 'unavailable'
+  const result: CliLoginOutcome | null = busy ? null : outcome.value ?? (crewResult ? {
+    status: crewOk ? 'success' : 'warning', title: crewOk ? t('accounts.loginSucceeded') : title.value, paths: []
+  } : null)
+  const partial = outcome.value && crewResult && !crewOk
+  const lead = synced ? (crewOnly ? 'accounts.crewWrittenLead' : 'accounts.allWrittenLead') : result?.lead
+  const crewPath = synced ? crewResult.credentialPath : undefined
+  const files = result?.paths.map(({ label, path }) =>
+    fileRow(crewPath ? `CLI ${label}` : label, path, () => window.api.revealKiroCliFile(path))
+  ) ?? []
+  if (crewPath) {
+    const label = t('accounts.cliCredentialStore')
+    files.push(fileRow(crewOnly ? label : `Crew ${label}`, crewPath, window.api.revealKiroCrewStore))
   }
   return (
     <Modal
       className="kiro-tools-check-modal"
       open
       centered
-      width={outcome.value ? '760px' : '600px'}
+      width={result ? '760px' : '600px'}
       footer={null}
-      closable={!loggingIn.value}
-      keyboard={!loggingIn.value}
+      closable={closable}
+      keyboard={closable}
       title={
-        outcome.value ? (
+        result ? (
           <span className="modal-title">
-            {outcome.value.status === 'success' ? (
+            {result.status === 'success' && !partial ? (
               <CheckCircleFilled style={{ color: '#52c41a' }} />
-            ) : outcome.value.status === 'warning' ? (
+            ) : result.status === 'warning' || partial ? (
               <ExclamationCircleFilled style={{ color: '#faad14' }} />
             ) : (
               <CloseCircleFilled style={{ color: '#ff4d4f' }} />
             )}{' '}
-            {outcome.value.title}
+            {partial ? t('accounts.crewPending') : result.title}
           </span>
         ) : (
           <span className="modal-title">
@@ -189,62 +251,57 @@ export default observer(function KiroToolsCheckModal(props: Props) {
           </span>
         )
       }
-      mask={{ closable: !loggingIn.value }}
-      onCancel={() => {
-        props.onClose()
-      }}
+      mask={{ closable }}
+      onCancel={props.onClose}
     >
-      {outcome.value ? (
+      {result ? (
         <div className="result">
-          {outcome.value.lead ? (
-            <p className="lead">
-              {outcome.value.lead.before}
-              <strong>{outcome.value.lead.strong}</strong>
-              {outcome.value.lead.after}
-            </p>
+          {lead ? (
+            <I18nT tag="p" className="lead" keypath={lead} components={{ account: <strong>{props.accountLabel}</strong> }} />
           ) : null}
-          {outcome.value.alert ? (
+          {result.alert ? (
             <Alert
-              type={outcome.value.alert.type}
+              type={result.alert.type}
               showIcon
-              title={outcome.value.alert.message}
-              description={outcome.value.alert.description}
+              title={result.alert.message}
+              description={result.alert.description}
               className="result-alert"
             />
           ) : null}
-          {outcome.value.paths.length ? (
-            <Descriptions column={1} size="small" className="detail">
-              {outcome.value.paths.map((item) => (
-                <Descriptions.Item key={item.label} label={item.label}>
-                  <PathMenu
-                    path={item.path}
-                    onReveal={() => {
-                      reveal(item.path)
-                    }}
-                  />
-                </Descriptions.Item>
-              ))}
-            </Descriptions>
+          {crewResult ? (
+            <Alert
+              type={crewOk ? 'success' : 'warning'}
+              showIcon
+              title={synced ? t(crewMessages.synced, { type: IDP_META[props.idp].text }) : t(crewMessages[crewResult.status])}
+              className="result-alert"
+            />
           ) : null}
-          {outcome.value.tip ? <p className="muted result-tip">{outcome.value.tip}</p> : null}
-          <Space style={{ width: '100%', justifyContent: 'flex-end' }}>
-            <Button
-              type="primary"
-              onClick={() => {
-                props.onClose()
-              }}
-            >
-              {t('common.done')}
-            </Button>
-          </Space>
+          {files.length ? <Descriptions column={1} size="small" className="detail" items={files} /> : null}
+          {result.tip || synced ? (
+            <p className="muted result-tip">
+              {result.tip}
+              {result.tip && synced ? <br /> : null}
+              {synced ? t('accounts.crewEffectiveTip') : null}
+            </p>
+          ) : null}
+          {actions ?? (
+            <Space style={{ width: '100%', justifyContent: 'flex-end' }}>
+              <Button type={retry ? 'default' : 'primary'} onClick={props.onClose}>
+                {t('common.done')}
+              </Button>
+              {retry ? (
+                <Button type="primary" onClick={() => void syncCrew()}>{t('common.retry')}</Button>
+              ) : null}
+            </Space>
+          )}
         </div>
       ) : (
         <div className="modal-body">
-          {loading.value || loggingIn.value ? (
+          {loading.value || busy ? (
             <div className="stage">
               <Spin size="large" />
               <span className="stage-text muted">
-                {loggingIn.value
+                {syncing.value ? t('accounts.crewSyncing') : loggingIn.value
                   ? props.mode === 'all'
                     ? t('accountIo.loggingInAll')
                     : t('accountIo.loggingInCli')
@@ -275,40 +332,44 @@ export default observer(function KiroToolsCheckModal(props: Props) {
             </div>
           ) : info.value ? (
             <>
-              <p className="tip">
-                {!info.value.kiroCli.installed
-                  ? t('accountIo.tipCliMissing')
-                  : needsInit.value
-                    ? t('accountIo.tipNeedsInit')
-                    : t('accountIo.tipReady')}
-              </p>
-              <div className="status-list">
-                <div className="status-row">
-                  <Tag
-                    color={!info.value.kiroCli.installed ? 'error' : needsInit.value ? 'warning' : 'success'}
-                    variant="filled"
-                  >
-                    {!info.value.kiroCli.installed
-                      ? t('accountIo.statusNotInstalled')
-                      : needsInit.value
-                        ? t('accountIo.statusNotInitialized')
-                        : t('accountIo.statusInstalled')}
-                  </Tag>
-                  <span className="status-name">{t('accountIo.cliRequired')}</span>
-                  {info.value.kiroCli.path ? (
-                    <span className="status-path muted">{info.value.kiroCli.path}</span>
-                  ) : null}
+              {!crewOnly && (
+                <p className="tip">
+                  {!info.value.kiroCli.installed
+                    ? t('accountIo.tipCliMissing')
+                    : needsInit.value ? t('accountIo.tipNeedsInit') : t('accountIo.tipReady')}
+                </p>
+              )}
+              {!crewOnly && (
+                <div className="status-list">
+                  <div className="status-row">
+                    <Tag
+                      color={!info.value.kiroCli.installed ? 'error' : needsInit.value ? 'warning' : 'success'}
+                      variant="filled"
+                    >
+                      {!info.value.kiroCli.installed
+                        ? t('accountIo.statusNotInstalled')
+                        : needsInit.value
+                          ? t('accountIo.statusNotInitialized')
+                          : t('accountIo.statusInstalled')}
+                    </Tag>
+                    <span className="status-name">{t('accountIo.cliRequired')}</span>
+                    {info.value.kiroCli.path ? (
+                      <span className="status-path muted">{info.value.kiroCli.path}</span>
+                    ) : null}
+                  </div>
+                  {withCrew && (
+                    <div className="status-row">
+                      <Tag color={info.value.crew.installed ? 'success' : 'default'} variant="filled">
+                        {info.value.crew.installed
+                          ? t('accountIo.statusInstalled')
+                          : t('accountIo.statusNotInstalled')}
+                      </Tag>
+                      <span className="status-name">{t('accountIo.crewOptional')}</span>
+                      {info.value.crew.path ? <span className="status-path muted">{info.value.crew.path}</span> : null}
+                    </div>
+                  )}
                 </div>
-                <div className="status-row">
-                  <Tag color={info.value.crew.installed ? 'success' : 'default'} variant="filled">
-                    {info.value.crew.installed
-                      ? t('accountIo.statusInstalled')
-                      : t('accountIo.statusNotInstalled')}
-                  </Tag>
-                  <span className="status-name">{t('accountIo.crewOptional')}</span>
-                  {info.value.crew.path ? <span className="status-path muted">{info.value.crew.path}</span> : null}
-                </div>
-              </div>
+              )}
               {guides.value.map((block) => (
                 <div key={block.title} className="guide">
                   <div className="guide-title">{block.title}</div>
@@ -357,7 +418,7 @@ export default observer(function KiroToolsCheckModal(props: Props) {
                   >
                     {info.value.kiroCli.installed && !needsInit.value ? t('common.cancel') : t('common.close')}
                   </Button>
-                  {!info.value.kiroCli.installed ? (
+                  {crewOnly || !info.value.kiroCli.installed ? (
                     <Button
                       type="primary"
                       icon={<SyncOutlined />}
@@ -379,7 +440,7 @@ export default observer(function KiroToolsCheckModal(props: Props) {
                     </Button>
                   ) : (
                     <Button type="primary" onClick={() => continueWithoutCrew()}>
-                      {props.mode === 'all' ? t('accountIo.continueLoginAll') : t('accountIo.continueLoginCli')}
+                      {t('accountIo.continueLoginAll')}
                     </Button>
                   )}
                 </Space>

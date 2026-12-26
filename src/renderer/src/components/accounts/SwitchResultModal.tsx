@@ -1,11 +1,11 @@
-import { message, Modal, Alert, Descriptions, Tooltip, Space, Button } from 'antd'
-import { useCell, useDerived, useChange } from '@/state/hooks'
+import { message, Modal, Alert, Descriptions, Tooltip } from 'antd'
+import { useDerived } from '@/state/hooks'
 import { observer } from 'mobx-react-lite'
 import I18nT from '@/i18n/I18nT'
 import './SwitchResultModal.css'
-import { CheckCircleFilled, ExclamationCircleFilled, ReloadOutlined } from '@ant-design/icons'
+import { CheckCircleFilled, ExclamationCircleFilled } from '@ant-design/icons'
 import PathMenu from '@/components/common/PathMenu'
-import { getAccountsStore } from '@/stores/accounts'
+import { useLoginRestart } from './useLoginRestart'
 import { copyText } from '@/utils/ui'
 import { t } from '@/i18n'
 import type { SwitchAccountResult } from '@shared/types'
@@ -21,8 +21,8 @@ type Props = {
 }
 
 export default observer(function SwitchResultModal(props: Props) {
-  const accountsStore = getAccountsStore()
-  const restarting = useCell(false)
+  const close = (): void => props.onOpenChange(false)
+  const { restarting, actions } = useLoginRestart('ide', close)
 
   /** 校验结果分为通过、失败和缺失。缺少 verified 时提示重启应用。 */
   const verifyState = useDerived<'ok' | 'failed' | 'unknown'>(() => {
@@ -30,29 +30,9 @@ export default observer(function SwitchResultModal(props: Props) {
     if (props.result?.verified === false) return 'failed'
     return 'unknown'
   }, [props.result])
-  useChange(props.open, (open) => {
-    if (open) restarting.value = false
-  })
   async function reveal(path: string): Promise<void> {
     const res = await window.api.revealSsoCacheFile(path)
     if (!res.success) message.error(res.error || t('accountTasks.openDirFailed'))
-  }
-  function close(): void {
-    props.onOpenChange(false)
-  }
-  async function restart(): Promise<void> {
-    restarting.value = true
-    try {
-      const res = await accountsStore.restartKiroIde()
-      if (res.ok) {
-        message.success(res.message)
-        close()
-      } else {
-        message.warning(res.message)
-      }
-    } finally {
-      restarting.value = false
-    }
   }
   const result = props.result
   return (
@@ -76,7 +56,10 @@ export default observer(function SwitchResultModal(props: Props) {
               : t('accountTasks.switchVerifyUnknown')}
         </span>
       }
-      onCancel={() => close()}
+      closable={!restarting}
+      keyboard={!restarting}
+      mask={{ closable: !restarting }}
+      onCancel={close}
     >
       <p className="lead">
         <I18nT keypath="accountTasks.switchLead" components={{ account: <strong>{props.accountLabel}</strong> }} />
@@ -163,12 +146,7 @@ export default observer(function SwitchResultModal(props: Props) {
         </ul>
       ) : null}
       <p className="muted tip">{t('accountTasks.switchRestartTip')}</p>
-      <Space style={{ width: '100%', justifyContent: 'flex-end' }}>
-        <Button onClick={() => close()}>{t('accountTasks.switchRestartLater')}</Button>
-        <Button type="primary" loading={restarting.value} icon={<ReloadOutlined />} onClick={() => restart()}>
-          {t('accountTasks.switchRestartIde')}
-        </Button>
-      </Space>
+      {actions}
     </Modal>
   )
 })

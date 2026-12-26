@@ -1,5 +1,5 @@
 // 两个桌面端共用一份接口清单。底层只负责请求、订阅和同步打码。
-import type { ChatTestChunk, IpSource, ProxyActivityRequest, ProxyUsageRequest, RefreshDetailQuery } from '../shared/types'
+import type { ChatTestChunk, IpSource, KiroLoginMode, ProxyActivityRequest, ProxyUsageRequest, RefreshDetailQuery, TrayAction, TraySnapshot } from '../shared/types'
 
 type Invoke = (channel: string, ...args: unknown[]) => Promise<unknown>
 type Subscribe = <T>(channel: string, handler: (payload: T) => void) => () => void
@@ -125,13 +125,18 @@ export function createApi(invoke: Invoke, subscribe: Subscribe, md5: (text: stri
     getActiveKiroToken: () => invoke('kiro:get-active-token'),
     switchAccount: (input: unknown) => invoke('kiro:switch', input),
     restartKiroIde: () => invoke('kiro:restart-ide'),
+    restartKiroCrew: () => invoke('kiro:restart-crew'),
     logoutKiro: () => invoke('kiro:logout'),
 
-    // 命令行版 Kiro CLI（KiroCrew 读同一套凭证）
+    // Kiro CLI 与 Kiro Crew
     getKiroCliActive: () => invoke('kiro:cli-active'),
-    getKiroToolsInstall: (fresh?: boolean) => invoke('kiro:tools-install', fresh === true),
+    getKiroCrewActive: () => invoke('kiro:crew-active'),
+    logoutKiroCrew: (id: string, session: string) => invoke('kiro:crew-logout', id, session),
+    getKiroToolsInstall: (fresh?: boolean, mode?: KiroLoginMode) => invoke('kiro:tools-install', fresh === true, mode),
     revealKiroCliFile: (target: string) => invoke('kiro:cli-reveal', target),
+    revealKiroCrewStore: () => invoke('kiro:crew-reveal'),
     loginKiroCli: (input: unknown) => invoke('kiro:cli-login', input),
+    syncKiroCrew: (id: string) => invoke('kiro:crew-sync', id),
     logoutKiroCli: () => invoke('kiro:cli-logout'),
 
     // 账号测活
@@ -287,8 +292,9 @@ export function createApi(invoke: Invoke, subscribe: Subscribe, md5: (text: stri
     onBackupStatus: (handler: (status: unknown) => void) => subscribe('backup:status', handler),
 
     // 托盘
-    syncTray: (snapshot: unknown) => invoke('tray:sync', snapshot),
-    onTrayAction: (handler: (action: string) => void) => subscribe('tray:action', handler),
+    syncTray: (snapshot: TraySnapshot) => invoke('tray:sync', snapshot),
+    onTrayPanelVisibility: (handler: (visible: boolean) => void) => subscribe('tray:panel-visibility', handler),
+    onTrayAction: (handler: (action: TrayAction) => void) => subscribe('tray:action', handler),
 
     // kiro-manager-lite:// 协议唤起时的路由跳转
     onAppNavigate: (handler: (target: string) => void) => subscribe('app:navigate', handler),

@@ -121,10 +121,10 @@ export default {
   switchTokenFile: 'Token ファイル',
   switchClientRegistration: 'クライアント登録',
   switchNotWritten: '(未書き込み)',
-  switchRestartTip:
-    '実行中の IDE は前のアカウントの Token を保持したままです。認証情報を読み直すには再起動が必要です。',
-  switchRestartLater: '後で手動で再起動',
+  switchRestartTip: 'Kiro IDE を再起動すると、新しいアカウントの認証情報が読み込まれます。',
+  switchRestart: '再起動',
   switchRestartIde: 'Kiro IDE を再起動',
+  switchRestartCrew: 'Kiro Crew を再起動',
 
   // BatchModelsModal
   modelsAlert:

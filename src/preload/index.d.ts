@@ -41,7 +41,11 @@ import type {
   KiroCliActive,
   KiroCliLoginInput,
   KiroCliLoginResult,
+  KiroCrewSyncResult,
+  KiroCrewActive,
+  KiroCrewLogoutResult,
   KiroToolsInstallInfo,
+  KiroLoginMode,
   KiroModelInfo,
   LocalKiroCredentials,
   LoginPollResult,
@@ -51,7 +55,7 @@ import type {
   RefreshTaskLog,
   RefreshTaskScope,
   RefreshTokenResult,
-  RestartIdeResult,
+  RestartAppResult,
   IpInfo,
   IpSource,
   ProxyIpResult,
@@ -241,17 +245,22 @@ export interface Api {
   readLocalKiroCredentials: () => Promise<IpcResult<LocalKiroCredentials>>
   getActiveKiroToken: () => Promise<IpcResult<KiroActiveToken>>
   switchAccount: (input: SwitchAccountInput) => Promise<IpcResult<SwitchAccountResult>>
-  restartKiroIde: () => Promise<IpcResult<RestartIdeResult>>
+  restartKiroIde: () => Promise<IpcResult<RestartAppResult>>
+  restartKiroCrew: () => Promise<IpcResult<RestartAppResult>>
   logoutKiro: () => Promise<IpcResult<{ deleted: number }>>
 
-  /** 查 Kiro CLI / KiroCrew 当前使用中账号；未登录返回 null */
+  /** 查 Kiro CLI 当前使用中账号；未登录返回 null */
   getKiroCliActive: () => Promise<IpcResult<KiroCliActive | null>>
+  getKiroCrewActive: () => Promise<IpcResult<KiroCrewActive>>
+  logoutKiroCrew: (id: string, session: string) => Promise<IpcResult<KiroCrewLogoutResult>>
   /** 登录 Kiro CLI 前检测 kiro-cli / Kiro Crew 是否已安装；fresh 跳过检测缓存 */
-  getKiroToolsInstall: (fresh?: boolean) => Promise<IpcResult<KiroToolsInstallInfo>>
+  getKiroToolsInstall: (fresh?: boolean, mode?: KiroLoginMode) => Promise<IpcResult<KiroToolsInstallInfo>>
   /** 在文件管理器里定位 kiro-cli 的文件（仅限 kiro-cli 数据目录与可执行文件） */
   revealKiroCliFile: (target: string) => Promise<IpcResult<void>>
+  revealKiroCrewStore: () => Promise<IpcResult<void>>
   loginKiroCli: (input: KiroCliLoginInput) => Promise<IpcResult<KiroCliLoginResult>>
-  /** 退出 Kiro CLI / KiroCrew 登录（清理本机 kiro-cli 凭证） */
+  syncKiroCrew: (id: string) => Promise<IpcResult<KiroCrewSyncResult>>
+  /** 退出 Kiro CLI 登录（清理本机 kiro-cli 凭证） */
   logoutKiroCli: () => Promise<IpcResult<{ cleared: boolean; keychainCleared: boolean }>>
 
   getUsageHistory: {
@@ -523,6 +532,7 @@ export interface Api {
   onLogAppended: (handler: (total: number) => void) => () => void
 
   syncTray: (snapshot: TraySnapshot) => Promise<IpcResult>
+  onTrayPanelVisibility: (handler: (visible: boolean) => void) => () => void
   onTrayAction: (handler: (action: TrayAction) => void) => () => void
   onAppNavigate: (handler: (target: string) => void) => () => void
   onProactiveRenewal: (handler: (payload: ProactiveRenewalPayload) => void) => () => void

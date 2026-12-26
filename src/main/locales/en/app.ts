@@ -53,6 +53,13 @@ export default {
   traySwitchNext: 'Switch to next account ({count} available)',
   trayCopyEmail: 'Copy current email',
   trayShowWindow: 'Show main window',
+  trayOpen: 'Open Kiro Manager Lite',
+  trayPanel: 'Open quick panel',
+  trayKeys: 'API Keys',
+  trayProxyLocal: 'Local proxy',
+  trayProxyRelay: 'API proxy',
+  trayTools: 'Tools',
+  trayLogs: 'Logs',
   trayQuit: 'Quit',
   trayTooltipSignedOut: 'Kiro Manager Lite · Not signed in',
 

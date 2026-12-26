@@ -1,14 +1,10 @@
-// Kiro IDE 进程控制：检测是否在运行、优雅退出、重新拉起
-//
-// 切号只是把凭证写到磁盘，已经在运行的 IDE 仍然握着上一个账号的 accessToken，
-// 界面上就会出现「明明切了号，IDE 还报 Invalid token」。重启一次 IDE 让它重新读盘
-// 是最稳的收尾动作，所以这里提供跨平台的重启能力。
+// Kiro IDE 进程控制及桌面应用启动。
 import { execFile, spawn } from 'child_process'
 import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
 import { sleep, waitUntil } from './utils'
-import type { RestartIdeResult } from '../shared/types'
+import type { RestartAppResult } from '../shared/types'
 import { cleanChildEnv } from './childEnv'
 import { log } from './logger'
 import { t } from './i18n'
@@ -162,24 +158,32 @@ async function findKiroExecutable(): Promise<string | undefined> {
   return LINUX_KIRO_CANDIDATES.find((p) => fs.existsSync(p))
 }
 
-/** 拉起 IDE */
-async function startKiro(): Promise<boolean> {
+/** 使用系统启动器打开应用，脱离管理器进程并等待启动结果。 */
+export async function launchKiroDesktop(exe: string): Promise<boolean> {
   if (process.platform === 'darwin') {
-    const res = await run('open', ['-a', 'Kiro'])
+    const res = await run('/usr/bin/open', ['-a', exe])
     return res.ok
   }
+  return new Promise(resolve => {
+    const child = spawn(exe, [], { detached: true, stdio: 'ignore', env: cleanChildEnv(), cwd: path.dirname(exe) })
+    child.once('error', () => resolve(false))
+    child.once('spawn', () => {
+      child.unref()
+      resolve(true)
+    })
+  })
+}
+
+/** 拉起 IDE */
+async function startKiro(): Promise<boolean> {
+  if (process.platform === 'darwin') return launchKiroDesktop('Kiro')
   const exe = await findKiroExecutable()
   if (!exe) {
     log('warn', '[KiroIDE] 没找到 Kiro IDE 可执行文件：默认目录、PATH 与注册表卸载项里都没有')
     return false
   }
   try {
-    // detached + unref：管理器自身退出时不会把 IDE 一起带走
-    // 不把本应用的 Electron 环境变量带给 Kiro IDE（原因见 childEnv）
-    const child = spawn(exe, [], { detached: true, stdio: 'ignore', windowsHide: false, env: cleanChildEnv() })
-    // 权限不足等启动失败是异步的 error 事件，不监听会变成主进程的未捕获异常
-    child.on('error', (err) => log('warn', `[KiroIDE] 启动 ${exe} 失败：${err.message}`))
-    child.unref()
+    if (!(await launchKiroDesktop(exe))) return false
     if (process.platform === 'win32') lastKiroExe = exe
     log('info', `[KiroIDE] 已拉起 ${exe}`)
     return true
@@ -215,7 +219,7 @@ export async function closeKiroIde(): Promise<IdeActionResult> {
  * 重启 Kiro IDE。IDE 没在运行时直接启动。
  * 任何一步失败都不抛异常，把结论交给界面提示用户手动处理。
  */
-export async function restartKiroIde(): Promise<RestartIdeResult> {
+export async function restartKiroIde(): Promise<RestartAppResult> {
   const running = await isKiroRunning()
   const quit = running ? await quitKiro() : false
 

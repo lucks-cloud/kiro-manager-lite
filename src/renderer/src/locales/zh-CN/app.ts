@@ -47,6 +47,11 @@ export default {
   /** account 是账号展示名 */
   cliAccount: 'Kiro CLI：{account}',
   cliNoMatch: 'Kiro CLI 未匹配到账号',
+  crewDetecting: '正在检测 Kiro Crew 登录状态…',
+  crewNoMatch: 'Kiro Crew 未匹配到账号',
+  crewDetectionUnavailable: '无法检测 Kiro Crew 登录状态',
+  crewAccount: 'Kiro Crew：{account}',
+  crewCliAccount: 'Kiro Crew（复用 CLI）：{account}',
   redetect: '重新检测',
   /** key 是 API Key 展示名（已按隐私设置打码） */
   currentApiKey: '当前 API Key：{key}',
@@ -164,9 +169,10 @@ export default {
   quotaNounAccount: '账号',
   quotaNounKey: 'API Key',
   homeInUse: '当前使用',
-  homeCardKeyTitle: 'Kiro API Key（网关）',
+  homeCardKeyTitle: 'Kiro API Key 网关',
   homeIdeEmpty: 'Kiro IDE 当前登录的不是已管理的账号',
-  homeCliEmpty: 'Kiro CLI / Crew 未登录已管理的账号',
+  homeCliEmpty: 'Kiro CLI 未登录已管理的账号',
+  homeCrewEmpty: 'Kiro Crew 未登录已管理的账号',
   homeKeyEmpty: '本地网关未开启，或还没有选中 API Key',
   goAccounts: '去账户管理',
   goKeys: '去 API Key 管理',
@@ -180,6 +186,8 @@ export default {
   groupTagTitle: '分组：{name}',
   ideInUse: 'IDE 使用中',
   cliInUse: 'CLI 使用中',
+  crewInUse: 'Crew 使用中',
+  crewViaCli: 'Crew 复用 CLI',
   gatewayInUse: '网关使用中',
   /** time 是更新时间 */
   usageUpdatedAt: '用量与积分更新于 {time}',

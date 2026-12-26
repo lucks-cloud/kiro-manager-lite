@@ -1,7 +1,7 @@
 import { useCardActions } from '@/hooks/useCardActions'
 import { Card, Divider, message, Modal, Tooltip, Tag, Button, Badge, Alert, Dropdown, Checkbox, Empty } from 'antd'
 import { useCallback, useMemo, createElement } from 'react'
-import { useDerived, useCell, useTaskEffect, useSnapshot } from '@/state/hooks'
+import { useChange, useDerived, useCell, useTaskEffect, useSnapshot } from '@/state/hooks'
 import { observer } from 'mobx-react-lite'
 import { lazyComponent } from '@/utils/lazyComponent'
 import { CardIconView, KeyOutlined } from '@/components/common/cardIcons'
@@ -49,7 +49,7 @@ import { useCardContextMenu } from '@/hooks/useCardContextMenu'
 import { selectedRows, useListSelection } from '@/hooks/useListSelection'
 import { useModelCountFilter } from '@/hooks/useModelCountFilter'
 import { matchesGroupFilter } from '@/utils/groups'
-import { daysInRange, FilterCounts, filterList, inRange, selectionSet } from '@/utils/listFilter'
+import { daysInRange, FilterCounts, filterList, inRange, modelCountFilterKey, selectionSet } from '@/utils/listFilter'
 import { keyDaysRemaining, keyIssue, keyStatusKey, keyTier, keyUsageRatio as usageRatio } from '@/utils/keyEntry'
 import KeyCard from '@/components/keys/KeyCard'
 import { NO_BATCH_QUERY_HITS, notifyBatchQueryResult, runBatchQuery } from '@/utils/batchQuery'
@@ -194,6 +194,12 @@ export default observer(function KeysView() {
   const editNote = useCell('')
   const exportOpen = useCell(false)
   const detailTarget = useSnapshot<KeyEntry | null>(null)
+  useChange(store.detailRequest, (id) => {
+    if (!id) return
+    store.clearDetailRequest()
+    const entry = store.activeKey
+    if (entry?.id === id && !isTrashed(entry)) detailTarget.value = entry
+  }, true)
   const testTarget = useSnapshot<KeyEntry | null>(null)
   const batchDialog = useSnapshot<{ action: 'test' | 'models'; rows: readonly KeyEntry[] } | null>(null)
   function closeBatch(): void {
@@ -528,7 +534,7 @@ export default observer(function KeysView() {
       if (groupSet && !matchesGroupFilter(entry, groupSet, groupExists)) return false
       if (subscriptionSet && !subscriptionSet.has(keyTier(entry))) return false
       if (statusSet && !statusSet.has(keyStatusKey(entry))) return false
-      if (modelCountSet && !modelCountSet.has(entry.modelCount ?? 0)) return false
+      if (modelCountSet && !modelCountSet.has(modelCountFilterKey(entry.modelCount))) return false
       // 范围条件（含两端、未设置的一端不限、天数缺值的处理）见 utils/listFilter
       if (usageRanged && !inRange(usageRatio(entry), usageMin, usageMax)) return false
       // 积分：按总积分（额度上限）过滤
@@ -1786,6 +1792,7 @@ export default observer(function KeysView() {
       ) : null}
       {detailTarget.value ? (
         <ApiKeyDetailDrawer
+          key={detailTarget.value.id}
           keyEntry={detailTarget.value}
           onClose={() => {
             detailTarget.value = null

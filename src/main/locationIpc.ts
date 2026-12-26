@@ -3,6 +3,7 @@ import { existsSync, statSync } from 'fs'
 import { dirname } from 'path'
 import { fail, handle, ok } from './ipcCore'
 import { kiroCliRevealablePath } from './kiroCliAuth'
+import { kiroCrewRevealablePath } from './kiroCrewAuth'
 import { ssoCacheFile } from './kiroAuth'
 import { machineIdLocationFile } from './kiroMachineId'
 import { shellApproveTargetPath } from './kiroPermissions'
@@ -24,6 +25,13 @@ export function registerLocationIpc(): void {
     const file = kiroCliRevealablePath(String(target ?? ''))
     if (!file) return fail(new Error(t('service.cliRevealOutOfScope')))
     await revealOrOpenDir(file)
+    return ok()
+  })
+
+  handle('kiro:crew-reveal', async () => {
+    const file = await kiroCrewRevealablePath()
+    if (!file) return fail(t('service.unknownConfigFile'))
+    shell.showItemInFolder(file)
     return ok()
   })
 

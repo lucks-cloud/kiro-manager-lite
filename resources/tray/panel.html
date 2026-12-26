@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+    <title>Kiro Manager Lite</title>
+    <link rel="stylesheet" href="panel.css">
+  </head>
+  <body>
+    <div class="arrow"></div>
+    <div class="panel">
+      <header>
+        <span class="brand"><img src="app.png" width="25" height="25" alt=""></span>
+        <strong>Kiro Manager Lite</strong>
+        <span id="version"></span>
+      </header>
+      <div class="panel-content">
+        <div class="accounts">
+          <button data-platform="ide" hidden>
+            <img src="ide.png" width="22" height="22" alt="" draggable="false">
+            <span>Kiro IDE</span><bdi></bdi>
+          </button>
+          <button data-platform="cli" hidden>
+            <img src="cli.svg" width="22" height="22" alt="" draggable="false">
+            <span>Kiro CLI</span><bdi></bdi>
+          </button>
+          <button data-platform="crew" hidden>
+            <img src="crew.png" width="22" height="22" alt="" draggable="false">
+            <span>Kiro Crew</span><bdi></bdi>
+          </button>
+          <button data-platform="gateway" hidden>
+            <img src="apikey.svg" width="22" height="22" alt="" draggable="false">
+            <span></span><bdi></bdi>
+          </button>
+        </div>
+        <div class="quotas">
+          <section data-quota="accounts">
+            <h2>
+              <svg viewBox="0 0 24 24"><use href="#accounts-icon"/></svg>
+              <span></span><small></small>
+            </h2>
+          </section>
+          <section data-quota="keys">
+            <h2>
+              <svg viewBox="0 0 24 24"><use href="#keys-icon"/></svg>
+              <span></span><small></small>
+            </h2>
+          </section>
+        </div>
+        <main>
+          <button data-action="accounts">
+            <svg id="accounts-icon" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 20v-1a7 5 0 0 1 14 0v1m0-16a4 4 0 0 1 0 8m2 2.5a6 5 0 0 1 4 5V20"/></svg>
+            <span></span>
+          </button>
+          <button data-action="keys">
+            <svg id="keys-icon" viewBox="0 0 24 24"><path d="M10 14a6.5 6.5 0 1 1 3 2L8 21H3v-4h3v-3Z"/><circle cx="16" cy="8" r="1.25"/></svg>
+            <span></span>
+          </button>
+          <button data-action="proxy">
+            <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.5M7 17.5h.5m6-11H17m-3.5 11H17"/></svg>
+            <span></span>
+          </button>
+          <button data-action="relay">
+            <svg viewBox="0 0 24 24"><path d="m9 15 6-6m-3-2 2-2a4.95 4.95 0 0 1 7 7l-2 2m-7 3-2 2a4.95 4.95 0 0 1-7-7l2-2" transform="translate(1.5 0) scale(.88 1)"/></svg>
+            <span></span>
+          </button>
+          <button data-action="tools">
+            <svg viewBox="0 0 24 24"><path d="M21 6.5a6 6 0 0 1-7.8 7.7L7 20.5a2.5 2.5 0 0 1-3.5-3.6l6.3-6.2A6 6 0 0 1 17.5 3l-4 4 .8 2.7 2.7.8Z"/></svg>
+            <span></span>
+          </button>
+          <button data-action="logs">
+            <svg viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14c0 1.1.9 2 2 2h12a2 2 0 0 0 2-2V9Zm0 0v6h6M8 12h8m-8 4h6M8 8h2"/></svg>
+            <span></span>
+          </button>
+        </main>
+      </div>
+      <footer>
+        <button data-action="settings">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="m9.7 3-.6 2.2-2 .9L5 5l-2.3 4 1.8 1.6v2.8L2.7 15 5 19l2.1-1.1 2 .9.6 2.2h4.6l.6-2.2 2-.9L19 19l2.3-4-1.8-1.6v-2.8L21.3 9 19 5l-2.1 1.1-2-.9-.6-2.2Z"/></svg>
+        </button>
+        <button data-action="open"><span></span></button>
+        <button data-action="about">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8v.2" stroke-width="2.2"/></svg>
+        </button>
+      </footer>
+    </div>
+    <template id="quota-tiles">
+      <dl>
+        <div data-metric="total">
+          <dt><svg viewBox="0 0 24 24"><path d="m3 17 7-7 4 4 7-8m-6 0h6v6"/></svg><span></span></dt>
+          <dd></dd>
+        </div>
+        <div data-metric="used">
+          <dt><svg viewBox="0 0 24 24"><path d="M3 3v18h18M7 14l5-5 4 4 5-6"/></svg><span></span></dt>
+          <dd></dd>
+        </div>
+        <div data-metric="available">
+          <dt><svg viewBox="0 0 24 24"><path d="M9 3h11l-7 8h6L6 22l4-9H4z"/></svg><span></span></dt>
+          <dd></dd>
+        </div>
+        <div data-metric="rate">
+          <dt><svg viewBox="0 0 24 24"><path d="M3 3v18h18M8 11v6m5-11v11m5-8v8"/></svg><span></span></dt>
+          <dd></dd>
+        </div>
+      </dl>
+    </template>
+  </body>
+</html>

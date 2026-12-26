@@ -203,8 +203,10 @@ export interface Account {
   lastError?: string
   /** 该账号是否为 Kiro IDE 当前使用中的账号（按本机 kiro-auth-token.json 反向匹配） */
   isActive: boolean
-  /** 该账号是否为 Kiro CLI / KiroCrew 当前使用中的账号（按本机 kiro-cli 凭证库反向匹配） */
+  /** 该账号是否为 Kiro CLI 当前使用中的账号（按本机 kiro-cli 凭证库反向匹配） */
   isActiveCli?: boolean
+  /** 本机 Crew 独立登录的会话标记，不包含账号凭据。 */
+  crewSession?: string
   createdAt: number
   lastUsedAt: number
   lastCheckedAt?: number
@@ -554,8 +556,45 @@ export interface ProactiveRenewalPayload {
   syncedToIde: boolean
 }
 
-/** 托盘菜单动作 */
-export type TrayAction = 'refresh' | 'switch-next'
+export type TrayPlatform = 'ide' | 'cli' | 'crew' | 'gateway'
+export type TrayPage = 'accounts' | 'keys' | 'proxy' | 'relay' | 'tools' | 'logs' | 'settings' | 'about'
+export type TrayAction = 'refresh' | 'switch-next' | TrayPlatform | TrayPage
+
+export interface QuotaValues {
+  total: string
+  used: string
+  available: string
+  rate: string
+}
+
+interface TrayQuotaGroup {
+  title: string
+  hint: string
+  values: QuotaValues
+  exhausted: boolean
+}
+
+interface TrayQuotas {
+  labels: QuotaValues
+  accounts: TrayQuotaGroup
+  keys: TrayQuotaGroup
+}
+
+/** 托盘浮窗只接收可展示的文字和布局，不传递账号对象或凭证。 */
+export interface TrayPanelState {
+  language: string
+  version: string
+  accent?: string
+  /** 三端显示账号邮箱，网关显示密钥首尾摘要。 */
+  identities: Partial<Record<TrayPlatform, string>>
+  gatewayTitle?: string
+  quotas: TrayQuotas
+  labels: Record<TrayPage | 'open', string>
+  opening: boolean
+  arrowX: number
+  above: boolean
+  maxHeight: number
+}
 
 /** 渲染进程推送给托盘的账号摘要 */
 export interface TraySnapshot {
@@ -563,6 +602,11 @@ export interface TraySnapshot {
   /** 可切换的正常账号数 */
   switchable: number
   email?: string
+  cliEmail?: string
+  crewEmail?: string
+  gateway?: { title: string; label: string }
+  quotas?: TrayQuotas
+  accent?: string
   idp?: string
   subscription?: string
   status?: string
@@ -640,20 +684,27 @@ export interface SwitchAccountResult {
   notes?: string[]
 }
 
-// 写入 Kiro CLI（KiroCrew 共用同一套凭证）
+export interface KiroCrewActive {
+  mode: 'independent' | 'shared' | 'unavailable' | 'unverified'
+  accountId?: string
+  session?: string
+  signedIn?: boolean
+  /** 当前没有独立登录，Crew 会复用 CLI 账号。 */
+  usesCli?: boolean
+}
+
+export type KiroLoginMode = 'cli' | 'crew' | 'all'
+
+export type KiroCrewLogoutResult = 'signedOut' | 'changed' | 'failed' | 'unavailable' | 'unverified' | 'legacy'
+
+export type KiroCrewSyncResult =
+  | { status: 'synced'; session: string; credentialPath?: string }
+  | { status: 'legacy' | 'unavailable' | 'unverified' | 'invalid' | 'failed' | 'changed' }
 
 /** 渲染层发起「登录 Kiro CLI」时带的账号凭证 */
-export interface KiroCliLoginInput {
-  accountId: string
-  accessToken: string
-  refreshToken: string
-  clientId?: string
-  clientSecret?: string
-  region?: string
-  startUrl?: string
-  authMethod?: AuthMethod
-  provider?: IdpType
-  profileArn?: string
+export interface KiroCliLoginInput extends SwitchAccountInput {
+  /** 「全部登录」在同一轮内复用已经写入 IDE 的凭据。 */
+  reuseIdeLogin?: boolean
 }
 
 /** writeKiroCliAuth 的结果，不含刷新后的凭证（由 accountService 合并） */
@@ -689,8 +740,7 @@ interface KiroToolInstall {
 }
 
 /**
- * 登录 Kiro CLI 前的安装检测：kiro-cli 是必需的（凭证写给它），
- * Kiro Crew 可选（它读 kiro-cli 的凭证，装没装都不影响写入）。
+ * 各端单独检测安装状态，「全部登录」同时检查 CLI 与 Crew。
  */
 export interface KiroToolsInstallInfo {
   platform: 'darwin' | 'win32' | 'linux' | string
@@ -701,7 +751,7 @@ export interface KiroToolsInstallInfo {
 }
 
 /**
- * Kiro CLI / KiroCrew 当前登录账号。
+ * Kiro CLI 当前登录账号。
  * refreshToken 取自本机 kiro-cli 凭证库，供界面按它反向匹配到已管理账号；
  * email / accountType 来自 kiro-cli whoami，仅作展示（社交登录 email 可能为空）。
  */
@@ -832,11 +882,11 @@ export type ChatTestChunk =
   | { requestId: string; kind?: 'text' | 'thinking'; delta: string }
   | { requestId: string; kind: 'thinkingEnd' | 'thinkingReset' }
 
-/** 重启 Kiro IDE 的结果 */
-export interface RestartIdeResult {
-  /** 是否检测到 IDE 正在运行并成功退出 */
+/** Kiro IDE 或 Kiro Crew 的启动结果。 */
+export interface RestartAppResult {
+  /** 运行中的应用是否已退出。 */
   quit: boolean
-  /** 是否已重新拉起 IDE */
+  /** 是否成功启动应用。 */
   started: boolean
   message: string
 }

@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.0.58-6c5ce7" alt="version">
+  <img src="https://img.shields.io/badge/version-1.0.59-6c5ce7" alt="version">
   <img src="https://img.shields.io/badge/updated-2026--12--22-2f9e44" alt="updated">
   <img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="license">
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey" alt="platform">
@@ -40,7 +40,7 @@
 
 - 按时段问候，凭据总数、账号数、API Key 数与正常 / 异常数一目了然（正常与异常把账号和 API Key 合并统计）
 - 账户额度统计与 API Key 额度统计左右并排：总额度、已使用、可用额度、使用率与总体进度；降档导致的「已用超过额度」单独提示，可用额度按 0 计
-- 「当前使用」一排三张卡：Kiro IDE 账号、Kiro CLI / Crew 账号、本地网关正在使用的 API Key，样式与列表的紧凑卡片一致，点卡片打开详情抽屉；一键重新检测两端登录状态
+- 「当前使用」按 Kiro IDE、Kiro CLI、Kiro Crew 和 Kiro API Key 网关分为四张卡片，随窗口宽度自动换行。点击卡片查看详情，点击「重新检测」更新登录和网关状态。
 
 ### 🔐 多账号管理
 
@@ -55,8 +55,10 @@
 
 **换号与保活**
 
-- 一键把账号凭证写入 Kiro IDE 切换当前登录身份，可选切号后自动重启 IDE
-- 一键登录 Kiro CLI（含 Kiro Crew），或「全部登录」同时写入 IDE 与 CLI；登录前先检测本机是否安装 kiro-cli / Kiro Crew，未安装时给出当前平台的安装命令。macOS 与 Windows 均支持，卡片上分别标出「IDE 使用中」「CLI 使用中」
+- 一键将所选账号的凭证写入 Kiro IDE。
+- 账号卡片和详情抽屉的快捷登录菜单可分别登录或退出 Kiro IDE、Kiro CLI 和 Kiro Crew。「全部登录」将所选账号依次登录到三端。
+- 登录 Kiro IDE 或 Kiro Crew 后，点击「重启」即可重启对应应用。点击「关闭」只会关闭弹窗。「全部登录」成功后，可在「重启」菜单中选择 IDE 或 Crew。
+- 支持独立登录的 Crew 桌面版无需先登录 CLI。选择「登录 Kiro Crew」或「全部登录」会直接切换 Crew 账号，也会影响后台任务。切换后请新建会话。仅支持共用 CLI 登录的版本会标明共用关系，退出 CLI 也会影响这类 Crew 会话。
 - 切号前会逐个实测 `profileArn` 候选再落盘 —— 写错这个字段是 IDE 报「Invalid token」的主因
 - 批量刷新 Token / 用量与积分，支持定时自动刷新；「主动续期」会在 IDE 当前账号的 Token 剩约 15 分钟时抢先续期并写盘，避免 IDE 自己刷新时撞车被登出
 - 真实流式对话测活：实时看输出、随时中止。只有 runtime 面的真实对话才能暴露封禁账号；响应区可「查看完整响应」，列出发给官方的每次请求与原始返回（成功、失败、中止都能看）
@@ -202,7 +204,9 @@
 
 ### 🖥️ 桌面端体验
 
-- 系统托盘常驻，可查看当前账号、刷新、切号、复制邮箱和显示窗口；关闭行为支持最小化到托盘 / 退出 / 每次询问
+- 单击托盘图标可查看已登录的 IDE、CLI 和 Crew 账号，以及 API Key 网关当前使用的密钥首尾（如 `ksk_ab12…9xyz`）。点击对应行打开详情
+- 托盘面板分别展示账户和 API Key 的总额度、已使用、可用额度和使用率。面板提供六个快捷入口，跟随应用的外观、语言以及邮箱和 API Key 的打码设置
+- 右键菜单可刷新、切换账号、复制邮箱和退出。关闭窗口时可选择最小化到托盘、退出或每次询问
 - macOS 中文菜单栏、自定义协议 `kiro-manager-lite://` / `kml://` 和单实例唤起
 - 管理页详情、图表和各类模态框按用户操作实时挂载，页面切换不再等待退出动画，减少大数据量下的白屏感
 - 应用内更新：发现新版本后在应用里下载当前平台的安装包，显示进度并可随时取消，下载完校验 SHA-256（并排显示 GitHub 与本地的值）；「安装并重启」时应用先正常退出，再由安装助手打开系统安装器（macOS pkg）、安装向导（Windows）或替换 AppImage（Linux）
@@ -214,14 +218,14 @@
 
 <p align="center">
   <a href="https://github.com/lucks-cloud/kiro-manager-lite/releases/latest">
-    <img src="https://img.shields.io/badge/⬇%20下载最新版-v1.0.58-6c5ce7?style=for-the-badge" alt="下载最新版">
+    <img src="https://img.shields.io/badge/⬇%20下载最新版-v1.0.59-6c5ce7?style=for-the-badge" alt="下载最新版">
   </a>
   <a href="https://github.com/lucks-cloud/kiro-manager-lite/releases">
     <img src="https://img.shields.io/badge/全部版本-Releases-24292f?style=for-the-badge&logo=github" alt="全部版本">
   </a>
 </p>
 
-**最新版本：v1.0.58**（2026-12-22） · 变更详情见 [CHANGELOG.md](CHANGELOG.md)
+**最新版本：v1.0.59**（2026-12-26） · 变更详情见 [CHANGELOG.md](CHANGELOG.md)
 
 ### 选择对应的安装包
 
@@ -229,10 +233,10 @@
 
 | 平台 | 文件 | 适用设备 | 快捷下载 |
 | --- | --- | --- | --- |
-| macOS (Apple Silicon) | `*-mac-arm64.pkg`（推荐）或 `*-mac-arm64.dmg` | Apple M 系列芯片 | [.pkg 安装包（推荐）](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-mac-arm64.pkg) · [.dmg 镜像](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-mac-arm64.dmg) |
-| macOS (Intel) | `*-mac-x64.pkg`（推荐）或 `*-mac-x64.dmg` | Intel 芯片 | [.pkg 安装包（推荐）](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-mac-x64.pkg) · [.dmg 镜像](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-mac-x64.dmg) |
-| Windows | `*-win-x64-setup.exe` | 64 位 Windows | [.exe 安装包](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-win-x64-setup.exe) |
-| Linux | `*-linux-x86_64.AppImage` | 64 位 x86 Linux | [.AppImage](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.58/kiro-account-lite-1.0.58-linux-x86_64.AppImage) |
+| macOS (Apple Silicon) | `*-mac-arm64.pkg`（推荐）或 `*-mac-arm64.dmg` | Apple M 系列芯片 | [.pkg 安装包（推荐）](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-mac-arm64.pkg) · [.dmg 镜像](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-mac-arm64.dmg) |
+| macOS (Intel) | `*-mac-x64.pkg`（推荐）或 `*-mac-x64.dmg` | Intel 芯片 | [.pkg 安装包（推荐）](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-mac-x64.pkg) · [.dmg 镜像](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-mac-x64.dmg) |
+| Windows | `*-win-x64-setup.exe` | 64 位 Windows | [.exe 安装包](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-win-x64-setup.exe) |
+| Linux | `*-linux-x86_64.AppImage` | 64 位 x86 Linux | [.AppImage](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-linux-x86_64.AppImage) |
 
 不确定 Mac 是哪种芯片：**苹果菜单 → 关于本机**，看「芯片」一栏。
 
@@ -453,9 +457,11 @@ src/
     kiroApiKey.ts        账号维度的 API Key 申请与列表（控制面）
     kiroSubscription.ts  订阅：可开通档位与 Stripe 账单 / 结算链接（门户 CSRF 双提交）
     kiroAuth.ts          IDE 凭证文件读写与 profileArn 决策
-    kiroCliAuth.ts       Kiro CLI / Kiro Crew 凭证库写入、whoami 校验与退出登录
+    kiroCliAuth.ts       Kiro CLI 凭证库写入、whoami 校验与退出登录
+    kiroCrewAuth.ts      验证 Crew 运行环境，处理登录、账号切换与退出
+    kiroCrewBridge.py    通过 Crew 自带的登录接口同步并校验账号
     kiroCliEnv.ts        把 API Key 写成 Kiro CLI 认的 KIRO_API_KEY 环境变量
-    kiroToolsInstall.ts  登录 CLI 前检测 kiro-cli 与 Kiro Crew 的安装情况
+    kiroToolsInstall.ts  按登录目标检测 Kiro CLI 和 Kiro Crew 桌面版的安装情况
     kiroChat.ts          测活：模型列表与流式对话
     kiroEndpoints.ts     端点、区域映射与客户端 UA 的唯一定义（版本号来自设置，服务端按版本号准入）
     kiroMachineId.ts     机器码读取、重置、备份与恢复
@@ -545,7 +551,7 @@ src/
 
 ## 🔖 更新日志
 
-各版本变更记录见 [CHANGELOG.md](CHANGELOG.md)，当前版本 v1.0.58，最后更新于 2026-12-22。
+各版本变更记录见 [CHANGELOG.md](CHANGELOG.md)，当前版本 v1.0.59，最后更新于 2026-12-26。
 
 ---
 

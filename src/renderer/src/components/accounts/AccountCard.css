@@ -23,7 +23,11 @@
   }
 
   /* 当前使用的账号：只用边框标识，背景保持和其它卡片一致 */
-  /* 仅 Kiro CLI 使用中用蓝边；IDE 使用中用绿边（写在后面，两端同号时取绿边优先） */
+  /* 多端同时使用时，卡片边框优先显示 IDE 绿色，其次为 CLI 蓝色和 Crew 青色。 */
+  :scope.account-card.is-active-crew {
+    border-color: #13c2c2;
+  }
+
   :scope.account-card.is-active-cli {
     border-color: #1677ff;
   }
@@ -53,10 +57,10 @@
    * 两排之间不留行距，看起来和三行文字连在一起一样紧凑。
    */
   .card-head {
-    /* 列间距，标签之间也用它，列表模式改小 */
+    /* 选择框、账号信息、状态三列之间的间距。 */
     --head-gap: 10px;
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr) fit-content(55%);
     align-items: start;
     column-gap: var(--head-gap);
     row-gap: 0;
@@ -70,8 +74,11 @@
 
   .head-tags {
     display: flex;
+    flex-wrap: wrap;
     align-items: flex-start;
-    gap: var(--head-gap);
+    justify-content: flex-end;
+    min-width: 0;
+    gap: 6px;
   }
 
   .email,

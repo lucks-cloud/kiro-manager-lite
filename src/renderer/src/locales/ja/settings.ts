@@ -218,9 +218,9 @@ export default {
   closeAsk: '毎回確認する',
   closeMinimize: 'トレイに最小化',
   closeQuit: 'アプリを終了',
-  trayTipDoubleClick: 'トレイアイコンをダブルクリックするとメインウィンドウを表示します',
-  trayTipRightClick: 'トレイアイコンを右クリックするとメニューを表示します',
-  trayTipMenu: 'トレイメニューで現在のアカウント情報と使用量を確認できます',
+  trayTipClick: 'トレイアイコンをクリックするとクイックパネルが開き、ダブルクリックするとメインウィンドウが表示されます。',
+  trayTipRightClick: '右クリックでアカウントの更新・切り替え、メールアドレスのコピー、アプリの終了ができます。',
+  trayTipMenu: 'ログイン中の IDE、CLI、Crew のアカウントだけが表示されます。アカウントを選択すると詳細が開きます。',
 
   // データ管理
   dataTitle: 'データ管理',

@@ -1,4 +1,4 @@
-import { message, Drawer, Button, Alert, Descriptions, Tag, Modal, Form } from 'antd'
+import { message, Drawer, Button, Alert, Descriptions, Tag, Modal, Form, Space } from 'antd'
 import { useCell, useDerived, useChanges } from '@/state/hooks'
 import { observer } from 'mobx-react-lite'
 import { BonusDetails, UsageBar } from '@/components/common/DetailUsage'
@@ -356,16 +356,18 @@ export default observer(function ApiKeyDetailDrawer(props: Props) {
             style={{ marginBottom: '18px' }}
           >
             <Descriptions.Item label={t('common.status')}>
-              <Tag color={issue.value ? 'red' : activeEntry.lastCheckedAt ? 'green' : 'default'}>
-                {issue.value
-                  ? t('keysUi.detailStatusError')
-                  : activeEntry.lastCheckedAt
-                    ? t('keysUi.detailStatusNormal')
-                    : t('keysUi.detailStatusUnchecked')}
-              </Tag>
-              {activeEntry.id === keysStore.data.activeKeyId ? (
-                <Tag color="green">{t('keysUi.currentInUse')}</Tag>
-              ) : null}
+              <Space size={6} align="center" wrap>
+                <Tag color={issue.value ? 'red' : activeEntry.lastCheckedAt ? 'green' : 'default'}>
+                  {issue.value
+                    ? t('keysUi.detailStatusError')
+                    : activeEntry.lastCheckedAt
+                      ? t('keysUi.detailStatusNormal')
+                      : t('keysUi.detailStatusUnchecked')}
+                </Tag>
+                {activeEntry.id === keysStore.data.activeKeyId ? (
+                  <Tag color="green">{t('keysUi.currentInUse')}</Tag>
+                ) : null}
+              </Space>
             </Descriptions.Item>
             <Descriptions.Item label={t('common.note')}>{noteText.value}</Descriptions.Item>
             <Descriptions.Item label={t('keysUi.region')}>

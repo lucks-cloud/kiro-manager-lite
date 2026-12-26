@@ -75,6 +75,7 @@ export default {
   staleRegistrationsPruned: '清理了 {count} 个陈旧的客户端注册文件',
   cliClientRequired: 'IdC / BuilderId 账号需要 clientId 与 clientSecret 才能写入 kiro-cli',
   /** error 是刷新失败的原因 */
+  ideLoginChanged: 'Kiro IDE 登录信息已变化或过期，请重新检测后再试。',
   cliRefreshFailed: '刷新 Token 失败，已中止写入以避免 kiro-cli 存入作废凭证。原因：{error}',
 
   // 机器码（kiroMachineId.ts）

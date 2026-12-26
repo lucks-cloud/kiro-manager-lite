@@ -63,6 +63,13 @@ export default {
   traySwitchNext: '切换到下一个账户 ({count} 个可用)',
   trayCopyEmail: '复制当前邮箱',
   trayShowWindow: '显示主窗口',
+  trayOpen: '打开 Kiro Manager Lite',
+  trayPanel: '打开快捷面板',
+  trayKeys: 'API Key 管理',
+  trayProxyLocal: '本地反代',
+  trayProxyRelay: 'API 反代',
+  trayTools: '常用工具',
+  trayLogs: '系统日志',
   trayQuit: '退出程序',
   trayTooltipSignedOut: 'Kiro Manager Lite · 未登录',
 

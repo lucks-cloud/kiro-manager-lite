@@ -39,6 +39,7 @@ export default {
   // 開啟 / 關閉 / 重新啟動 Kiro IDE（kiroProcess.ts）
   ideBroughtToFront: 'Kiro IDE 已切換到前景',
   ideStarted: 'Kiro IDE 已啟動',
+  crewStarted: 'Kiro Crew 已啟動',
   ideExecutableNotFound: '找不到 Kiro IDE 執行檔，請手動開啟',
   ideNotRunning: 'Kiro IDE 目前沒有在執行',
   ideClosed: 'Kiro IDE 已關閉',
@@ -46,6 +47,8 @@ export default {
   ideQuitFailed: '無法結束 Kiro IDE，請手動關閉後再開啟，憑證已寫入磁碟',
   ideClosedButNotFound: '已關閉 Kiro IDE，但找不到執行檔，請手動開啟',
   ideRestarted: 'Kiro IDE 已重新啟動',
+  crewRestarted: 'Kiro Crew 已重新啟動',
+  crewStartFailed: '無法啟動 Kiro Crew，請檢查桌面版安裝後手動開啟。',
 
   // 寫入 Kiro CLI 憑證（kiroCliAuth.ts）
   cliDbNotFound: '找不到 kiro-cli 資料庫，請先安裝並至少執行 / 登入過一次 kiro-cli',

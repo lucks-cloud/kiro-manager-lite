@@ -181,11 +181,16 @@
     }
   }
 
-  /* 当前使用：一排固定三张，窗口很窄时才退成一列 */
+  /* 每行四张、两张或一张，保持来源顺序。 */
   .active-grid {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 16px;
+  }
+  @media (max-width: 1319px) {
+    .active-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
   }
   @media (max-width: 760px) {
     .active-grid {

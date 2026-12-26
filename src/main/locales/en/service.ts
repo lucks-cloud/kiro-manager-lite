@@ -62,6 +62,7 @@ export default {
   arnOmitted: '(none)',
   staleRegistrationsPruned: 'Removed {count} stale client registration file(s)',
   cliClientRequired: 'IdC / BuilderId accounts require clientId and clientSecret to be written to kiro-cli',
+  ideLoginChanged: 'The Kiro IDE sign-in changed or expired. Check the current account and try again.',
   cliRefreshFailed:
     'Token refresh failed. Writing was aborted so that kiro-cli does not store revoked credentials. Reason: {error}',
 

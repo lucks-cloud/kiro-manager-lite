@@ -132,14 +132,17 @@ body {
 /* 检测信息和按钮整体换行，超长的账号名或备注只占用剩余空间。 */
 .app-titlebar-status {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
-  gap: 12px;
+  gap: 6px 12px;
   margin-inline-start: auto;
   min-width: 0;
   max-width: 100%;
 }
 
 .app-titlebar-status .ant-tag {
+  max-width: 100%;
   margin: 0;
   overflow: hidden;
   text-overflow: ellipsis;

@@ -66,6 +66,7 @@ export default {
   arnOmitted: '(書き込まない)',
   staleRegistrationsPruned: '古いクライアント登録ファイルを {count} 件削除しました',
   cliClientRequired: 'IdC / BuilderId アカウントを kiro-cli に書き込むには clientId と clientSecret が必要です',
+  ideLoginChanged: 'Kiro IDE のログイン情報が変更されたか、有効期限が切れています。再検出してからやり直してください。',
   cliRefreshFailed:
     'Token の更新に失敗しました。kiro-cli に無効な認証情報が保存されないよう、書き込みを中止しました。原因：{error}',
 

@@ -82,6 +82,7 @@ export default {
   batchModelsRetryFailed: '重试失败项',
   batchModelsStart: '开始获取',
   modelCount: '模型数量',
+  modelCountUnfetched: '未获取',
   modelList: '模型列表',
   /** count 是条目数，noun / gap 见上 */
   batchModelsCopyTitle: '复制到剪贴板（{count}个{gap}{noun}）',

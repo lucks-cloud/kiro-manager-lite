@@ -200,9 +200,9 @@ export default {
   closeAsk: '每次詢問',
   closeMinimize: '最小化到系統匣',
   closeQuit: '結束程式',
-  trayTipDoubleClick: '按兩下系統匣圖示可以顯示主視窗',
-  trayTipRightClick: '在系統匣圖示上按右鍵可以顯示選單',
-  trayTipMenu: '系統匣選單可以查看目前帳號資訊和用量',
+  trayTipClick: '按一下系統匣圖示開啟快捷面板，按兩下顯示主視窗',
+  trayTipRightClick: '在系統匣圖示上按右鍵可重新整理帳號、切換帳號、複製電子郵件或結束程式',
+  trayTipMenu: '快捷面板僅顯示已登入的 IDE、CLI 和 Crew 帳號，按一下帳號即可查看詳細資料',
 
   // 資料管理
   dataTitle: '資料管理',

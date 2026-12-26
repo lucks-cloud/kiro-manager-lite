@@ -27,6 +27,17 @@
     padding-bottom: 16px;
   }
 
+  .card-source {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .source-title {
+    font-size: 13px;
+    font-weight: 600;
+    margin-inline-end: auto;
+  }
   .card-head {
     display: flex;
     align-items: flex-start;

@@ -90,10 +90,9 @@ export default {
   // KiroToolsCheckModal / utils/kiroToolsCheck
   shellTerminal: 'Terminal',
   cliWinNote: 'Lệnh curl … | bash trên trang chủ Kiro dành cho macOS / Linux, trên Windows hãy dùng lệnh ở trên.',
-  crewWinNote: 'Tải trình cài đặt Kiro Crew cho Windows từ trang tải xuống của Kiro rồi cài đặt.',
-  detectFailed: 'Không kiểm tra được tình trạng cài đặt kiro-cli',
-  titleLoginAll: 'Đăng nhập tất cả (Kiro IDE + Kiro CLI)',
-  titleLoginCli: 'Đăng nhập Kiro CLI (gồm KiroCrew)',
+  detectFailed: 'Không thể kiểm tra tình trạng cài đặt của ứng dụng đã chọn.',
+  titleLoginAll: 'Đăng nhập tất cả (Kiro IDE + Kiro CLI + Crew)',
+  titleLoginCli: 'Đăng nhập Kiro CLI',
   cliLoginFailed: 'Đăng nhập Kiro CLI thất bại',
   initNote:
     'Làm theo hướng dẫn để đăng nhập một tài khoản bất kỳ trong trình duyệt, sau đó quay lại nhấn "Kiểm tra lại" rồi ghi tài khoản cần dùng.',
@@ -101,19 +100,19 @@ export default {
   guideInstallCliAfter: 'Cài xong hãy quay lại nhấn "Kiểm tra lại".',
   guideInitCli: 'Khởi tạo kiro-cli',
   guideInstallCrew: 'Cài đặt Kiro Crew (tùy chọn)',
+  crewRequired: 'Cần cài ứng dụng Kiro Crew trên máy tính',
+  crewDesktopNote: 'Tải và cài đặt Kiro Crew cho máy tính từ trang chính thức rồi kiểm tra lại.',
   commandCopied: 'Đã sao chép lệnh',
   openDirFailed: 'Không mở được thư mục',
   loggingInAll: 'Đang đăng nhập Kiro IDE và ghi thông tin xác thực kiro-cli…',
   loggingInCli: 'Đang làm mới Token và ghi thông tin xác thực kiro-cli…',
-  detecting: 'Đang kiểm tra máy này đã cài kiro-cli và Kiro Crew chưa…',
+  detecting: 'Đang kiểm tra các ứng dụng cần thiết…',
   detectFailedTitle: 'Kiểm tra cài đặt thất bại',
   skipDetectContinue: 'Bỏ qua kiểm tra, tiếp tục đăng nhập',
-  tipCliMissing:
-    'Để đăng nhập Kiro CLI, cần cài kiro-cli trên máy này trước. KiroCrew cũng đăng nhập thông qua kiro-cli.',
+  tipCliMissing: 'Vui lòng cài kiro-cli trên máy này trước.',
   tipNeedsInit:
     'kiro-cli đã được cài nhưng chưa từng chạy, nên máy này chưa có kho thông tin xác thực của nó. Hãy đăng nhập một lần theo cách bên dưới để khởi tạo.',
-  tipReady:
-    'kiro-cli đã được cài, có thể đăng nhập ngay. Kiro Crew là tùy chọn, sau khi cài sẽ tự động dùng cùng tài khoản đăng nhập.',
+  tipReady: 'Không tìm thấy Kiro Crew trên máy tính. Bạn có thể đăng nhập Kiro IDE và CLI trước.',
   statusNotInstalled: 'Chưa cài đặt',
   statusNotInitialized: 'Chưa khởi tạo',
   statusInstalled: 'Đã cài đặt',
@@ -124,8 +123,7 @@ export default {
   openWebsite: 'Mở trang chủ Kiro',
   recheckInstalled: 'Đã cài, kiểm tra lại',
   recheckInitialized: 'Đã khởi tạo, kiểm tra lại',
-  continueLoginAll: 'Tiếp tục đăng nhập tất cả',
-  continueLoginCli: 'Tiếp tục đăng nhập Kiro CLI',
+  continueLoginAll: 'Chỉ đăng nhập IDE và CLI',
 
   // BatchCreateApiKeyModal
   batchApiKeyTitle: 'Tạo API Key hàng loạt',

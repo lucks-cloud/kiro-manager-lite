@@ -40,6 +40,7 @@ export default {
   // Open / close / restart Kiro IDE (kiroProcess.ts)
   ideBroughtToFront: 'Kiro IDE brought to the front',
   ideStarted: 'Kiro IDE started',
+  crewStarted: 'Kiro Crew started',
   ideExecutableNotFound: "Couldn't find the Kiro IDE executable. Open it manually",
   ideNotRunning: 'Kiro IDE is not running',
   ideClosed: 'Kiro IDE closed',
@@ -48,6 +49,8 @@ export default {
     "Couldn't quit Kiro IDE. Close it manually and open it again. The credentials have already been written to disk",
   ideClosedButNotFound: "Kiro IDE was closed, but its executable couldn't be found. Open it manually",
   ideRestarted: 'Kiro IDE restarted',
+  crewRestarted: 'Kiro Crew restarted',
+  crewStartFailed: 'Could not start Kiro Crew. Check the desktop installation and open it manually.',
 
   // Write Kiro CLI credentials (kiroCliAuth.ts)
   cliDbNotFound: 'kiro-cli database not found. Install kiro-cli and run it or sign in at least once first',

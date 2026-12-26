@@ -53,6 +53,13 @@ export default {
   traySwitchNext: 'Chuyển sang tài khoản tiếp theo ({count} khả dụng)',
   trayCopyEmail: 'Sao chép email hiện tại',
   trayShowWindow: 'Hiện cửa sổ chính',
+  trayOpen: 'Mở Kiro Manager Lite',
+  trayPanel: 'Mở bảng truy cập nhanh',
+  trayKeys: 'Quản lý API Key',
+  trayProxyLocal: 'Proxy cục bộ',
+  trayProxyRelay: 'Proxy API',
+  trayTools: 'Công cụ',
+  trayLogs: 'Nhật ký',
   trayQuit: 'Thoát',
   trayTooltipSignedOut: 'Kiro Manager Lite · Chưa đăng nhập',
 

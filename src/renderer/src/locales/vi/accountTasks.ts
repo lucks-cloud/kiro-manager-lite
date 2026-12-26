@@ -121,10 +121,10 @@ export default {
   switchTokenFile: 'Tệp Token',
   switchClientRegistration: 'Đăng ký client',
   switchNotWritten: '(chưa ghi)',
-  switchRestartTip:
-    'IDE đang chạy vẫn giữ Token của tài khoản trước, cần khởi động lại để đọc lại thông tin xác thực.',
-  switchRestartLater: 'Khởi động lại thủ công sau',
+  switchRestartTip: 'Khởi động lại Kiro IDE để tải thông tin xác thực của tài khoản mới.',
+  switchRestart: 'Khởi động lại',
   switchRestartIde: 'Khởi động lại Kiro IDE',
+  switchRestartCrew: 'Khởi động lại Kiro Crew',
 
   // BatchModelsModal
   modelsAlert:

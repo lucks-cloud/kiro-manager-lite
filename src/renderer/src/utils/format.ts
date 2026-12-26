@@ -1,4 +1,5 @@
-import type { AccountStatus, IdpType, KeyStatus, SubscriptionType } from '@shared/types'
+import type { AccountStatus, IdpType, KeyStatus, QuotaValues, SubscriptionType } from '@shared/types'
+import type { QuotaStats } from '@shared/overview'
 import { t } from '@/i18n'
 
 /** 数字左侧补零到固定位数，时间格式化共用 */
@@ -82,6 +83,17 @@ export function formatCreditsGrouped(value: number | undefined, precision = fals
   return precision
     ? value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
     : Math.round(value).toLocaleString()
+}
+
+/** 总额始终取整，使用率随积分精度显示一位或两位小数。 */
+export function formatQuotaValues(stats: QuotaStats, precision: boolean): QuotaValues {
+  if (!stats.validCount) return { total: '—', used: '—', available: '—', rate: '—' }
+  return {
+    total: formatCreditsGrouped(stats.totalLimit),
+    used: formatCreditsGrouped(stats.totalUsed, precision),
+    available: formatCreditsGrouped(stats.available, precision),
+    rate: stats.percentUsed.toFixed(precision ? 2 : 1) + '%'
+  }
 }
 
 /**

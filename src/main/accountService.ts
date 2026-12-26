@@ -597,13 +597,7 @@ export async function switchAccount(input: SwitchAccountInput): Promise<SwitchAc
 
 // 写入 Kiro CLI
 
-/**
- * 把账号写入本机 kiro-cli 的凭证库（KiroCrew 读的是同一套）。
- *
- * 与切号写 IDE 同理：refreshToken 是轮换式的，必须先刷新再写盘，
- * 否则 kiro-cli 一小时后拿已作废的旧 refreshToken 去刷新会直接失败。
- * 具体的存储格式与 state 处理在 kiroCliAuth.writeKiroCliAuth 里。
- */
+/** 单独登录 CLI 时刷新凭据。「全部登录」只轮换一次，防止 IDE 刚写入的凭据失效。 */
 export async function loginAccountToCli(input: KiroCliLoginInput): Promise<KiroCliLoginResult> {
   // 刷新 Token 前先确认有凭证库：没有的话刷新白做，还会把轮换出的新 refreshToken 丢掉
   assertKiroCliDb()
@@ -626,7 +620,15 @@ export async function loginAccountToCli(input: KiroCliLoginInput): Promise<KiroC
   let finalRefreshToken = refreshToken
   let expiresIn = DEFAULT_EXPIRES_IN
 
-  if (refreshToken) {
+  if (input.reuseIdeLogin) {
+    const ide = await readKiroAuthToken()
+    const remaining = ide ? Math.floor((Date.parse(ide.expiresAt) - Date.now()) / 1000) : 0
+    if (!ide || input.accountId !== lastSwitchedAccountId || accessToken !== ide.accessToken ||
+        refreshToken !== ide.refreshToken || !Number.isFinite(remaining) || remaining <= 0) {
+      throw new Error(t('service.ideLoginChanged'))
+    }
+    expiresIn = remaining
+  } else if (refreshToken) {
     const refreshed = await refreshWithRetry(
       '写入 kiro-cli 前刷新 Token', // i18n-ignore：label 只用于重试日志
       { refreshToken, clientId, clientSecret, region, authMethod },

@@ -6,6 +6,7 @@ import { t } from '@/i18n'
 import clsx from 'clsx'
 import DateRangeFilter from '@/components/common/DateRangeFilter'
 import { SUBSCRIPTION_META } from '@/utils/format'
+import { UNFETCHED_MODEL_COUNT } from '@/utils/listFilter'
 import type { SubscriptionType } from '@shared/types'
 
 /** 两边筛选条件里面板会读写的那部分字段 */
@@ -217,30 +218,30 @@ function ItemFilterPanel<S extends string>(props: Props<S>) {
           ))}
         </div>
       </div>
-      {modelCountChips.value.length > 0 && (
-        <div className="filter-row">
-          <span className="filter-label">{t('components.modelCount')}</span>
-          <div className="chips model-count-chips">
-            {modelCountChips.value.map(([count, matches]) => {
-              const selected = filter.value.modelCounts.includes(count)
-              return (
-                <button
-                  type="button"
-                  key={count}
-                  className={clsx('chip', { on: selected })}
-                  aria-pressed={selected}
-                  onClick={() => {
-                    filter.value.modelCounts = toggle(filter.value.modelCounts, count)
-                  }}
-                >
-                  {t('components.modelListCount', { count })}
-                  <span className="chip-count">({matches})</span>
-                </button>
-              )
-            })}
-          </div>
+      <div className="filter-row">
+        <span className="filter-label">{t('components.modelCount')}</span>
+        <div className="chips model-count-chips">
+          {modelCountChips.value.map(([count, matches]) => {
+            const selected = filter.value.modelCounts.includes(count)
+            return (
+              <button
+                type="button"
+                key={count}
+                className={clsx('chip', { on: selected, empty: !matches })}
+                aria-pressed={selected}
+                onClick={() => {
+                  filter.value.modelCounts = toggle(filter.value.modelCounts, count)
+                }}
+              >
+                {count === UNFETCHED_MODEL_COUNT
+                  ? t('components.modelCountUnfetched')
+                  : t('components.modelListCount', { count })}
+                <span className="chip-count">({matches})</span>
+              </button>
+            )
+          })}
         </div>
-      )}
+      </div>
       {props.extra}
       <div className="filter-row">
         <span className="filter-label">{t('components.filterUsage')}</span>

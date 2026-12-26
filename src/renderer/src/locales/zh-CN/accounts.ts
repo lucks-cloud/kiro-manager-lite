@@ -19,6 +19,7 @@ export default {
   taskUsageRefresh: '批量刷新用量',
   taskFullRefresh: '批量刷新密钥与积分',
   restartIdeFailed: '重启 Kiro IDE 失败',
+  restartCrewFailed: '重启 Kiro Crew 失败',
 
   // 工具栏刷新按钮
   refreshingFull: '正在刷新密钥与积分...',
@@ -129,8 +130,19 @@ export default {
   cliVerifyFailed: '校验未通过：{error}',
   cliWhoamiNoResult: 'whoami 没有返回可识别的结果',
   cliVerifyFailedHint: '凭证已经写入，可在终端运行 kiro-cli whoami 自行确认；不行就刷新该账号后重试。',
-  cliEffectiveTip: '已在运行的 kiro-cli / KiroCrew 会在下次读取凭证时生效。',
-
+  crewSyncing: '正在验证 Kiro Crew 并同步登录，首次校验可能需要几十秒…',
+  crewPending: 'Kiro CLI 已登录，Kiro Crew 尚未同步登录',
+  crewWrittenLead: '账号 {account} 的凭证已写入 Kiro Crew。',
+  allWrittenLead: '账号 {account} 的凭证已写入 Kiro IDE、kiro-cli 和 Kiro Crew。',
+  crewSynced: '已验证 Kiro Crew 本地凭证，登录账号与所选账号一致（{type}）。',
+  crewEffectiveTip: '请新建会话使用该账号。Kiro Crew 通常会在 30 秒内自动同步账号信息，也可以重启 Kiro Crew 使切换生效。',
+  crewLegacy: '此版本的 Kiro Crew 与 Kiro CLI 共用登录，请通过 Kiro CLI 登录或退出。',
+  crewChanged: 'Kiro Crew 登录状态已变化，请重新检测后再试。',
+  crewUnavailable: '未找到受支持的 Kiro Crew 登录接口。请检查桌面版安装，或在 Crew 的账号设置中登录。',
+  crewUnverified: '无法验证 Kiro Crew 安装包的完整性，未写入账号。请检查官方安装包后重试。',
+  crewInvalid: '账号凭据已过期或不完整。请刷新账号密钥后重新同步。',
+  crewFailed: '未能验证 Kiro Crew 的登录。请检查 Crew 登录状态后重试。',
+  cliEffectiveTip: '正在运行的 kiro-cli 会在下次读取凭据时生效。',
   // 回收站与删除
   /** count 是账号数 */
   movedToTrash: '已将 {count} 个账号放入回收站',
@@ -201,8 +213,13 @@ export default {
   logoutIdeDone: '已清理 {count} 个凭证文件',
   /** email 同上 */
   logoutCliTitle: '退出 {email} 的 Kiro CLI 登录',
-  logoutCliContent: '会清理本机 kiro-cli 的凭证（钥匙串与 data.sqlite3），Kiro CLI / KiroCrew 需要重新登录。',
+  logoutCliContent: '仅退出本机 Kiro CLI。复用 CLI 登录的 Crew 会一同退出，独立登录的 Crew 和 Kiro IDE 不受影响。',
   logoutCliDone: '已退出 Kiro CLI 登录',
+  logoutCrewTitle: '退出 {email} 的 Kiro Crew 登录',
+  logoutCrewDone: '已退出 Kiro Crew 登录',
+  logoutCrewContent: '仅退出 Kiro Crew 的独立账号，不影响 Kiro IDE 和 CLI。Crew 的后台任务可能中断。若当前配置允许复用 CLI，新会话可能改用 CLI 账号。',
+  logoutCrewFailed: '未能确认 Kiro Crew 已退出，请重新检测。',
+  crewFallback: '已退出 Crew 独立账号。当前配置会复用 Kiro CLI 登录。',
 
   // components/accounts/AccountCard.tsx
   /** time 是用量与积分的更新时间 */
@@ -218,8 +235,10 @@ export default {
   cardTokenHours: 'Token {count} 小时',
   cardLogoutIde: '退出 Kiro IDE',
   cardLoginIde: '登录 Kiro IDE',
-  cardLogoutCli: '退出 Kiro CLI（含 KiroCrew）',
-  cardLoginCli: '登录 Kiro CLI（含 KiroCrew）',
+  cardLogoutCli: '退出 Kiro CLI',
+  cardLoginCli: '登录 Kiro CLI',
+  cardLoginCrew: '登录 Kiro Crew',
+  cardLogoutCrew: '退出 Kiro Crew',
   cardLoginAll: '全部登录',
   cardLoginMenu: '登录 / 退出登录',
   cardRefreshKey: '刷新密钥',

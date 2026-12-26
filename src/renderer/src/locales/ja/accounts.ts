@@ -21,6 +21,7 @@ export default {
   taskUsageRefresh: '使用量を一括更新',
   taskFullRefresh: 'トークンとクレジットを一括更新',
   restartIdeFailed: 'Kiro IDE の再起動に失敗しました',
+  restartCrewFailed: 'Kiro Crew の再起動に失敗しました',
 
   // ツールバーの更新ボタン
   refreshingFull: 'トークンとクレジットを更新中...',
@@ -117,8 +118,19 @@ export default {
   cliWhoamiNoResult: 'whoami から認識できる結果が返されませんでした',
   cliVerifyFailedHint:
     '認証情報は書き込み済みです。ターミナルで kiro-cli whoami を実行して確認できます。うまくいかない場合は、このアカウントを更新してから再試行してください。',
-  cliEffectiveTip: '実行中の kiro-cli / KiroCrew には、次に認証情報を読み込んだときに反映されます。',
-
+  crewSyncing: 'Kiro Crew を検証してログイン情報を同期しています。初回は数十秒かかることがあります…',
+  crewPending: 'Kiro CLI にログインしました。Kiro Crew のログイン情報はまだ同期されていません',
+  crewWrittenLead: 'アカウント {account} の認証情報を Kiro Crew に書き込みました。',
+  allWrittenLead: 'アカウント {account} の認証情報を Kiro IDE、kiro-cli、Kiro Crew に書き込みました。',
+  crewSynced: 'Kiro Crew のローカル認証情報が選択したアカウント（{type}）と一致することを確認しました。',
+  crewEffectiveTip: 'このアカウントを使うには新しいチャットを開始してください。通常、Kiro Crew は 30 秒以内にアカウント情報を自動で同期します。Kiro Crew を再起動して切り替えを反映することもできます。',
+  crewLegacy: 'このバージョンの Kiro Crew は CLI とアカウントを共有します。Kiro CLI でログインまたはログアウトしてください。',
+  crewChanged: 'Kiro Crew のログイン状態が変わりました。再検出してからもう一度お試しください。',
+  crewUnavailable: '対応する Kiro Crew ログイン機能が見つかりません。デスクトップ版のインストールを確認するか、Crew のアカウント設定からログインしてください。',
+  crewUnverified: 'Kiro Crew のインストール内容を検証できなかったため、アカウントを書き込みませんでした。公式版のインストールを確認して再試行してください。',
+  crewInvalid: '認証情報が不足しているか、有効期限が近づいています。更新してから再度同期してください。',
+  crewFailed: 'Kiro Crew のログインを確認できませんでした。Crew のログイン状態を確認し、再試行してください。',
+  cliEffectiveTip: '実行中の kiro-cli には次回の認証情報の読み込み時に反映されます。',
   // ゴミ箱と削除
   movedToTrash: '{count} 件のアカウントをゴミ箱に移動しました',
   restoredFromTrash: '{count} 件のアカウントをゴミ箱から復元しました',
@@ -177,9 +189,13 @@ export default {
   continue: '続行',
   logoutIdeDone: '認証情報ファイルを {count} 件消去しました',
   logoutCliTitle: '{email} を Kiro CLI からログアウト',
-  logoutCliContent:
-    'このマシンの kiro-cli の認証情報（キーチェーンと data.sqlite3）を消去します。Kiro CLI / KiroCrew で再ログインが必要になります。',
+  logoutCliContent: 'この端末の Kiro CLI からログアウトします。CLI のログインを共有する Crew もログアウトします。独立した Crew と IDE のログインは維持されます。',
   logoutCliDone: 'Kiro CLI からログアウトしました',
+  logoutCrewTitle: '{email} を Kiro Crew からログアウト',
+  logoutCrewDone: 'Kiro Crew からログアウトしました',
+  logoutCrewContent: 'Kiro Crew の独立したアカウントのみログアウトします。IDE と CLI はログインしたままです。Crew のバックグラウンドタスクが中断する場合があります。設定によっては新しいセッションで CLI アカウントを使用します。',
+  logoutCrewFailed: 'Kiro Crew のログアウトを確認できませんでした。再検出してください。',
+  crewFallback: 'Crew からログアウトしました。現在の設定では Kiro CLI アカウントが使用されます。',
 
   // components/accounts/AccountCard.tsx
   cardUpdatedTitle: '使用量とクレジットの更新日時：{time}',
@@ -192,8 +208,10 @@ export default {
   cardTokenHours: 'Token 残り {count} 時間',
   cardLogoutIde: 'Kiro IDE からログアウト',
   cardLoginIde: 'Kiro IDE にログイン',
-  cardLogoutCli: 'Kiro CLI からログアウト（KiroCrew を含む）',
-  cardLoginCli: 'Kiro CLI にログイン（KiroCrew を含む）',
+  cardLogoutCli: 'Kiro CLI からログアウト',
+  cardLoginCli: 'Kiro CLI にログイン',
+  cardLoginCrew: 'Kiro Crew にログイン',
+  cardLogoutCrew: 'Kiro Crew からログアウト',
   cardLoginAll: 'すべてにログイン',
   cardLoginMenu: 'ログイン / ログアウト',
   cardRefreshKey: 'トークン更新',

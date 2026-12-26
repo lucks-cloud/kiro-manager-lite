@@ -1,6 +1,8 @@
 import { Tooltip, Button } from 'antd'
 import NavigationMenu from './NavigationMenu'
 import { observer } from 'mobx-react-lite'
+import { useLocation } from 'react-router'
+import { useCell, useChange } from '@/state/hooks'
 import { t } from '@/i18n'
 import './AppTopNav.css'
 /**
@@ -17,6 +19,12 @@ export default observer(function AppTopNav() {
   const settingsStore = getSettingsStore()
   const updateStore = getUpdateStore()
   const { items, selectedKey, navigate, preparePage, goHome, darkModeLabel, toggleDark } = useAppNav()
+  const { key: locationKey } = useLocation()
+  const openKeys = useCell<string[]>([])
+  // 托盘跳转不会触发菜单点击，路由提交时也要收起网关和「…」弹层。
+  useChange(locationKey, () => {
+    if (openKeys.value.length) openKeys.value = []
+  })
   return (
     <header className="app-topnav">
       <div role="link" aria-label={t('app.backHome')} className="topnav-logo" onClick={() => goHome()}>
@@ -36,6 +44,10 @@ export default observer(function AppTopNav() {
       <NavigationMenu
         mode="horizontal"
         selectedKey={selectedKey}
+        openKeys={openKeys.value}
+        onOpenChange={(keys) => {
+          openKeys.value = keys
+        }}
         items={items}
         onPrepare={preparePage}
         onNavigate={navigate}

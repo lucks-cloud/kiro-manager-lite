@@ -149,9 +149,10 @@ export default {
   switchTokenFile: 'Token 文件',
   switchClientRegistration: '客户端注册',
   switchNotWritten: '(未写入)',
-  switchRestartTip: '已经在运行的 IDE 仍握着上一个账号的 Token，需要重启才会重新读取凭证。',
-  switchRestartLater: '稍后手动重启',
+  switchRestartTip: '重启 Kiro IDE 即可加载新账号的凭证。',
+  switchRestart: '重启',
   switchRestartIde: '重启 Kiro IDE',
+  switchRestartCrew: '重启 Kiro Crew',
 
   // BatchModelsModal：批量获取模型
   modelsAlert:

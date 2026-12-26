@@ -1,5 +1,6 @@
 import { signOut } from './lookupIpc'
 import { restartKiroIde } from './kiroProcess'
+import { restartKiroCrew } from './kiroCrewProcess'
 import { kiroCliEnvStatus, kiroCliEnvWritten, removeKiroCliEnv, writeKiroCliEnv } from './kiroCliEnv'
 import { app, dialog, session, type BrowserWindow } from 'electron'
 import { readFile, writeFile } from 'fs/promises'
@@ -21,6 +22,7 @@ import { registerLocationIpc } from './locationIpc'
 import { applyRuntimeSettings, forgetIdeSession, readProxyClientStates, refreshProxyCatalog, revealExported, writeClientConfiguration, type StandaloneServices } from './ipc'
 import { disableShellAutoApprove, getShellAutoApproveStatus } from './kiroPermissions'
 import { detectKiroTools } from './kiroToolsInstall'
+import { logoutKiroCrew, prepareCrewLogin, readKiroCrewActive, syncKiroCrew } from './kiroCrewAuth'
 import { clearCustomPath, pickDialogOptions, resetInstallCache, saveCustomPath } from './proxyClientInstall'
 import {
   changeCustomCloud, confirmCloud, deleteAccountData, flushStore, getBackupDir, getProxyConfig, getRelayServerConfig, getRelayState, getSettings, getStorePath,
@@ -72,7 +74,14 @@ export function registerProfileIpc(
   registerLocationIpc()
   handle('kiro:logout', () => signOut('ide', forgetIdeSession))
   handle('kiro:cli-logout', () => signOut('cli', forgetIdeSession))
+  const crewAccounts = () => viewAccountData().accounts
+  handle('kiro:crew-active', async () => ok(await readKiroCrewActive(crewAccounts)))
+  handle('kiro:crew-logout', async (_e, id: string, session: string) => ok(await logoutKiroCrew(crewAccounts, id, session)))
+  handle('kiro:crew-sync', async (_e, id: string) =>
+    ok(await syncKiroCrew(() => crewAccounts().find(a => a.id === id && !a.trashedAt)))
+  )
   handle('kiro:restart-ide', async () => ok(await restartKiroIde()))
+  handle('kiro:restart-crew', async () => ok(await restartKiroCrew()))
   handle('proxy:client-open', async (_e, target: ProxyClientTarget) => {
     const { openProxyClient } = await import('./proxyClients')
     await openProxyClient(target)
@@ -105,7 +114,12 @@ export function registerProfileIpc(
   handle('kiroCli:env-remove', async () => ok(await removeKiroCliEnv()))
 
   /** 登录前检测 kiro-cli / Kiro Crew 是否已安装；fresh 为 true 时不用缓存。 */
-  handle('kiro:tools-install', async (_e, fresh?: boolean) => ok(await detectKiroTools(fresh === true)))
+  handle('kiro:tools-install', async (_e, fresh?: boolean, mode?: unknown) => {
+    const target = mode === 'cli' || mode === 'crew' || mode === 'all' ? mode : undefined
+    const tools = await detectKiroTools(fresh === true, target)
+    if (target === 'all' && tools.kiroCli.dbExists && tools.crew.installed) void prepareCrewLogin().catch(() => {})
+    return ok(tools)
+  })
 
   handle('tools:shell-approve-status', async () => ok(await getShellAutoApproveStatus()))
   handle('tools:shell-approve-disable', async () => ok(await disableShellAutoApprove()))

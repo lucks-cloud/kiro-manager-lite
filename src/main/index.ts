@@ -51,6 +51,7 @@ import type { RelayModelFetchInput, RelayModelMetaInput } from '../shared/types'
 import { initRelayServer, shutdownRelaySync } from './relayServer'
 import { applyThemeMode, windowBackground } from './appearance'
 import { initBackupScheduler, stopBackupScheduler } from './backupScheduler'
+import { clearCrewVerification } from './kiroCrewMac'
 import { warmKiroMachineId } from './kiroEndpoints'
 import { t } from './i18n'
 
@@ -342,6 +343,7 @@ app.whenReady().then(() => {
   // 先登记回调，再按设置决定是否真正创建托盘图标
   registerTrayCallbacks({
     onShowWindow: focusWindow,
+    onPanelVisibility: visible => sendToRenderer(mainWindow, 'tray:panel-visibility', visible),
     // 不直接退出：先把主窗口带到前台，让渲染进程弹确认框，确认后走 app:quit
     onQuit: () => {
       focusWindow()
@@ -349,7 +351,7 @@ app.whenReady().then(() => {
     },
     onAction: (action) => {
       focusWindow()
-      mainWindow?.webContents.send('tray:action', action)
+      sendToRenderer(mainWindow, 'tray:action', action)
     }
   })
   setTrayEnabled(getSettings().trayEnabled)
@@ -383,6 +385,7 @@ process.on('SIGTERM', () => {
 // 退出前一定要把临时接管的 kiro:// 协议还给 Kiro IDE，
 // 并把还没落盘的积分日志刷出去
 app.on('will-quit', () => {
+  clearCrewVerification()
   cancelLogin()
   shutdownLoginServers()
   unregisterProtocol()

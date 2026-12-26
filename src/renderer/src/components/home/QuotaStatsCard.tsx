@@ -7,7 +7,7 @@ import './QuotaStatsCard.css'
 /** 首页额度统计卡：账号与 API Key 各用一张，左右排列 */
 import type { QuotaStats } from '@shared/overview'
 import { BarChartOutlined, LineChartOutlined, RiseOutlined, ThunderboltOutlined } from '@ant-design/icons'
-import { formatCreditsGrouped } from '@/utils/format'
+import { formatCreditsGrouped, formatQuotaValues } from '@/utils/format'
 import HomeCard from './HomeCard'
 import QuotaBar from './QuotaBar'
 
@@ -29,9 +29,8 @@ export default observer(function QuotaStatsCard(props: Props) {
   /** 可用额度见底时标红 */
   const noQuotaLeft = useDerived(() => props.stats.validCount > 0 && props.stats.available <= 0, [props.stats])
 
-  /** 使用率文案：开启两位小数时保留 2 位，否则 1 位 */
-  const percentText = useDerived(
-    () => props.stats.percentUsed.toFixed(props.precision ? 2 : 1),
+  const values = useDerived(
+    () => formatQuotaValues(props.stats, props.precision),
     [props.stats, props.precision]
   )
   const barColor = useDerived(() => {
@@ -72,13 +71,13 @@ export default observer(function QuotaStatsCard(props: Props) {
               <div className="tile-head muted">
                 <RiseOutlined style={{ color: '#1677ff' }} /> {t('app.quotaTotal')}
               </div>
-              <div className="tile-value">{formatCreditsGrouped(props.stats.totalLimit)}</div>
+              <div className="tile-value">{values.value.total}</div>
             </div>
             <div className="tile">
               <div className="tile-head muted">
                 <LineChartOutlined style={{ color: '#fa8c16' }} /> {t('app.quotaUsed')}
               </div>
-              <div className="tile-value">{formatCreditsGrouped(props.stats.totalUsed, props.precision)}</div>
+              <div className="tile-value">{values.value.used}</div>
             </div>
             <div className="tile">
               <div className="tile-head muted">
@@ -90,22 +89,21 @@ export default observer(function QuotaStatsCard(props: Props) {
                   color: noQuotaLeft.value ? '#ff4d4f' : '#52c41a'
                 }}
               >
-                {formatCreditsGrouped(props.stats.available, props.precision)}
+                {values.value.available}
               </div>
             </div>
             <div className="tile">
               <div className="tile-head muted">
                 <BarChartOutlined style={{ color: '#722ed1' }} /> {t('app.quotaUsageRate')}
               </div>
-              <div className="tile-value">{percentText.value}%</div>
+              <div className="tile-value">{values.value.rate}</div>
             </div>
           </div>
           <div className="progress-head">
             <span className="muted">{t('app.quotaProgress')}</span>
             <span className="progress-meta">
               <span className="muted">
-                {formatCreditsGrouped(props.stats.totalUsed, props.precision)} /{' '}
-                {formatCreditsGrouped(props.stats.totalLimit)}
+                {values.value.used} / {values.value.total}
               </span>
               <span
                 className="percent-pill"
@@ -114,7 +112,7 @@ export default observer(function QuotaStatsCard(props: Props) {
                   color: barColor.value
                 }}
               >
-                {percentText.value}%
+                {values.value.rate}
               </span>
             </span>
           </div>
@@ -122,7 +120,7 @@ export default observer(function QuotaStatsCard(props: Props) {
             percent={props.stats.percentUsed}
             color={barColor.value}
             aria-label={t('app.quotaProgress')}
-            aria-valuetext={percentText.value + '%'}
+            aria-valuetext={values.value.rate}
           />
           {props.stats.overQuotaCount ? (
             <Alert

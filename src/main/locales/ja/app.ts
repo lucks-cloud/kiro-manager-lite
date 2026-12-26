@@ -53,6 +53,13 @@ export default {
   traySwitchNext: '次のアカウントに切り替え ({count} 件利用可能)',
   trayCopyEmail: '現在のメールアドレスをコピー',
   trayShowWindow: 'メインウィンドウを表示',
+  trayOpen: 'Kiro Manager Lite を開く',
+  trayPanel: 'クイックパネルを開く',
+  trayKeys: 'API Key 管理',
+  trayProxyLocal: 'ローカルプロキシ',
+  trayProxyRelay: 'API プロキシ',
+  trayTools: 'ツール',
+  trayLogs: 'ログ',
   trayQuit: '終了',
   trayTooltipSignedOut: 'Kiro Manager Lite · 未ログイン',
 

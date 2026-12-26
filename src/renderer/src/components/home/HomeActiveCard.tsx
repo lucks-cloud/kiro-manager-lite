@@ -12,8 +12,6 @@ import { usageColor } from '@/utils/format'
 export interface HomeCardTag {
   text: string
   color: string
-  /** 右上角那组标签带描边，与账号卡片一致 */
-  bordered?: boolean
   title?: string
 }
 
@@ -43,7 +41,7 @@ export interface HomeCardData {
   footWarn?: boolean
   /** 底部右侧，如订阅剩余天数 */
   footExtra?: string
-  /** 卡片边框色：IDE 绿、CLI 蓝、网关紫，与列表里「使用中」的边框一致 */
+  /** IDE、CLI、Crew 和网关分别用绿、蓝、青、紫色边框。 */
   borderColor: string
   /** 报错原因，有就显示一条红色提示 */
   error?: string
@@ -52,7 +50,7 @@ export interface HomeCardData {
 export type HomeCardPanel = 'detail' | 'models'
 
 type Props = {
-  /** 来源，如 Kiro IDE；空状态时显示，也用作悬停提示 */
+  /** 账号或网关来源。 */
   title: string
   data: HomeCardData | null
   empty: string
@@ -137,6 +135,12 @@ export default observer(function HomeActiveCard(props: Props) {
       onClick={() => props.onOpen('detail')}
       onKeyDown={onKey}
     >
+      <div className="card-source">
+        <span className="source-title">{props.title}</span>
+        {props.data.headTags.map((tag) => (
+          <Tag key={tag.text} color={tag.color} className="head-tag">{tag.text}</Tag>
+        ))}
+      </div>
       <div className="card-head">
         <div className="identity">
           <span className="primary">{props.data.primary}</span>
@@ -147,11 +151,6 @@ export default observer(function HomeActiveCard(props: Props) {
             })}
           </span>
         </div>
-        {props.data.headTags.map((t, i) => (
-          <Tag key={i} color={t.color} className="head-tag">
-            {t.text}
-          </Tag>
-        ))}
       </div>
       <div className="tag-row">
         {props.data.tags.map(renderTag)}

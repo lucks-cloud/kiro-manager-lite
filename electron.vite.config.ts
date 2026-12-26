@@ -23,6 +23,7 @@ export default defineConfig({
       rolldownOptions: {
         input: {
           index: resolve(__dirname, 'src/preload/index.ts'),
+          trayPanel: resolve(__dirname, 'src/preload/trayPanel.ts'),
           // 内置浏览器工具条与主窗口的预加载脚本隔离。
           portalBar: resolve(__dirname, 'src/preload/portalBar.ts')
         }

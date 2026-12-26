@@ -72,6 +72,7 @@ export default {
   batchModelsRetryFailed: '重試失敗項目',
   batchModelsStart: '開始取得',
   modelCount: '模型數量',
+  modelCountUnfetched: '未取得',
   modelList: '模型清單',
   batchModelsCopyTitle: '複製到剪貼簿（{count}個{gap}{noun}）',
   batchModelsDownloadTitle: '下載 {kind}（{count}個{gap}{noun}）',

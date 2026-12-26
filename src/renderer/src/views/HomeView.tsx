@@ -41,7 +41,7 @@ import { regionLabel } from '@shared/regions'
 import { t } from '@/i18n'
 import HomeCard from '@/components/home/HomeCard'
 import HomeActiveCard, { type HomeCardData, type HomeCardPanel } from '@/components/home/HomeActiveCard'
-import { accountOverview, keyOverview } from '@shared/overview'
+import { getOverviewStore } from '@/stores/overview'
 import QuotaStatsCard from '@/components/home/QuotaStatsCard'
 import type { Account, KeyEntry } from '@shared/types'
 const AccountDetailDrawer = lazyComponent(() => import('@/components/accounts/AccountDetailDrawer'))
@@ -65,9 +65,7 @@ export default observer(function HomeView() {
   const precision = useDerived(() => settingsStore.settings.usagePrecision)
   const active = useDerived(() => accountsStore.activeAccount)
 
-  // 每张表独立更新。首页只拿到汇总时不必创建或遍历明细数组。
-  const accountStats = useDerived(() => accountsStore.overview ?? accountOverview(accountsStore.accounts))
-  const keyStats = useDerived(() => keysStore.overview ?? keyOverview(keysStore.data))
+  const { accountStats, keyStats } = getOverviewStore()
   const statCards = useDerived<StatCard[]>(() => {
     const accounts = accountStats.value
     const keys = keyStats.value
@@ -112,11 +110,13 @@ export default observer(function HomeView() {
     ]
   })
 
-  // 当前使用：IDE 账号 / CLI 账号 / 网关 API Key
+  // 当前使用：IDE、CLI、Crew 与 API Key 网关。
   const activeCli = useDerived(() => accountsStore.activeAccountCli)
+  const activeCrew = useDerived(() => accountsStore.activeAccountCrew)
   const expirations = useDerived(() => [
     active.value?.credentials.expiresAt,
-    activeCli.value?.credentials.expiresAt
+    activeCli.value?.credentials.expiresAt,
+    activeCrew.value?.credentials.expiresAt
   ])
   useClock(() => expirations.value)
   /** 网关开启且选中的 Key；网关没开时为空 */
@@ -167,25 +167,18 @@ export default observer(function HomeView() {
     }))
   }
 
-  /**
-   * 账号卡片的数据，字段与账户管理「卡片紧凑」一一对应。
-   * 两端同号时两张卡都挂上 IDE / CLI 两个使用中标签，一眼看出是同一个号。
-   */
-  function accountCard(account: Account | null): HomeCardData | null {
+  type AccountSource = 'ide' | 'cli' | 'crew'
+  const clients = { ide: active, cli: activeCli, crew: activeCrew }
+  function accountCard(source: AccountSource): HomeCardData | null {
+    const account = clients[source].value
     if (!account) return null
     const usage = account.usage
     const status = STATUS_META[account.status]
-    const headTags: HomeCardData['headTags'] = []
-    if (account.isActive)
-      headTags.push({
-        text: t('app.ideInUse'),
-        color: 'green'
-      })
-    if (account.isActiveCli)
-      headTags.push({
-        text: t('app.cliInUse'),
-        color: 'blue'
-      })
+    const headTags: HomeCardData['headTags'] = [
+      source === 'ide' ? { text: t('app.ideInUse'), color: 'green' }
+        : source === 'cli' ? { text: t('app.cliInUse'), color: 'blue' }
+          : { text: t(accountsStore.crewState?.usesCli ? 'app.crewViaCli' : 'app.crewInUse'), color: 'cyan' }
+    ]
     headTags.push({
       text: status.text,
       color: status.color
@@ -227,13 +220,21 @@ export default observer(function HomeView() {
               days
             })
           : undefined,
-      // IDE 使用中优先绿边，与账号列表里两端同号时的规则一致
-      borderColor: account.isActive ? '#52c41a' : '#1677ff',
+      borderColor: source === 'ide' ? '#52c41a' : source === 'cli' ? '#1677ff' : '#13c2c2',
       error: account.lastError
     }
   }
-  const ideCard = useDerived(() => accountCard(active.value))
-  const cliCard = useDerived(() => accountCard(activeCli.value))
+  const ideCard = useDerived(() => accountCard('ide'))
+  const cliCard = useDerived(() => accountCard('cli'))
+  const crewCard = useDerived(() => accountCard('crew'))
+  const crewEmpty = useDerived(() => {
+    const state = accountsStore.crewState
+    if (!state) return t('app.crewDetecting')
+    if (state.mode === 'unverified') return t('accounts.crewUnverified')
+    if (state.mode === 'unavailable') return t('app.crewDetectionUnavailable')
+    if (state.signedIn) return t('app.crewNoMatch')
+    return t('app.homeCrewEmpty')
+  })
 
   /** 网关 Key 卡片：对应 API Key 管理「卡片紧凑」，第一行 Key、第二行邮箱、第三行备注 */
   const keyCard = useDerived<HomeCardData | null>(() => {
@@ -314,8 +315,8 @@ export default observer(function HomeView() {
       openRequest.current++
     }
   }, [accountDetail, keyDetail, modelsTarget, keysStore])
-  async function openAccountDetail(source: 'ide' | 'cli', panel: HomeCardPanel = 'detail'): Promise<void> {
-    const current = source === 'ide' ? active : activeCli
+  async function openAccountDetail(source: AccountSource, panel: HomeCardPanel = 'detail'): Promise<void> {
+    const current = clients[source]
     const id = current.value?.id
     if (!id) return
     const request = ++openRequest.current
@@ -366,13 +367,14 @@ export default observer(function HomeView() {
     void navigate('/keys')
   }
 
-  /** 两端一起重新检测；CLI 要跑一次 kiro-cli whoami，较慢，所以显示加载态 */
+  /** 并行检测本机登录状态与网关使用的 API Key。 */
   const detecting = useCell(false)
   async function redetect(): Promise<void> {
     if (detecting.value) return
     detecting.value = true
     try {
-      await Promise.all([accountsStore.syncActiveFromIde(), accountsStore.syncActiveFromCli()])
+      const [, gatewayError] = await Promise.all([accountsStore.detectLogins(), keysStore.detectCurrentApiKey()])
+      if (gatewayError) message.error(gatewayError)
     } finally {
       detecting.value = false
     }
@@ -498,11 +500,21 @@ export default observer(function HomeView() {
             }}
           />
           <HomeActiveCard
-            title="Kiro CLI · Crew"
+            title="Kiro CLI"
             data={cliCard.value}
             empty={t('app.homeCliEmpty')}
             emptyAction={t('app.goAccounts')}
             onOpen={(panel) => openAccountDetail('cli', panel)}
+            onEmpty={() => {
+              navigate('/accounts')
+            }}
+          />
+          <HomeActiveCard
+            title="Kiro Crew"
+            data={crewCard.value}
+            empty={crewEmpty.value}
+            emptyAction={t('app.goAccounts')}
+            onOpen={(panel) => openAccountDetail('crew', panel)}
             onEmpty={() => {
               navigate('/accounts')
             }}
