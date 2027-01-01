@@ -1,13 +1,12 @@
-import { Tag } from 'antd'
 import { observer } from 'mobx-react-lite'
 import './BatchModelsModal.css'
 /** 账号模型获取适配器，向 BatchModelsModalBase 提供请求、行标题和导出字段。 */
 import BatchModelsModalBase, { type BatchModelsField } from '@/components/common/BatchModelsModalBase'
+import BatchSubscriptionTag from '@/components/common/BatchSubscriptionTag'
 import ExportAccountsModal from '@/components/accounts/ExportAccountsModal'
 import { getAccountsStore } from '@/stores/accounts'
 import { displayEmail } from '@/utils/display'
 import { getPrivacy } from '@/utils/privacy'
-import { subscriptionLabel } from '@/utils/format'
 import { freshAccount } from '@/utils/freshAccount'
 import { copyText } from '@/utils/ui'
 import { t } from '@/i18n'
@@ -85,9 +84,7 @@ export default observer(function BatchModelsModal(props: Props) {
           >
             {email(item)}
           </span>
-          <Tag variant="filled" className="kal-batch-tier-tag">
-            {subscriptionLabel(item.subscription)}
-          </Tag>
+          <BatchSubscriptionTag subscription={item.subscription} />
         </>
       )}
       renderExport={({ ids, open, update }) => (

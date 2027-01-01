@@ -147,6 +147,7 @@ export type AccountTaskType =
  */
 export type AccountTaskLane = 'import' | 'key' | 'usage'
 type RefreshLane = Exclude<AccountTaskLane, 'import'>
+type RefreshPlan = RefreshLane | 'both'
 const REFRESH_LANES: readonly RefreshLane[] = ['key', 'usage']
 
 export interface AccountTaskState {
@@ -1456,13 +1457,26 @@ export const getAccountsStore = singleton(() => {
     }
   }
 
+  /** 排队期间账号可能移入回收站，两个开关也可能改变。只保留本轮原计划中的步骤。 */
+  function autoRefreshPlan(id: string, wanted: RefreshPlan): RefreshPlan | null {
+    const account = get(id)
+    if (!account) return null
+    if (!isTrashed(account)) return wanted
+    const settings = settingsStore.settings
+    const key = wanted !== 'usage' && settings.autoRefreshTrashedAccountKey
+    const usage = wanted !== 'key' && settings.autoRefreshTrashedAccountUsage
+    if (key && usage) return 'both'
+    return key ? 'key' : usage ? 'usage' : null
+  }
+
   /**
    * 逐个账号先刷新密钥、紧接着刷新用量与积分，两步结果分开记录。
    * 密钥刷新失败也照样查用量：用量查询遇到 401 会自己续期，
    * 可能出现「密钥刷新失败、积分刷新成功」，分开记才看得出来。
    */
-  async function refreshKeyThenUsage(id: string): Promise<RefreshSteps> {
+  async function refreshKeyThenUsage(id: string, trigger: RefreshTaskTrigger): Promise<RefreshSteps> {
     const key = await runStep(() => refreshToken(id))
+    if (trigger === 'auto' && !autoRefreshPlan(id, 'usage')) return { key }
     const usage = await runStep(() => checkStatus(id))
     return { key, usage }
   }
@@ -1572,6 +1586,22 @@ export const getAccountsStore = singleton(() => {
     state.throttleUntil = null
     state.logId = recorder.id
 
+    function advance(): void {
+      state.done++
+      onProgress?.(state.done, ids.length)
+    }
+
+    // 入队后列表仍可编辑。手动刷新允许从回收站发起。
+    function planOrSkip(id: string): RefreshPlan | null {
+      const wanted = kind === 'both' ? only?.get(id) ?? 'both' : meta.log
+      const plan = trigger === 'auto' ? autoRefreshPlan(id, wanted) : wanted
+      if (plan) return plan
+      result.skipped++
+      recorder.skip()
+      advance()
+      return null
+    }
+
     // running 必须在 finally 里复位：池子里任何一个任务抛异常都会让整个 runPool reject，
     // 一旦这里漏掉复位，running 会永久为 true，之后这条通道的自动刷新都会被静默跳过
     let finished = false
@@ -1581,13 +1611,15 @@ export const getAccountsStore = singleton(() => {
         settingsStore.settings.concurrency,
         async (id) => {
           // 已终止：剩下的账号直接跳过（不计进度，不记日志）
-          if (runtime.aborted) return
+          if (runtime.aborted || !planOrSkip(id)) return
           if (!(await gate.enter())) return
           // 另一条通道正在处理这个账号：等它处理完再动，见 inFlight
           while (!runtime.aborted && inFlight.has(id)) {
             await new Promise((resolve) => setTimeout(resolve, 150))
           }
-          if (runtime.aborted) {
+          // 限速或另一条通道的等待结束后，再按最新记录决定是否发请求。
+          const step = runtime.aborted ? null : planOrSkip(id)
+          if (!step) {
             gate.leave()
             return
           }
@@ -1596,13 +1628,12 @@ export const getAccountsStore = singleton(() => {
           // 该通道排队中的账号会被整批丢掉，表现为「一批里有些账号没刷新」
           const email = get(id)?.email ?? id
           try {
-            const step = kind === 'both' ? only?.get(id) : undefined
             const steps: RefreshSteps =
-              kind === 'refresh' || step === 'key'
+              step === 'key'
                 ? { key: await runStep(() => refreshToken(id)) }
-                : kind === 'check' || step === 'usage'
+                : step === 'usage'
                   ? { usage: await runStep(() => checkStatus(id)) }
-                  : await refreshKeyThenUsage(id)
+                  : await refreshKeyThenUsage(id, trigger)
             const errors = [steps.key, steps.usage].filter((s) => s && !s.ok).map((s) => s!.error)
             if (errors.length === 0) result.success++
             else {
@@ -1613,8 +1644,7 @@ export const getAccountsStore = singleton(() => {
           } finally {
             inFlight.delete(id)
             gate.leave()
-            state.done++
-            onProgress?.(state.done, ids.length)
+            advance()
           }
         },
         // 上游按突发流量限流，通道同帧起跑时一批里总有几个吃 403
@@ -1636,7 +1666,7 @@ export const getAccountsStore = singleton(() => {
         persist(true)
       }
       console.info(
-        `[Account] ${state.label}结束：共 ${ids.length}，成功 ${result.success}，失败 ${result.failed}` // i18n-ignore：console 日志，不翻译
+        `[Account] ${state.label}结束：共 ${ids.length}，成功 ${result.success}，失败 ${result.failed}，跳过 ${result.skipped}` // i18n-ignore：console 日志，不翻译
       )
     }
     return result
@@ -1924,7 +1954,8 @@ export const getAccountsStore = singleton(() => {
     const skipKey = settingsStore.settings.skipExhaustedAccountKey
     const now = Date.now()
     let exhausted = 0
-    const soon = accounts.value.filter((a) => {
+    const scope = settingsStore.settings.autoRefreshTrashedAccountKey ? accounts.value : liveAccounts.value
+    const soon = scope.filter((a) => {
       if (a.status === 'banned' || (renewalOn && a.isActive)) return false
       if (a.credentials.expiresAt - now >= AUTO_REFRESH_WINDOW_MS) return false
       if (skipsExhaustedKey(a, skipKey, now)) {
@@ -1946,14 +1977,13 @@ export const getAccountsStore = singleton(() => {
 
   /** 后台静默刷新用量，跳过封禁、凭证失效及策略排除的账号。临时错误留待下轮重试。 */
   async function refreshAllUsage(): Promise<void> {
-    // 回收站里的账号是冷藏的，不参与自动刷新用量
-    const live = liveAccounts.value
     const { skipExhaustedAccountKey, skipExhaustedAccountUsage } = settingsStore.settings
     const skip = { key: skipExhaustedAccountKey, usage: skipExhaustedAccountUsage }
     const now = Date.now()
     let invalid = 0
     let exhausted = 0
-    const runnable = live.filter((a) => {
+    const scope = settingsStore.settings.autoRefreshTrashedAccountUsage ? accounts.value : liveAccounts.value
+    const runnable = scope.filter((a) => {
       const plan = accountRefreshPlan(a, { key: false, usage: true }, skip, now)
       if (plan.reason === 'invalid') invalid++
       else if (plan.reason === 'exhausted') exhausted++

@@ -14,13 +14,13 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.0.59-6c5ce7" alt="version">
+  <img src="https://img.shields.io/badge/version-1.0.60-6c5ce7" alt="version">
   <img src="https://img.shields.io/badge/updated-2026--12--22-2f9e44" alt="updated">
   <img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="license">
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey" alt="platform">
   <img src="https://img.shields.io/badge/React-19.3.1-149ECA" alt="React 19.3.1">
-  <img src="https://img.shields.io/badge/Ant%20Design-6.7.4-1677FF" alt="Ant Design 6.7.4">
-  <img src="https://img.shields.io/badge/Electron-44-47848f" alt="electron">
+  <img src="https://img.shields.io/badge/Ant%20Design-6.7.5-1677FF" alt="Ant Design 6.7.5">
+  <img src="https://img.shields.io/badge/Electron-45.8.3-47848f" alt="electron">
 </p>
 
 ---
@@ -85,7 +85,8 @@
 - 工作階段分區不保存、結束即清除，也不會動到你自己瀏覽器裡的登入身分；每次開啟前先清空 cookie，避免顯示上一個帳號
 - 頁面內的跳轉全程留在應用程式內（含站外連結與二級彈出視窗），不會跳到系統瀏覽器而遺失工作階段
 - 自帶工具列：上一頁 / 下一頁 / 重新整理、可前往任意網址的網址列、載入進度列，以及「更多」選單（IP 查詢、開啟百度、複製連結、開發者工具等）；彈出的視窗同樣有完整工具列
-- 首次載入畫面卡住時會自動重試，並把進度顯示在標題位置，次數用盡才顯示錯誤頁，不再對著空白畫面乾等 30 秒
+- 在「設定 → 內建瀏覽器 → 網路代理」中單獨設定私密視窗及其彈出視窗的代理。關閉或留空時使用系統代理。啟用後，點選「更多」右側的代理按鈕，可比對首次導覽與目前頁面的代理規則，查看首次回應、快取狀態及各檢測站回報的 IP 和地區。這些結果無法確認其他網站實際收到的 IP。
+- 若網頁尚未開始傳回內容就遇到暫時性的連線錯誤，瀏覽器可自動重試一次。已開始傳回內容的網頁不會因載入超過 6 秒而重新整理。
 - 請求標頭偽裝成一般的 Chrome，並可在設定的「內建瀏覽器」裡指定地區（內建 50 個常用地區，也支援自訂 BCP 47 標籤）
 
 ### 🔑 API Key 管理
@@ -185,7 +186,8 @@
 - **隱私遮罩**：一鍵遮住電子郵件、暱稱、API Key、User ID、備註與群組標籤，截圖或錄影前很實用。
   清單工具列「隱私遮罩」旁的設定圖示可分別為帳號與 API Key 自由勾選遮罩內容（電子郵件、API Key 也可以取消）；
   電子郵件的遮罩字串由 md5 前綴產生，同一個帳號每次的結果一致，在遮罩狀態下仍能橫向比對是不是同一個帳號
-- **內建瀏覽器**：指定應用程式內開啟的網頁使用哪個地區，50 個常用地區可搜尋選擇，也可自訂 BCP 47 標籤。
+- **內建瀏覽器**支援搜尋 50 個常用地區，也可自訂 BCP 47 標籤。
+  瀏覽器時區預設跟隨系統，也可搜尋城市或輸入 IANA 時區名稱。儲存地區或時區設定後，重新整理已開啟的網頁即可生效。
   只影響應用程式內的網頁，不會改變介面語言，也不影響帳號所屬的 AWS 區域
 - Token / 用量自動重新整理間隔、主動續期、批次與匯入並行數、重新整理頻率限制，以及帳號 / API Key 重新整理任務管理的入口
 - 帳號的「用完不再重新整理」分為「金鑰」（預設關閉）與「點數餘額」（預設開啟）兩個開關，API Key 的「用完不再重新整理」預設開啟；
@@ -217,14 +219,14 @@
 
 <p align="center">
   <a href="https://github.com/lucks-cloud/kiro-manager-lite/releases/latest">
-    <img src="https://img.shields.io/badge/⬇%20下載最新版-v1.0.59-6c5ce7?style=for-the-badge" alt="下載最新版">
+    <img src="https://img.shields.io/badge/⬇%20下載最新版-v1.0.60-6c5ce7?style=for-the-badge" alt="下載最新版">
   </a>
   <a href="https://github.com/lucks-cloud/kiro-manager-lite/releases">
     <img src="https://img.shields.io/badge/全部版本-Releases-24292f?style=for-the-badge&logo=github" alt="全部版本">
   </a>
 </p>
 
-**最新版本：v1.0.59**（2026-12-26） · 變更詳情見 [CHANGELOG.md](../../CHANGELOG.md)（簡體中文）
+**最新版本：v1.0.60**（2027-01-01） · 變更詳情見 [CHANGELOG.md](../../CHANGELOG.md)（簡體中文）
 
 ### 選擇對應的安裝檔
 
@@ -232,10 +234,10 @@
 
 | 平台 | 檔案 | 適用裝置 | 快速下載 |
 | --- | --- | --- | --- |
-| macOS (Apple Silicon) | `*-mac-arm64.pkg`（推薦）或 `*-mac-arm64.dmg` | Apple M 系列晶片 | [.pkg 安裝檔（推薦）](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-mac-arm64.pkg) · [.dmg 映像檔](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-mac-arm64.dmg) |
-| macOS (Intel) | `*-mac-x64.pkg`（推薦）或 `*-mac-x64.dmg` | Intel 晶片 | [.pkg 安裝檔（推薦）](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-mac-x64.pkg) · [.dmg 映像檔](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-mac-x64.dmg) |
-| Windows | `*-win-x64-setup.exe` | 64 位元 Windows | [.exe 安裝檔](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-win-x64-setup.exe) |
-| Linux | `*-linux-x86_64.AppImage` | 64 位元 x86 Linux | [.AppImage](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-linux-x86_64.AppImage) |
+| macOS (Apple Silicon) | `*-mac-arm64.pkg`（推薦）或 `*-mac-arm64.dmg` | Apple M 系列晶片 | [.pkg 安裝檔（推薦）](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.60/kiro-account-lite-1.0.60-mac-arm64.pkg) · [.dmg 映像檔](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.60/kiro-account-lite-1.0.60-mac-arm64.dmg) |
+| macOS (Intel) | `*-mac-x64.pkg`（推薦）或 `*-mac-x64.dmg` | Intel 晶片 | [.pkg 安裝檔（推薦）](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.60/kiro-account-lite-1.0.60-mac-x64.pkg) · [.dmg 映像檔](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.60/kiro-account-lite-1.0.60-mac-x64.dmg) |
+| Windows | `*-win-x64-setup.exe` | 64 位元 Windows | [.exe 安裝檔](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.60/kiro-account-lite-1.0.60-win-x64-setup.exe) |
+| Linux | `*-linux-x86_64.AppImage` | 64 位元 x86 Linux | [.AppImage](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.60/kiro-account-lite-1.0.60-linux-x86_64.AppImage) |
 
 不確定 Mac 是哪種晶片：**蘋果選單 → 關於這台 Mac**，看「晶片」一欄。
 
@@ -343,11 +345,11 @@ Windows 與 Linux 暫不提供 arm64 套件：原生相依套件 `cbor-extract` 
 | 層 | 選用技術 |
 | --- | --- |
 | 前端框架 | React 19.3.1 + TypeScript 6.0.3 |
-| 桌面框架 | Electron 45.8.2 |
-| 狀態管理 | MobX 7.1.8 + mobx-react-lite 5.1.4 |
-| 頁面路由 | React Router 7.18.8 |
-| UI 元件 | Ant Design for React 6.7.4 |
-| 建置工具 | Vite 8.4.4 + electron-vite 6.0.0 |
+| 桌面框架 | Electron 45.8.3 |
+| 狀態管理 | MobX 7.1.11 + mobx-react-lite 5.1.4 |
+| 頁面路由 | React Router 8.5.5 |
+| UI 元件 | Ant Design for React 6.7.5 |
+| 建置工具 | Vite 8.4.6 + electron-vite 6.0.0 |
 | 網路層 | undici（統一 fetch + 代理） |
 | 持久化 | electron-store（加密儲存 + 定時 JSON 備份） |
 | 序列化 | cbor-x（Kiro 網頁入口網站的 CBOR 介面） |
@@ -355,6 +357,8 @@ Windows 與 Linux 暫不提供 arm64 套件：原生相依套件 `cbor-extract` 
 ---
 
 ## 🚀 開發
+
+從原始碼開發和建置需要 Node.js 22.22.0 或更新版本。
 
 ```bash
 # 安裝相依套件
@@ -469,7 +473,7 @@ src/
     kiroCapability.ts    目前的 IDE 版本是否支援自訂閘道端點
     kiroProcess.ts       IDE 處理程序偵測、開啟、關閉與重新啟動
     kiroProfile.ts       切換帳號後重寫 kiroAgent 的 profile.json，讓 IDE 立刻重新整理狀態列用量
-    kiroPortal.ts        內建瀏覽器：私密視窗、工具列、看門狗重試與地區
+    kiroPortal.ts        內建瀏覽器的私密視窗、工具列、導覽、地區與時區
     ── API Key 閘道
     keyService.ts        Key 管理與閘道編排
     keyGateway.ts        本機 KRS / CPS 轉送
@@ -550,7 +554,7 @@ src/
 
 ## 🔖 更新日誌
 
-各版本的變更紀錄見 [CHANGELOG.md](../../CHANGELOG.md)（簡體中文），目前版本 v1.0.59，最後更新於 2026-12-26。
+各版本的變更紀錄見 [CHANGELOG.md](../../CHANGELOG.md)（簡體中文），目前版本 v1.0.60，最後更新於 2027-01-01。
 
 ---
 

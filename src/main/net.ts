@@ -115,20 +115,22 @@ export function setProxyConfig(enabled: boolean, url: string): void {
 }
 
 /** 取（或按需创建）指定代理地址的 agent，地址非法时缓存 null 避免反复重试。入参需已规范化 */
-function agentFor(target: string): Dispatcher | undefined {
+function agentFor(target: string, connectTimeout?: number): Dispatcher | undefined {
   if (!target) return undefined
 
-  const cached = agentCache.get(target)
+  // 手动检测需要更长的 SOCKS5 握手时间，单独复用连接池，不改变日常请求的连接超时。
+  const key = `${connectTimeout ?? 'default'}:${target}`
+  const cached = agentCache.get(key)
   if (cached !== undefined) return cached ?? undefined
 
   const { ProxyAgent } = undici()
   try {
-    const agent = new ProxyAgent({ uri: target, ...keepAliveOptions() })
-    agentCache.set(target, agent)
+    const agent = new ProxyAgent({ uri: target, connectTimeout, ...keepAliveOptions() })
+    agentCache.set(key, agent)
     return agent
   } catch {
     console.warn('[Net] invalid proxy URL')
-    agentCache.set(target, null)
+    agentCache.set(key, null)
     return undefined
   }
 }
@@ -137,9 +139,10 @@ function agentFor(target: string): Dispatcher | undefined {
 export async function fetchViaSavedProxy(
   url: string,
   headers: Record<string, string>,
-  signal: AbortSignal
+  signal: AbortSignal,
+  connectTimeout: number
 ): ReturnType<typeof undiciFetch> {
-  const dispatcher = agentFor(proxyUrl)
+  const dispatcher = agentFor(proxyUrl, connectTimeout)
   if (!dispatcher) throw new Error('No valid saved proxy')
   recordOutbound(url)
   return undici().fetch(url, { dispatcher, headers, signal, redirect: 'error' })

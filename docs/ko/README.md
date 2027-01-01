@@ -14,13 +14,13 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.0.59-6c5ce7" alt="version">
+  <img src="https://img.shields.io/badge/version-1.0.60-6c5ce7" alt="version">
   <img src="https://img.shields.io/badge/updated-2026--12--22-2f9e44" alt="updated">
   <img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="license">
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey" alt="platform">
   <img src="https://img.shields.io/badge/React-19.3.1-149ECA" alt="React 19.3.1">
-  <img src="https://img.shields.io/badge/Ant%20Design-6.7.4-1677FF" alt="Ant Design 6.7.4">
-  <img src="https://img.shields.io/badge/Electron-44-47848f" alt="electron">
+  <img src="https://img.shields.io/badge/Ant%20Design-6.7.5-1677FF" alt="Ant Design 6.7.5">
+  <img src="https://img.shields.io/badge/Electron-45.8.3-47848f" alt="electron">
 </p>
 
 ---
@@ -85,7 +85,8 @@
 - 세션 파티션은 유지되지 않고 종료하면 지워지며, 사용자 브라우저의 로그인 정보도 건드리지 않습니다. 열 때마다 먼저 cookie를 비워 이전 계정이 보이지 않게 합니다
 - 페이지 안의 이동은 처음부터 끝까지 앱 안에서 이루어지므로(외부 링크와 하위 팝업 포함), 시스템 브라우저로 넘어가 세션을 잃는 일이 없습니다
 - 도구 모음 내장: 뒤로 / 앞으로 / 새로 고침, 아무 주소로나 이동할 수 있는 주소 표시줄, 로딩 진행 막대, "더보기" 메뉴(IP 조회, Baidu 열기, 링크 복사, 개발자 도구 등). 팝업 창에도 같은 전체 도구 모음이 있습니다
-- 첫 화면이 멈추면 자동으로 다시 시도하고 진행 상황을 제목 자리에 표시합니다. 시도 횟수를 다 쓴 뒤에야 오류 페이지를 보여 주므로 30초 동안 빈 화면을 기다릴 필요가 없습니다
+- 설정 → 내장 브라우저 → 네트워크 프록시에서 비공개 창과 팝업용 프록시를 별도로 설정할 수 있습니다. 끄거나 주소를 비워 두면 시스템 프록시를 사용합니다. 활성화한 뒤 더 보기 오른쪽의 프록시 버튼을 누르면 첫 탐색과 현재 페이지의 프록시 규칙, 첫 응답과 캐시 상태, 각 검사 사이트에서 확인한 IP와 지역이 표시됩니다. 다른 사이트에서는 IP가 다르게 보일 수 있습니다.
+- 페이지 로드가 시작되기 전에 일시적인 연결 오류가 발생하면 한 번 자동으로 재시도할 수 있습니다. 이미 데이터를 수신 중인 페이지는 6초가 지나도 새로 고치지 않습니다.
 - 요청 헤더는 일반 Chrome처럼 위장하며, 설정의 "내장 브라우저"에서 지역을 지정할 수 있습니다(자주 쓰는 지역 50개 내장, 사용자 지정 BCP 47 태그도 지원)
 
 ### 🔑 API Key 관리
@@ -185,7 +186,8 @@
 - **개인정보 가리기**: 이메일, 닉네임, API Key, User ID, 메모, 그룹 태그를 클릭 한 번으로 가려, 스크린샷이나 화면 녹화 전에 유용합니다.
   목록 도구 모음의 "개인정보 가리기" 옆 설정 아이콘에서 계정과 API Key별로 가릴 항목을 자유롭게 선택할 수 있습니다(이메일과 API Key도 해제 가능).
   이메일 마스크 문자열은 md5 접두사로 만들어 같은 계정은 항상 같은 결과가 나오므로, 가린 상태에서도 같은 계정인지 서로 비교할 수 있습니다
-- **내장 브라우저**: 앱 안에서 여는 웹 페이지가 사용할 지역을 지정합니다. 자주 쓰는 지역 50개를 검색해 고를 수 있고, 사용자 지정 BCP 47 태그도 쓸 수 있습니다.
+- **내장 브라우저**에서 자주 쓰는 지역 50개를 검색해 고르거나 사용자 지정 BCP 47 태그를 입력할 수 있습니다.
+  브라우저는 기본적으로 시스템 시간대를 사용합니다. 도시를 검색하거나 IANA 시간대 이름을 입력할 수도 있습니다. 지역 또는 시간대 설정을 저장한 후 열려 있는 페이지를 새로 고치세요.
   앱 안의 웹 페이지에만 영향을 주며, 표시 언어나 계정이 속한 AWS 리전은 바뀌지 않습니다
 - Token / 사용량 자동 갱신 간격, IDE 사전 갱신, 일괄 및 가져오기 동시 실행 수, 갱신 빈도 제한을 설정할 수 있고, 계정 / API Key 갱신 작업 관리로 바로 이동할 수 있습니다
 - 계정의 "소진 시 건너뛰기"는 "토큰"(기본 꺼짐)과 "크레딧 잔량"(기본 켜짐) 두 스위치로 나뉘며, API Key의 "소진 시 건너뛰기"는 기본으로 켜져 있습니다.
@@ -217,14 +219,14 @@
 
 <p align="center">
   <a href="https://github.com/lucks-cloud/kiro-manager-lite/releases/latest">
-    <img src="https://img.shields.io/badge/⬇%20최신%20버전%20다운로드-v1.0.59-6c5ce7?style=for-the-badge" alt="최신 버전 다운로드">
+    <img src="https://img.shields.io/badge/⬇%20최신%20버전%20다운로드-v1.0.60-6c5ce7?style=for-the-badge" alt="최신 버전 다운로드">
   </a>
   <a href="https://github.com/lucks-cloud/kiro-manager-lite/releases">
     <img src="https://img.shields.io/badge/전체%20버전-Releases-24292f?style=for-the-badge&logo=github" alt="전체 버전">
   </a>
 </p>
 
-**최신 버전: v1.0.59** (2026-12-26) · 변경 사항은 [CHANGELOG.md](../../CHANGELOG.md) (중국어)를 참고하세요
+**최신 버전: v1.0.60** (2027-01-01) · 변경 사항은 [CHANGELOG.md](../../CHANGELOG.md) (중국어)를 참고하세요
 
 ### 설치 파일 선택
 
@@ -232,10 +234,10 @@
 
 | 플랫폼 | 파일 | 대상 기기 | 빠른 다운로드 |
 | --- | --- | --- | --- |
-| macOS (Apple Silicon) | `*-mac-arm64.pkg`(권장) 또는 `*-mac-arm64.dmg` | Apple M 시리즈 칩 | [.pkg 설치 파일(권장)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-mac-arm64.pkg) · [.dmg 이미지](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-mac-arm64.dmg) |
-| macOS (Intel) | `*-mac-x64.pkg`(권장) 또는 `*-mac-x64.dmg` | Intel 칩 | [.pkg 설치 파일(권장)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-mac-x64.pkg) · [.dmg 이미지](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-mac-x64.dmg) |
-| Windows | `*-win-x64-setup.exe` | 64비트 Windows | [.exe 설치 파일](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-win-x64-setup.exe) |
-| Linux | `*-linux-x86_64.AppImage` | 64비트 x86 Linux | [.AppImage](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-linux-x86_64.AppImage) |
+| macOS (Apple Silicon) | `*-mac-arm64.pkg`(권장) 또는 `*-mac-arm64.dmg` | Apple M 시리즈 칩 | [.pkg 설치 파일(권장)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.60/kiro-account-lite-1.0.60-mac-arm64.pkg) · [.dmg 이미지](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.60/kiro-account-lite-1.0.60-mac-arm64.dmg) |
+| macOS (Intel) | `*-mac-x64.pkg`(권장) 또는 `*-mac-x64.dmg` | Intel 칩 | [.pkg 설치 파일(권장)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.60/kiro-account-lite-1.0.60-mac-x64.pkg) · [.dmg 이미지](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.60/kiro-account-lite-1.0.60-mac-x64.dmg) |
+| Windows | `*-win-x64-setup.exe` | 64비트 Windows | [.exe 설치 파일](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.60/kiro-account-lite-1.0.60-win-x64-setup.exe) |
+| Linux | `*-linux-x86_64.AppImage` | 64비트 x86 Linux | [.AppImage](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.60/kiro-account-lite-1.0.60-linux-x86_64.AppImage) |
 
 Mac의 칩 종류를 모르겠다면 **Apple 메뉴 → 이 Mac에 관하여**에서 "칩" 항목을 확인하세요.
 
@@ -343,11 +345,11 @@ CI에서 크로스 컴파일하면 반드시 실패하기 때문입니다. 설�
 | 계층 | 선택 |
 | --- | --- |
 | 프런트엔드 프레임워크 | React 19.3.1 + TypeScript 6.0.3 |
-| 데스크톱 프레임워크 | Electron 45.8.2 |
-| 상태 관리 | MobX 7.1.8 + mobx-react-lite 5.1.4 |
-| 라우팅 | React Router 7.18.8 |
-| UI 컴포넌트 | Ant Design for React 6.7.4 |
-| 빌드 도구 | Vite 8.4.4 + electron-vite 6.0.0 |
+| 데스크톱 프레임워크 | Electron 45.8.3 |
+| 상태 관리 | MobX 7.1.11 + mobx-react-lite 5.1.4 |
+| 라우팅 | React Router 8.5.5 |
+| UI 컴포넌트 | Ant Design for React 6.7.5 |
+| 빌드 도구 | Vite 8.4.6 + electron-vite 6.0.0 |
 | 네트워크 계층 | undici(통합 fetch + 프록시) |
 | 영속화 | electron-store(암호화 저장 + 예약 JSON 백업) |
 | 직렬화 | cbor-x(Kiro 웹 포털의 CBOR API) |
@@ -355,6 +357,8 @@ CI에서 크로스 컴파일하면 반드시 실패하기 때문입니다. 설�
 ---
 
 ## 🚀 개발
+
+소스 코드로 개발하고 빌드하려면 Node.js 22.22.0 이상이 필요합니다.
 
 ```bash
 # 의존성 설치
@@ -469,7 +473,7 @@ src/
     kiroCapability.ts    현재 IDE 버전이 사용자 지정 게이트웨이 엔드포인트를 지원하는지 판정
     kiroProcess.ts       IDE 프로세스 감지, 열기, 닫기, 재시작
     kiroProfile.ts       계정 전환 후 kiroAgent의 profile.json을 다시 써서 IDE가 상태 표시줄 사용량을 바로 새로 고치게 함
-    kiroPortal.ts        내장 브라우저: 비공개 창, 도구 모음, 워치독 재시도, 지역
+    kiroPortal.ts        내장 브라우저의 비공개 창, 도구 모음, 탐색, 지역 및 시간대
     ── API Key 게이트웨이
     keyService.ts        Key 관리와 게이트웨이 오케스트레이션
     keyGateway.ts        로컬 KRS / CPS 전달
@@ -550,7 +554,7 @@ src/
 
 ## 🔖 변경 로그
 
-버전별 변경 내역은 [CHANGELOG.md](../../CHANGELOG.md) (중국어)를 참고하세요. 현재 버전은 v1.0.59이며, 마지막 업데이트는 2026-12-26입니다.
+버전별 변경 내역은 [CHANGELOG.md](../../CHANGELOG.md) (중국어)를 참고하세요. 현재 버전은 v1.0.60이며, 마지막 업데이트는 2027-01-01입니다.
 
 ---
 

@@ -1,6 +1,6 @@
 import { useCardActions } from '@/hooks/useCardActions'
 import { Card, Divider, message, Modal, Tooltip, Tag, Button, Badge, Alert, Dropdown, Checkbox, Empty } from 'antd'
-import { useCallback, useMemo, createElement } from 'react'
+import { useCallback, useLayoutEffect, useMemo, createElement } from 'react'
 import { useChange, useDerived, useCell, useTaskEffect, useSnapshot } from '@/state/hooks'
 import { observer } from 'mobx-react-lite'
 import { lazyComponent } from '@/utils/lazyComponent'
@@ -282,9 +282,10 @@ export default observer(function KeysView() {
     groupTarget.value = null
   }
 
-  // 回收站
-  /** 是否正在看回收站：打开时列表、搜索、筛选只作用于回收站里的 Key */
-  const trashView = useCell(false)
+  // 保持原来的页面行为，离开 API Key 管理后再进入时显示正常列表。
+  useLayoutEffect(() => () => {
+    store.trashView = false
+  }, [store])
 
   // 批量查询
   const batchQueryOpen = useCell(false)
@@ -303,7 +304,7 @@ export default observer(function KeysView() {
 
   /** 当前所在这一边（正常列表或回收站）的 Key，顺序与 keys 一致；批量查询、筛选与统计共用 */
   const sideKeys = useDerived(() => {
-    return trashView.value ? keyList.value.filter(isTrashed) : store.liveKeys
+    return store.trashView ? keyList.value.filter(isTrashed) : store.liveKeys
   })
 
   /** 批量查询结果：只在当前所在的一边里查，不受其它筛选影响，「未找到」就是真的不在这里 */
@@ -319,7 +320,7 @@ export default observer(function KeysView() {
     notifyBatchQueryResult(values.length, batchQueryHits.value)
   }
   function toggleTrashView(): void {
-    trashView.value = !trashView.value
+    store.trashView = !store.trashView
     // 两边条目互不可见，勾选状态跨视图没有意义
     selectedIds.value = []
   }
@@ -700,8 +701,8 @@ export default observer(function KeysView() {
     const label = displayNote(entry.note) || displayKey(entry.key)
     // 正常列表里多一个「放入回收站」；已在回收站里的再删就是彻底删除
     confirmDelete({
-      title: trashView.value ? t('keys.deletePermanentTitle') : t('keys.deleteTitle'),
-      content: trashView.value
+      title: store.trashView ? t('keys.deletePermanentTitle') : t('keys.deleteTitle'),
+      content: store.trashView
         ? t('keys.deletePermanentContent', {
             name: label
           })
@@ -709,7 +710,7 @@ export default observer(function KeysView() {
             name: label
           }),
       onOk: doRemove,
-      onTrash: trashView.value ? undefined : () => moveToTrash([entry.id], true)
+      onTrash: store.trashView ? undefined : () => moveToTrash([entry.id], true)
     })
   }
   function keyConfirmationLabel(entry: KeyEntry): string {
@@ -1060,7 +1061,7 @@ export default observer(function KeysView() {
 
   /** 作用于多项时，菜单文案带上数量 */
   const contextMenuItems = useDerived<ContextMenuItem[]>(() => {
-    const base = trashView.value ? trashMenu.value : normalMenu.value
+    const base = store.trashView ? trashMenu.value : normalMenu.value
     const count = menuTargetIds.value.length
     if (count <= 1) return base
     return base.map((item) => {
@@ -1069,7 +1070,7 @@ export default observer(function KeysView() {
         ...item,
         label:
           item.key === 'remove'
-            ? trashView.value
+            ? store.trashView
               ? t('keys.menuRemoveSelectedPermanent', {
                   count
                 })
@@ -1119,16 +1120,16 @@ export default observer(function KeysView() {
     }
     if (!settingsStore.settings.confirmBeforeDeleteApiKey) return void execute()
     confirmDelete({
-      title: trashView.value
+      title: store.trashView
         ? t('keys.deleteManyPermanentTitle', {
             count: ids.length
           })
         : t('keys.deleteManyTitle', {
             count: ids.length
           }),
-      content: trashView.value ? t('keys.deleteManyPermanentContent') : t('keys.deleteManyContent'),
+      content: store.trashView ? t('keys.deleteManyPermanentContent') : t('keys.deleteManyContent'),
       onOk: execute,
-      onTrash: trashView.value ? undefined : () => moveToTrash(ids, true)
+      onTrash: store.trashView ? undefined : () => moveToTrash(ids, true)
     })
   }
 
@@ -1529,15 +1530,15 @@ export default observer(function KeysView() {
           </Button>
           <PrivacyToggleButton size={toolbarSize.value} scope="key" />
           <DisplayModeSelect value={displayMode.value} size={toolbarSize.value} onChange={setDisplayMode} />
-          {store.trashedCount || trashView.value ? (
+          {store.trashedCount || store.trashView ? (
             <TrashToggle
-              active={trashView.value}
+              active={store.trashView}
               count={store.trashedCount}
               size={toolbarSize.value}
               onToggle={toggleTrashView}
             />
           ) : null}
-          {trashView.value && selectedIds.value.length ? (
+          {store.trashView && selectedIds.value.length ? (
             <Button
               size={toolbarSize.value}
               icon={<RollbackOutlined />}
@@ -1550,7 +1551,7 @@ export default observer(function KeysView() {
               })}
             </Button>
           ) : null}
-          {!trashView.value && selectedIds.value.length ? (
+          {!store.trashView && selectedIds.value.length ? (
             <Dropdown
               menu={{
                 items: [
@@ -1599,7 +1600,7 @@ export default observer(function KeysView() {
           ) : null}
           {selectedIds.value.length ? (
             <Button size={toolbarSize.value} danger icon={<DeleteOutlined />} onClick={() => removeSelected()}>
-              {trashView.value
+              {store.trashView
                 ? t('keys.removePermanentCount', {
                     count: selectedIds.value.length
                   })
@@ -1657,7 +1658,7 @@ export default observer(function KeysView() {
         >
           {renderCard}
         </VirtualGrid>
-      ) : trashView.value ? (
+      ) : store.trashView ? (
         <Empty description={store.trashedCount ? t('keys.trashNoMatch') : t('keys.trashEmpty')} className="empty">
           <Button onClick={() => toggleTrashView()}>{t('keys.backToList')}</Button>
         </Empty>

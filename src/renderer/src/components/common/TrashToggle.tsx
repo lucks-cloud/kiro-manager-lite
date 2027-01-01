@@ -21,6 +21,7 @@ export default observer(function TrashToggle(props: Props) {
     <Tooltip title={props.active ? t('components.trashBack') : t('components.trash')}>
       <ListAction
         size={props.size}
+        danger={props.active}
         type={props.active ? 'primary' : 'default'}
         aria-label={t('components.trashAria', {
           count: props.count

@@ -49,12 +49,13 @@ import { t } from '@/i18n'
 /** Electron 轮询和原生通知失败时的重试间隔。 */
 const STATS_POLL_MS = 3000
 
-/** 自动刷新日志里的跳过说明：凭证失效与额度用完分开计数 */
-function describeKeySkips(skipped: number, exhausted: number): string {
-  const invalid = skipped - exhausted
+/** 排队期间移出正常列表的 Key 不算凭证失效。 */
+function describeKeySkips({ skipped = 0, skippedExhausted = 0, skippedQueued = 0 }: KeyBatchResult): string {
+  const invalid = skipped - skippedExhausted - skippedQueued
   const parts = [
     invalid > 0 ? `${invalid} 个凭证已失效的 Key` : '', // i18n-ignore：只拼进 console 日志，日志不翻译
-    exhausted > 0 ? `${exhausted} 个额度已用完的 Key` : '' // i18n-ignore：只拼进 console 日志，日志不翻译
+    skippedExhausted > 0 ? `${skippedExhausted} 个额度已用完的 Key` : '', // i18n-ignore：只拼进 console 日志，日志不翻译
+    skippedQueued > 0 ? `${skippedQueued} 个排队期间移出正常列表的 Key` : '' // i18n-ignore：只拼进 console 日志，日志不翻译
   ].filter(Boolean)
   return parts.length ? `，跳过 ${parts.join('、')}` : '' // i18n-ignore：只拼进 console 日志，日志不翻译
 }
@@ -66,6 +67,7 @@ interface KeyBatchResult {
   /** 跳过总数，其中 skippedExhausted 个是额度已用完 */
   skipped?: number
   skippedExhausted?: number
+  skippedQueued?: number
   aborted?: boolean
 }
 
@@ -124,6 +126,8 @@ export const getKeysStore = singleton(() => {
   })
   // 切换网关状态或端口只替换 data 外层，不必再次扫描整张表。
   const keyRows = derive(() => data.value.keys)
+  /** 列表和页头共用同一个回收站状态。 */
+  const trashView = cell(false)
   /** 回收站里的 Key 数，显示在回收站按钮的角标上；只计数，不分配数组 */
   const trashedCount = derive(() => {
     let trashed = 0
@@ -137,12 +141,27 @@ export const getKeysStore = singleton(() => {
   /** 侧栏等处展示的数量只算正常列表 */
   const count = derive(() => overview.value?.count ?? (keyRows.value.length - trashedCount.value))
 
+  // 回收站自动刷新关闭时，主进程写入到界面收到回执之间也要阻止派发。
+  const pendingTrash = new Set<ReadonlySet<string>>()
+  function unavailableForAutoRefresh(id: string): boolean {
+    const entry = lookup.first(data.value.keys, id)
+    if (!entry) return true
+    if (settingsStore.settings.autoRefreshTrashedKeyUsage) return false
+    for (const ids of pendingTrash) if (ids.has(id)) return true
+    return isTrashed(entry)
+  }
+
   /** 放入 / 移出回收站；接管中使用的当前 Key 由主进程拒绝 */
   async function setTrashed(ids: string[], trashed: boolean): Promise<string | null> {
-    const target = [...new Set(ids.filter(Boolean))]
-    if (!target.length) return null
-    const res = await window.api.setKeysTrashed(target, trashed)
-    return applyFields(res, trashed ? t('keys.trashFailed') : t('keys.restoreFailed'))
+    const target = new Set(ids.filter(Boolean))
+    if (!target.size) return null
+    if (trashed) pendingTrash.add(target)
+    try {
+      const res = await window.api.setKeysTrashed([...target], trashed)
+      return await applyFields(res, trashed ? t('keys.trashFailed') : t('keys.restoreFailed'))
+    } finally {
+      pendingTrash.delete(target)
+    }
   }
 
   let statusRevision = 0
@@ -824,6 +843,15 @@ export const getKeysStore = singleton(() => {
     let recorder: ReturnType<typeof refreshLog.begin> | null = null
     let success = 0
     let failed = 0
+    let skippedQueued = 0
+    function skipUnavailable(id: string): boolean {
+      if (trigger !== 'auto' || !unavailableForAutoRefresh(id)) return false
+      skippedQueued++
+      recorder?.skip()
+      usageTask.value.done++
+      return true
+    }
+
     let finished = false
     batchAborted = false
     refreshAborting.value = false
@@ -835,9 +863,9 @@ export const getKeysStore = singleton(() => {
         ids,
         Math.max(1, settingsStore.settings.apiKeyRefreshConcurrency),
         async (id) => {
-          if (batchAborted) return
+          if (batchAborted || skipUnavailable(id)) return
           if (!(await gate.enter())) return
-          if (batchAborted) {
+          if (batchAborted || skipUnavailable(id)) {
             gate.leave()
             return
           }
@@ -868,7 +896,7 @@ export const getKeysStore = singleton(() => {
         { staggerMs: 400, shouldStop: () => batchAborted }
       )
       finished = !batchAborted
-      return { success, failed, aborted: !finished }
+      return { success, failed, aborted: !finished, ...(skippedQueued && { skippedQueued }) }
     } finally {
       try {
         updates.flush()
@@ -881,26 +909,29 @@ export const getKeysStore = singleton(() => {
         syncRunning.value = false
       }
       console.info(
-        `[Key] API Key 用量刷新结束：共 ${ids.length}，成功 ${success}，失败 ${failed}` + // i18n-ignore：console 日志，不翻译
+        `[Key] API Key 用量刷新结束：共 ${ids.length}，成功 ${success}，失败 ${failed}，跳过 ${skippedQueued}` + // i18n-ignore：console 日志，不翻译
           (finished ? '' : '（已终止）') // i18n-ignore：console 日志，不翻译
       )
     }
   }
 
-  /** 全量刷新按检查时间升序执行，跳过回收站、已失效及额度策略排除的 Key。 */
+  /** 自动任务按回收站开关选取范围，手动全量仍使用正常列表。 */
   async function syncAll(trigger: RefreshTaskTrigger = 'manual'): Promise<KeyBatchResult> {
     if (syncRunning.value) return { error: t('keys.usageSyncBusy') }
     const skipExhausted = settingsStore.settings.skipExhaustedKeyUsage
     const now = Date.now()
     let skippedExhausted = 0
-    const candidates = liveKeys.value.filter((entry) => {
+    const scope = trigger === 'auto' && settingsStore.settings.autoRefreshTrashedKeyUsage
+      ? keyRows.value
+      : liveKeys.value
+    const candidates = scope.filter((entry) => {
       const reason = keyUsageSkipReason(entry, skipExhausted, now)
       if (reason === 'exhausted') skippedExhausted++
       return !reason
     })
-    const skipped = liveKeys.value.length - candidates.length
+    const skipped = scope.length - candidates.length
     const result = await runKeyBatch(oldestCheckedFirst(candidates), trigger)
-    return { ...result, skipped, skippedExhausted }
+    return { ...result, skipped: skipped + (result.skippedQueued ?? 0), skippedExhausted }
   }
 
   /** 手动刷新指定的 Key（按传入顺序），逐个完成时更新页头进度 */
@@ -1060,7 +1091,7 @@ export const getKeysStore = singleton(() => {
         else
           console.info(
             `[ApiKeyAutoRefresh] 完成：成功 ${result.success}，失败 ${result.failed}` + // i18n-ignore：console 日志，不翻译
-              describeKeySkips(result.skipped ?? 0, result.skippedExhausted ?? 0)
+              describeKeySkips(result)
           )
       }
       markRan()
@@ -1129,6 +1160,8 @@ export const getKeysStore = singleton(() => {
     get effectiveKey() { return effectiveKey.value },
     get count() { return count.value },
     get liveKeys() { return liveKeys.value },
+    get trashView() { return trashView.value },
+    set trashView(value: boolean) { trashView.value = value },
     get trashedCount() { return trashedCount.value },
     setTrashed,
     applyChatResult: immediate.chat,

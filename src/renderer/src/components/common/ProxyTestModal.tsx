@@ -11,7 +11,11 @@ import './ProxyTestModal.css'
 function renderResult(result: ProxyIpResult | null | undefined) {
   if (!result) return <span className="muted">{t('common.loading')}</span>
   if ('error' in result) {
-    const reason = result.error === 'timeout' ? t('settings.proxyTimeout') : t('tools.networkIpFailed')
+    let reason = result.error === 'timeout' ? t('settings.proxyTimeout') : t('tools.networkIpFailed')
+    if (result.error === 'http') {
+      if (result.status === 429) reason = t('settings.proxyIpRateLimited')
+      if (result.status === 403) reason = t('settings.proxyIpForbidden')
+    }
     return <span className="ip-error">{reason}{result.error === 'http' && ` (HTTP ${result.status})`}</span>
   }
   const { flag, text } = ipLocation(result)
@@ -92,6 +96,7 @@ export default observer(function ProxyTestModal({ onClose }: { onClose: () => vo
                   ? <CloseCircleFilled className="ip-error" />
                   : <CheckCircleFilled className="ip-success" />}
                 <strong>{source}</strong>
+                {result && !('error' in result) && result.timezone && <span className="ip-zone">{result.timezone}</span>}
                 <Button
                   size="small"
                   type="text"

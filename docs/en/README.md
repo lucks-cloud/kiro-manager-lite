@@ -14,13 +14,13 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.0.59-6c5ce7" alt="version">
+  <img src="https://img.shields.io/badge/version-1.0.60-6c5ce7" alt="version">
   <img src="https://img.shields.io/badge/updated-2026--12--22-2f9e44" alt="updated">
   <img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="license">
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey" alt="platform">
   <img src="https://img.shields.io/badge/React-19.3.1-149ECA" alt="React 19.3.1">
-  <img src="https://img.shields.io/badge/Ant%20Design-6.7.4-1677FF" alt="Ant Design 6.7.4">
-  <img src="https://img.shields.io/badge/Electron-44-47848f" alt="electron">
+  <img src="https://img.shields.io/badge/Ant%20Design-6.7.5-1677FF" alt="Ant Design 6.7.5">
+  <img src="https://img.shields.io/badge/Electron-45.8.3-47848f" alt="electron">
 </p>
 
 ---
@@ -85,7 +85,8 @@
 - The session partition isn't persisted and is cleared on exit, and it never touches the sign-in identity in your own browser; cookies are cleared before each open so the previous account never shows up
 - Navigation stays inside the app the whole way (including external links and secondary pop-ups), so it never jumps to the system browser and loses the session
 - A built-in toolbar: back / forward / reload, an address bar that goes to any URL, a loading progress bar, and a "More" menu (IP Lookup, Open Baidu, Copy Link, Developer Tools, etc.); pop-up windows get the full toolbar too
-- If the first page hangs, it retries automatically and shows the progress in the title; an error page appears only after all attempts are used up, instead of a blank screen for 30 seconds
+- Configure a separate proxy for private windows and pop-ups under Settings → Built-in browser → Network proxy. Turning it off or leaving the URL blank uses the system proxy. With the proxy enabled, click the button next to More to compare the initial and current proxy rules, check the first response and cache status, and see the IP and region each test site reports. Other sites may see a different IP.
+- The browser can retry a transient connection error once before the page starts to load. A page that is already streaming keeps loading past the old six-second cutoff.
 - Request headers mimic regular Chrome, and the region can be set under "Built-in browser" in Settings (50 common regions built in, plus custom BCP 47 tags)
 
 ### 🔑 API Key management
@@ -185,7 +186,8 @@ See how 12 clients work after setup in **[One-click setup screenshots](proxy-cli
 - **Privacy mask**: hides emails, nicknames, API Keys, User IDs, notes and group tags in one click, which is handy before taking screenshots or recordings.
   The settings icon next to "Privacy mask" in the list toolbar lets you choose what to mask separately for accounts and API Keys (email and API Key can be unticked too);
   the email mask is derived from an md5 prefix, so the same account always gets the same result, and you can still tell whether two entries are the same account while masked
-- **Built-in browser**: sets which region web pages opened in the app use; 50 common regions are searchable, or you can enter a custom BCP 47 tag.
+- **Built-in browser** lets you search 50 regions or enter a custom BCP 47 tag.
+  The browser uses the system time zone by default. You can search for a city or enter an IANA time zone name. Refresh open pages after saving a region or time zone change.
   It only affects web pages inside the app, and changes neither the interface language nor the AWS region your accounts belong to
 - Token / usage auto refresh intervals, IDE early renewal, bulk and import concurrency, refresh rate limits, and entry points to the account / API Key refresh tasks
 - For accounts, "Skip when used up" has two switches, "Token" (off by default) and "Remaining credits" (on by default); for API Keys, "Skip when used up" is on by default;
@@ -218,14 +220,14 @@ See how 12 clients work after setup in **[One-click setup screenshots](proxy-cli
 
 <p align="center">
   <a href="https://github.com/lucks-cloud/kiro-manager-lite/releases/latest">
-    <img src="https://img.shields.io/badge/⬇%20Download%20latest-v1.0.59-6c5ce7?style=for-the-badge" alt="Download latest">
+    <img src="https://img.shields.io/badge/⬇%20Download%20latest-v1.0.60-6c5ce7?style=for-the-badge" alt="Download latest">
   </a>
   <a href="https://github.com/lucks-cloud/kiro-manager-lite/releases">
     <img src="https://img.shields.io/badge/All%20versions-Releases-24292f?style=for-the-badge&logo=github" alt="All versions">
   </a>
 </p>
 
-**Latest version: v1.0.59** (2026-12-26) · See [CHANGELOG.md](../../CHANGELOG.md) (Chinese) for what changed
+**Latest version: v1.0.60** (2027-01-01) · See [CHANGELOG.md](../../CHANGELOG.md) (Chinese) for what changed
 
 ### Choose the right installer
 
@@ -233,10 +235,10 @@ See how 12 clients work after setup in **[One-click setup screenshots](proxy-cli
 
 | Platform | File | For | Quick download |
 | --- | --- | --- | --- |
-| macOS (Apple Silicon) | `*-mac-arm64.pkg` (recommended) or `*-mac-arm64.dmg` | Apple M-series chips | [.pkg installer (recommended)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-mac-arm64.pkg) · [.dmg image](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-mac-arm64.dmg) |
-| macOS (Intel) | `*-mac-x64.pkg` (recommended) or `*-mac-x64.dmg` | Intel chips | [.pkg installer (recommended)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-mac-x64.pkg) · [.dmg image](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-mac-x64.dmg) |
-| Windows | `*-win-x64-setup.exe` | 64-bit Windows | [.exe installer](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-win-x64-setup.exe) |
-| Linux | `*-linux-x86_64.AppImage` | 64-bit x86 Linux | [.AppImage](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-linux-x86_64.AppImage) |
+| macOS (Apple Silicon) | `*-mac-arm64.pkg` (recommended) or `*-mac-arm64.dmg` | Apple M-series chips | [.pkg installer (recommended)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.60/kiro-account-lite-1.0.60-mac-arm64.pkg) · [.dmg image](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.60/kiro-account-lite-1.0.60-mac-arm64.dmg) |
+| macOS (Intel) | `*-mac-x64.pkg` (recommended) or `*-mac-x64.dmg` | Intel chips | [.pkg installer (recommended)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.60/kiro-account-lite-1.0.60-mac-x64.pkg) · [.dmg image](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.60/kiro-account-lite-1.0.60-mac-x64.dmg) |
+| Windows | `*-win-x64-setup.exe` | 64-bit Windows | [.exe installer](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.60/kiro-account-lite-1.0.60-win-x64-setup.exe) |
+| Linux | `*-linux-x86_64.AppImage` | 64-bit x86 Linux | [.AppImage](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.60/kiro-account-lite-1.0.60-linux-x86_64.AppImage) |
 
 Not sure which chip your Mac has? Open **Apple menu → About This Mac** and check the "Chip" field.
 
@@ -344,11 +346,11 @@ For screenshots of each client after one-click setup, see [One-click setup tests
 | Layer | Choice |
 | --- | --- |
 | Frontend framework | React 19.3.1 + TypeScript 6.0.3 |
-| Desktop framework | Electron 45.8.2 |
-| State management | MobX 7.1.8 + mobx-react-lite 5.1.4 |
-| Routing | React Router 7.18.8 |
-| UI components | Ant Design for React 6.7.4 |
-| Build tools | Vite 8.4.4 + electron-vite 6.0.0 |
+| Desktop framework | Electron 45.8.3 |
+| State management | MobX 7.1.11 + mobx-react-lite 5.1.4 |
+| Routing | React Router 8.5.5 |
+| UI components | Ant Design for React 6.7.5 |
+| Build tools | Vite 8.4.6 + electron-vite 6.0.0 |
 | Networking | undici (unified fetch + proxy) |
 | Persistence | electron-store (encrypted storage + scheduled JSON backups) |
 | Serialization | cbor-x (CBOR API of the Kiro web portal) |
@@ -356,6 +358,8 @@ For screenshots of each client after one-click setup, see [One-click setup tests
 ---
 
 ## 🚀 Development
+
+Development and builds from source require Node.js 22.22.0 or later.
 
 ```bash
 # Install dependencies
@@ -470,7 +474,7 @@ src/
     kiroCapability.ts    Whether the current IDE version supports custom gateway endpoints
     kiroProcess.ts       IDE process detection, open, close and restart
     kiroProfile.ts       Rewrites kiroAgent's profile.json after a switch so the IDE refreshes the status bar usage right away
-    kiroPortal.ts        Built-in browser: private window, toolbar, watchdog retries and region
+    kiroPortal.ts        Private browser windows, toolbar, navigation, region and time zone
     ── API Key gateway
     keyService.ts        Key management and gateway orchestration
     keyGateway.ts        Local KRS / CPS forwarding
@@ -551,7 +555,7 @@ src/
 
 ## 🔖 Changelog
 
-See [CHANGELOG.md](../../CHANGELOG.md) (Chinese) for the changes in each version. The current version is v1.0.59, last updated on 2026-12-26.
+See [CHANGELOG.md](../../CHANGELOG.md) (Chinese) for the changes in each version. The current version is v1.0.60, last updated on 2027-01-01.
 
 ---
 

@@ -49,6 +49,9 @@ export default {
   taskManager: 'Quản lý tác vụ',
   autoRefreshUsage: 'Tự làm mới mức sử dụng',
   skipExhausted: 'Bỏ qua khi dùng hết',
+  autoRefreshTrashed: 'Tự làm mới trong Thùng rác',
+  autoRefreshTrashedHint: 'Cần bật cả tùy chọn tự làm mới tương ứng ở trên. Bạn vẫn có thể làm mới thủ công.',
+  creditUsageLabel: 'Credits đã dùng',
   usageApi: 'API mức sử dụng',
   usageApiRest: 'REST (q.*.amazonaws.com)',
   usageApiRestRecommended: 'REST (q.*.amazonaws.com, khuyên dùng)',
@@ -72,7 +75,7 @@ export default {
     'Khi token của tài khoản đang kích hoạt trong IDE còn ~15 phút, refresh trước để Kiro IDE không bao giờ tự refresh',
   autoRefreshUsageHint:
     'Định kỳ lấy mức sử dụng credits và thông tin gói đăng ký của tài khoản theo chu kỳ và số luồng đồng thời bên dưới',
-  skipExhaustedKey: 'Token',
+  refreshKeyLabel: 'Token',
   skipExhaustedCredits: 'Credits còn lại',
   skipExhaustedHint:
     'Tài khoản đã dùng hết credits sẽ không làm mới các mục đã bật và tự khôi phục khi đến thời điểm đặt lại hạn mức; token của tài khoản hiện tại trong IDE vẫn được làm mới như thường',
@@ -81,11 +84,11 @@ export default {
   usageRefreshIntervalHint: 'Bao lâu lấy một lần mức sử dụng credits và thông tin gói đăng ký',
   concurrencyHint: 'Số luồng quá cao dễ bị giới hạn tốc độ',
   accountTipScope:
-    'Tự làm mới token chỉ xử lý các tài khoản sắp hết hạn trong 30 phút; tự làm mới mức sử dụng áp dụng cho mọi tài khoản không bị khóa và có thông tin xác thực còn hiệu lực. Cả hai đều bắt đầu từ tài khoản lâu chưa kiểm tra nhất; nhịp làm mới chỉ phụ thuộc vào số luồng đồng thời và giới hạn tần suất ở trên.',
+    'Ứng dụng chỉ tự làm mới token cho tài khoản sắp hết hạn trong 30 phút. Khi tự làm mới mức sử dụng, ứng dụng bỏ qua tài khoản bị khóa hoặc có thông tin xác thực không còn hiệu lực. Cả hai tác vụ đều bắt đầu từ tài khoản lâu chưa kiểm tra nhất. Tốc độ phụ thuộc vào số luồng đồng thời và giới hạn tần suất ở trên.',
   accountTipSkipExhausted:
     'Hai công tắc "Token" và "Credits còn lại" của "Bỏ qua khi dùng hết" áp dụng cho làm mới tự động và làm mới toàn bộ khi không chọn tài khoản nào, và chỉ với các tài khoản đã dùng credits đến tổng hạn mức mà chưa đến thời điểm đặt lại; tài khoản đã bật thanh toán vượt mức không bị coi là dùng hết. Bật cả hai thì các tài khoản này bị bỏ qua hoàn toàn; khi làm mới "token và credits" cùng lúc mà chỉ bật một công tắc thì chỉ làm mới mục còn lại. Làm mới các tài khoản đã chọn và làm mới riêng trên thẻ không bị ảnh hưởng; sau khi nâng cấp gói hoặc bổ sung hạn mức, hãy làm mới thủ công một lần.',
   accountTipIdeAccount:
-    'Tài khoản đang đăng nhập trong IDE không chịu ảnh hưởng của công tắc "Token" và vẫn được làm mới như thường, tránh việc IDE tự xoay vòng Refresh Token khiến thông tin xác thực lưu ở đây mất hiệu lực. Khi chỉ làm mới credits còn lại mà token đã hết hạn, truy vấn mức sử dụng vẫn tự gia hạn một lần, nếu không sẽ không lấy được mức sử dụng.',
+    'Công tắc "Token" trong mục "Bỏ qua khi dùng hết" không áp dụng cho tài khoản đang đăng nhập trong IDE. Token vẫn được làm mới như thường để thông tin xác thực đã lưu còn hiệu lực. Ngay cả khi chỉ cập nhật số credits đã dùng, ứng dụng có thể tự gia hạn token đã hết hạn một lần để truy vấn mức sử dụng.',
   accountTipLanes:
     'Làm mới token và làm mới mức sử dụng chạy trên hai kênh riêng, tính giờ riêng và có thể chạy đồng thời; một tài khoản không bao giờ bị cả hai bên làm mới cùng lúc.',
   accountTipManyAccounts:
@@ -104,7 +107,7 @@ export default {
   // Làm mới API Key
   apiKeyRefreshTitle: 'Làm mới API Key',
   apiKeyAutoRefreshUsageHint:
-    'Định kỳ đồng bộ loại gói đăng ký và mức sử dụng credits của tất cả API Key, bật theo mặc định',
+    'Định kỳ đồng bộ loại gói đăng ký và mức sử dụng credits của API Key, bật theo mặc định',
   apiKeySkipExhaustedHint:
     'API Key đã dùng hết credits sẽ không làm mới mức sử dụng và tự khôi phục khi đến thời điểm đặt lại hạn mức',
   apiKeyUsageRefreshIntervalHint: 'Mặc định đồng bộ 5 phút một lần',
@@ -134,14 +137,16 @@ export default {
   proxySaveFailed: 'Không thể lưu địa chỉ proxy. Vui lòng thử lại.',
   proxyTestTitle: 'Kiểm tra kết nối proxy',
   proxyTestHint: 'Chỉ dùng proxy đã lưu cho lần kiểm tra này. Trạng thái bật hoặc tắt proxy được giữ nguyên.',
-  proxyTimeout: 'Kết nối hết thời gian chờ',
+  proxyTimeout: 'Kết nối vẫn hết thời gian chờ sau một lần tự động thử lại',
+  proxyIpRateLimited: 'Trang kiểm tra giới hạn tần suất yêu cầu',
+  proxyIpForbidden: 'Trang kiểm tra từ chối truy cập',
   proxyTipFormat:
     'Hỗ trợ http / https / socks5 / socks5h, có thể kèm tên người dùng và mật khẩu, ví dụ socks5h://tên-người-dùng:mật-khẩu@máy-chủ:cổng; không ghi giao thức thì xử lý như http, ví dụ 127.0.0.1:7890.',
   proxyTipProxied:
     'Các yêu cầu đi qua proxy: làm mới token tài khoản, truy vấn mức sử dụng credits và gói đăng ký, đăng nhập trực tuyến, hội thoại kiểm tra hoạt động của tài khoản và API Key, đồng bộ mức sử dụng API Key, đăng ký API Key, proxy cục bộ chuyển tiếp lên upstream, tìm kiếm web, kiểm tra mạng, cũng như kiểm tra và tải bản cập nhật ứng dụng.',
   proxyTipDirect: 'Cổng API Key gửi cuộc trò chuyện trực tiếp đến dịch vụ đích. Việc lấy danh sách mô hình tuân theo cài đặt đám mây. Trình duyệt tích hợp dùng proxy hệ thống.',
   proxyTipFallback:
-    'Khi tắt công tắc hoặc để trống địa chỉ, ứng dụng dùng biến môi trường hệ thống HTTPS_PROXY / HTTP_PROXY; nếu không có thì kết nối trực tiếp.',
+    'Khi tắt công tắc hoặc để trống địa chỉ, các yêu cầu API dùng biến môi trường HTTPS_PROXY hoặc HTTP_PROXY. Nếu không có thì ứng dụng kết nối trực tiếp.',
   proxyTipSocks:
     'socks5 và socks5h hoạt động giống nhau: tên miền đích đều do proxy phân giải, máy này không truy vấn DNS. Nếu tên người dùng hoặc mật khẩu có ký tự đặc biệt như @ : /, cần mã hóa URL trước (ví dụ @ thành %40).',
   proxyTipApply:
@@ -188,18 +193,41 @@ export default {
   browserTitle: 'Trình duyệt tích hợp',
   browserLocale: 'Khu vực trình duyệt',
   browserLocaleCustom: 'Tùy chỉnh…',
-  browserLocaleRestartHint: 'Sau khi đổi khu vực cần khởi động lại ứng dụng để có hiệu lực hoàn toàn',
+  browserLocaleApplyHint: 'Không cần khởi động lại ứng dụng. Tải lại các trang đang mở để áp dụng thay đổi.',
   customLocaleTag: 'Thẻ tùy chỉnh',
   customLocalePlaceholder: 'Ví dụ zh-Hant-HK',
-  customLocaleCurrent: 'Đang áp dụng: {locale}',
+  customLocaleCurrent: 'Đã lưu: {locale}',
   browserTipScope:
-    'Áp dụng cho mọi trang web mở trong ứng dụng (kể cả "Trang chủ Kiro" và các cửa sổ bật ra từ đó), quyết định Accept-Language và khu vực của trang, ảnh hưởng đến ngôn ngữ hiển thị và đơn vị tiền tệ của giá.',
+    'Áp dụng cho trình duyệt tích hợp và các cửa sổ bật lên. Cài đặt khu vực xác định ngôn ngữ ưu tiên. Mỗi trang web tự chọn đơn vị tiền tệ hiển thị.',
   browserTipSearch:
     'Danh sách thả xuống hỗ trợ tìm theo tên khu vực hoặc thẻ ngôn ngữ; chọn "Tùy chỉnh" để nhập bất kỳ thẻ BCP 47 nào.',
   browserTipApply:
-    'Accept-Language có hiệu lực ngay sau khi lưu; navigator.language trong trang do tham số khởi động của Chromium quyết định, cần khởi động lại ứng dụng.',
+    'Sau khi lưu, khu vực đã chọn sẽ áp dụng cho tiêu đề Accept-Language của các yêu cầu mới và ngôn ngữ trình duyệt mà các trang mới nhận được.',
   browserTipIndependent:
     'Không thay đổi ngôn ngữ giao diện của chính ứng dụng này, cũng không ảnh hưởng đến khu vực AWS của tài khoản.',
+  browserTimeZone: 'Múi giờ trình duyệt',
+  browserZoneSystem: 'Theo hệ thống',
+  browserZoneFixed: 'Múi giờ tùy chỉnh',
+  browserZoneSearch:
+    'Tìm theo các thành phố phổ biến hoặc tên múi giờ IANA, hoặc chọn Tùy chỉnh để nhập tên.',
+  browserZoneInvalid: 'Nhập tên múi giờ IANA hợp lệ, ví dụ Asia/Ho_Chi_Minh.',
+  browserZoneSaveFailed: 'Không thể lưu múi giờ trình duyệt. Vui lòng thử lại.',
+  browserZoneTip: 'Theo mặc định, trình duyệt dùng múi giờ hệ thống. Thay đổi múi giờ chỉ áp dụng cho trình duyệt tích hợp và các cửa sổ bật lên, không làm thay đổi giờ trên máy tính.',
+  zoneShanghai: 'Thượng Hải',
+  zoneHongKong: 'Hồng Kông',
+  zoneTaipei: 'Đài Bắc',
+  zoneTokyo: 'Tokyo',
+  zoneSeoul: 'Seoul',
+  zoneSingapore: 'Singapore',
+  zoneHoChiMinh: 'TP. Hồ Chí Minh',
+  zoneLosAngeles: 'Los Angeles',
+  zoneDenver: 'Denver',
+  zoneChicago: 'Chicago',
+  zoneNewYork: 'New York',
+  zoneLondon: 'Luân Đôn',
+  zoneParis: 'Paris',
+  zoneBerlin: 'Berlin',
+  zoneSydney: 'Sydney',
 
   // Nhập hàng loạt
   importTitle: 'Nhập hàng loạt',

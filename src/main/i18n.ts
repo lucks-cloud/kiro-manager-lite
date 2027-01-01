@@ -40,8 +40,7 @@ export function currentLanguage(): LanguageCode {
 
 /**
  * 系统首选语言对应的界面语言，给「跟随系统」用。
- * 渲染进程的 navigator.language 会被 --lang 开关（内置浏览器地区）改掉，不能代表系统语言，
- * 所以由主进程读操作系统的首选语言列表，经 app:info 交给渲染进程。
+ * 由主进程读取操作系统的首选语言列表，经 app:info 交给渲染进程。
  */
 export function systemLanguage(): LanguageCode {
   let tags: string[] = []

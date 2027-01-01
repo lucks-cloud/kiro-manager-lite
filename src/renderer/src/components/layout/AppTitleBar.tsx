@@ -32,6 +32,8 @@ export default observer(function AppTitleBar() {
   /** 三端登录状态只在账户管理页展示。 */
   const showIdeStatus = useDerived(() => route.name === 'accounts', [route])
   const showApiKeyStatus = useDerived(() => route.name === 'keys', [route])
+  const showTrash = (route.name === 'accounts' && accountsStore.trashView) ||
+    (route.name === 'keys' && keysStore.trashView)
   function keyLabel(entry: { key: string; note?: string }): string {
     const shownKey = displayKey(entry.key, maskKey('apiKey'))
     // 备注与 Key 一起受隐私打码约束，否则页头会把卡片上遮住的备注露出来
@@ -98,7 +100,10 @@ export default observer(function AppTitleBar() {
   }
   return (
     <header className="app-titlebar">
-      <strong>{title.value}</strong>
+      <div className="app-titlebar-heading">
+        <strong>{title.value}</strong>
+        {showTrash ? <Tag color="red" variant="filled">{t('components.trash')}</Tag> : null}
+      </div>
       {hasProgress.value ? <RefreshProgress /> : null}
       {showIdeStatus.value ? (
         <div className="app-titlebar-status">

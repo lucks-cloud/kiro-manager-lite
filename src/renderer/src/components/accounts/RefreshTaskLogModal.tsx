@@ -142,7 +142,7 @@ export default observer(function RefreshTaskLogModal(input: Props) {
               {REFRESH_STATUS_META[record.status].text}{' '}
               {record.status === 'running' ? (
                 <>
-                  {record.success + record.failed}/{record.total}
+                  {record.success + record.failed + (record.skipped ?? 0)}/{record.total}
                 </>
               ) : null}
             </Tag>

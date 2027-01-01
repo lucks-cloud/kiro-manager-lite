@@ -49,6 +49,9 @@ export default {
   taskManager: 'タスク管理',
   autoRefreshUsage: '使用量の自動更新',
   skipExhausted: '使い切り後スキップ',
+  autoRefreshTrashed: 'ゴミ箱内の自動更新',
+  autoRefreshTrashedHint: '上の対応する自動更新もオンにしてください。手動更新には影響しません。',
+  creditUsageLabel: 'クレジット使用量',
   usageApi: '使用量 API',
   usageApiRest: 'REST（q.*.amazonaws.com）',
   usageApiRestRecommended: 'REST（q.*.amazonaws.com、推奨）',
@@ -72,7 +75,7 @@ export default {
     'IDE で有効なアカウントの token が残り ~15 分になったら先回りして refresh し、Kiro IDE が自分で refresh しないようにします',
   autoRefreshUsageHint:
     '下の使用量の更新間隔と同時実行数に従い、アカウントのクレジット使用量とサブスクリプション情報を定期的に取得します',
-  skipExhaustedKey: 'トークン',
+  refreshKeyLabel: 'トークン',
   skipExhaustedCredits: 'クレジット残量',
   skipExhaustedHint:
     'クレジットを使い切ったアカウントはオンにした項目を更新せず、上限のリセット時刻に自動で再開します。IDE の現在のアカウントのトークンは通常どおり更新します',
@@ -81,11 +84,11 @@ export default {
   usageRefreshIntervalHint: 'クレジット使用量とサブスクリプション情報を取得する間隔',
   concurrencyHint: '同時実行数が多すぎるとレート制限を受けやすくなります',
   accountTipScope:
-    'トークンの自動更新は 30 分以内に期限切れになるアカウントだけが対象で、使用量の自動更新は停止されておらず認証情報が有効なすべてのアカウントが対象です。どちらも最も長く確認していないアカウントから順に更新し、ペースは同時実行数と上のレート制限だけで決まります。',
+    'トークンの自動更新は 30 分以内に期限切れになるアカウントだけが対象です。使用量の自動更新では、停止中のアカウントや認証情報が無効なアカウントをスキップします。どちらも最も長く確認していないアカウントから順に更新し、ペースは同時実行数と上のレート制限で決まります。',
   accountTipSkipExhausted:
     '「使い切り後スキップ」の「トークン」「クレジット残量」の 2 つのスイッチは、自動更新とアカウント未選択時の一括更新に適用され、使用済みクレジットが上限に達し、まだリセット時刻になっていないアカウントだけが対象です。超過課金を有効にしたアカウントは使い切った扱いになりません。両方オンの場合、これらのアカウントは丸ごとスキップされます。「トークンとクレジット」をまとめて更新するときに片方だけオンなら、もう片方だけを更新します。選択したアカウントの更新やカード上の個別更新は影響を受けないため、サブスクリプションのアップグレードや上限の追加後は手動で一度更新してください。',
   accountTipIdeAccount:
-    'IDE に現在ログインしているアカウントは「トークン」スイッチの影響を受けず、通常どおり更新されます。IDE が自分で Refresh Token をローテーションして、ここに保存した認証情報が無効になるのを防ぐためです。クレジット残量だけを更新するときにトークンが期限切れなら、使用量の照会時に一度自動で更新します。そうしないと使用量を取得できません。',
+    'IDE に現在ログインしているアカウントには「使い切り後スキップ」の「トークン」スイッチは適用されません。保存済みの認証情報が無効にならないよう、通常どおり更新されます。クレジット使用量だけを更新する場合も、照会時に期限切れのトークンを一度だけ自動更新することがあります。',
   accountTipLanes:
     'トークンの更新と使用量の更新は別々のレーンでそれぞれ計時され、同時に実行できます。同じアカウントが両方から同時に更新されることはありません。',
   accountTipManyAccounts:
@@ -104,7 +107,7 @@ export default {
   // API Key の更新
   apiKeyRefreshTitle: 'API Key の更新',
   apiKeyAutoRefreshUsageHint:
-    'すべての API Key のサブスクリプション種別とクレジット使用量を定期的に同期します（既定でオン）',
+    'API Key のサブスクリプション種別とクレジット使用量を定期的に同期します（既定でオン）',
   apiKeySkipExhaustedHint:
     'クレジットを使い切った API Key は使用量を更新せず、上限のリセット時刻に自動で再開します',
   apiKeyUsageRefreshIntervalHint: '既定では 5 分ごとに同期します',
@@ -133,14 +136,16 @@ export default {
   proxySaveFailed: 'プロキシアドレスを保存できませんでした。もう一度お試しください。',
   proxyTestTitle: 'プロキシ接続テスト',
   proxyTestHint: '保存済みのプロキシのみを使用します。プロキシのオン・オフは変更されません。',
-  proxyTimeout: '接続がタイムアウトしました',
+  proxyTimeout: '自動で1回再試行しましたが、再びタイムアウトしました',
+  proxyIpRateLimited: 'テストサイトのリクエスト上限に達しました',
+  proxyIpForbidden: 'テストサイトがアクセスを拒否しました',
   proxyTipFormat:
     'http / https / socks5 / socks5h に対応し、ユーザー名とパスワードも指定できます（例：socks5h://ユーザー名:パスワード@ホスト:ポート）。プロトコルを省略すると http として扱います（例：127.0.0.1:7890）。',
   proxyTipProxied:
     'プロキシを経由するリクエスト：アカウントのトークン更新、クレジット使用量とサブスクリプションの照会、オンラインログイン、アカウントと API Key の疎通テスト対話、API Key の使用量同期、API Key の申請、ローカルプロキシから上流への転送、Web 検索、ネットワーク診断、アプリ更新の確認とダウンロード。',
   proxyTipDirect: 'API Key ゲートウェイはチャットを直接上流に送信します。モデル一覧の取得はクラウド設定に従います。内蔵ブラウザはシステムプロキシを使用します。',
   proxyTipFallback:
-    'スイッチがオフ、またはアドレスが空の場合は環境変数 HTTPS_PROXY / HTTP_PROXY を使い、どちらもなければ直接接続します。',
+    'スイッチがオフ、またはアドレスが空の場合、API リクエストには環境変数 HTTPS_PROXY / HTTP_PROXY を使い、どちらもなければ直接接続します。',
   proxyTipSocks:
     'socks5 と socks5h の動作は同じで、接続先ドメインはすべてプロキシ側で名前解決し、ローカルでは DNS 照会を行いません。ユーザー名やパスワードに @ : / などの特殊文字が含まれる場合は、先に URL エンコードしてください（例：@ は %40）。',
   proxyTipApply:
@@ -187,17 +192,39 @@ export default {
   browserTitle: '内蔵ブラウザ',
   browserLocale: 'ブラウザの地域',
   browserLocaleCustom: 'カスタム…',
-  browserLocaleRestartHint: '地域を変更した後、完全に反映するにはアプリの再起動が必要です',
+  browserLocaleApplyHint: 'アプリの再起動は不要です。開いているページには再読み込みで反映されます。',
   customLocaleTag: 'カスタムタグ',
   customLocalePlaceholder: '例：zh-Hant-HK',
-  customLocaleCurrent: '現在の設定：{locale}',
+  customLocaleCurrent: '保存済み：{locale}',
   browserTipScope:
-    'アプリ内で開くすべての Web ページ（「公式サイトを開く」とそこから開くウィンドウを含む）に適用され、Accept-Language とページの地域を決めます。表示言語や価格の通貨に影響します。',
+    '内蔵ブラウザーとそのポップアップに適用されます。地域設定は優先言語を指定します。表示通貨は各サイトが決定します。',
   browserTipSearch:
     'ドロップダウンは検索でき、地域名や言語タグで絞り込めます。「カスタム」を選ぶと任意の BCP 47 タグを入力できます。',
   browserTipApply:
-    'Accept-Language は保存するとすぐに反映されます。ページ内の navigator.language は Chromium の起動パラメーターで決まるため、アプリの再起動が必要です。',
+    '保存後は、新しいリクエストの Accept-Language ヘッダーと、新しいページが取得するブラウザーの言語に選択した地域が反映されます。',
   browserTipIndependent: 'このアプリ自体の表示言語は変わらず、アカウントの AWS リージョンにも影響しません。',
+  browserTimeZone: 'ブラウザーのタイムゾーン',
+  browserZoneSystem: 'システムに合わせる',
+  browserZoneFixed: 'カスタムタイムゾーン',
+  browserZoneSearch: '主な都市名や IANA タイムゾーン名で検索できます。「カスタム」を選ぶと手入力できます。',
+  browserZoneInvalid: 'Asia/Tokyo など、有効な IANA タイムゾーン名を入力してください。',
+  browserZoneSaveFailed: 'ブラウザのタイムゾーンを保存できませんでした。もう一度お試しください。',
+  browserZoneTip: 'ブラウザのタイムゾーンは初期設定でシステムに従います。変更は内蔵ブラウザとそのポップアップにのみ適用され、パソコンの時刻は変わりません。',
+  zoneShanghai: '上海',
+  zoneHongKong: '香港',
+  zoneTaipei: '台北',
+  zoneTokyo: '東京',
+  zoneSeoul: 'ソウル',
+  zoneSingapore: 'シンガポール',
+  zoneHoChiMinh: 'ホーチミン',
+  zoneLosAngeles: 'ロサンゼルス',
+  zoneDenver: 'デンバー',
+  zoneChicago: 'シカゴ',
+  zoneNewYork: 'ニューヨーク',
+  zoneLondon: 'ロンドン',
+  zoneParis: 'パリ',
+  zoneBerlin: 'ベルリン',
+  zoneSydney: 'シドニー',
 
   // 一括インポート
   importTitle: '一括インポート',

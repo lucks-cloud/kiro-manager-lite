@@ -1,13 +1,31 @@
 import { isIP } from 'node:net'
 import { IP_URLS, SITE_URLS } from './networkTargets'
-import { fetchViaSavedProxy, httpRequest, httpStream } from './net'
+import { fetchViaSavedProxy, httpRequest, httpStream, networkRevision } from './net'
 import { t } from './i18n'
 import { errorMessage } from '../shared/errors'
 import { IP_SOURCES, type IpInfo, type IpSource, type ProxyIpResult, type SiteTestId, type SiteTestResult } from '../shared/types'
 
 const IP_TIMEOUT_MS = 6000
+const PROXY_TEST_TIMEOUT_MS = 15_000
 const SITE_TIMEOUT_MS = 10_000
-const IP_HEADERS = { Accept: 'application/json', 'User-Agent': 'curl/8.0' }
+const IP_HEADERS = {
+  Accept: 'application/json',
+  'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36'
+}
+
+/** 手动测试每个来源独立计时，只有超时才重试一次。 */
+async function runProxyIpTest(attempt: (timeoutMs: number) => Promise<ProxyIpResult>): Promise<ProxyIpResult> {
+  const first = await attempt(PROXY_TEST_TIMEOUT_MS)
+  return 'error' in first && first.error === 'timeout' ? attempt(PROXY_TEST_TIMEOUT_MS) : first
+}
+
+/** 底层连接也可能先于应用的计时器超时。不要把取消、HTTP 错误或代理认证失败视为超时。 */
+function isIpTimeout(error: unknown): boolean {
+  if (!(error instanceof Error)) return false
+  const code = (error as NodeJS.ErrnoException).code ?? (error.cause as NodeJS.ErrnoException | undefined)?.code
+  return error.name === 'TimeoutError' || /\bnet::ERR_(?:CONNECTION_)?TIMED_OUT\b/.test(error.message) ||
+    ['ETIMEDOUT', 'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_HEADERS_TIMEOUT', 'UND_ERR_BODY_TIMEOUT'].includes(code ?? '')
+}
 
 const str = (value: unknown): string | undefined =>
   typeof value === 'string' && value.trim() ? value.trim() : undefined
@@ -54,17 +72,22 @@ export async function getIpInfo(): Promise<IpInfo> {
 /** 每个来源独立检测，超时覆盖响应体。仅返回固定错误类型，避免回显代理认证信息。 */
 export async function testProxyIp(source: IpSource): Promise<ProxyIpResult> {
   if (!IP_SOURCES.includes(source)) throw new Error(t('service.unknownSiteTarget'))
-  const signal = AbortSignal.timeout(IP_TIMEOUT_MS)
-  try {
-    const res = await fetchViaSavedProxy(IP_URLS[source], IP_HEADERS, signal)
-    if (!res.ok) {
-      await res.body?.cancel().catch(() => undefined)
-      return { error: 'http', status: res.status }
+  const revision = networkRevision
+  return runProxyIpTest(async (timeoutMs) => {
+    // 途中切换代理后，不用新线路重试旧检测。
+    if (revision !== networkRevision) return { error: 'failed' }
+    const signal = AbortSignal.timeout(timeoutMs)
+    try {
+      const res = await fetchViaSavedProxy(IP_URLS[source], IP_HEADERS, signal, timeoutMs)
+      if (!res.ok) {
+        await res.body?.cancel().catch(() => undefined)
+        return { error: 'http', status: res.status }
+      }
+      return parseIpInfo(source, await res.json()) ?? { error: 'failed' }
+    } catch (error) {
+      return { error: signal.aborted || isIpTimeout(error) ? 'timeout' : 'failed' }
     }
-    return parseIpInfo(source, await res.json()) ?? { error: 'failed' }
-  } catch {
-    return { error: signal.aborted ? 'timeout' : 'failed' }
-  }
+  })
 }
 
 /**

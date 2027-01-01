@@ -6,6 +6,7 @@ import {
 import { CLOUD_PRESETS, CLOUD_PROTOCOL, CLOUD_TEST_FAILED, cloudMode, cloudOrigin, cloudHistory, type CloudConfirmation, type CloudMode, type CustomCloudChange } from '../shared/cloud'
 import { openProfile } from './profileDisk'
 import { changeKeyRegion } from '../shared/keyRegion'
+import { normalizePortalTimeZone } from '../shared/portalTimeZone'
 import { EMPTY_DATA, PROFILE_DEFAULTS } from '../shared/profileDefaults'
 import { app } from 'electron'
 import * as path from 'path'
@@ -771,16 +772,30 @@ export async function deleteAccountData(
   return { accounts, removed }
 }
 
-function normalizeAppearance(settings: AppSettings): void {
+/** 读写时均在合并后的副本上归一化，避免将旧版浏览器代理凭据传给界面或重新保存。 */
+function normalizeSettings(settings: AppSettings & { portalProxyEnabled?: unknown; portalProxyUrl?: unknown }): void {
+  delete settings.portalProxyEnabled
+  delete settings.portalProxyUrl
+  settings.portalTimeZone = normalizePortalTimeZone(settings.portalTimeZone)
   if (!FONT_MODES.includes(settings.fontMode)) settings.fontMode = DEFAULT_SETTINGS.fontMode
   if (!RADIUS_MODES.includes(settings.radiusMode)) settings.radiusMode = DEFAULT_SETTINGS.radiusMode
 }
 
 export function getSettings(): AppSettings {
-  const raw = (read('settings') ?? {}) as Partial<Schema['settings']> & { darkMode?: unknown }
-  const { darkMode, cloudConsent, ...rest } = raw
+  const raw = (read('settings') ?? {}) as Partial<Schema['settings']> & {
+    darkMode?: unknown
+    skipTrashedAccountRefresh?: boolean
+    skipTrashedKeyUsage?: boolean
+  }
+  const { darkMode, cloudConsent, skipTrashedAccountRefresh, skipTrashedKeyUsage, ...rest } = raw
+  // 旧版使用反向的“跳过回收站”。仅迁移已保存的开关，新字段优先。
+  if (typeof skipTrashedAccountRefresh === 'boolean') {
+    rest.autoRefreshTrashedAccountKey ??= !skipTrashedAccountRefresh
+    rest.autoRefreshTrashedAccountUsage ??= !skipTrashedAccountRefresh
+  }
+  if (typeof skipTrashedKeyUsage === 'boolean') rest.autoRefreshTrashedKeyUsage ??= !skipTrashedKeyUsage
   const merged: AppSettings = { ...DEFAULT_SETTINGS, ...rest }
-  normalizeAppearance(merged)
+  normalizeSettings(merged)
   /* 缺少 themeMode 时从 darkMode 推导，保留明确的明暗偏好。 */
   if (rest.themeMode === undefined && typeof darkMode === 'boolean') {
     merged.themeMode = darkMode ? 'dark' : 'light'
@@ -843,7 +858,7 @@ async function verifyCustomCloud(url: string, testCloud: CloudTest): Promise<voi
 function saveSettingsPatch(patch: Partial<AppSettings>, confirmed?: CloudConfirmation): AppSettings {
   const current = getSettings()
   const merged = { ...current, ...patch }
-  normalizeAppearance(merged)
+  normalizeSettings(merged)
   if (confirmed) {
     checkCloudChoice(confirmed, current)
     merged.cloudUrl = confirmed.origin

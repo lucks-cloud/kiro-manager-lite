@@ -49,6 +49,7 @@ import {
   ensureToken as ensureProxyToken,
   ensureModelToken,
   fetchProxyModels,
+  isPoolMemberLive,
   poolMembers,
   poolOptionsFrom,
   type CallOptions,
@@ -406,7 +407,8 @@ async function searchWithPool(query: string, signal: AbortSignal): Promise<WebSe
   if (!members.length) throw new Error(t('proxy.noAvailableAccount'))
 
   let lastError: Error = new Error(t('proxy.noAvailableAccount'))
-  for (const member of members.slice(0, 5)) {
+  for (const [index, member] of members.slice(0, 5).entries()) {
+    if (index > 0 && !isPoolMemberLive(member)) continue
     try {
       if (member.kind === 'apiKey') {
         // API Key 走同一个 MCP 端点，按 Key 自己的区域、声明 tokentype

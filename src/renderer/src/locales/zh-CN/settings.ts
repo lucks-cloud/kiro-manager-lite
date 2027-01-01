@@ -50,6 +50,9 @@ export default {
   taskManager: '任务管理',
   autoRefreshUsage: '自动刷新用量',
   skipExhausted: '用完不再刷新',
+  autoRefreshTrashed: '回收站自动刷新',
+  autoRefreshTrashedHint: '需同时开启上方对应的自动刷新开关，不影响手动刷新',
+  creditUsageLabel: '积分用量',
   usageApi: '用量接口',
   usageApiRest: 'REST（q.*.amazonaws.com）',
   usageApiRestRecommended: 'REST（q.*.amazonaws.com，推荐）',
@@ -72,7 +75,7 @@ export default {
   proactiveRenewal: 'IDE 主动续期',
   proactiveRenewalHint: '在 IDE 激活账号的 token 剩 ~15 分钟时抢先 refresh，让 Kiro IDE 永远不自己 refresh',
   autoRefreshUsageHint: '按下面的用量刷新间隔与批量并发，定期拉取账号的积分用量与订阅信息',
-  skipExhaustedKey: '密钥',
+  refreshKeyLabel: '密钥',
   skipExhaustedCredits: '积分余量',
   skipExhaustedHint: '积分已用完的账号不再刷新开启的项，到额度重置时间自动恢复；IDE 当前账号的密钥照常刷新',
   keyRefreshInterval: '密钥刷新间隔',
@@ -80,11 +83,11 @@ export default {
   usageRefreshIntervalHint: '多久拉取一次积分用量与订阅信息',
   concurrencyHint: '并发过高容易被限流',
   accountTipScope:
-    '自动刷新密钥只处理 30 分钟内即将过期的账号，自动刷新用量覆盖全部非封禁、凭证未失效的账号，都从最久未检查的账号开始往下刷；刷新节奏只由批量并发与上面的频率限制决定。',
+    '自动刷新密钥只处理 30 分钟内即将过期的账号，自动刷新用量会跳过已封禁或凭证已失效的账号。两者都从最久未检查的账号开始，刷新节奏由批量并发与上面的频率限制决定。',
   accountTipSkipExhausted:
     '「用完不再刷新」的「密钥」「积分余量」两个开关对自动刷新和未勾选账号时的全量刷新生效，只针对已用积分达到总额度、且还没到重置时间的账号；开了超额付费的账号不算用完。两个都开时这类账号整个跳过；「密钥与积分」一起刷时只开了一个，就只刷另一项。勾选刷新和卡片上的单个刷新不受影响，升级订阅或补充额度后可手动刷新一次。',
   accountTipIdeAccount:
-    'IDE 当前登录的账号不受「密钥」开关影响，照常刷新，避免 IDE 自己轮换 Refresh Token 后这里存的凭证失效。只刷积分余量时若密钥已过期，查询用量仍会自动续期一次，否则查不到用量。',
+    'IDE 当前登录的账号不受「用完不再刷新」中「密钥」开关的影响，照常刷新，避免 IDE 自己轮换 Refresh Token 后这里存的凭证失效。即使只刷新积分用量，查询时若密钥已过期，系统也可能自动续期一次。',
   accountTipLanes: '密钥刷新与用量刷新各走一条通道、各自计时，可以同时进行；同一个账号不会同时被两边刷新。',
   accountTipManyAccounts: '账号很多时建议把用量刷新间隔调大一些，全量拉取用量的请求量随账号数线性增长。',
   accountTipStartup:
@@ -99,7 +102,7 @@ export default {
 
   // API Key 刷新
   apiKeyRefreshTitle: 'API Key 刷新',
-  apiKeyAutoRefreshUsageHint: '定期同步全部 API Key 的订阅类型与积分用量，默认开启',
+  apiKeyAutoRefreshUsageHint: '定期同步 API Key 的订阅类型与积分用量，默认开启',
   apiKeySkipExhaustedHint: '积分已用完的 API Key 不再刷新用量，到额度重置时间自动恢复',
   apiKeyUsageRefreshIntervalHint: '默认每 5 分钟同步一次',
   apiKeyConcurrencyHint: '每批同时同步的 API Key 数量，并发过高容易被限流',
@@ -125,13 +128,15 @@ export default {
   proxySaveFailed: '代理地址保存失败，请重试。',
   proxyTestTitle: '代理连接测试',
   proxyTestHint: '本次检测仅使用已保存的代理，不会更改代理开关。',
-  proxyTimeout: '连接超时',
+  proxyTimeout: '连接超时，自动重试 1 次后仍未成功',
+  proxyIpRateLimited: '检测站限制了请求频率',
+  proxyIpForbidden: '检测站拒绝访问',
   proxyTipFormat:
     '支持 http / https / socks5 / socks5h，可带账号密码，如 socks5h://用户名:密码@主机:端口；不写协议按 http 处理，如 127.0.0.1:7890。',
   proxyTipProxied:
     '走代理的请求：账号的令牌刷新、积分用量与订阅查询、在线登录、账号与 API Key 的测活对话、API Key 的用量同步、申请 API Key、本地反代转发到上游、联网搜索、网络检测，以及检查与下载应用更新。',
   proxyTipDirect: 'API Key 网关的对话直连上游，模型列表跟随云端开关。内置浏览器使用系统代理。',
-  proxyTipFallback: '关闭开关或地址留空时，回退到系统环境变量 HTTPS_PROXY / HTTP_PROXY，都没有则直连。',
+  proxyTipFallback: '关闭开关或地址留空时，应用的接口请求会尝试使用环境变量 HTTPS_PROXY / HTTP_PROXY，都没有则直连。',
   proxyTipSocks:
     'socks5 与 socks5h 效果相同：目标域名都交给代理解析，本机不做 DNS 查询。账号密码里有 @ : / 等特殊字符时，需要先做 URL 编码（如 @ 写成 %40）。',
   proxyTipApply: '保存后立即生效，无需重启；可在「常用工具 → 网络检测」查看当前实际的出口 IP。',
@@ -179,17 +184,39 @@ export default {
   browserLocale: '浏览器地区',
   /** 地区下拉末尾的「自定义」入口 */
   browserLocaleCustom: '自定义…',
-  browserLocaleRestartHint: '修改地区后需要重启应用才能完全生效',
+  browserLocaleApplyHint: '无需重启应用，已打开的页面刷新后生效',
   customLocaleTag: '自定义标签',
   customLocalePlaceholder: '例如 zh-Hant-HK',
-  /** locale 是当前生效的语言标签，如 zh-Hant-HK */
-  customLocaleCurrent: '当前生效：{locale}',
+  /** locale 是已保存的语言标签，如 zh-Hant-HK */
+  customLocaleCurrent: '已保存：{locale}',
   browserTipScope:
-    '作用于应用内打开的所有网页（含「前往官网」及其弹出的窗口），决定 Accept-Language 与页面区域，影响显示的语言与价格币种。',
+    '适用于内置浏览器及其弹窗。地区设置决定浏览器的首选语言，网站自行决定显示的币种。',
   browserTipSearch: '下拉支持搜索，可按地区名或语言标签筛选；选「自定义」后可填任意 BCP 47 标签。',
   browserTipApply:
-    'Accept-Language 保存后立即生效；页面内 navigator.language 由 Chromium 启动参数决定，需重启应用。',
+    '保存后，新请求的 Accept-Language 请求头和新页面读取的浏览器语言都会使用所选地区。',
   browserTipIndependent: '不改变本应用自身的界面语言，也不影响账号所属的 AWS 区域。',
+  browserTimeZone: '浏览器时区',
+  browserZoneSystem: '跟随系统',
+  browserZoneFixed: '自定义时区',
+  browserZoneSearch: '可搜索常用城市或 IANA 时区名称，也可选择「自定义」手动输入。',
+  browserZoneInvalid: '请输入有效的 IANA 时区名称，例如 Asia/Shanghai。',
+  browserZoneSaveFailed: '浏览器时区保存失败，请重试。',
+  browserZoneTip: '浏览器时区默认跟随系统。选择其他时区只影响内置浏览器及其弹窗，不会更改电脑时间。',
+  zoneShanghai: '上海',
+  zoneHongKong: '香港',
+  zoneTaipei: '台北',
+  zoneTokyo: '东京',
+  zoneSeoul: '首尔',
+  zoneSingapore: '新加坡',
+  zoneHoChiMinh: '胡志明市',
+  zoneLosAngeles: '洛杉矶',
+  zoneDenver: '丹佛',
+  zoneChicago: '芝加哥',
+  zoneNewYork: '纽约',
+  zoneLondon: '伦敦',
+  zoneParis: '巴黎',
+  zoneBerlin: '柏林',
+  zoneSydney: '悉尼',
 
   // 批量导入
   importTitle: '批量导入',

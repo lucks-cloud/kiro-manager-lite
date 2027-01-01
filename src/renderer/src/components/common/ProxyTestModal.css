@@ -18,6 +18,12 @@
     align-items: center;
     gap: 8px;
   }
+  .ip-zone {
+    min-width: 0;
+    color: var(--kal-muted);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
   .ip-source button {
     margin-left: auto;
   }

@@ -1,9 +1,9 @@
-import { Tag } from 'antd'
 import { useState } from 'react'
 import { observer } from 'mobx-react-lite'
 import './BatchKeyModelsModal.css'
 /** API Key 模型获取适配器，向 BatchModelsModalBase 提供请求、行标题和导出字段。 */
 import BatchModelsModalBase, { type BatchModelsField } from '@/components/common/BatchModelsModalBase'
+import BatchSubscriptionTag from '@/components/common/BatchSubscriptionTag'
 import ExportApiKeysModal from '@/components/keys/ExportApiKeysModal'
 import { getKeysStore } from '@/stores/keys'
 import { getPrivacy } from '@/utils/privacy'
@@ -95,11 +95,7 @@ export default observer(function BatchKeyModelsModal(props: Props) {
             {keyText(item)}
           </span>
           <span className="row-email key-model-email muted">{emailText(item)}</span>
-          {item.subscription ? (
-            <Tag variant="filled" className="kal-batch-tier-tag">
-              {item.subscription}
-            </Tag>
-          ) : null}
+          <BatchSubscriptionTag subscription={item.subscription} />
         </>
       )}
       renderExport={({ ids, open, update }) => (

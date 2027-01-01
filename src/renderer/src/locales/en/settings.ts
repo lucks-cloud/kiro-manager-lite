@@ -49,6 +49,9 @@ export default {
   taskManager: 'Tasks',
   autoRefreshUsage: 'Auto refresh usage',
   skipExhausted: 'Skip when used up',
+  autoRefreshTrashed: 'Auto refresh in Trash',
+  autoRefreshTrashedHint: 'Requires the corresponding auto refresh switch above. You can still refresh manually.',
+  creditUsageLabel: 'Credit usage',
   usageApi: 'Usage API',
   usageApiRest: 'REST (q.*.amazonaws.com)',
   usageApiRestRecommended: 'REST (q.*.amazonaws.com, recommended)',
@@ -72,7 +75,7 @@ export default {
     "When the IDE's active account token has ~15 minutes left, refresh it ahead of time so Kiro IDE never refreshes on its own",
   autoRefreshUsageHint:
     'Periodically fetch account credit usage and subscription info, using the usage interval and concurrency below',
-  skipExhaustedKey: 'Token',
+  refreshKeyLabel: 'Token',
   skipExhaustedCredits: 'Remaining credits',
   skipExhaustedHint:
     "Accounts that have used up their credits stop refreshing the enabled items and resume when the quota resets; the IDE's current account still refreshes its token",
@@ -81,11 +84,11 @@ export default {
   usageRefreshIntervalHint: 'How often to fetch credit usage and subscription info',
   concurrencyHint: 'Too much concurrency may trigger rate limiting',
   accountTipScope:
-    'Auto token refresh only handles accounts expiring within 30 minutes; auto usage refresh covers all accounts that are not banned and whose credentials are still valid. Both start from the least recently checked accounts; the pace is set only by concurrency and the rate limit above.',
+    'Auto token refresh only handles accounts expiring within 30 minutes. Auto usage refresh skips banned accounts and accounts with invalid credentials. Both start with the least recently checked accounts. Concurrency and the rate limit above set the pace.',
   accountTipSkipExhausted:
     'The "Token" and "Remaining credits" switches under "Skip when used up" apply to auto refresh and to full refreshes with no accounts selected, and only to accounts whose used credits have reached the total quota before the reset time; accounts with overage billing enabled never count as used up. With both on, such accounts are skipped entirely; when refreshing tokens and credits together with only one on, only the other item is refreshed. Refreshing selected accounts or a single card is not affected; refresh manually once after upgrading the subscription or adding quota.',
   accountTipIdeAccount:
-    'The account currently signed in to the IDE ignores the "Token" switch and refreshes as usual, so the credentials stored here stay valid after the IDE rotates the Refresh Token itself. When only refreshing remaining credits and the token has expired, the usage query still renews it once; otherwise usage cannot be fetched.',
+    'The "Token" switch under "Skip when used up" does not apply to the current IDE account. Its token refreshes as usual to keep the stored credentials valid. Even if you refresh only credit usage, the app may renew an expired token once to fetch usage.',
   accountTipLanes:
     'Token refresh and usage refresh run on separate lanes with their own timers and can run at the same time; the same account is never refreshed by both at once.',
   accountTipManyAccounts:
@@ -104,7 +107,7 @@ export default {
   // API Key refresh
   apiKeyRefreshTitle: 'API Key refresh',
   apiKeyAutoRefreshUsageHint:
-    'Periodically sync subscription type and credit usage for all API Keys; on by default',
+    'Periodically sync subscription type and credit usage for API Keys. On by default.',
   apiKeySkipExhaustedHint:
     'API Keys that have used up their credits stop refreshing usage and resume when the quota resets',
   apiKeyUsageRefreshIntervalHint: 'Syncs every 5 minutes by default',
@@ -135,14 +138,16 @@ export default {
   proxySaveFailed: 'Could not save the proxy URL. Please try again.',
   proxyTestTitle: 'Proxy connection test',
   proxyTestHint: 'This test uses only the saved proxy and leaves the proxy switch unchanged.',
-  proxyTimeout: 'Connection timed out',
+  proxyTimeout: 'Connection timed out after one automatic retry',
+  proxyIpRateLimited: 'Test site rate limit reached',
+  proxyIpForbidden: 'Test site denied access',
   proxyTipFormat:
     'Supports http / https / socks5 / socks5h, optionally with a username and password, e.g. socks5h://username:password@host:port; without a protocol it is treated as http, e.g. 127.0.0.1:7890.',
   proxyTipProxied:
     'Requests that use the proxy: account token refresh, credit usage and subscription queries, online sign-in, account and API Key health check chats, API Key usage sync, API Key requests, local proxy forwarding to upstream, web search, network check, and checking for and downloading app updates.',
   proxyTipDirect: 'The API Key gateway sends chats directly to the upstream service. Model queries follow the cloud setting. The built-in browser uses the system proxy.',
   proxyTipFallback:
-    'When the switch is off or the URL is empty, it falls back to the HTTPS_PROXY / HTTP_PROXY environment variables, or connects directly if neither is set.',
+    'When the switch is off or the URL is empty, API requests use the HTTPS_PROXY or HTTP_PROXY environment variable if available. Otherwise, they connect directly.',
   proxyTipSocks:
     'socks5 and socks5h behave the same: target domains are resolved by the proxy and no DNS lookup happens locally. If the username or password contains special characters such as @ : /, URL-encode them first (e.g. @ becomes %40).',
   proxyTipApply:
@@ -189,18 +194,40 @@ export default {
   browserTitle: 'Built-in browser',
   browserLocale: 'Browser region',
   browserLocaleCustom: 'Custom…',
-  browserLocaleRestartHint: 'Restart the app after changing the region for it to take full effect',
+  browserLocaleApplyHint: 'No app restart needed. Reload open pages to apply the change.',
   customLocaleTag: 'Custom tag',
   customLocalePlaceholder: 'e.g. zh-Hant-HK',
-  customLocaleCurrent: 'In effect: {locale}',
+  customLocaleCurrent: 'Saved: {locale}',
   browserTipScope:
-    'Applies to every web page opened in the app (including "Kiro website" and the windows it opens). It sets Accept-Language and the page region, which affect the display language and price currency.',
+    'Applies to the built-in browser and its pop-ups. The region sets the preferred language. Each site decides which currency to display.',
   browserTipSearch:
     'The dropdown is searchable by region name or language tag; choose "Custom" to enter any BCP 47 tag.',
   browserTipApply:
-    'Accept-Language takes effect as soon as it is saved; navigator.language inside pages is set by Chromium launch flags and needs an app restart.',
+    'Once saved, the selected region sets the Accept-Language header for new requests and the browser language reported to new pages.',
   browserTipIndependent:
     "Does not change this app's own interface language, nor the AWS region your accounts belong to.",
+  browserTimeZone: 'Browser time zone',
+  browserZoneSystem: 'Use system time zone',
+  browserZoneFixed: 'Custom time zone',
+  browserZoneSearch: 'Search common cities or IANA time zone names, or choose Custom to enter a name.',
+  browserZoneInvalid: 'Enter a valid IANA time zone name, such as America/Los_Angeles.',
+  browserZoneSaveFailed: 'Could not save the browser time zone. Try again.',
+  browserZoneTip: 'The browser uses the system time zone by default. Changing it affects only the built-in browser and its pop-ups. Your computer clock stays the same.',
+  zoneShanghai: 'Shanghai',
+  zoneHongKong: 'Hong Kong',
+  zoneTaipei: 'Taipei',
+  zoneTokyo: 'Tokyo',
+  zoneSeoul: 'Seoul',
+  zoneSingapore: 'Singapore',
+  zoneHoChiMinh: 'Ho Chi Minh City',
+  zoneLosAngeles: 'Los Angeles',
+  zoneDenver: 'Denver',
+  zoneChicago: 'Chicago',
+  zoneNewYork: 'New York',
+  zoneLondon: 'London',
+  zoneParis: 'Paris',
+  zoneBerlin: 'Berlin',
+  zoneSydney: 'Sydney',
 
   // Batch import
   importTitle: 'Batch import',

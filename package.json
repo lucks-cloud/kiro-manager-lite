@@ -1,6 +1,6 @@
 {
   "name": "kiro-account-lite",
-  "version": "1.0.59",
+  "version": "1.0.60",
   "description": "Kiro Manager Lite - Kiro 多账号管理器轻量版",
   "main": "./out/main/index.js",
   "author": "kiro-account-lite",
@@ -29,7 +29,7 @@
   },
   "dependencies": {
     "@electron-toolkit/utils": "4.0.0",
-    "cbor-x": "1.6.9",
+    "cbor-x": "1.6.12",
     "jsonc-parser": "3.3.1",
     "undici": "8.14.1"
   },
@@ -39,25 +39,25 @@
     "@types/node": "24.19.5",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
-    "@vitejs/plugin-react": "6.3.1",
-    "antd": "6.7.4",
+    "@vitejs/plugin-react": "6.4.0",
+    "antd": "6.7.5",
     "clsx": "2.1.1",
     "dayjs": "1.11.23",
-    "dompurify": "3.5.1",
-    "electron": "45.8.2",
+    "dompurify": "3.5.3",
+    "electron": "45.8.3",
     "electron-builder": "26.18.1",
     "electron-store": "12.0.0",
     "electron-vite": "6.0.0",
-    "marked": "18.4.2",
-    "mobx": "7.1.8",
+    "marked": "18.4.5",
+    "mobx": "7.1.11",
     "mobx-react-lite": "5.1.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "react-router": "7.18.8",
+    "react-router": "8.5.5",
     "typescript": "6.0.3",
-    "vite": "8.4.4"
+    "vite": "8.4.6"
   },
   "engines": {
-    "node": ">=22.19.0"
+    "node": ">=22.22.0"
   }
 }

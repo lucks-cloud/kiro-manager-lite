@@ -48,6 +48,9 @@ export default {
   taskManager: '작업 관리',
   autoRefreshUsage: '사용량 자동 갱신',
   skipExhausted: '소진 시 건너뛰기',
+  autoRefreshTrashed: '휴지통 자동 갱신',
+  autoRefreshTrashedHint: '위에서 해당 항목의 자동 갱신도 켜야 합니다. 수동 갱신에는 영향을 주지 않습니다.',
+  creditUsageLabel: '크레딧 사용량',
   usageApi: '사용량 API',
   usageApiRest: 'REST (q.*.amazonaws.com)',
   usageApiRestRecommended: 'REST (q.*.amazonaws.com, 권장)',
@@ -70,7 +73,7 @@ export default {
     'IDE 활성 계정의 token이 ~15분 남으면 미리 refresh해서 Kiro IDE가 직접 refresh하지 않도록 합니다',
   autoRefreshUsageHint:
     '아래 사용량 갱신 간격과 동시 실행 수에 따라 계정의 크레딧 사용량과 구독 정보를 주기적으로 가져옵니다',
-  skipExhaustedKey: '토큰',
+  refreshKeyLabel: '토큰',
   skipExhaustedCredits: '크레딧 잔량',
   skipExhaustedHint:
     '크레딧을 모두 사용한 계정은 켜 둔 항목을 갱신하지 않고, 한도 초기화 시간이 되면 자동으로 재개합니다. IDE 현재 계정의 토큰은 그대로 갱신합니다',
@@ -79,11 +82,11 @@ export default {
   usageRefreshIntervalHint: '크레딧 사용량과 구독 정보를 가져오는 주기',
   concurrencyHint: '동시 실행 수가 너무 높으면 속도 제한을 받기 쉽습니다',
   accountTipScope:
-    '토큰 자동 갱신은 30분 안에 만료되는 계정만 처리하고, 사용량 자동 갱신은 차단되지 않고 자격 증명이 유효한 모든 계정을 대상으로 합니다. 둘 다 가장 오래 확인하지 않은 계정부터 갱신하며, 속도는 동시 실행 수와 위의 빈도 제한으로만 정해집니다.',
+    '토큰 자동 갱신은 30분 안에 만료되는 계정만 처리합니다. 사용량 자동 갱신은 차단된 계정과 자격 증명이 유효하지 않은 계정을 건너뜁니다. 둘 다 가장 오래 확인하지 않은 계정부터 갱신하며, 속도는 동시 실행 수와 위의 빈도 제한으로 정해집니다.',
   accountTipSkipExhausted:
     '"소진 시 건너뛰기"의 "토큰"과 "크레딧 잔량" 스위치는 자동 갱신과 계정을 선택하지 않은 전체 갱신에 적용되며, 사용한 크레딧이 총 한도에 도달했고 아직 초기화 시간이 되지 않은 계정만 대상입니다. 초과 요금을 켠 계정은 소진으로 보지 않습니다. 둘 다 켜면 이런 계정은 통째로 건너뜁니다. "토큰과 크레딧"을 함께 갱신할 때 하나만 켜져 있으면 다른 항목만 갱신합니다. 선택한 계정의 갱신이나 카드의 개별 갱신은 영향을 받지 않으므로, 구독을 업그레이드하거나 한도를 추가한 뒤에는 수동으로 한 번 갱신하세요.',
   accountTipIdeAccount:
-    'IDE에 현재 로그인된 계정은 "토큰" 스위치의 영향을 받지 않고 그대로 갱신됩니다. IDE가 스스로 Refresh Token을 교체해 여기 저장된 자격 증명이 무효가 되는 것을 막기 위해서입니다. 크레딧 잔량만 갱신할 때 토큰이 만료됐다면 사용량을 조회하면서 한 번 자동으로 갱신합니다. 그렇지 않으면 사용량을 조회할 수 없습니다.',
+    'IDE에 현재 로그인된 계정에는 "소진 시 건너뛰기"의 "토큰" 스위치가 적용되지 않습니다. 저장된 자격 증명이 무효가 되지 않도록 평소처럼 토큰을 갱신합니다. 크레딧 사용량만 갱신할 때도 조회 과정에서 만료된 토큰을 한 번 자동으로 갱신할 수 있습니다.',
   accountTipLanes:
     '토큰 갱신과 사용량 갱신은 각자의 채널과 타이머로 동작해 동시에 진행할 수 있으며, 같은 계정이 양쪽에서 동시에 갱신되지는 않습니다.',
   accountTipManyAccounts:
@@ -101,7 +104,7 @@ export default {
 
   // API Key 갱신
   apiKeyRefreshTitle: 'API Key 갱신',
-  apiKeyAutoRefreshUsageHint: '모든 API Key의 구독 유형과 크레딧 사용량을 주기적으로 동기화합니다. 기본으로 켜져 있습니다',
+  apiKeyAutoRefreshUsageHint: 'API Key의 구독 유형과 크레딧 사용량을 주기적으로 동기화합니다. 기본으로 켜져 있습니다',
   apiKeySkipExhaustedHint: '크레딧을 모두 사용한 API Key는 사용량을 갱신하지 않고, 한도 초기화 시간이 되면 자동으로 재개합니다',
   apiKeyUsageRefreshIntervalHint: '기본값은 5분마다 동기화',
   apiKeyConcurrencyHint: '배치마다 동시에 동기화하는 API Key 수입니다. 너무 높으면 속도 제한을 받기 쉽습니다',
@@ -127,14 +130,16 @@ export default {
   proxySaveFailed: '프록시 주소를 저장하지 못했습니다. 다시 시도해 주세요.',
   proxyTestTitle: '프록시 연결 테스트',
   proxyTestHint: '저장된 프록시만 사용하며 프록시 사용 설정은 변경하지 않습니다.',
-  proxyTimeout: '연결 시간 초과',
+  proxyTimeout: '한 번 자동으로 다시 시도했지만 연결 시간이 초과되었습니다',
+  proxyIpRateLimited: '테스트 사이트의 요청 한도 초과',
+  proxyIpForbidden: '테스트 사이트에서 접근을 거부했습니다',
   proxyTipFormat:
     'http / https / socks5 / socks5h를 지원하며 사용자 이름과 비밀번호를 포함할 수 있습니다(예: socks5h://사용자 이름:비밀번호@호스트:포트). 프로토콜을 생략하면 http로 처리합니다(예: 127.0.0.1:7890).',
   proxyTipProxied:
     '프록시를 거치는 요청: 계정 토큰 갱신, 크레딧 사용량과 구독 조회, 온라인 로그인, 계정과 API Key의 상태 확인 대화, API Key 사용량 동기화, API Key 신청, 로컬 프록시의 업스트림 전달, 웹 검색, 네트워크 진단, 앱 업데이트 확인 및 다운로드.',
   proxyTipDirect: 'API Key 게이트웨이는 채팅을 업스트림에 직접 전송합니다. 모델 목록 조회는 클라우드 설정을 따릅니다. 내장 브라우저는 시스템 프록시를 사용합니다.',
   proxyTipFallback:
-    '스위치를 끄거나 주소를 비워 두면 시스템 환경 변수 HTTPS_PROXY / HTTP_PROXY를 사용하고, 둘 다 없으면 직접 연결합니다.',
+    '스위치를 끄거나 주소를 비워 두면 API 요청은 환경 변수 HTTPS_PROXY / HTTP_PROXY를 사용하고, 둘 다 없으면 직접 연결합니다.',
   proxyTipSocks:
     'socks5와 socks5h는 동작이 같습니다. 대상 도메인은 모두 프록시가 확인하며 로컬에서는 DNS 조회를 하지 않습니다. 사용자 이름이나 비밀번호에 @ : / 같은 특수 문자가 있으면 먼저 URL 인코딩하세요(예: @는 %40).',
   proxyTipApply: '저장하면 바로 적용되며 재시작할 필요가 없습니다. 실제 출구 IP는 "도구 → 네트워크 진단"에서 확인할 수 있습니다.',
@@ -180,17 +185,39 @@ export default {
   browserTitle: '내장 브라우저',
   browserLocale: '브라우저 지역',
   browserLocaleCustom: '사용자 지정…',
-  browserLocaleRestartHint: '지역을 바꾼 뒤 완전히 적용하려면 앱을 재시작해야 합니다',
+  browserLocaleApplyHint: '앱을 재시작할 필요가 없습니다. 열려 있는 페이지는 새로고침하면 적용됩니다.',
   customLocaleTag: '사용자 지정 태그',
   customLocalePlaceholder: '예: zh-Hant-HK',
-  customLocaleCurrent: '현재 적용: {locale}',
+  customLocaleCurrent: '저장된 설정: {locale}',
   browserTipScope:
-    '앱에서 여는 모든 웹 페이지("공식 사이트 열기"와 거기서 열리는 창 포함)에 적용되며, Accept-Language와 페이지 지역을 결정해 표시 언어와 가격 통화에 영향을 줍니다.',
+    '내장 브라우저와 팝업 창에 적용됩니다. 지역 설정은 기본 언어를 지정하며, 표시할 통화는 각 사이트에서 결정합니다.',
   browserTipSearch:
     '드롭다운에서 지역 이름이나 언어 태그로 검색할 수 있습니다. "사용자 지정"을 선택하면 임의의 BCP 47 태그를 입력할 수 있습니다.',
   browserTipApply:
-    'Accept-Language는 저장하면 바로 적용됩니다. 페이지 안의 navigator.language는 Chromium 시작 매개변수로 정해지므로 앱을 재시작해야 합니다.',
+    '저장하면 새 요청의 Accept-Language 헤더와 새 페이지에서 인식하는 브라우저 언어에 선택한 지역이 반영됩니다.',
   browserTipIndependent: '이 앱 자체의 표시 언어는 바뀌지 않으며, 계정이 속한 AWS 리전에도 영향을 주지 않습니다.',
+  browserTimeZone: '브라우저 시간대',
+  browserZoneSystem: '시스템 시간대 사용',
+  browserZoneFixed: '사용자 지정 시간대',
+  browserZoneSearch: '주요 도시 또는 IANA 시간대 이름으로 검색하거나, 사용자 지정을 선택해 직접 입력하세요.',
+  browserZoneInvalid: 'Asia/Seoul 등 유효한 IANA 시간대 이름을 입력하세요.',
+  browserZoneSaveFailed: '브라우저 시간대를 저장하지 못했습니다. 다시 시도하세요.',
+  browserZoneTip: '브라우저는 기본적으로 시스템 시간대를 따릅니다. 시간대를 변경하면 내장 브라우저와 팝업에만 적용되며 컴퓨터 시간은 바뀌지 않습니다.',
+  zoneShanghai: '상하이',
+  zoneHongKong: '홍콩',
+  zoneTaipei: '타이베이',
+  zoneTokyo: '도쿄',
+  zoneSeoul: '서울',
+  zoneSingapore: '싱가포르',
+  zoneHoChiMinh: '호찌민',
+  zoneLosAngeles: '로스앤젤레스',
+  zoneDenver: '덴버',
+  zoneChicago: '시카고',
+  zoneNewYork: '뉴욕',
+  zoneLondon: '런던',
+  zoneParis: '파리',
+  zoneBerlin: '베를린',
+  zoneSydney: '시드니',
 
   // 일괄 가져오기
   importTitle: '일괄 가져오기',

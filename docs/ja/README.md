@@ -14,13 +14,13 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.0.59-6c5ce7" alt="version">
+  <img src="https://img.shields.io/badge/version-1.0.60-6c5ce7" alt="version">
   <img src="https://img.shields.io/badge/updated-2026--12--22-2f9e44" alt="updated">
   <img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="license">
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey" alt="platform">
   <img src="https://img.shields.io/badge/React-19.3.1-149ECA" alt="React 19.3.1">
-  <img src="https://img.shields.io/badge/Ant%20Design-6.7.4-1677FF" alt="Ant Design 6.7.4">
-  <img src="https://img.shields.io/badge/Electron-44-47848f" alt="electron">
+  <img src="https://img.shields.io/badge/Ant%20Design-6.7.5-1677FF" alt="Ant Design 6.7.5">
+  <img src="https://img.shields.io/badge/Electron-45.8.3-47848f" alt="electron">
 </p>
 
 ---
@@ -85,7 +85,8 @@
 - セッションパーティションは永続化されず、終了すると消去されます。普段お使いのブラウザのログイン状態にも触れません。開くたびに先に cookie を消去するため、前のアカウントが表示されることはありません
 - ページ内の遷移はすべてアプリ内にとどまり（外部サイトへのリンクや 2 階層目のポップアップを含む）、システムブラウザに移ってセッションを失うことはありません
 - ツールバーを内蔵しています：戻る / 進む / 再読み込み、任意の URL に移動できるアドレスバー、読み込みのプログレスバー、「その他」メニュー（IP を確認、Baidu を開く、リンクをコピー、開発者ツールなど）。ポップアップウィンドウにも同じツールバーが付きます
-- 最初の画面で止まった場合は自動で再試行し、進行状況をタイトル部分に表示します。回数を使い切った場合にのみエラーページを表示するため、白い画面のまま 30 秒待たされることはなくなりました
+- 「設定 → 内蔵ブラウザ → ネットワークプロキシ」で、プライベートウィンドウとポップアップ専用のプロキシを設定できます。無効にするかアドレスを空欄にすると、システムのプロキシを使用します。有効にすると「その他」の右側のボタンで、初回アクセスと現在のページのプロキシ規則、最初の応答、キャッシュの使用状況、各確認サイトが報告した IP と地域を確認できます。他のサイトから見える IP は異なる場合があります。
+- ページの表示開始前に一時的な接続エラーが発生した場合、ブラウザは一度だけ再試行できます。データの受信中に 6 秒が経過してもページを再読み込みしません。
 - リクエストヘッダーは通常の Chrome を装い、設定の「内蔵ブラウザ」で地域を指定できます（よく使う 50 の地域を内蔵し、カスタムの BCP 47 タグにも対応します）
 
 ### 🔑 API Key 管理
@@ -185,7 +186,8 @@
 - **プライバシーマスク**：メールアドレス、ニックネーム、API Key、User ID、メモ、グループタグをワンクリックで隠せるので、スクリーンショットや画面録画の前に便利です。
   一覧のツールバーにある「プライバシーマスク」横の設定アイコンから、アカウントと API Key それぞれのマスク対象を自由に選べます（メールアドレスや API Key も対象から外せます）。
   メールアドレスのマスク文字列は md5 のプレフィックスから生成するため、同じアカウントなら毎回同じ結果になり、マスクした状態でも同じアカウントかどうかを横に並べて見比べられます
-- **内蔵ブラウザ**：アプリ内で開くウェブページがどの地域を使うかを指定します。よく使う 50 の地域から検索して選べるほか、カスタムの BCP 47 タグも指定できます。
+- **内蔵ブラウザ**では、よく使う 50 の地域から検索して選べるほか、カスタムの BCP 47 タグも指定できます。
+  ブラウザのタイムゾーンは既定でシステムに合わせます。都市名を検索するか、IANA タイムゾーン名を入力して指定することもできます。地域やタイムゾーンの変更を保存したら、開いているページを再読み込みしてください。
   影響するのはアプリ内のウェブページだけで、表示言語は変わらず、アカウントの AWS リージョンにも影響しません
 - Token / 使用量の自動更新間隔、IDE の事前更新、一括処理とインポートの同時実行数、更新のレート制限、そしてアカウント / API Key の更新タスク管理の入口
 - アカウントの「使い切り後スキップ」は「トークン」（既定でオフ）と「クレジット残量」（既定でオン）の 2 つのスイッチに分かれており、API Key の「使い切り後スキップ」は既定でオンです。
@@ -217,14 +219,14 @@
 
 <p align="center">
   <a href="https://github.com/lucks-cloud/kiro-manager-lite/releases/latest">
-    <img src="https://img.shields.io/badge/⬇%20最新版をダウンロード-v1.0.59-6c5ce7?style=for-the-badge" alt="最新版をダウンロード">
+    <img src="https://img.shields.io/badge/⬇%20最新版をダウンロード-v1.0.60-6c5ce7?style=for-the-badge" alt="最新版をダウンロード">
   </a>
   <a href="https://github.com/lucks-cloud/kiro-manager-lite/releases">
     <img src="https://img.shields.io/badge/すべてのバージョン-Releases-24292f?style=for-the-badge&logo=github" alt="すべてのバージョン">
   </a>
 </p>
 
-**最新バージョン：v1.0.59**（2026-12-26） · 変更点の詳細は [CHANGELOG.md](../../CHANGELOG.md)（中国語）をご覧ください
+**最新バージョン：v1.0.60**（2027-01-01） · 変更点の詳細は [CHANGELOG.md](../../CHANGELOG.md)（中国語）をご覧ください
 
 ### インストーラーの選び方
 
@@ -232,10 +234,10 @@
 
 | プラットフォーム | ファイル | 対象デバイス | クイックダウンロード |
 | --- | --- | --- | --- |
-| macOS (Apple Silicon) | `*-mac-arm64.pkg`（推奨）または `*-mac-arm64.dmg` | Apple M シリーズチップ | [.pkg インストーラー（推奨）](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-mac-arm64.pkg) · [.dmg イメージ](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-mac-arm64.dmg) |
-| macOS (Intel) | `*-mac-x64.pkg`（推奨）または `*-mac-x64.dmg` | Intel チップ | [.pkg インストーラー（推奨）](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-mac-x64.pkg) · [.dmg イメージ](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-mac-x64.dmg) |
-| Windows | `*-win-x64-setup.exe` | 64 ビット Windows | [.exe インストーラー](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-win-x64-setup.exe) |
-| Linux | `*-linux-x86_64.AppImage` | 64 ビット x86 Linux | [.AppImage](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-linux-x86_64.AppImage) |
+| macOS (Apple Silicon) | `*-mac-arm64.pkg`（推奨）または `*-mac-arm64.dmg` | Apple M シリーズチップ | [.pkg インストーラー（推奨）](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.60/kiro-account-lite-1.0.60-mac-arm64.pkg) · [.dmg イメージ](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.60/kiro-account-lite-1.0.60-mac-arm64.dmg) |
+| macOS (Intel) | `*-mac-x64.pkg`（推奨）または `*-mac-x64.dmg` | Intel チップ | [.pkg インストーラー（推奨）](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.60/kiro-account-lite-1.0.60-mac-x64.pkg) · [.dmg イメージ](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.60/kiro-account-lite-1.0.60-mac-x64.dmg) |
+| Windows | `*-win-x64-setup.exe` | 64 ビット Windows | [.exe インストーラー](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.60/kiro-account-lite-1.0.60-win-x64-setup.exe) |
+| Linux | `*-linux-x86_64.AppImage` | 64 ビット x86 Linux | [.AppImage](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.60/kiro-account-lite-1.0.60-linux-x86_64.AppImage) |
 
 Mac のチップがわからない場合は、**Apple メニュー → この Mac について** を開き、「チップ」の欄を確認してください。
 
@@ -343,11 +345,11 @@ CI でのクロスコンパイルが必ず失敗するためです。インス�
 | レイヤー | 採用技術 |
 | --- | --- |
 | フロントエンドフレームワーク | React 19.3.1 + TypeScript 6.0.3 |
-| デスクトップフレームワーク | Electron 45.8.2 |
-| 状態管理 | MobX 7.1.8 + mobx-react-lite 5.1.4 |
-| ルーティング | React Router 7.18.8 |
-| UI コンポーネント | Ant Design for React 6.7.4 |
-| ビルドツール | Vite 8.4.4 + electron-vite 6.0.0 |
+| デスクトップフレームワーク | Electron 45.8.3 |
+| 状態管理 | MobX 7.1.11 + mobx-react-lite 5.1.4 |
+| ルーティング | React Router 8.5.5 |
+| UI コンポーネント | Ant Design for React 6.7.5 |
+| ビルドツール | Vite 8.4.6 + electron-vite 6.0.0 |
 | ネットワーク層 | undici（fetch とプロキシを統一） |
 | 永続化 | electron-store（暗号化ストレージ + 定期的な JSON バックアップ） |
 | シリアライズ | cbor-x（Kiro ウェブポータルの CBOR API） |
@@ -355,6 +357,8 @@ CI でのクロスコンパイルが必ず失敗するためです。インス�
 ---
 
 ## 🚀 開発
+
+ソースからの開発とビルドには Node.js 22.22.0 以降が必要です。
 
 ```bash
 # 依存関係をインストール
@@ -469,7 +473,7 @@ src/
     kiroCapability.ts    現在の IDE バージョンがカスタムゲートウェイのエンドポイントに対応しているかの判定
     kiroProcess.ts       IDE プロセスの検出、起動、終了、再起動
     kiroProfile.ts       アカウント切り替え後に kiroAgent の profile.json を書き直し、IDE のステータスバーの使用量をすぐに更新させる
-    kiroPortal.ts        内蔵ブラウザ：プライベートウィンドウ、ツールバー、ウォッチドッグによる再試行と地域
+    kiroPortal.ts        内蔵ブラウザのプライベートウィンドウ、ツールバー、ナビゲーション、地域、タイムゾーン
     ── API Key ゲートウェイ
     keyService.ts        Key 管理とゲートウェイの制御
     keyGateway.ts        ローカルの KRS / CPS 転送
@@ -550,7 +554,7 @@ src/
 
 ## 🔖 更新履歴
 
-各バージョンの変更履歴は [CHANGELOG.md](../../CHANGELOG.md)（中国語）をご覧ください。現在のバージョンは v1.0.59、最終更新日は 2026-12-26 です。
+各バージョンの変更履歴は [CHANGELOG.md](../../CHANGELOG.md)（中国語）をご覧ください。現在のバージョンは v1.0.60、最終更新日は 2027-01-01 です。
 
 ---
 

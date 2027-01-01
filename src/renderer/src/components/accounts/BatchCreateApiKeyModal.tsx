@@ -9,6 +9,7 @@ import BatchConcurrencyInput from '@/components/common/BatchConcurrencyInput'
 import { getSettingsStore } from '@/stores/settings'
 import BatchSummary from '@/components/common/BatchSummary'
 import BatchList from '@/components/common/BatchList'
+import BatchSubscriptionTag from '@/components/common/BatchSubscriptionTag'
 import { useBatchRows, useBatchRun } from '@/utils/batchRun'
 import type { BatchRow } from '@/utils/batchRows'
 import { displayEmail } from '@/utils/display'
@@ -152,7 +153,10 @@ export default observer(function BatchCreateApiKeyModal(props: Props) {
           {(row, index) => (
             <div key={row.account.id} data-row-index={index} className={clsx('row', row.state)}>
               <div className="row-main">
-                <div className="row-email">{email(row)}</div>
+                <div className="row-identity">
+                  <span className="row-email">{email(row)}</span>
+                  <BatchSubscriptionTag subscription={row.account.subscription} />
+                </div>
                 {row.apiKey ? <div className="row-key mono">{displayKey(row.apiKey)}</div> : null}
               </div>
               <div className="row-state">

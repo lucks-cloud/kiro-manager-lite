@@ -30,6 +30,7 @@ export interface RefreshSteps {
 interface RefreshTaskRecorder {
   /** 这条日志的 id，界面上点进度条打开它 */
   readonly id: string
+  skip(): void
   record(accountId: string, email: string, steps: RefreshSteps): void
   finish(status: Exclude<RefreshTaskStatus, 'running'>): void
 }
@@ -256,6 +257,7 @@ export const getRefreshLogStore = singleton(() => {
       trigger,
       startedAt: Date.now(),
       total,
+      skipped: 0,
       success: 0,
       failed: 0,
       keyCount: { ok: 0, fail: 0 },
@@ -271,6 +273,10 @@ export const getRefreshLogStore = singleton(() => {
     let lastSave = Date.now()
     return {
       id: entry.id,
+      // 保持计划总数和增量保存的明细偏移不变。未发请求的条目不生成结果行。
+      skip: action(() => {
+        if (entry.status === 'running') entry.skipped = (entry.skipped ?? 0) + 1
+      }),
       record: action((accountId: string, email: string, steps: RefreshSteps) => {
         if (entry.status !== 'running') return
         const { key, usage } = steps

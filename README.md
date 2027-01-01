@@ -14,13 +14,13 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.0.59-6c5ce7" alt="version">
+  <img src="https://img.shields.io/badge/version-1.0.60-6c5ce7" alt="version">
   <img src="https://img.shields.io/badge/updated-2026--12--22-2f9e44" alt="updated">
   <img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="license">
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey" alt="platform">
   <img src="https://img.shields.io/badge/React-19.3.1-149ECA" alt="React 19.3.1">
-  <img src="https://img.shields.io/badge/Ant%20Design-6.7.4-1677FF" alt="Ant Design 6.7.4">
-  <img src="https://img.shields.io/badge/Electron-44-47848f" alt="electron">
+  <img src="https://img.shields.io/badge/Ant%20Design-6.7.5-1677FF" alt="Ant Design 6.7.5">
+  <img src="https://img.shields.io/badge/Electron-45.8.3-47848f" alt="electron">
 </p>
 
 ---
@@ -85,7 +85,8 @@
 - 会话分区不持久化、退出即清，也不碰你自己浏览器里的登录身份；每次打开前先清空 cookie，避免显示上一个账号
 - 页面内的跳转全程留在应用内（含站外链接与二级弹窗），不会跳到系统浏览器丢掉会话
 - 自带工具条：后退 / 前进 / 刷新、可跳任意网址的地址栏、加载进度条，以及「更多」菜单（IP 查询、打开百度、复制链接、开发者工具等）；弹出的窗口同样带完整工具条
-- 首屏卡住会自动重试并把进度显示在标题位，次数用尽才给错误页，不再干等 30 秒白屏
+- 在「设置 → 内置浏览器 → 网络代理」中单独配置私密窗口及其弹窗的代理。关闭或留空时使用系统代理。启用后，点击「更多」右侧的代理按钮，可对照首次导航与当前页面的代理规则，查看首次响应、缓存状态及各检测站报告的 IP 和地区。检测结果不能代表其他网站实际收到的 IP。
+- 页面开始返回内容前遇到短暂的连接错误时，浏览器可自动重试一次。已开始输出的页面不会因为加载超过 6 秒而被重载。
 - 请求头伪装成普通 Chrome，并可在设置的「内置浏览器」里指定地区（内置 50 个常用地区，也支持自定义 BCP 47 标签）
 
 ### 🔑 API Key 管理
@@ -185,7 +186,8 @@
 - **隐私打码**：一键遮住邮箱、昵称、API Key、User ID、备注与分组标签，截图或录屏前很有用。
   列表工具栏「隐私打码」旁的设置图标可分别为账号与 API Key 自由勾选打码内容（邮箱、API Key 也可以取消）；
   邮箱的遮罩串由 md5 前缀生成，同一账号每次结果一致，打码状态下仍能横向比对是不是同一个号
-- **内置浏览器**：指定应用内打开的网页使用哪个地区，50 个常用地区可搜索选择，也可自定义 BCP 47 标签。
+- **内置浏览器**支持搜索 50 个常用地区，也可自定义 BCP 47 标签。
+  浏览器时区默认跟随系统，也可搜索城市或输入 IANA 时区名称。保存地区或时区设置后，刷新已打开的网页即可生效。
   只影响应用内的网页，不改界面语言、也不影响账号所属的 AWS 区域
 - Token / 用量自动刷新间隔、主动续期、批量与导入并发数、刷新频率限制，以及账号 / API Key 刷新任务管理入口
 - 账号的「用完不再刷新」分「密钥」（默认关闭）与「积分余量」（默认开启）两个开关，API Key 的「用完不再刷新」默认开启；
@@ -218,14 +220,14 @@
 
 <p align="center">
   <a href="https://github.com/lucks-cloud/kiro-manager-lite/releases/latest">
-    <img src="https://img.shields.io/badge/⬇%20下载最新版-v1.0.59-6c5ce7?style=for-the-badge" alt="下载最新版">
+    <img src="https://img.shields.io/badge/⬇%20下载最新版-v1.0.60-6c5ce7?style=for-the-badge" alt="下载最新版">
   </a>
   <a href="https://github.com/lucks-cloud/kiro-manager-lite/releases">
     <img src="https://img.shields.io/badge/全部版本-Releases-24292f?style=for-the-badge&logo=github" alt="全部版本">
   </a>
 </p>
 
-**最新版本：v1.0.59**（2026-12-26） · 变更详情见 [CHANGELOG.md](CHANGELOG.md)
+**最新版本：v1.0.60**（2027-01-01） · 变更详情见 [CHANGELOG.md](CHANGELOG.md)
 
 ### 选择对应的安装包
 
@@ -233,10 +235,10 @@
 
 | 平台 | 文件 | 适用设备 | 快捷下载 |
 | --- | --- | --- | --- |
-| macOS (Apple Silicon) | `*-mac-arm64.pkg`（推荐）或 `*-mac-arm64.dmg` | Apple M 系列芯片 | [.pkg 安装包（推荐）](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-mac-arm64.pkg) · [.dmg 镜像](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-mac-arm64.dmg) |
-| macOS (Intel) | `*-mac-x64.pkg`（推荐）或 `*-mac-x64.dmg` | Intel 芯片 | [.pkg 安装包（推荐）](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-mac-x64.pkg) · [.dmg 镜像](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-mac-x64.dmg) |
-| Windows | `*-win-x64-setup.exe` | 64 位 Windows | [.exe 安装包](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-win-x64-setup.exe) |
-| Linux | `*-linux-x86_64.AppImage` | 64 位 x86 Linux | [.AppImage](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-linux-x86_64.AppImage) |
+| macOS (Apple Silicon) | `*-mac-arm64.pkg`（推荐）或 `*-mac-arm64.dmg` | Apple M 系列芯片 | [.pkg 安装包（推荐）](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.60/kiro-account-lite-1.0.60-mac-arm64.pkg) · [.dmg 镜像](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.60/kiro-account-lite-1.0.60-mac-arm64.dmg) |
+| macOS (Intel) | `*-mac-x64.pkg`（推荐）或 `*-mac-x64.dmg` | Intel 芯片 | [.pkg 安装包（推荐）](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.60/kiro-account-lite-1.0.60-mac-x64.pkg) · [.dmg 镜像](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.60/kiro-account-lite-1.0.60-mac-x64.dmg) |
+| Windows | `*-win-x64-setup.exe` | 64 位 Windows | [.exe 安装包](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.60/kiro-account-lite-1.0.60-win-x64-setup.exe) |
+| Linux | `*-linux-x86_64.AppImage` | 64 位 x86 Linux | [.AppImage](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.60/kiro-account-lite-1.0.60-linux-x86_64.AppImage) |
 
 不确定 Mac 是哪种芯片：**苹果菜单 → 关于本机**，看「芯片」一栏。
 
@@ -344,11 +346,11 @@ Windows 与 Linux 暂不提供 arm64 包：原生依赖 `cbor-extract` 没有对
 | 层 | 选型 |
 | --- | --- |
 | 前端框架 | React 19.3.1 + TypeScript 6.0.3 |
-| 桌面框架 | Electron 45.8.2 |
-| 状态管理 | MobX 7.1.8 + mobx-react-lite 5.1.4 |
-| 页面路由 | React Router 7.18.8 |
-| UI 组件 | Ant Design for React 6.7.4 |
-| 构建工具 | Vite 8.4.4 + electron-vite 6.0.0 |
+| 桌面框架 | Electron 45.8.3 |
+| 状态管理 | MobX 7.1.11 + mobx-react-lite 5.1.4 |
+| 页面路由 | React Router 8.5.5 |
+| UI 组件 | Ant Design for React 6.7.5 |
+| 构建工具 | Vite 8.4.6 + electron-vite 6.0.0 |
 | 网络层 | undici（统一 fetch + 代理） |
 | 持久化 | electron-store（加密存储 + 定时 JSON 备份） |
 | 序列化 | cbor-x（Kiro 网页门户的 CBOR 接口） |
@@ -356,6 +358,8 @@ Windows 与 Linux 暂不提供 arm64 包：原生依赖 `cbor-extract` 没有对
 ---
 
 ## 🚀 开发
+
+从源码开发和构建需要 Node.js 22.22.0 或更高版本。
 
 ```bash
 # 安装依赖
@@ -470,7 +474,7 @@ src/
     kiroCapability.ts    当前 IDE 版本是否支持自定义网关端点
     kiroProcess.ts       IDE 进程检测、打开、关闭与重启
     kiroProfile.ts       切号后重写 kiroAgent 的 profile.json，让 IDE 立刻刷新状态栏用量
-    kiroPortal.ts        内置浏览器：私密窗口、工具条、看门狗重试与地区
+    kiroPortal.ts        内置浏览器的私密窗口、工具条、导航、地区与时区
     ── API Key 网关
     keyService.ts        Key 管理与网关编排
     keyGateway.ts        本地 KRS / CPS 转发
@@ -551,7 +555,7 @@ src/
 
 ## 🔖 更新日志
 
-各版本变更记录见 [CHANGELOG.md](CHANGELOG.md)，当前版本 v1.0.59，最后更新于 2026-12-26。
+各版本变更记录见 [CHANGELOG.md](CHANGELOG.md)，当前版本 v1.0.60，最后更新于 2027-01-01。
 
 ---
 

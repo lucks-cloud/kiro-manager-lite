@@ -368,6 +368,7 @@ export default observer(function RefreshTaskDetailModal() {
                 {t('accountTasks.plannedCount', {
                   count: detail.value.total
                 })}
+                {detail.value.skipped ? t('accounts.batchSkippedSuffix', { count: detail.value.skipped }) : null}
               </span>
             </Space>
             <Tooltip title={t('accountTasks.exportFilteredTooltip')}>

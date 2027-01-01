@@ -1021,6 +1021,11 @@ async function verifyTrayNavigation() {
   }
   const dev = win.webContents.debugger
   await dev.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true })
+  // Focus on the whole menu must leave only the current page underlined.
+  await run(selector('.topnav-menu') + '.focus({focusVisible:true})')
+  await until(selector('.topnav-menu:focus-visible'))
+  assert.equal(await run('getComputedStyle(document.activeElement).outlineStyle'), 'none')
+  await checkUnderline('home')
   await run(selector('.topnav-menu > [data-nav-key="home"]') + '.focus()')
   await until(selector('.topnav-menu > [data-nav-key="home"]:focus'))
   await openAccount('crew',emails[2])
@@ -2816,6 +2821,11 @@ async function verifyProxyTest() {
     return { success: true, data: { source, ip: '203.0.113.42', countryCode: 'US', region: 'California', city: 'San Jose' } }
   }
   await render('zh-CN', 'setting', undefined, 'top', { proxyUrl: '', proxyEnabled: false })
+  assert.equal(await run('document.querySelectorAll("input.proxy-url-input").length'), 1)
+  const browserCard = 'Array.from(document.querySelectorAll(".ant-card-head-title")).find(e => e.innerText === "内置浏览器").closest(".ant-card")'
+  assert.equal(await run(browserCard + '.querySelectorAll(".ant-select").length'), 2)
+  assert.match(await run(browserCard + '.innerText'), /浏览器地区[\s\S]*浏览器时区[\s\S]*跟随系统/)
+  assert.equal(await run(browserCard + '.querySelector(".proxy-url-input, .proxy-test-button, .ant-switch")'), null)
   assert.equal(await run('!!' + selector(test)), false)
   await typeInto(input, '  ' + address + '  ')
   assert.equal(await run('!!' + selector(test)), false)

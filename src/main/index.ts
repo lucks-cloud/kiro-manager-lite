@@ -11,8 +11,7 @@ import { registerProfileIpc } from './profileIpc'
 import { handle, ok } from './ipcCore'
 import { applyRuntimeSettings, registerIpc } from './ipc'
 import { flushStore, getSettings } from './store'
-import { normalizePortalLocale } from '../shared/portalLocale'
-import { closePortalWindow, openAccountPortal, openInAppUrl, setInAppLocale } from './kiroPortal'
+import { applyPortalSettings, closePortalWindow, openAccountPortal, openInAppUrl } from './kiroPortal'
 import {
   cancelLogin,
   completeSocialLogin,
@@ -54,9 +53,6 @@ import { initBackupScheduler, stopBackupScheduler } from './backupScheduler'
 import { clearCrewVerification } from './kiroCrewMac'
 import { warmKiroMachineId } from './kiroEndpoints'
 import { t } from './i18n'
-
-/* 在 app 就绪前同步设置 Chromium 语言。navigator.language 读取全局区域，单独设置 Accept-Language 只影响请求头。 */
-app.commandLine.appendSwitch('lang', normalizePortalLocale(getSettings().portalLocale))
 
 // app.exit 等路径可能跳过 will-quit，进程结束时同步写入未保存的修改。
 process.once('exit', flushStore)
@@ -284,13 +280,13 @@ app.whenReady().then(() => {
 
   const initialSettings = getSettings()
   applyRuntimeSettings(initialSettings)
-  setInAppLocale(initialSettings.portalLocale)
+  void applyPortalSettings(initialSettings)
   // 授权回调页的「返回应用」按钮靠这个回调把主窗口带到前台
   registerLoginFocusHandler(focusWindow)
   initProactiveRenewal(() => mainWindow)
   const getWindow = () => mainWindow
   registerLookupIpc()
-  registerIpc(registerProfileIpc(getWindow, { setTrayEnabled, setInAppLocale }))
+  registerIpc(registerProfileIpc(getWindow, { setTrayEnabled, applyPortalSettings }))
   handle('accounts:open-portal', async (_e, account: Account) =>
     ok(await openAccountPortal(account))
   )

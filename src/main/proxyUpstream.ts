@@ -30,7 +30,8 @@ import {
   setAccountData,
   setProxyModels,
   viewAccountData,
-  viewKeyData
+  viewKeyData,
+  viewKeyEntry
 } from './store'
 import type {
   Account,
@@ -231,6 +232,14 @@ export function poolMembers(options: AccountPoolOptions): PoolMember[] {
   ).map((account) => ({ kind: 'account', id: account.id, email: account.email, account }))
 }
 
+/** 初次选号已过滤回收站。切换备用成员前重查，避免等待期间移入回收站的账号触发续期。 */
+export function isPoolMemberLive(member: PoolMember): boolean {
+  const current = member.kind === 'apiKey'
+    ? viewKeyEntry(member.id)
+    : viewAccountData().accounts.find(row => row.id === member.id)
+  return !!current && !isTrashed(current)
+}
+
 /** 选不出任何账号 / Key 时给用户看的原因 */
 function emptyPoolMessage(options: AccountPoolOptions): string {
   const apiKey = options.source === 'apiKey'
@@ -301,10 +310,12 @@ async function doRefresh(account: Account): Promise<Account> {
   const result = await refreshAccountToken(account)
   const data = getAccountData()
   const index = data.accounts.findIndex((a) => a.id === account.id)
+  // 只合并续期结果，保留请求期间修改的回收站状态等字段。
+  const current = data.accounts[index] ?? account
   const updated: Account = {
-    ...account,
+    ...current,
     credentials: {
-      ...account.credentials,
+      ...current.credentials,
       accessToken: result.accessToken,
       refreshToken: result.refreshToken,
       expiresAt: Date.now() + result.expiresIn * 1000
@@ -312,9 +323,8 @@ async function doRefresh(account: Account): Promise<Account> {
     status: 'active',
     lastError: undefined
   }
-  const current = data.accounts[index]
-  if (current) {
-    data.accounts[index] = { ...current, ...updated, isActive: current.isActive }
+  if (index >= 0) {
+    data.accounts[index] = updated
     await setAccountData(data).catch(() => undefined)
   }
   return updated
@@ -336,7 +346,8 @@ export async function fetchProxyModels(
   if (!members.length) throw new Error(emptyPoolMessage(options))
 
   let lastError: unknown
-  for (const member of members.slice(0, 5)) {
+  for (const [index, member] of members.slice(0, 5).entries()) {
+    if (index > 0 && !isPoolMemberLive(member)) continue
     try {
       let models: KiroModelInfo[]
       let owner: PoolIdentity = member
@@ -865,6 +876,7 @@ export async function callUpstream(
 
   for (const [index, member] of members.slice(0, MEMBER_CAP).entries()) {
     if (aborted(options.signal)) throw new UpstreamError(t('proxy.clientDisconnected'), 499)
+    if (index > 0 && !isPoolMemberLive(member)) continue
     const isLast = index === Math.min(members.length, MEMBER_CAP) - 1
 
     let prepared: PreparedMember

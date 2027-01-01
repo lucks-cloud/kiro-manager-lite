@@ -13,10 +13,11 @@ import {
 } from 'electron'
 import { inAppChromeUserAgent } from './portalAgent'
 import { join } from 'path'
-import { acceptLanguageFor } from '../shared/portalLocale'
+import { acceptLanguageFor, DEFAULT_PORTAL_LOCALE, normalizePortalLocale } from '../shared/portalLocale'
+import { normalizePortalTimeZone } from '../shared/portalTimeZone'
 import { listAvailableProfiles } from './kiroApi'
 import { recordOutbound } from './outboundLog'
-import type { Account } from '../shared/types'
+import type { Account, AppSettings } from '../shared/types'
 import { currentLanguage, t } from './i18n'
 
 const PORTAL_ORIGIN = 'https://app.kiro.dev'
@@ -40,27 +41,21 @@ const IP_LOOKUP_SITES = [
   { label: 'ipip.net', url: 'https://www.ipip.net/' }
 ]
 
-/**
- * 首屏看门狗：这么久还没 dom-ready 就中止重来。
- *
- * 首次导航偶尔会挂住——主帧请求一直不返回，直到 Chromium 自己 30 秒 ERR_TIMED_OUT，
- * 表现就是「打开后白屏很久」。而挂住之后重新发起一次往往 1 秒内就成功，
- * 所以起作用的是「重试」而不是绕缓存。6 秒足够容忍偏慢但仍在推进的连接。
- */
-const LOAD_TIMEOUT_MS = 6000
-
-/** 首屏最多尝试几次，之后交给错误页 */
-const LOAD_ATTEMPTS = 4
+/** 让 Chromium 判断连接超时。仅对尚未提交的 GET 的瞬时网络错误补试一次。 */
+const LOAD_ATTEMPTS = 2
+const RETRYABLE_ERRORS = new Set([
+  'ERR_TIMED_OUT', 'ERR_CONNECTION_TIMED_OUT', 'ERR_CONNECTION_RESET',
+  'ERR_CONNECTION_CLOSED', 'ERR_NETWORK_CHANGED', 'ERR_EMPTY_RESPONSE'
+])
 
 const CHROME_UA = inAppChromeUserAgent()
 
-/**
- * 应用内网页使用的地区，由设置里的「浏览器地区」决定。
- * 主进程启动时读一次设置，之后随设置保存实时更新（无需重启即可生效）。
- */
-let acceptLanguage = acceptLanguageFor()
-
-let globalUaApplied = false
+/** 只跟踪私有分区里的网页，包含原生登录弹窗，不含工具条和应用主界面。 */
+const portalPages = new Set<Electron.WebContents>()
+let portalLocale = DEFAULT_PORTAL_LOCALE
+let acceptLanguage = acceptLanguageFor(portalLocale)
+let portalTimeZone = ''
+let portalSession: Electron.Session | undefined
 
 /**
  * 把干净的 UA 设成全局默认值。
@@ -73,35 +68,73 @@ let globalUaApplied = false
  * 惰性设置：只在真正打开内置浏览器时才改，主窗口已经创建完毕不受影响；
  * 应用对外的接口请求都在主进程用 undici 显式带 UA 发出，也不走这个值。
  */
-function applyGlobalUserAgent(): void {
-  if (globalUaApplied) return
-  globalUaApplied = true
-  app.userAgentFallback = CHROME_UA
+function getPortalSession(): Electron.Session {
+  if (!portalSession) {
+    app.userAgentFallback = CHROME_UA
+    portalSession = electronSession.fromPartition(PARTITION)
+    portalSession.setUserAgent(CHROME_UA, acceptLanguage)
+  }
+  return portalSession
 }
 
 /**
- * 设置应用内网页的地区。
- *
- * 除了门户那个分区，默认会话也一并更新：这样以后再加别的内嵌网页
- * 不用记得单独设一次，地区口径始终跟着这个设置走。
- * 默认会话只改 Accept-Language、保留原 UA——UA 是给 Kiro 接口用的，不能动。
+ * 会话只控制网络语言。通过 Chromium 的页面设置同步 navigator 和 Intl，
+ * 不向远程页面注入脚本，也不拦截资源请求。
  */
-export function setInAppLocale(locale?: string): void {
-  acceptLanguage = acceptLanguageFor(locale)
-
-  electronSession.defaultSession.setUserAgent(
-    electronSession.defaultSession.getUserAgent(),
-    acceptLanguage
-  )
-  electronSession.fromPartition(PARTITION).setUserAgent(CHROME_UA, acceptLanguage)
+async function applyPageLocale(page: Electron.WebContents): Promise<void> {
+  if (page.isDestroyed()) return
+  try {
+    const client = page.debugger
+    if (!client.isAttached()) client.attach()
+    await Promise.all([
+      // 空 userAgent 保留原有 UA，只设置语言列表。
+      client.sendCommand('Emulation.setUserAgentOverride', { userAgent: '', acceptLanguage }),
+      client.sendCommand('Emulation.setLocaleOverride', { locale: portalLocale })
+    ])
+  } catch (error) {
+    // 同源原生弹窗可能和父页面共用渲染进程，此时已共享父页面的 Intl 地区。
+    if (page.isDestroyed() || (error instanceof Error && /Another locale override|target closed/i.test(error.message))) return
+    console.warn('[KiroPortal] 无法同步网页地区', error)
+  }
 }
 
-/** 门户分区直接设置 UA 与语言，避免 webRequest 监听让每个网络请求都绕行主进程。 */
-function preparePortalSession(): Electron.Session {
-  applyGlobalUserAgent()
-  const ses = electronSession.fromPartition(PARTITION)
-  ses.setUserAgent(CHROME_UA, acceptLanguage)
-  return ses
+/** 只改变网页的时区。空字符串撤销覆盖，让 Chromium 再次跟随系统时区。 */
+async function applyPageTimeZone(page: Electron.WebContents, timezoneId: string): Promise<void> {
+  if (page.isDestroyed()) return
+  try {
+    const client = page.debugger
+    if (!client.isAttached()) client.attach()
+    await client.sendCommand('Emulation.setTimezoneOverride', { timezoneId })
+  } catch (error) {
+    if (page.isDestroyed() || (error instanceof Error && /already in effect|target closed/i.test(error.message))) return
+    console.warn('[KiroPortal] 无法同步网页时区', error)
+  }
+}
+
+async function applyPageRegion(page: Electron.WebContents): Promise<void> {
+  await Promise.all([applyPageLocale(page), portalTimeZone && applyPageTimeZone(page, portalTimeZone)])
+}
+
+/** 只更新私有分区和已打开的网页。保留登录和表单，用户刷新时页面就能读到新设置。 */
+export async function applyPortalSettings(settings: Pick<AppSettings, 'portalLocale' | 'portalTimeZone'>): Promise<void> {
+  const locale = normalizePortalLocale(settings.portalLocale)
+  const preference = normalizePortalTimeZone(settings.portalTimeZone)
+  const timeZone = preference === 'system' ? '' : preference
+  const localeChanged = locale !== portalLocale
+  const zoneChanged = timeZone !== portalTimeZone
+  if (!localeChanged && !zoneChanged) return
+  if (localeChanged) {
+    portalLocale = locale
+    acceptLanguage = acceptLanguageFor(locale)
+    portalSession?.setUserAgent(CHROME_UA, acceptLanguage)
+  }
+  portalTimeZone = timeZone
+  const updates: Promise<void>[] = []
+  for (const page of portalPages) {
+    if (localeChanged) updates.push(applyPageLocale(page))
+    if (zoneChanged) updates.push(applyPageTimeZone(page, timeZone))
+  }
+  await Promise.all(updates)
 }
 
 /** 浏览外部站点的视图一律不给 Node 能力，也不注入 preload */
@@ -137,38 +170,30 @@ function portalWindowSize(): { width: number; height: number } {
   }
 }
 
-/** 刷新错误页时重新访问目标地址，避免重复载入错误页。 */
-const bars = new Map<
-  number,
-  {
-    win: BaseWindow
-    content: WebContentsView
-    /** 工具条自己的 webContents，重试进度要往这里推 */
-    bar: Electron.WebContents
-    failedUrl?: string
-    /**
-     * 正在加载的目标地址。
-     *
-     * content.getURL() 只在导航 commit 之后才有值，而 commit 要等服务端响应——
-     * 光靠它，窗口刚打开的头几百毫秒地址栏是空的。发起导航时先把目标地址记下来，
-     * 状态推送里用它兜底，地址栏就能立刻显示。
-     */
-    pendingUrl?: string
-    /** 带看门狗重试的加载入口，工具条刷新按钮也走它 */
-    load?: (url: string) => void
-    /**
-     * 当前的临时提示（重试进度）。
-     * 必须存下来：重试过程中 stop / loadURL 会触发 did-stop-loading、
-     * did-start-loading，pipeStateToBar 紧接着推一条不带 note 的状态，
-     * 提示就被「加载中…」冲掉了。
-     */
-    note?: string
-  }
->()
+/** 保留 WebContents 引用。窗口关闭后，视图上的 webContents 可能已被清空。 */
+interface PortalBarEntry {
+  win: BaseWindow
+  content: Electron.WebContents
+  bar: Electron.WebContents
+  preparing: boolean
+  /** 应用交付的授权链接，即使首次响应丢失，也只能由用户主动重试。 */
+  authorizedUrl?: string
+  failedUrl?: string
+  /** 导航提交前 getURL() 还没有新地址，工具条先展示目标地址。 */
+  pendingUrl?: string
+  /** 受控导航入口，错误页的刷新按钮也走它。 */
+  load?: (url: string) => void
+  notify?: () => void
+  cancel?: () => void
+  /** 让导航事件推送的状态带上重试进度。 */
+  note?: string
+}
+
+const bars = new Map<number, PortalBarEntry>()
 
 /** 复用官网主窗口，切换账号时更新 Cookie 并重新加载。 */
 let portalWindow: BaseWindow | null = null
-/** 主窗口的带看门狗加载入口，换账号时用它重新进入首页 */
+/** 换账号时重新进入首页。 */
 let portalLoad: ((url: string) => void) | null = null
 
 /** 本会话开出来的全部窗口（主窗口 + 弹窗），退出时统一收掉 */
@@ -182,217 +207,159 @@ const openedWindows = new Set<BaseWindow>()
 const OPENER_SENSITIVE =
   /(accounts\.google\.|appleid\.apple\.com|github\.com\/(login|sessions)|amazoncognito\.com|oauth|openid|\/signin|\/sso|saml)/i
 
+/** 授权标识也可能出现在路径中。错误页和域名统计只需要来源。 */
+function pageOrigin(url: string): string {
+  const parsed = URL.parse(url)
+  return parsed && (parsed.protocol === 'https:' || parsed.protocol === 'http:') ? parsed.origin : ''
+}
+
 /**
- * 导航超过 LOAD_TIMEOUT_MS 仍未触发 dom-ready 时中止并重试，进度同步到工具栏。
- * 重试期间忽略中止引起的加载失败，次数耗尽或遇到明确错误时显示错误页。
+ * 只跟踪工具条和应用显式发起的 GET。每次 loadURL 各有自己的 Promise，
+ * 旧导航的失败不会误伤新地址。主帧一经提交就解除重试，即使页面还在流式输出、
+ * 等待脚本或子资源，也不能用 dom-ready 是否到达来判断连接是否中断。
  */
-function installNavGuard(wc: Electron.WebContents, barId?: number): (url: string) => void {
-  /** 正在进行的这一轮加载，用于让旧一轮的回调失效 */
-  let round = 0
-  let showingError = false
+function installNavGuard(wc: Electron.WebContents, entry?: PortalBarEntry): (url: string) => void {
+  let active: { started: boolean; redirected: boolean } | undefined
 
-  const note = (text: string, loading: boolean): void => {
-    if (barId === undefined) return
-    const entry = bars.get(barId)
+  const cancel = (): void => {
+    active = undefined
     if (!entry) return
-    entry.note = text || undefined
-    if (entry.bar.isDestroyed()) return
-    entry.bar.send('portal-bar:state', {
-      // 尚未 commit 时用目标地址兜底，避免地址栏空一段时间
-      url: wc.getURL() || entry.pendingUrl || '',
-      title: wc.getTitle(),
-      canGoBack: wc.navigationHistory.canGoBack(),
-      canGoForward: wc.navigationHistory.canGoForward(),
-      loading,
-      note: text
-    })
+    entry.note = undefined
+    entry.pendingUrl = undefined
+    entry.notify?.()
   }
-
-  /** 记下即将加载的地址，并立刻推一次状态让地址栏先显示出来 */
-  const markPending = (url: string): void => {
-    if (barId === undefined) return
-    const entry = bars.get(barId)
-    if (!entry) return
-    entry.pendingUrl = url.startsWith('data:') ? undefined : url
-    note(entry.note ?? '', true)
-  }
-
-  const setFailed = (url: string | undefined): void => {
-    if (barId === undefined) return
-    const entry = bars.get(barId)
-    if (entry) entry.failedUrl = url
-  }
+  if (entry) entry.cancel = cancel
 
   const showError = (target: string, code: number, desc: string): void => {
-    // 错误页本身再失败就不递归了
-    if (showingError || wc.isDestroyed()) return
-    showingError = true
-    setFailed(target)
-    wc.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(errorHtml(target, code, desc))}`)
-      .catch(() => undefined)
-      .finally(() => {
-        showingError = false
-      })
+    if (wc.isDestroyed() || target.startsWith('data:')) return
+    if (entry) entry.failedUrl = target
+    const page = `data:text/html;charset=utf-8,${encodeURIComponent(errorHtml(target, code, desc))}`
+    // 仅在本地错误页监听按钮。页面拿不到原始链接，也不能指定重试目标。
+    void wc.loadURL(page).then(async () => {
+      if (wc.isDestroyed() || wc.getURL() !== page) return
+      const clicked = await wc.executeJavaScriptInIsolatedWorld(1001, [{ code: `
+        new Promise(resolve => {
+          const button = document.getElementById('retry')
+          if (!button) return resolve(false)
+          button.disabled = false
+          button.addEventListener('click', () => resolve(true), { once: true })
+          window.addEventListener('pagehide', () => resolve(false), { once: true })
+        })
+      ` }])
+      if (!clicked || wc.isDestroyed() || wc.getURL() !== page || active) return
+      if (entry) runNavAction(wc, 'reload', entry)
+      else load(target)
+    }).catch(() => undefined)
   }
 
-  const load = (url: string): void => {
-    const myRound = ++round
-    let attempt = 0
-    markPending(url)
-
-    const run = (): void => {
-      if (wc.isDestroyed() || myRound !== round) return
-      attempt++
-
-      let settled = false
-      const finish = (): void => {
-        settled = true
-        clearTimeout(timer)
-        wc.off('dom-ready', onReady)
-        wc.off('did-fail-load', onFail)
-      }
-
-      const onReady = (): void => {
-        if (settled || myRound !== round) return
-        finish()
-        setFailed(undefined)
-        // 清掉重试提示，回到正常状态（后续状态由 pipeStateToBar 推）
-        note('', wc.isLoading())
-      }
-
-      const retryOrGiveUp = (code: number, desc: string, target = url): void => {
-        if (myRound !== round) return
-        if (attempt >= LOAD_ATTEMPTS) {
-          note('', false)
-          showError(target, code, desc)
+  const load = (url: string, attempt = 1): void => {
+    if (wc.isDestroyed()) return
+    const request = { started: false, redirected: false }
+    active = request
+    if (entry) {
+      entry.pendingUrl = url
+      entry.note = attempt > 1 ? t('app.browserRetrying', { attempt, total: LOAD_ATTEMPTS }) : undefined
+      entry.notify?.()
+    }
+    wc.loadURL(url, { userAgent: CHROME_UA }).then(
+      () => {
+        // 同文档跳转等可能没有 did-navigate。
+        if (active === request) cancel()
+      },
+      (error: NodeJS.ErrnoException) => {
+        if (active !== request || wc.isDestroyed()) return
+        cancel()
+        // 用户停止、改址、下载或被页面取消，均不应触发重放或覆盖当前页。
+        if (error.errno === -3 || error.code === 'ERR_ABORTED') return
+        if (url !== entry?.authorizedUrl && !request.redirected &&
+            attempt < LOAD_ATTEMPTS && RETRYABLE_ERRORS.has(error.code ?? '')) {
+          load(url, attempt + 1)
           return
         }
-        note(t('app.browserRetrying', { attempt: attempt + 1, total: LOAD_ATTEMPTS }), true)
-        run()
+        const timeout = error.code === 'ERR_TIMED_OUT' || error.code === 'ERR_CONNECTION_TIMED_OUT'
+        showError(url, error.errno ?? 0, timeout ? t('app.connectTimeout') : error.code ?? t('app.browserUnknownError'))
       }
-
-      const onFail = (
-        _e: Electron.Event,
-        code: number,
-        desc: string,
-        target: string,
-        isMainFrame: boolean
-      ): void => {
-        // 子框架失败（广告位、统计脚本）不该顶掉整个页面
-        if (!isMainFrame || settled || myRound !== round) return
-        /*
-         * -3 是 ERR_ABORTED。重定向、用户中途点别的链接、我们自己 stop()
-         * 都会报这个，属于正常流程，不能当失败处理。
-         */
-        if (code === -3) return
-        finish()
-        retryOrGiveUp(code, desc, target || url)
-      }
-
-      const timer = setTimeout(() => {
-        if (settled || wc.isDestroyed() || myRound !== round) return
-        finish()
-        // 主帧一直不返回，掐掉这次导航再重来
-        wc.stop()
-        retryOrGiveUp(-7, t('app.connectTimeout'))
-      }, LOAD_TIMEOUT_MS)
-
-      wc.on('dom-ready', onReady)
-      wc.on('did-fail-load', onFail)
-      /*
-       * loadURL 的 promise 在导航被中断时会 reject（重定向、我们自己 stop()）。
-       * 不接的话就是 unhandled rejection，失败的展示由上面的监听负责。
-       */
-      wc.loadURL(url, { userAgent: CHROME_UA }).catch(() => undefined)
-    }
-
-    run()
+    )
   }
 
-  // 渲染进程崩溃后视图会一直空着，这也是白屏的一种
-  wc.on('render-process-gone', (_e, details) => {
-    showError(wc.getURL(), 0, t('app.browserProcessGone', { reason: details.reason }))
-  })
-
-  // 用户自己点链接跳走并成功后，清掉失败记录，刷新按钮回归正常语义
-  wc.on('did-navigate', (_e, navUrl) => {
-    if (navUrl.startsWith('data:')) return
-    setFailed(undefined)
-    // 导航提交后使用实际地址，清除临时地址。
-    if (barId !== undefined) {
-      const entry = bars.get(barId)
-      if (entry) entry.pendingUrl = undefined
+  wc.on('did-start-navigation', ({ isMainFrame, isSameDocument, url }) => {
+    if (!isMainFrame || isSameDocument) return
+    // 首次 start 对应 loadURL。之后页面自行跳走，不能再重放原先的地址。
+    if (active?.started) cancel()
+    if (active) active.started = true
+    if (entry && !url.startsWith('data:')) {
+      entry.pendingUrl = url
+      entry.notify?.()
     }
   })
-
+  wc.on('did-redirect-navigation', ({ isMainFrame, url }) => {
+    if (!isMainFrame) return
+    if (active) active.redirected = true
+    if (entry && !url.startsWith('data:')) {
+      entry.pendingUrl = url
+      entry.notify?.()
+    }
+  })
+  wc.on('did-navigate', (_e, url) => {
+    cancel()
+    if (entry && !url.startsWith('data:')) entry.failedUrl = undefined
+  })
+  wc.on('render-process-gone', (_e, details) => {
+    const target = entry?.pendingUrl || wc.getURL()
+    cancel()
+    showError(target, 0, t('app.browserProcessGone', { reason: details.reason }))
+  })
+  wc.once('destroyed', () => { active = undefined })
   return load
 }
 
-/**
- * 给「不是我们发起」的首次导航也套上看门狗。
- *
- * window.open 弹出的窗口，首个地址由 Chromium 直接加载，拿不到 load() 的入口。
- * 只盯第一次导航：那一次必然是 window.open 传进来的 GET 地址，重发安全。
- * 之后的导航（表单提交、登录回调）一律不碰——用 loadURL 重发会丢掉 POST 内容，
- * 那会直接把登录流程搞坏。
- */
-function armFirstNavigation(wc: Electron.WebContents, load: (url: string) => void): void {
-  let armed = true
-
-  wc.once('did-start-navigation', (_e, url, isInPlace, isMainFrame) => {
-    if (!armed || !isMainFrame || isInPlace || !/^https?:\/\//i.test(url)) return
-    armed = false
-
-    const timer = setTimeout(() => {
-      if (wc.isDestroyed() || !wc.isLoadingMainFrame()) return
-      // 首屏未就绪时使用带重试的加载流程。
-      wc.stop()
-      load(url)
-    }, LOAD_TIMEOUT_MS)
-
-    wc.once('dom-ready', () => clearTimeout(timer))
-    wc.once('destroyed', () => clearTimeout(timer))
+/** 合并同一轮事件，只有工具条实际显示的内容有变化时才发 IPC。 */
+function pipeStateToBar(entry: PortalBarEntry): void {
+  const { bar, content: wc } = entry
+  let ready = false
+  let queued = false
+  const snapshot = () => ({
+    url: entry.pendingUrl || entry.failedUrl || wc.getURL(),
+    title: wc.getTitle(),
+    canGoBack: wc.navigationHistory.canGoBack(),
+    canGoForward: wc.navigationHistory.canGoForward(),
+    loading: entry.preparing || wc.isLoadingMainFrame(),
+    note: entry.note
   })
-}
+  let previous: ReturnType<typeof snapshot> | undefined
 
-/** 把导航状态推给工具条，用于更新标题与前进后退按钮 */
-function pipeStateToBar(bar: WebContentsView, content: WebContentsView): void {
-  const push = (): void => {
-    if (bar.webContents.isDestroyed() || content.webContents.isDestroyed()) return
-    const history = content.webContents.navigationHistory
-    const entry = bars.get(bar.webContents.id)
-    bar.webContents.send('portal-bar:state', {
-      // 未 commit 时退回目标地址：窗口刚打开那几百毫秒 getURL() 还是空的
-      url: content.webContents.getURL() || entry?.pendingUrl || '',
-      title: content.webContents.getTitle(),
-      canGoBack: history.canGoBack(),
-      canGoForward: history.canGoForward(),
-      loading: content.webContents.isLoading(),
-      // 重试提示要跟着一起带上，否则会被这条状态冲掉
-      note: entry?.note
+  const notify = (): void => {
+    if (!ready || queued) return
+    queued = true
+    setImmediate(() => {
+      queued = false
+      if (bar.isDestroyed() || wc.isDestroyed()) return
+      const state = snapshot()
+      if (previous && previous.url === state.url && previous.title === state.title &&
+          previous.canGoBack === state.canGoBack && previous.canGoForward === state.canGoForward &&
+          previous.loading === state.loading && previous.note === state.note) return
+      previous = state
+      bar.send('portal-bar:state', state)
     })
   }
 
-  // 逐个注册而不是遍历事件名数组：webContents.on 是重载签名，
-  // 传联合类型的事件名过不了类型检查
-  const wc = content.webContents
-  wc.on('did-navigate', push)
-  wc.on('did-navigate-in-page', push)
-  wc.on('page-title-updated', push)
-  wc.on('did-start-loading', push)
-  wc.on('did-stop-loading', push)
-  /*
-   * 用户点链接跳走时，地址栏也该立刻跟上，而不是等页面 commit。
-   * 只认主框架：子框架（广告位、内嵌 iframe）的导航不该改地址栏。
-   */
-  wc.on('did-start-navigation', (_e, url, _isInPlace, isMainFrame) => {
-    if (!isMainFrame || url.startsWith('data:')) return
-    const entry = bars.get(bar.webContents.id)
-    if (entry) entry.pendingUrl = url
-    push()
+  entry.notify = notify
+  wc.on('did-navigate-in-page', (_event, _url, isMainFrame) => {
+    if (isMainFrame) notify()
   })
-  // 工具条本身加载完才收得到消息，首次状态在这里补一发
-  bar.webContents.on('did-finish-load', push)
+  wc.on('page-title-updated', notify)
+  wc.on('did-start-loading', notify)
+  wc.on('did-finish-load', notify)
+  wc.on('did-stop-loading', () => {
+    if (!entry.preparing && !wc.isLoadingMainFrame()) entry.pendingUrl = undefined
+    notify()
+  })
+  // 工具条可能晚于网页就绪，首次加载或重载时强制同步。
+  bar.on('did-finish-load', () => {
+    ready = true
+    previous = undefined
+    notify()
+  })
 }
 
 /**
@@ -406,13 +373,20 @@ function pipeStateToBar(bar: WebContentsView, content: WebContentsView): void {
  * 正是靠 opener.postMessage 把结果回传给发起页的。
  */
 function keepNavigationInApp(contents: Electron.WebContents): void {
-  // 内置浏览器（Stripe 账单、Kiro 官网后台等）的顶层导航也登记进出站域名统计。
-  // 只记主框架完整导航，不挂 webRequest，避免给每个子资源加一跳。
-  contents.on('did-navigate', (_e, url) => {
-    if (/^https?:\/\//i.test(url)) recordOutbound(url)
+  portalPages.add(contents)
+  contents.once('destroyed', () => portalPages.delete(contents))
+  // 打开开发者工具可能断开原先的调试会话。
+  contents.on('devtools-closed', () => {
+    if (!contents.isDestroyed() && !contents.debugger.isAttached()) void applyPageRegion(contents)
   })
-  contents.setWindowOpenHandler(({ url }) => {
-    if (!/^https?:\/\//i.test(url)) {
+  // 内置浏览器（Stripe 账单、Kiro 官网后台等）的顶层导航也登记进出站域名统计。
+  // 只登记顶层页面的来源，不能把可能包含会话标识的路径传给统计。
+  contents.on('did-navigate', (_e, url) => {
+    const origin = pageOrigin(url)
+    if (origin) recordOutbound(origin)
+  })
+  contents.setWindowOpenHandler(({ url, postBody }) => {
+    if (url !== 'about:blank' && !/^https?:\/\//i.test(url)) {
       // 非 http(s)（mailto、itms-apps 等）Electron 渲染不了，交给系统处理
       void shell.openExternal(url)
       return { action: 'deny' }
@@ -422,7 +396,7 @@ function keepNavigationInApp(contents: Electron.WebContents): void {
      * 登录类地址退回原生弹窗：自建窗口会断掉 window.opener，
      * 而这类流程正是靠 opener.postMessage 回传结果的。
      */
-    if (OPENER_SENSITIVE.test(url)) {
+    if (url === 'about:blank' || postBody || OPENER_SENSITIVE.test(url)) {
       return {
         action: 'allow',
         overrideBrowserWindowOptions: {
@@ -449,11 +423,12 @@ function keepNavigationInApp(contents: Electron.WebContents): void {
   })
 }
 
-/** 原生弹窗（保留 opener 的那类）：同样留在应用内，并补上看门狗与导航快捷键 */
+/** 保留原生弹窗的 opener 和原始请求体，登录或表单提交不得按地址重放。 */
 function applyPopupBehavior(win: BrowserWindow): void {
   trackWindow(win)
   keepNavigationInApp(win.webContents)
-  armFirstNavigation(win.webContents, installNavGuard(win.webContents))
+  void applyPageRegion(win.webContents)
+  installNavGuard(win.webContents)
   bindNavKeys(win, win.webContents)
 }
 
@@ -463,24 +438,40 @@ function trackWindow(win: BaseWindow): void {
   win.on('closed', () => openedWindows.delete(win))
 }
 
+/** 快捷键和工具条共用同一路径。用户接管导航时，之前的请求不再补试。 */
+function runNavAction(
+  wc: Electron.WebContents,
+  action: 'back' | 'forward' | 'reload' | 'forceReload' | 'stop',
+  entry: PortalBarEntry | undefined
+): void {
+  const history = wc.navigationHistory
+  if (action === 'back' && !history.canGoBack()) return
+  if (action === 'forward' && !history.canGoForward()) return
+  entry?.cancel?.()
+  if (action === 'back') history.goBack()
+  else if (action === 'forward') history.goForward()
+  else if (action === 'stop') wc.stop()
+  else if (entry?.failedUrl && entry.load) entry.load(entry.failedUrl)
+  else if (action === 'forceReload') wc.reloadIgnoringCache()
+  else wc.reload()
+}
+
 /** 没有菜单栏就没有前进后退入口，补上 ⌘/Ctrl + [ ] 与 R / W */
 function bindNavKeys(win: BaseWindow, target: Electron.WebContents): void {
+  const entry = [...bars.values()].find((item) => item.win === win)
   target.on('before-input-event', (event, input) => {
-    if (input.type !== 'keyDown' || (!input.meta && !input.control)) return
-    const history = target.navigationHistory
-    if (input.key === '[') {
+    if (input.type !== 'keyDown') return
+    if (input.key === 'F5' || ((input.meta || input.control) && input.key.toLowerCase() === 'r')) {
       event.preventDefault()
-      if (history.canGoBack()) history.goBack()
-    } else if (input.key === ']') {
-      event.preventDefault()
-      if (history.canGoForward()) history.goForward()
-    } else if (input.key.toLowerCase() === 'r') {
-      event.preventDefault()
-      target.reload()
-    } else if (input.key.toLowerCase() === 'w') {
-      event.preventDefault()
-      win.close()
+      runNavAction(target, input.shift || (input.key === 'F5' && input.control) ? 'forceReload' : 'reload', entry)
+      return
     }
+    if (!input.meta && !input.control) return
+    const key = input.key.toLowerCase()
+    if (key !== '[' && key !== ']' && key !== 'w') return
+    event.preventDefault()
+    if (key === 'w') win.close()
+    else runNavAction(target, key === '[' ? 'back' : 'forward', entry)
   })
 }
 
@@ -498,27 +489,15 @@ function bindBarActions(): void {
 
   ipcMain.on('portal-bar:action', (event, name: string, payload?: string) => {
     const entry = bars.get(event.sender.id)
-    if (!entry || entry.content.webContents.isDestroyed()) return
-    const wc = entry.content.webContents
-    const history = wc.navigationHistory
+    if (!entry || event.senderFrame !== entry.bar.mainFrame || entry.content.isDestroyed()) return
+    const wc = entry.content
 
     switch (name) {
       case 'back':
-        if (history.canGoBack()) history.goBack()
-        break
       case 'forward':
-        if (history.canGoForward()) history.goForward()
-        break
       case 'reload':
-        /*
-         * 停在错误页时 reload 只会重刷错误页本身，得重试真实地址；
-         * 而且要走带看门狗的通道，否则又是干等 30 秒。
-         */
-        if (entry.failedUrl && entry.load) entry.load(entry.failedUrl)
-        else wc.reload()
-        break
       case 'stop':
-        wc.stop()
+        runNavAction(wc, name, entry)
         break
       case 'menu':
         popupBarMenu(entry.win, wc, entry.bar, menuAnchor(payload))
@@ -526,7 +505,7 @@ function bindBarActions(): void {
       case 'navigate': {
         const target = toNavigableUrl(payload || '')
         if (!target) break
-        // 走带看门狗的通道，手输地址同样享受超时重试
+        // 手输地址同样使用受控导航。
         if (entry.load) entry.load(target)
         else void wc.loadURL(target, { userAgent: CHROME_UA })
         break
@@ -586,6 +565,7 @@ function popupBarMenu(
   anchor?: { x: number; y: number }
 ): void {
   const url = wc.getURL()
+  const entry = bars.get(bar.id)
 
   /**
    * 排查类入口一律开新窗口，不顶掉当前页面。
@@ -597,8 +577,8 @@ function popupBarMenu(
   }
 
   Menu.buildFromTemplate([
-    { label: t('app.browserMenuReload'), click: () => wc.reload() },
-    { label: t('app.browserMenuForceReload'), click: () => wc.reloadIgnoringCache() },
+    { label: t('app.browserMenuReload'), click: () => runNavAction(wc, 'reload', entry) },
+    { label: t('app.browserMenuForceReload'), click: () => runNavAction(wc, 'forceReload', entry) },
     { type: 'separator' },
     {
       /*
@@ -652,12 +632,9 @@ function escapeHtml(text: string): string {
     .replace(/"/g, '&quot;')
 }
 
-/**
- * 加载失败时顶上来的页面。
- * 「重试」用内联脚本改 location，弹窗没有工具条时这是唯一的重试入口。
- */
+/** 无脚本的本地错误页，原生弹窗也能从这里手动重试。 */
 function errorHtml(url: string, code: number, desc: string): string {
-  const safeUrl = escapeHtml(url)
+  const origin = escapeHtml(pageOrigin(url))
   const reason = escapeHtml(desc || t('app.browserUnknownError'))
   const codeText = code ? escapeHtml(t('app.browserErrorCode', { code })) : ''
 
@@ -665,7 +642,7 @@ function errorHtml(url: string, code: number, desc: string): string {
 <html lang="${currentLanguage()}">
 <head><meta charset="utf-8" />
 <meta http-equiv="Content-Security-Policy"
-      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'" />
+      content="default-src 'none'; style-src 'unsafe-inline'" />
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body {
@@ -680,22 +657,17 @@ function errorHtml(url: string, code: number, desc: string): string {
     font-family: 'SF Mono', Menlo, Consolas, monospace; font-size: 12px;
     background: #f3f4f6; padding: 2px 6px; border-radius: 5px;
   }
-  button {
-    margin-top: 6px; padding: 7px 18px; font-size: 13px;
+  #retry {
+    margin-top: 6px; padding: 7px 18px; font-size: 13px; text-decoration: none;
     border: 0; border-radius: 7px; background: #6c5ce7; color: #fff; cursor: pointer;
   }
-  button:hover { background: #5b4bd6; }
+  #retry:hover { background: #5b4bd6; }
 </style></head>
 <body>
   <h1>${escapeHtml(t('app.browserErrorTitle'))}</h1>
   <p>${reason}${codeText ? ` · ${codeText}` : ''}</p>
-  <p><code>${safeUrl}</code></p>
-  <button id="retry">${escapeHtml(t('app.browserRetry'))}</button>
-<script>
-  document.getElementById('retry').addEventListener('click', function () {
-    location.href = ${JSON.stringify(url)}
-  })
-</script>
+  ${origin ? `<p><code>${origin}</code></p>` : ''}
+  <button id="retry" type="button" disabled>${escapeHtml(t('app.browserRetry'))}</button>
 </body></html>`
 }
 
@@ -784,7 +756,7 @@ function barHtml(padLeft: number): string {
     overflow: hidden; opacity: 0; transition: opacity 0.2s;
   }
   #progress.on { opacity: 1; }
-  #progress::after {
+  #progress.on::after {
     content: ''; position: absolute; inset: 0; width: 40%;
     background: linear-gradient(90deg, transparent, #6c5ce7, transparent);
     animation: slide 1.1s linear infinite;
@@ -928,9 +900,9 @@ async function resolvePortalArn(account: Account): Promise<string> {
 
 /**
  * 建一个带工具条的浏览器窗口（主窗口与弹窗共用同一套外壳）。
- * 返回 load()：带看门狗重试的导航入口，调用方拿它去加载首个地址。
+ * 返回 load()，调用方用它加载首个地址。
  */
-function createBrowserShell(title: string): { win: BaseWindow; load: (url: string) => void } {
+function createBrowserShell(title: string, authorizedUrl?: string): { win: BaseWindow; load: (url: string) => void } {
   const { width, height } = portalWindowSize()
   const win = new BaseWindow({
     width,
@@ -956,8 +928,7 @@ function createBrowserShell(title: string): { win: BaseWindow; load: (url: strin
     webPreferences: {
       preload: join(__dirname, '../preload/portalBar.js'),
       contextIsolation: true,
-      // 工具条是本地页面，preload 需要 require，不开沙箱
-      sandbox: false
+      sandbox: true
     }
   })
   const content = new WebContentsView({ webPreferences: contentWebPreferences() })
@@ -976,16 +947,18 @@ function createBrowserShell(title: string): { win: BaseWindow; load: (url: strin
   layout()
   win.on('resize', layout)
 
-  bars.set(bar.webContents.id, { win, content, bar: bar.webContents })
+  const entry: PortalBarEntry = { win, content: content.webContents, bar: bar.webContents, preparing: true, authorizedUrl }
+  const barId = entry.bar.id
+  bars.set(barId, entry)
 
   /*
    * WebContentsView 的 webContents 不会随窗口关闭自动销毁，得手动收，
    * 否则关一次窗口漏一对渲染进程。
    */
   win.on('closed', () => {
-    bars.delete(bar.webContents.id)
-    for (const view of [bar, content]) {
-      if (!view.webContents.isDestroyed()) view.webContents.close()
+    bars.delete(barId)
+    for (const wc of [entry.bar, entry.content]) {
+      if (!wc.isDestroyed()) wc.close()
     }
     // 只有主窗口才需要清掉这两个引用，弹窗本来就不占用它们
     if (portalWindow === win) {
@@ -994,13 +967,10 @@ function createBrowserShell(title: string): { win: BaseWindow; load: (url: strin
     }
   })
 
-  keepNavigationInApp(content.webContents)
-  bindNavKeys(win, content.webContents)
-  pipeStateToBar(bar, content)
-
-  const load = installNavGuard(content.webContents, bar.webContents.id)
-  const entry = bars.get(bar.webContents.id)
-  if (entry) entry.load = load
+  keepNavigationInApp(entry.content)
+  bindNavKeys(win, entry.content)
+  pipeStateToBar(entry)
+  void preparePortalView(entry)
 
   /*
    * 工具条就绪就显示窗口。
@@ -1013,19 +983,46 @@ function createBrowserShell(title: string): { win: BaseWindow; load: (url: strin
     shown = true
     win.show()
   }
-  bar.webContents.once('did-finish-load', reveal)
+  entry.bar.once('did-finish-load', reveal)
   const revealTimer = setTimeout(reveal, 600)
   win.on('closed', () => clearTimeout(revealTimer))
 
   // macOS 隐藏标题栏后红绿灯占住左上角，给工具条留出让位空间
   const padLeft = process.platform === 'darwin' ? 78 : 12
-  // 工具条是本地 data: URL，不需要看门狗
-  bar.webContents
+  // 工具条是本地 data: URL。
+  entry.bar
     .loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(barHtml(padLeft))}`)
     .catch(() => undefined)
 
   trackWindow(win)
-  return { win, load }
+  return { win, load: (url) => entry.load?.(url) }
+}
+
+/**
+ * 新视图要先有渲染进程才能确认地区生效。与工具条并行加载本地空白文档，
+ * 避免快速响应的网页在地区设置完成前执行首段脚本。等待期间只保留最后一次导航。
+ */
+async function preparePortalView(entry: PortalBarEntry): Promise<void> {
+  const wc = entry.content
+  entry.load = (url) => {
+    entry.pendingUrl = url
+    entry.notify?.()
+  }
+  entry.cancel = () => { entry.pendingUrl = undefined }
+  await wc.loadURL('about:blank').catch(() => undefined)
+  if (wc.isDestroyed()) return
+  await applyPageRegion(wc)
+  if (wc.isDestroyed()) return
+  wc.once('did-navigate', () => {
+    const history = wc.navigationHistory
+    if (history.getActiveIndex() > 0 && history.getEntryAtIndex(0)?.url === 'about:blank') {
+      history.removeEntryAtIndex(0)
+    }
+  })
+  entry.preparing = false
+  entry.load = installNavGuard(wc, entry)
+  if (entry.pendingUrl) entry.load(entry.pendingUrl)
+  else entry.notify?.()
 }
 
 /**
@@ -1036,52 +1033,36 @@ export async function openAccountPortal(account: Account): Promise<{ url: string
   const { accessToken, refreshToken } = account.credentials
   if (!accessToken && !refreshToken) throw new Error(t('app.browserMissingCredentials'))
 
+  const ses = getPortalSession()
+  // 建连可以与准备登录信息并行，预连接不发送 HTTP 请求或 Cookie。
+  ses.preconnect({ url: PORTAL_ORIGIN, numSockets: 1 })
   const profileArn = await resolvePortalArn(account)
-
-  const ses = preparePortalSession()
-  /*
-   * 每次都先清空：残留的旧账号 cookie 会让门户继续按上一个身份渲染，
-   * 表现就是「点了 A 账号却进了 B 账号的后台」。
-   */
   await ses.clearStorageData({ storages: ['cookies'] })
-
-  for (const { name, value } of portalCookies(account, profileArn)) {
-    await ses.cookies.set({
-      url: PORTAL_ORIGIN,
-      name,
-      value,
-      domain: 'app.kiro.dev',
-      path: '/',
-      secure: true,
-      httpOnly: true,
-      sameSite: 'lax'
+  await Promise.all(portalCookies(account, profileArn).map(({ name, value }) =>
+    ses.cookies.set({
+      url: PORTAL_ORIGIN, name, value, domain: 'app.kiro.dev', path: '/',
+      secure: true, httpOnly: true, sameSite: 'lax'
     })
-  }
+  ))
 
+  const title = t('app.browserAccountWindowTitle', { email: account.email })
   if (!portalWindow || portalWindow.isDestroyed()) {
-    const shellWindow = createBrowserShell(t('app.browserAccountWindowTitle', { email: account.email }))
+    const shellWindow = createBrowserShell(title)
     portalWindow = shellWindow.win
     portalLoad = shellWindow.load
   }
-
-  const win = portalWindow
-  if (!win) throw new Error(t('app.browserCreateWindowFailed'))
-  win.setTitle(t('app.browserAccountWindowTitle', { email: account.email }))
-
-  // 走带看门狗重试的通道，而不是裸 loadURL：首屏挂住时能自动重来
+  portalWindow.setTitle(title)
   portalLoad?.(PORTAL_ORIGIN)
-
-  if (win.isMinimized()) win.restore()
-  win.focus()
-  console.info(`[KiroPortal] 已以 ${account.email} 的身份打开官网后台`)
+  if (portalWindow.isMinimized()) portalWindow.restore()
+  portalWindow.focus()
   return { url: PORTAL_ORIGIN }
 }
 
 /** 链接自带授权信息，无需注入额外的 Cookie。 */
-export function openInAppUrl(url: string, title = 'Kiro'): { url: string } {
+export async function openInAppUrl(url: string, title = 'Kiro'): Promise<{ url: string }> {
   if (!/^https?:\/\//i.test(url)) throw new Error(t('app.browserHttpOnly'))
-  preparePortalSession()
-  const shellWindow = createBrowserShell(title)
+  getPortalSession()
+  const shellWindow = createBrowserShell(title, url)
   shellWindow.load(url)
   shellWindow.win.focus()
   return { url }

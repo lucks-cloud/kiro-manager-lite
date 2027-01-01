@@ -2,6 +2,7 @@
 // 成功写入后依据 expiresAt 重新调度。切号、关闭功能、登出或写入失败时停止。
 import type { BrowserWindow } from 'electron'
 import type { Account } from '../shared/types'
+import { isTrashed } from '../shared/itemGroups'
 import { refreshAccountToken, syncCredentialsToIde } from './accountService'
 import { onDirectRenewal, type DirectRenewal } from './directRenewal'
 import { getSettings, setAccountData, viewAccountData } from './store'
@@ -92,7 +93,8 @@ export function scheduleProactiveRenewal(accountId: string, expiresAtMs: number)
 /** 启动时或开启功能时，按当前激活账号自动调度 */
 export function scheduleForActiveAccount(): void {
   clearProactiveRenewal()
-  if (!getSettings().proactiveRenewalEnabled) return
+  const settings = getSettings()
+  if (!settings.proactiveRenewalEnabled) return
   const data = viewAccountData()
   const activeId = data.activeAccountId
   if (!activeId) {
@@ -100,6 +102,7 @@ export function scheduleForActiveAccount(): void {
     return
   }
   const account = data.accounts.find((a) => a.id === activeId)
+  if (!settings.autoRefreshTrashedAccountKey && account && isTrashed(account)) return
   /*
    * credentials 也要可选链：只带邮箱与 refreshToken 导入的账号（最短可回导格式）
    * 这一层可能就是空的，少了问号这里会抛 TypeError。
@@ -114,12 +117,14 @@ export function scheduleForActiveAccount(): void {
 }
 
 async function runProactiveRenewal(accountId: string): Promise<void> {
-  if (!getSettings().proactiveRenewalEnabled) return
+  const settings = getSettings()
+  if (!settings.proactiveRenewalEnabled) return
 
   const revision = scheduleRevision
   const account = viewAccountData().accounts.find((a) => a.id === accountId)
-  if (!account) {
-    console.log(`[ProactiveRenewal] Account ${accountId} no longer exists, stop`)
+  // 定时器可能先于回收站操作创建，发请求前以最新记录为准。
+  if (!account || (!settings.autoRefreshTrashedAccountKey && isTrashed(account))) {
+    console.log(`[ProactiveRenewal] Account ${accountId} removed or trashed, stop`)
     return
   }
   if (!account.credentials?.refreshToken) {

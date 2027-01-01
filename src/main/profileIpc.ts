@@ -8,6 +8,7 @@ import { extname, join } from 'path'
 import type { Account, AccountGroup, AppSettings, ProxyClientTarget, RelayProviderInput } from '../shared/types'
 import { activeCloudMode, type CloudConfirmation, type CustomCloudChange } from '../shared/cloud'
 import type { AccountSave } from '../shared/rowChanges'
+import { isTrashed } from '../shared/itemGroups'
 import { forgetSwitchedAccounts } from './accountService'
 import { pruneUsageHistory } from './usageHistory'
 import { fail, handle, ok } from './ipcCore'
@@ -69,7 +70,7 @@ async function clearRendererStorage(): Promise<void> {
 
 export function registerProfileIpc(
   getWindow: () => BrowserWindow | null,
-  desktop?: { setTrayEnabled(enabled: boolean): void; setInAppLocale(locale?: string): void }
+  desktop?: { setTrayEnabled(enabled: boolean): void; applyPortalSettings(settings: AppSettings): Promise<void> }
 ): StandaloneServices {
   registerLocationIpc()
   handle('kiro:logout', () => signOut('ide', forgetIdeSession))
@@ -237,6 +238,10 @@ export function registerProfileIpc(
     return ok()
   })
   handle('accounts:save', async (_e, data: AccountSave) => {
+    // 回收站里的账号也可能被 IDE 重新登录。恢复时重新安排专用续期，普通字段更新不重置定时器。
+    const checkTrash = 'accounts' in data || (data.kind === 'accountFields' &&
+      data.rows.some(row => Object.hasOwn(row.set, 'trashedAt') || row.remove.includes('trashedAt')))
+    const before = checkTrash ? viewAccountData() : undefined
     if ('accounts' in data) {
       if (!Array.isArray(data.accounts)) throw Error('Invalid account table')
       await setAccountData(data)
@@ -246,6 +251,16 @@ export function registerProfileIpc(
     } else {
       // 只改字段时成员没有变化，无需重新遍历历史记录。
       await saveAccountFields(data)
+    }
+    if (before) {
+      const { activeAccountId, accounts } = viewAccountData()
+      if (activeAccountId) {
+        const prev = before.accounts.find(row => row.id === activeAccountId)
+        const next = accounts.find(row => row.id === activeAccountId)
+        if (prev && next && isTrashed(prev) !== isTrashed(next) && !getSettings().autoRefreshTrashedAccountKey) {
+          scheduleForActiveAccount()
+        }
+      }
     }
     return ok()
   })
@@ -401,13 +416,19 @@ export function registerProfileIpc(
   handle('settings:save', async (_e, patch: Partial<AppSettings>) => {
     const merged = await setSettings(patch)
     applyRuntimeSettings(merged)
-    desktop?.setInAppLocale(merged.portalLocale)
+    await desktop?.applyPortalSettings(merged)
     // 托盘开关变化时动态启用 / 关闭托盘图标
     if (patch.trayEnabled !== undefined) desktop?.setTrayEnabled(patch.trayEnabled)
     // 主动续期开关变化时立即生效：开启则按当前激活账号调度，关闭则清除
     if (patch.proactiveRenewalEnabled !== undefined) {
       if (patch.proactiveRenewalEnabled) scheduleForActiveAccount()
       else clearProactiveRenewal('disabled by user')
+    } else if (patch.autoRefreshTrashedAccountKey !== undefined && merged.proactiveRenewalEnabled) {
+      // 只在当前 IDE 账号受回收站策略影响时重排，避免打断正常账号的续期。
+      const { activeAccountId, accounts } = viewAccountData()
+      if (activeAccountId && accounts.some(row => row.id === activeAccountId && isTrashed(row))) {
+        scheduleForActiveAccount()
+      }
     }
     // 备份计划的开关或周期变了就重新排程；只改保留份数不用（下次备份时按新值清理）
     if (patch.backupEnabled !== undefined || patch.backupCycle !== undefined) {

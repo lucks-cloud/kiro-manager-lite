@@ -38,6 +38,7 @@ import {
   type ThemeMode
 } from '@shared/types'
 import CloudSettings from '@/components/common/CloudSettings'
+import BrowserTimeZoneField from '@/components/common/BrowserTimeZoneField'
 import ProxyAddressField from '@/components/common/ProxyAddressField'
 import ThemeModeIcon from '@/components/common/ThemeModeIcon'
 import LayoutModeIcon from '@/components/common/LayoutModeIcon'
@@ -874,13 +875,24 @@ export default observer(function SettingsView() {
           <Form.Item label={t('settings.skipExhausted')} className="field-inline">
             <span className="switch-pair">
               <label className="switch-item">
-                <SettingSwitch field="skipExhaustedAccountKey" /> {t('settings.skipExhaustedKey')}
+                <SettingSwitch field="skipExhaustedAccountKey" /> {t('settings.refreshKeyLabel')}
               </label>
               <label className="switch-item">
                 <SettingSwitch field="skipExhaustedAccountUsage" /> {t('settings.skipExhaustedCredits')}
               </label>
             </span>
             <span className="muted">{t('settings.skipExhaustedHint')}</span>
+          </Form.Item>
+          <Form.Item label={t('settings.autoRefreshTrashed')} className="field-inline">
+            <span className="switch-pair">
+              <label className="switch-item">
+                <SettingSwitch field="autoRefreshTrashedAccountKey" /> {t('settings.refreshKeyLabel')}
+              </label>
+              <label className="switch-item">
+                <SettingSwitch field="autoRefreshTrashedAccountUsage" /> {t('settings.creditUsageLabel')}
+              </label>
+            </span>
+            <span className="muted">{t('settings.autoRefreshTrashedHint')}</span>
           </Form.Item>
           <Form.Item label={t('settings.usageApi')}>
             <Radio.Group
@@ -1028,6 +1040,12 @@ export default observer(function SettingsView() {
           <Form.Item label={t('settings.skipExhausted')} className="field-inline">
             <SettingSwitch field="skipExhaustedKeyUsage" />
             <span className="muted">{t('settings.apiKeySkipExhaustedHint')}</span>
+          </Form.Item>
+          <Form.Item label={t('settings.autoRefreshTrashed')} className="field-inline">
+            <label className="switch-item">
+              <SettingSwitch field="autoRefreshTrashedKeyUsage" /> {t('settings.creditUsageLabel')}
+            </label>
+            <span className="muted">{t('settings.autoRefreshTrashedHint')}</span>
           </Form.Item>
           <Form.Item label={t('settings.usageApi')}>
             <Radio.Group
@@ -1186,7 +1204,7 @@ export default observer(function SettingsView() {
               style={{ width: '260px' }}
               onChange={(v) => onLocaleSelect(String(v))}
             />
-            <span className="restart-hint">{t('settings.browserLocaleRestartHint')}</span>
+            <span className="muted">{t('settings.browserLocaleApplyHint')}</span>
           </Form.Item>
           {localeCustomMode.value ? (
             <Form.Item label={t('settings.customLocaleTag')} className="field-inline">
@@ -1211,11 +1229,13 @@ export default observer(function SettingsView() {
               </span>
             </Form.Item>
           ) : null}
+          <BrowserTimeZoneField />
         </Form>
         <ul className="tips">
           <li>{t('settings.browserTipScope')}</li>
           <li>{t('settings.browserTipSearch')}</li>
           <li>{t('settings.browserTipApply')}</li>
+          <li>{t('settings.browserZoneTip')}</li>
           <li>{t('settings.browserTipIndependent')}</li>
         </ul>
       </Card>

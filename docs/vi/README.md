@@ -14,13 +14,13 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.0.59-6c5ce7" alt="version">
+  <img src="https://img.shields.io/badge/version-1.0.60-6c5ce7" alt="version">
   <img src="https://img.shields.io/badge/updated-2026--12--22-2f9e44" alt="updated">
   <img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="license">
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey" alt="platform">
   <img src="https://img.shields.io/badge/React-19.3.1-149ECA" alt="React 19.3.1">
-  <img src="https://img.shields.io/badge/Ant%20Design-6.7.4-1677FF" alt="Ant Design 6.7.4">
-  <img src="https://img.shields.io/badge/Electron-44-47848f" alt="electron">
+  <img src="https://img.shields.io/badge/Ant%20Design-6.7.5-1677FF" alt="Ant Design 6.7.5">
+  <img src="https://img.shields.io/badge/Electron-45.8.3-47848f" alt="electron">
 </p>
 
 ---
@@ -85,7 +85,8 @@
 - Phân vùng phiên không được lưu lâu dài, thoát là xóa, cũng không đụng tới danh tính đăng nhập trong trình duyệt của bạn; trước mỗi lần mở đều xóa sạch cookie để không hiện tài khoản trước đó
 - Mọi chuyển trang trong trang web đều ở lại trong ứng dụng (kể cả liên kết ngoài và cửa sổ bật lên cấp hai), không nhảy sang trình duyệt hệ thống làm mất phiên
 - Thanh công cụ có sẵn: quay lại / tiến tới / tải lại, thanh địa chỉ đi tới bất kỳ URL nào, thanh tiến trình tải, và menu "Thêm" (Tra cứu IP, Mở Baidu, Sao chép liên kết, Công cụ nhà phát triển, v.v.); cửa sổ bật lên cũng có đủ thanh công cụ
-- Nếu trang đầu tiên bị treo sẽ tự động thử lại và hiển thị tiến trình ở vị trí tiêu đề, chỉ khi hết số lần thử mới hiện trang lỗi, không còn phải chờ màn hình trắng suốt 30 giây
+- Đặt proxy riêng cho cửa sổ riêng tư và cửa sổ bật lên trong Cài đặt → Trình duyệt tích hợp → Proxy mạng. Khi tắt hoặc để trống địa chỉ, trình duyệt dùng proxy hệ thống. Khi bật, nhấn nút proxy bên phải mục Thêm để so sánh quy tắc proxy của lần truy cập đầu tiên và trang hiện tại, xem phản hồi đầu tiên, trạng thái bộ nhớ đệm, IP và khu vực do từng trang kiểm tra ghi nhận. Các trang khác có thể thấy IP khác.
+- Trình duyệt có thể tự động thử lại một lần nếu gặp lỗi kết nối tạm thời trước khi trang bắt đầu tải. Trang đang nhận dữ liệu sẽ tiếp tục tải sau 6 giây.
 - Header yêu cầu giả dạng Chrome thông thường, có thể chỉ định khu vực trong mục "Trình duyệt tích hợp" của Cài đặt (có sẵn 50 khu vực phổ biến, cũng hỗ trợ thẻ BCP 47 tùy chỉnh)
 
 ### 🔑 Quản lý API Key
@@ -185,7 +186,8 @@ Hiệu quả kết nối của 12 client xem tại **[Ảnh chụp thử nghiệ
 - **Che thông tin riêng tư**: một lần nhấp để che email, biệt danh, API Key, User ID, ghi chú và nhãn nhóm, rất tiện trước khi chụp hoặc quay màn hình.
   Biểu tượng cài đặt cạnh "Che thông tin riêng tư" trên thanh công cụ danh sách cho phép tự chọn nội dung cần che riêng cho tài khoản và API Key (email, API Key cũng có thể bỏ chọn);
   chuỗi che của email được tạo từ tiền tố md5, cùng một tài khoản luôn cho cùng một kết quả, nên dù đang che vẫn so được hai mục có phải cùng một tài khoản hay không
-- **Trình duyệt tích hợp**: chỉ định khu vực cho các trang web mở trong ứng dụng; 50 khu vực phổ biến có thể tìm kiếm để chọn, cũng có thể tự nhập thẻ BCP 47.
+- **Trình duyệt tích hợp** cho phép tìm kiếm 50 khu vực phổ biến hoặc nhập thẻ BCP 47 tùy chỉnh.
+  Theo mặc định, trình duyệt dùng múi giờ hệ thống. Bạn có thể tìm thành phố hoặc nhập tên múi giờ IANA. Sau khi lưu thay đổi về khu vực hoặc múi giờ, hãy tải lại các trang đang mở.
   Chỉ ảnh hưởng đến trang web trong ứng dụng, không đổi ngôn ngữ giao diện, cũng không ảnh hưởng đến khu vực AWS mà tài khoản thuộc về
 - Khoảng thời gian tự động làm mới Token / mức sử dụng, gia hạn sớm cho IDE, số luồng đồng thời khi xử lý hàng loạt và khi nhập, giới hạn tần suất làm mới, cùng lối vào Quản lý tác vụ làm mới tài khoản / API Key
 - "Bỏ qua khi dùng hết" của tài khoản chia thành hai công tắc "Token" (mặc định tắt) và "Credits còn lại" (mặc định bật); "Bỏ qua khi dùng hết" của API Key mặc định bật;
@@ -217,14 +219,14 @@ Hiệu quả kết nối của 12 client xem tại **[Ảnh chụp thử nghiệ
 
 <p align="center">
   <a href="https://github.com/lucks-cloud/kiro-manager-lite/releases/latest">
-    <img src="https://img.shields.io/badge/⬇%20Tải%20bản%20mới%20nhất-v1.0.59-6c5ce7?style=for-the-badge" alt="Tải bản mới nhất">
+    <img src="https://img.shields.io/badge/⬇%20Tải%20bản%20mới%20nhất-v1.0.60-6c5ce7?style=for-the-badge" alt="Tải bản mới nhất">
   </a>
   <a href="https://github.com/lucks-cloud/kiro-manager-lite/releases">
     <img src="https://img.shields.io/badge/Tất%20cả%20phiên%20bản-Releases-24292f?style=for-the-badge&logo=github" alt="Tất cả phiên bản">
   </a>
 </p>
 
-**Phiên bản mới nhất: v1.0.59** (2026-12-26) · Chi tiết thay đổi xem tại [CHANGELOG.md](../../CHANGELOG.md) (tiếng Trung)
+**Phiên bản mới nhất: v1.0.60** (2027-01-01) · Chi tiết thay đổi xem tại [CHANGELOG.md](../../CHANGELOG.md) (tiếng Trung)
 
 ### Chọn gói cài đặt phù hợp
 
@@ -232,10 +234,10 @@ Hiệu quả kết nối của 12 client xem tại **[Ảnh chụp thử nghiệ
 
 | Nền tảng | Tệp | Thiết bị phù hợp | Tải nhanh |
 | --- | --- | --- | --- |
-| macOS (Apple Silicon) | `*-mac-arm64.pkg` (khuyên dùng) hoặc `*-mac-arm64.dmg` | Chip Apple dòng M | [Gói cài đặt .pkg (khuyên dùng)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-mac-arm64.pkg) · [Ảnh đĩa .dmg](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-mac-arm64.dmg) |
-| macOS (Intel) | `*-mac-x64.pkg` (khuyên dùng) hoặc `*-mac-x64.dmg` | Chip Intel | [Gói cài đặt .pkg (khuyên dùng)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-mac-x64.pkg) · [Ảnh đĩa .dmg](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-mac-x64.dmg) |
-| Windows | `*-win-x64-setup.exe` | Windows 64 bit | [Gói cài đặt .exe](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-win-x64-setup.exe) |
-| Linux | `*-linux-x86_64.AppImage` | Linux x86 64 bit | [.AppImage](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.59/kiro-account-lite-1.0.59-linux-x86_64.AppImage) |
+| macOS (Apple Silicon) | `*-mac-arm64.pkg` (khuyên dùng) hoặc `*-mac-arm64.dmg` | Chip Apple dòng M | [Gói cài đặt .pkg (khuyên dùng)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.60/kiro-account-lite-1.0.60-mac-arm64.pkg) · [Ảnh đĩa .dmg](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.60/kiro-account-lite-1.0.60-mac-arm64.dmg) |
+| macOS (Intel) | `*-mac-x64.pkg` (khuyên dùng) hoặc `*-mac-x64.dmg` | Chip Intel | [Gói cài đặt .pkg (khuyên dùng)](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.60/kiro-account-lite-1.0.60-mac-x64.pkg) · [Ảnh đĩa .dmg](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.60/kiro-account-lite-1.0.60-mac-x64.dmg) |
+| Windows | `*-win-x64-setup.exe` | Windows 64 bit | [Gói cài đặt .exe](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.60/kiro-account-lite-1.0.60-win-x64-setup.exe) |
+| Linux | `*-linux-x86_64.AppImage` | Linux x86 64 bit | [.AppImage](https://github.com/lucks-cloud/kiro-manager-lite/releases/download/v1.0.60/kiro-account-lite-1.0.60-linux-x86_64.AppImage) |
 
 Không chắc máy Mac dùng chip nào: mở **menu Apple → Giới thiệu về máy Mac này** và xem mục "Chip".
 
@@ -343,11 +345,11 @@ Gặp tình trạng bị hệ thống chặn, chọn sai kiến trúc, lỗi khi
 | Tầng | Lựa chọn |
 | --- | --- |
 | Framework frontend | React 19.3.1 + TypeScript 6.0.3 |
-| Framework desktop | Electron 45.8.2 |
-| Quản lý trạng thái | MobX 7.1.8 + mobx-react-lite 5.1.4 |
-| Định tuyến | React Router 7.18.8 |
-| Thành phần UI | Ant Design for React 6.7.4 |
-| Công cụ build | Vite 8.4.4 + electron-vite 6.0.0 |
+| Framework desktop | Electron 45.8.3 |
+| Quản lý trạng thái | MobX 7.1.11 + mobx-react-lite 5.1.4 |
+| Định tuyến | React Router 8.5.5 |
+| Thành phần UI | Ant Design for React 6.7.5 |
+| Công cụ build | Vite 8.4.6 + electron-vite 6.0.0 |
 | Tầng mạng | undici (fetch thống nhất + proxy) |
 | Lưu trữ lâu dài | electron-store (lưu trữ mã hóa + sao lưu JSON định kỳ) |
 | Tuần tự hóa | cbor-x (API CBOR của cổng web Kiro) |
@@ -355,6 +357,8 @@ Gặp tình trạng bị hệ thống chặn, chọn sai kiến trúc, lỗi khi
 ---
 
 ## 🚀 Phát triển
+
+Để phát triển và xây dựng ứng dụng từ mã nguồn, bạn cần Node.js 22.22.0 trở lên.
 
 ```bash
 # Cài đặt phụ thuộc
@@ -469,7 +473,7 @@ src/
     kiroCapability.ts    Phiên bản IDE hiện tại có hỗ trợ endpoint gateway tùy chỉnh hay không
     kiroProcess.ts       Phát hiện, mở, đóng và khởi động lại tiến trình IDE
     kiroProfile.ts       Sau khi chuyển tài khoản, ghi lại profile.json của kiroAgent để IDE làm mới ngay mức sử dụng trên thanh trạng thái
-    kiroPortal.ts        Trình duyệt tích hợp: cửa sổ riêng tư, thanh công cụ, watchdog thử lại và khu vực
+    kiroPortal.ts        Cửa sổ riêng tư, thanh công cụ, điều hướng, khu vực và múi giờ của trình duyệt tích hợp
     ── Gateway API Key
     keyService.ts        Quản lý Key và điều phối gateway
     keyGateway.ts        Chuyển tiếp KRS / CPS cục bộ
@@ -550,7 +554,7 @@ src/
 
 ## 🔖 Nhật ký thay đổi
 
-Lịch sử thay đổi của từng phiên bản xem tại [CHANGELOG.md](../../CHANGELOG.md) (tiếng Trung); phiên bản hiện tại là v1.0.59, cập nhật lần cuối ngày 2026-12-26.
+Lịch sử thay đổi của từng phiên bản xem tại [CHANGELOG.md](../../CHANGELOG.md) (tiếng Trung); phiên bản hiện tại là v1.0.60, cập nhật lần cuối ngày 2027-01-01.
 
 ---
 

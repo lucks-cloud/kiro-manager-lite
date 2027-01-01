@@ -74,41 +74,19 @@ export function isPresetPortalLocale(value?: string): boolean {
   return PORTAL_LOCALE_PRESETS.some((item) => item.value === value)
 }
 
-/**
- * 规范化用户输入的语言标签。
- *
- * 只保留字母数字与连字符：这个值会进 Chromium 命令行与请求头，
- * 放任空格或引号进去可能被上游拆错，甚至影响命令行解析。
- * 大小写按 BCP 47 惯例对齐（语言小写、地区大写），非法输入回落到默认地区。
- */
+/** 兼容 en_US 等旧输入，统一校验请求头与网页使用的语言标签。 */
 export function normalizePortalLocale(value?: string): string {
-  const raw = String(value ?? '').trim()
-  if (!raw) return DEFAULT_PORTAL_LOCALE
-
-  // 下划线与空格先归一成连字符：en_US 是很常见的写法，直接剥掉会拼成 enus
-  const cleaned = raw.replace(/[_\s]+/g, '-').replace(/[^a-zA-Z0-9-]/g, '')
-  const [language, ...rest] = cleaned.split('-').filter(Boolean)
-  if (!language) return DEFAULT_PORTAL_LOCALE
-
-  const parts = [language.toLowerCase()]
-  // 只规范首个子标签（地区/文字），其余原样保留，避免破坏 zh-Hant-HK 这类写法
-  for (const [index, part] of rest.entries()) {
-    parts.push(index === 0 && part.length === 2 ? part.toUpperCase() : part)
+  const tag = String(value ?? '').trim().replace(/[_\s]+/g, '-')
+  if (!tag) return DEFAULT_PORTAL_LOCALE
+  try {
+    return Intl.getCanonicalLocales(tag)[0] ?? DEFAULT_PORTAL_LOCALE
+  } catch {
+    return DEFAULT_PORTAL_LOCALE
   }
-  return parts.join('-')
 }
 
-/**
- * 由语言标签派生 Accept-Language。
- *
- * 真实浏览器会带 q 降级项，只发一个精确标签反而不像浏览器；
- * 同时补一条 en 兜底，避免小语种地区遇到未本地化的页面时拿不到可读内容。
- */
-export function acceptLanguageFor(value?: string): string {
-  const locale = normalizePortalLocale(value)
-  const base = locale.split('-')[0]
-  const items = [locale]
-  if (base && base !== locale) items.push(`${base};q=0.9`)
-  if (base !== 'en') items.push('en;q=0.8')
-  return items.join(',')
+/** Electron 和 Chromium 都接受无权重的语言列表，发请求时会自动添加 q 值。 */
+export function acceptLanguageFor(locale: string): string {
+  const base = locale.split('-')[0] || locale
+  return [...new Set([locale, base, 'en'])].join(',')
 }

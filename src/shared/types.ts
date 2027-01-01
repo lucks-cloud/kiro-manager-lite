@@ -357,6 +357,8 @@ export interface RefreshTaskLog {
   finishedAt?: number
   /** 本次计划刷新的账号数 */
   total: number
+  /** 排队期间移入回收站或被删除，未发出请求的条目数。旧日志没有此字段。 */
+  skipped?: number
   /** 按账号整体结果计数 */
   success: number
   failed: number
@@ -934,7 +936,7 @@ export interface AppInfo {
   /** 应用数据目录：主库、历史记录、日志、备份都在这下面 */
   dataDir: string
   backupDir: string
-  /** 操作系统首选语言对应的界面语言，「跟随系统」时用它（渲染进程的 navigator.language 会被 --lang 改掉，不可靠） */
+  /** 操作系统首选语言对应的界面语言，「跟随系统」时用它 */
   systemLanguage: LanguageCode
 }
 
@@ -1960,6 +1962,10 @@ export interface AppSettings {
   skipExhaustedAccountUsage: boolean
   /** 密钥刷新复用额度跳过规则，IDE 当前激活账号除外。 */
   skipExhaustedAccountKey: boolean
+  /** 回收站账号是否参与密钥自动刷新和 IDE 主动续期。 */
+  autoRefreshTrashedAccountKey: boolean
+  /** 回收站账号是否参与积分用量自动刷新。 */
+  autoRefreshTrashedAccountUsage: boolean
   /** 用量接口类型 */
   usageApiType: 'rest' | 'cbor'
   /**
@@ -1969,7 +1975,7 @@ export interface AppSettings {
   importConcurrency: number
   /** 批量获取模型、批量生成 API Key、批量生成订阅链接同时执行的条目数，在各弹窗底部修改 */
   batchConcurrency: number
-  /** 网络代理 */
+  /** 应用的网络代理 */
   proxyEnabled: boolean
   proxyUrl: string
   cloudEnabled: boolean
@@ -1990,6 +1996,8 @@ export interface AppSettings {
   apiKeyThrottleWaitSeconds: number
   /** API Key 用量刷新按额度策略跳过已耗尽的条目。 */
   skipExhaustedKeyUsage: boolean
+  /** 回收站 API Key 是否参与积分用量自动刷新。 */
+  autoRefreshTrashedKeyUsage: boolean
   /**
    * API Key 用量接口：management = 管理面 Get-Usage-Limits（Kiro IDE 的 API Key 模式用的），
    * rest = Amazon Q 的 getUsageLimits，cbor = 网页门户 GetUserUsageAndLimits。
@@ -2033,13 +2041,10 @@ export interface AppSettings {
   gatewayRetryMaxAttempts: number
   /** 两次尝试之间的固定间隔（ms） */
   gatewayRetryDelayMs: number
-  /**
-   * 内置浏览器（前往官网）访问 Kiro 网页端时使用的地区。
-   *
-   * 同时决定 Accept-Language 请求头与 Chromium 的界面区域，
-   * 后者影响页面里 navigator.language 读到的值——门户按前端语言判断时只有它管用。
-   */
+  /** 内置浏览器及其弹窗的地区，用于请求头、navigator 语言和 Intl 默认格式。 */
   portalLocale: PortalLocale
+  /** system 跟随电脑，其他取值为 IANA 命名时区。 */
+  portalTimeZone: string
   /** 请求头里上报的 Kiro IDE 版本（KiroIDE-<版本>-<机器码>） */
   kiroIdeVersion: string
   /** 请求头里上报的 AWS SDK 版本（aws-sdk-js/<版本>） */
@@ -2079,6 +2084,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   skipExhaustedAccountUsage: true,
   // 默认关闭：密钥照常刷新，与拆分前只能跳过积分余量时的行为一致
   skipExhaustedAccountKey: false,
+  autoRefreshTrashedAccountKey: false,
+  autoRefreshTrashedAccountUsage: false,
   usageApiType: 'rest',
   importConcurrency: 50,
   batchConcurrency: 3,
@@ -2096,6 +2103,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   apiKeyThrottleEvery: 100,
   apiKeyThrottleWaitSeconds: 30,
   skipExhaustedKeyUsage: true,
+  autoRefreshTrashedKeyUsage: false,
   keyUsageApiType: 'management',
   confirmBeforeDeleteApiKey: true,
   // 默认开启：每 30 分钟静默备份一次，只留最新 3 份
@@ -2113,6 +2121,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   gatewayRetryMaxAttempts: 10,
   gatewayRetryDelayMs: 100,
   portalLocale: DEFAULT_PORTAL_LOCALE,
+  portalTimeZone: 'system',
   kiroIdeVersion: DEFAULT_KIRO_IDE_VERSION,
   awsSdkVersion: DEFAULT_AWS_SDK_VERSION,
   accountPrivacyFields: [...DEFAULT_ACCOUNT_PRIVACY_FIELDS],
